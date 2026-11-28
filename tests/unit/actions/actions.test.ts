@@ -2,9 +2,12 @@ import { getGraphRevenue } from '@/actions/get-graph-revenue'
 import { getSalesCount } from '@/actions/get-sales-count'
 import { getStockCount } from '@/actions/get-stock-count'
 import { getTotalRevenue } from '@/actions/get-total-revenue'
+
 import { prismaMock } from '../support/db'
 
-vi.mock('@/lib/prisma', () => import('../support/db').then((m) => m.prismaModule()))
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
 
 const paidOrder = (createdAt: Date, payable: number) => ({ createdAt, payable })
 
@@ -19,7 +22,9 @@ describe('dashboard aggregates', () => {
       prismaMock.order.count.mockResolvedValue(7)
 
       await expect(getSalesCount()).resolves.toBe(7)
-      expect(prismaMock.order.count).toHaveBeenCalledWith({ where: { isPaid: true } })
+      expect(prismaMock.order.count).toHaveBeenCalledWith({
+         where: { isPaid: true },
+      })
    })
 
    it('counts the buyable products only', async () => {
@@ -38,9 +43,10 @@ describe('dashboard aggregates', () => {
       ])
 
       await expect(getTotalRevenue()).resolves.toBe(212.5)
-      expect(prismaMock.order.findMany).toHaveBeenCalledWith(
-         { where: { isPaid: true }, select: { payable: true } }
-      )
+      expect(prismaMock.order.findMany).toHaveBeenCalledWith({
+         where: { isPaid: true },
+         select: { payable: true },
+      })
    })
 
    it('reports zero revenue for an empty order book', async () => {
@@ -60,25 +66,28 @@ describe('getGraphRevenue', () => {
 
       expect(graph).toHaveLength(12)
       expect(graph.map((point) => point.name)).toEqual([
-         'Jan',
-         'Feb',
-         'Mar',
-         'Apr',
-         'May',
-         'Jun',
-         'Jul',
-         'Aug',
-         'Sep',
-         'Oct',
-         'Nov',
-         'Dec',
+         'ژانویه',
+         'فوریه',
+         'مارس',
+         'آوریل',
+         'مه',
+         'ژوئن',
+         'ژوئیه',
+         'اوت',
+         'سپتامبر',
+         'اکتبر',
+         'نوامبر',
+         'دسامبر',
       ])
       expect(graph.every((point) => point.total === 0)).toBe(true)
       const year = new Date().getFullYear()
       expect(prismaMock.order.findMany).toHaveBeenCalledWith({
          where: {
             isPaid: true,
-            createdAt: { gte: new Date(year, 0, 1), lt: new Date(year + 1, 0, 1) },
+            createdAt: {
+               gte: new Date(year, 0, 1),
+               lt: new Date(year + 1, 0, 1),
+            },
          },
          select: { createdAt: true, payable: true },
       })
@@ -95,9 +104,9 @@ describe('getGraphRevenue', () => {
 
       const graph = await getGraphRevenue()
 
-      expect(graph[0]).toEqual({ name: 'Jan', total: 150 })
-      expect(graph[6]).toEqual({ name: 'Jul', total: 25 })
-      expect(graph[11]).toEqual({ name: 'Dec', total: 5 })
-      expect(graph[3]).toEqual({ name: 'Apr', total: 0 })
+      expect(graph[0]).toEqual({ name: 'ژانویه', total: 150 })
+      expect(graph[6]).toEqual({ name: 'ژوئیه', total: 25 })
+      expect(graph[11]).toEqual({ name: 'دسامبر', total: 5 })
+      expect(graph[3]).toEqual({ name: 'آوریل', total: 0 })
    })
 })

@@ -41,10 +41,10 @@ export const BannerForm: React.FC<BannerFormProps> = ({ initialData }) => {
    const [open, setOpen] = useState(false)
    const [loading, setLoading] = useState(false)
 
-   const title = initialData ? 'Edit banner' : 'Create banner'
-   const description = initialData ? 'Edit a banner.' : 'Add a new banner'
-   const toastMessage = initialData ? 'Banner updated.' : 'Banner created.'
-   const action = initialData ? 'Save changes' : 'Create'
+   const title = initialData ? 'ویرایش بنر' : 'ایجاد بنر'
+   const description = initialData ? 'ویرایش اطلاعات بنر.' : 'افزودن بنر جدید'
+   const toastMessage = initialData ? 'بنر به‌روزرسانی شد.' : 'بنر ایجاد شد.'
+   const action = initialData ? 'ذخیره تغییرات' : 'ایجاد بنر'
 
    const form = useForm<BannerFormValues>({
       resolver: zodResolver(formSchema),
@@ -74,7 +74,7 @@ export const BannerForm: React.FC<BannerFormProps> = ({ initialData }) => {
          router.push(`/admin/banners`)
          toast.success(toastMessage)
       } catch {
-         toast.error('Something went wrong.')
+         toast.error('خطایی رخ داد. دوباره تلاش کنید.')
       } finally {
          setLoading(false)
       }
@@ -91,10 +91,10 @@ export const BannerForm: React.FC<BannerFormProps> = ({ initialData }) => {
 
          router.refresh()
          router.push(`/admin/banners`)
-         toast.success('Banner deleted.')
+         toast.success('بنر حذف شد.')
       } catch {
          toast.error(
-            'Make sure you removed all categories using this banner first.'
+            'ابتدا مطمئن شوید تمام دسته‌بندی‌های متصل به این بنر را حذف کرده‌اید.'
          )
       } finally {
          setLoading(false)
@@ -142,7 +142,7 @@ export const BannerForm: React.FC<BannerFormProps> = ({ initialData }) => {
                   name="image"
                   render={({ field }) => (
                      <FormItem>
-                        <FormLabel>Background image</FormLabel>
+                        <FormLabel>تصویر پس‌زمینه</FormLabel>
                         <FormControl>
                            <ImageUpload
                               value={field.value ? [field.value] : []}
@@ -165,11 +165,11 @@ export const BannerForm: React.FC<BannerFormProps> = ({ initialData }) => {
                      name="label"
                      render={({ field }) => (
                         <FormItem>
-                           <FormLabel>Label</FormLabel>
+                           <FormLabel>عنوان بنر</FormLabel>
                            <FormControl>
                               <Input
                                  disabled={loading}
-                                 placeholder="Banner label"
+                                 placeholder="عنوان بنر"
                                  {...field}
                               />
                            </FormControl>

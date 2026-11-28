@@ -16,11 +16,11 @@ export interface BannersColumn {
 export const columns: ColumnDef<TableFeatures, BannersColumn>[] = [
    {
       accessorKey: 'label',
-      header: 'Label',
+      header: 'عنوان بنر',
    },
    {
       accessorKey: 'createdAt',
-      header: 'Date',
+      header: 'تاریخ ثبت',
    },
    {
       id: 'actions',

@@ -1,8 +1,7 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
-
 import { editableMethodType, parseAllowedCities } from '@/lib/shipping'
+import { useCallback, useEffect, useState } from 'react'
 
 interface Method {
    id: string
@@ -41,10 +40,12 @@ const MESSAGES: Record<string, string> = {
    SHIPPING_METHOD_CODE_EXISTS: 'این کد قبلاً برای روش دیگری ثبت شده است.',
    SHIPPING_METHOD_NOT_FOUND: 'این روش ارسال پیدا نشد.',
    FREE_THRESHOLD_REQUIRED: 'برای این نوع، مبلغ آستانه الزامی است.',
-   FREE_THRESHOLD_NOT_APPLICABLE: 'آستانه رایگان‌شدن فقط برای نوع «رایگان بالاتر از مبلغ مشخص» کاربرد دارد.',
+   FREE_THRESHOLD_NOT_APPLICABLE:
+      'آستانه رایگان‌شدن فقط برای نوع «رایگان بالاتر از مبلغ مشخص» کاربرد دارد.',
 }
 
-const messageFor = (code: string, fallback: string) => MESSAGES[code] ?? fallback
+const messageFor = (code: string, fallback: string) =>
+   MESSAGES[code] ?? fallback
 
 function submitLabel(saving: boolean, editingId: string) {
    if (saving) return 'در حال ذخیره...'
@@ -62,13 +63,15 @@ const emptyDraft: Draft = {
    allowedCities: '',
 }
 
-const inputClass = 'w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:border-primary'
-const methodLabel = (type: Method['type']) => ({
-   FlatRate: 'هزینه ثابت',
-   Free: 'ارسال رایگان',
-   FreeAbove: 'رایگان بالاتر از مبلغ مشخص',
-   CarrierCalculated: 'محاسبه توسط شرکت حمل‌ونقل (هنوز متصل نیست)',
-})[type]
+const inputClass =
+   'w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:border-primary'
+const methodLabel = (type: Method['type']) =>
+   ({
+      FlatRate: 'هزینه ثابت',
+      Free: 'ارسال رایگان',
+      FreeAbove: 'رایگان بالاتر از مبلغ مشخص',
+      CarrierCalculated: 'محاسبه توسط شرکت حمل‌ونقل (هنوز متصل نیست)',
+   })[type]
 
 function priceLabel(method: Method) {
    if (method.type === 'Free') return 'رایگان'
@@ -90,9 +93,12 @@ export default function ShippingPage() {
    const load = useCallback(async () => {
       setLoading(true)
       try {
-         const response = await fetch('/api/admin/shipping-methods', { cache: 'no-store' })
+         const response = await fetch('/api/admin/shipping-methods', {
+            cache: 'no-store',
+         })
          const data = await response.json()
-         if (!response.ok) throw new Error(data.message || 'SHIPPING_METHODS_READ_FAILED')
+         if (!response.ok)
+            throw new Error(data.message || 'SHIPPING_METHODS_READ_FAILED')
          setMethods(data)
          setError(false)
       } catch (error_) {
@@ -138,7 +144,9 @@ export default function ShippingPage() {
 
       try {
          const response = await fetch(
-            editingId ? `/api/admin/shipping-methods/${editingId}` : '/api/admin/shipping-methods',
+            editingId
+               ? `/api/admin/shipping-methods/${editingId}`
+               : '/api/admin/shipping-methods',
             {
                method: editingId ? 'PATCH' : 'POST',
                headers: { 'content-type': 'application/json' },
@@ -146,7 +154,8 @@ export default function ShippingPage() {
             }
          )
          const result = await response.json()
-         if (!response.ok) throw new Error(result.message || 'SHIPPING_METHOD_SAVE_FAILED')
+         if (!response.ok)
+            throw new Error(result.message || 'SHIPPING_METHOD_SAVE_FAILED')
          setMessage('روش ارسال ذخیره شد.')
          resetForm()
          await load()
@@ -179,11 +188,14 @@ export default function ShippingPage() {
 
    async function toggle(method: Method) {
       try {
-         const response = await fetch(`/api/admin/shipping-methods/${method.id}`, {
-            method: 'PATCH',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ isActive: !method.isActive }),
-         })
+         const response = await fetch(
+            `/api/admin/shipping-methods/${method.id}`,
+            {
+               method: 'PATCH',
+               headers: { 'content-type': 'application/json' },
+               body: JSON.stringify({ isActive: !method.isActive }),
+            }
+         )
          if (!response.ok) throw new Error('SHIPPING_METHOD_SAVE_FAILED')
          await load()
       } catch {
@@ -193,9 +205,17 @@ export default function ShippingPage() {
    }
 
    async function disable(method: Method) {
-      if (!globalThis.confirm('این روش ارسال غیرفعال شود؟ سفارش‌های قبلی بدون تغییر می‌مانند.')) return
+      if (
+         !globalThis.confirm(
+            'این روش ارسال غیرفعال شود؟ سفارش‌های قبلی بدون تغییر می‌مانند.'
+         )
+      )
+         return
       try {
-         const response = await fetch(`/api/admin/shipping-methods/${method.id}`, { method: 'DELETE' })
+         const response = await fetch(
+            `/api/admin/shipping-methods/${method.id}`,
+            { method: 'DELETE' }
+         )
          if (!response.ok) throw new Error('SHIPPING_METHOD_SAVE_FAILED')
          setMessage('روش ارسال غیرفعال شد.')
          await load()
@@ -211,12 +231,16 @@ export default function ShippingPage() {
             <p className="text-sm text-muted-foreground">مدیریت فروشگاه</p>
             <h1 className="mt-1 text-2xl font-bold">روش‌های ارسال</h1>
             <p className="mt-2 text-sm text-muted-foreground">
-               هزینه ثابت، ارسال رایگان و ارسال رایگان برای سفارش‌های بالاتر از مبلغ تعیین‌شده را مدیریت کنید.
+               هزینه ثابت، ارسال رایگان و ارسال رایگان برای سفارش‌های بالاتر از
+               مبلغ تعیین‌شده را مدیریت کنید.
             </p>
          </header>
 
          {message && (
-            <p role={error ? 'alert' : 'status'} className="rounded-lg border p-3 text-sm">
+            <p
+               role={error ? 'alert' : 'status'}
+               className="rounded-lg border p-3 text-sm"
+            >
                {message}
             </p>
          )}
@@ -262,12 +286,17 @@ export default function ShippingPage() {
                      className={inputClass}
                      value={draft.type}
                      onChange={(event) => {
-                        setDraft({ ...draft, type: event.target.value as Draft['type'] })
+                        setDraft({
+                           ...draft,
+                           type: event.target.value as Draft['type'],
+                        })
                      }}
                   >
                      <option value="FlatRate">هزینه ثابت</option>
                      <option value="Free">ارسال رایگان</option>
-                     <option value="FreeAbove">رایگان بالاتر از مبلغ مشخص</option>
+                     <option value="FreeAbove">
+                        رایگان بالاتر از مبلغ مشخص
+                     </option>
                   </select>
                </label>
                <label className="space-y-1 text-sm">
@@ -314,12 +343,17 @@ export default function ShippingPage() {
                   />
                </label>
                <label className="space-y-1 text-sm sm:col-span-2">
-                  <span>شهرهای مجاز (با کاما جدا کنید؛ خالی یعنی همه شهرها)</span>
+                  <span>
+                     شهرهای مجاز (با کاما جدا کنید؛ خالی یعنی همه شهرها)
+                  </span>
                   <input
                      className={inputClass}
                      value={draft.allowedCities}
                      onChange={(event) => {
-                        setDraft({ ...draft, allowedCities: event.target.value })
+                        setDraft({
+                           ...draft,
+                           allowedCities: event.target.value,
+                        })
                      }}
                      placeholder="تهران، کرج، اصفهان"
                   />
@@ -344,7 +378,11 @@ export default function ShippingPage() {
                      {submitLabel(saving, editingId)}
                   </button>
                   {editingId && (
-                     <button type="button" onClick={resetForm} className="rounded-lg border px-5 py-2 text-sm">
+                     <button
+                        type="button"
+                        onClick={resetForm}
+                        className="rounded-lg border px-5 py-2 text-sm"
+                     >
                         انصراف
                      </button>
                   )}
@@ -353,14 +391,21 @@ export default function ShippingPage() {
          </section>
 
          <section className="space-y-3">
-            <h2 className="text-lg font-semibold">روش‌های ثبت‌شده ({methods.length})</h2>
-            {loading && <p className="text-sm text-muted-foreground">در حال بارگذاری...</p>}
+            <h2 className="text-lg font-semibold">
+               روش‌های ثبت‌شده ({methods.length})
+            </h2>
+            {loading && (
+               <p className="text-sm text-muted-foreground">
+                  در حال بارگذاری...
+               </p>
+            )}
             {!loading && methods.length === 0 && (
                <p className="rounded-lg border p-5 text-sm text-muted-foreground">
                   هنوز روش ارسالی ثبت نشده است.
                </p>
             )}
-            {!loading && methods.length > 0 && (
+            {!loading &&
+               methods.length > 0 &&
                methods.map((method) => (
                   <article
                      key={method.id}
@@ -378,8 +423,10 @@ export default function ShippingPage() {
                         </p>
                         <p className="text-sm">{priceLabel(method)}</p>
                         <p className="text-xs text-muted-foreground">
-                           {method.allowedCities.length > 0 ? method.allowedCities.join('، ') : 'همه شهرها'} ·{' '}
-                           {method._count?.orders ?? 0} سفارش مرتبط
+                           {method.allowedCities.length > 0
+                              ? method.allowedCities.join('، ')
+                              : 'همه شهرها'}{' '}
+                           · {method._count?.orders ?? 0} سفارش مرتبط
                         </p>
                      </div>
                      <div className="flex flex-wrap gap-2">
@@ -414,13 +461,13 @@ export default function ShippingPage() {
                         </button>
                      </div>
                   </article>
-               ))
-            )}
+               ))}
          </section>
 
          <aside className="rounded-lg border p-4 text-sm leading-7 text-muted-foreground">
-            اتصال زندهٔ API پست، تیپاکس و چاپار هنوز در این مرحله فعال نیست. روش‌های «محاسبه توسط شرکت
-            حمل‌ونقل» تا زمان پیاده‌سازی و آزمون رسمی استعلام کرایه، در checkout قابل انتخاب نخواهند بود.
+            اتصال زندهٔ API پست، تیپاکس و چاپار هنوز در این مرحله فعال نیست.
+            روش‌های «محاسبه توسط شرکت حمل‌ونقل» تا زمان پیاده‌سازی و آزمون رسمی
+            استعلام کرایه، در مرحله ثبت سفارش قابل انتخاب نخواهند بود.
          </aside>
       </main>
    )

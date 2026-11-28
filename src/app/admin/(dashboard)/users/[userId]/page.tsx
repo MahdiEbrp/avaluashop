@@ -7,7 +7,6 @@ import {
 import { Card, CardContent } from '@/components/admin/ui/card'
 import { Heading } from '@/components/admin/ui/heading'
 import prisma from '@/lib/prisma'
-import { format } from 'date-fns'
 
 import type { OrderColumn } from '../../orders/components/table'
 import { OrderTable } from '../../orders/components/table'
@@ -46,11 +45,11 @@ const UserPage = async ({
 
       const formattedOrders: OrderColumn[] = orders.map((order) => ({
          id: order.id,
-         number: `Order #${order.number}`,
-         date: order.createdAt.toUTCString(),
-         payable: '$' + order.payable.toString(),
+         number: `سفارش #${new Intl.NumberFormat('fa-IR').format(order.number)}`,
+         date: order.createdAt.toLocaleDateString('fa-IR'),
+         payable: `${new Intl.NumberFormat('fa-IR').format(Math.round(order.payable))} تومان`,
          isPaid: order.isPaid,
-         createdAt: format(order.createdAt, 'MMMM do, yyyy'),
+         createdAt: order.createdAt.toLocaleDateString('fa-IR'),
       }))
 
       return (
@@ -60,11 +59,11 @@ const UserPage = async ({
                   <AccordionItem value="item-2">
                      <AccordionTrigger>
                         <div className="block">
-                           <h2 className="text-lg font-bold tracking-wider text-left">
-                              ORDER HISTORY
+                           <h2 className="text-lg font-bold tracking-wider text-start">
+                              سوابق سفارش‌ها
                            </h2>
-                           <p className="text-sm font-light text-foreground/70 text-left">
-                              User in this order.
+                           <p className="text-sm font-light text-foreground/70 text-start">
+                              فهرست سفارش‌های ثبت‌شده توسط این مشتری.
                            </p>
                         </div>
                      </AccordionTrigger>
@@ -86,11 +85,11 @@ const UserPage = async ({
                   <AccordionItem value="item-2">
                      <AccordionTrigger>
                         <div className="block">
-                           <h2 className="text-lg font-bold tracking-wider text-left">
-                              USER
+                           <h2 className="text-lg font-bold tracking-wider text-start">
+                              مشخصات مشتری
                            </h2>
                            <p className="text-sm font-light text-foreground/70">
-                              User in this order.
+                              ویرایش اطلاعات حساب و وضعیت دسترسی مشتری.
                            </p>
                         </div>
                      </AccordionTrigger>
@@ -109,8 +108,8 @@ const UserPage = async ({
          <div className="flex-1 pt-6 pb-12">
             <div className="flex items-center justify-between">
                <Heading
-                  title="User Data"
-                  description="Items in this order and data about the user."
+                  title="پرونده مشتری"
+                  description="اطلاعات حساب و سوابق سفارش‌های مشتری."
                />
             </div>
             {UserCard()}

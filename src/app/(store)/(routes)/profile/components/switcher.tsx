@@ -17,18 +17,18 @@ export function UserCombobox({ initialValue }) {
 
    const categories = [
       {
-         title: 'Addresses',
-         description: 'Visit your addresses.',
+         title: 'نشانی‌ها',
+         description: 'مشاهده نشانی‌های ثبت‌شده.',
          value: '/profile/addresses',
       },
       {
-         title: 'Edit Profile',
-         description: 'Visit your orders.',
+         title: 'ویرایش پروفایل',
+         description: 'ویرایش اطلاعات حساب کاربری.',
          value: '/profile/edit',
       },
       {
-         title: 'Orders',
-         description: 'Visit your orders.',
+         title: 'سفارش‌ها',
+         description: 'مشاهده سفارش‌های ثبت‌شده.',
          value: '/profile/orders',
       },
    ]

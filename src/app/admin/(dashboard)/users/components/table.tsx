@@ -18,7 +18,7 @@ export interface UserColumn {
 export const columns: ColumnDef<TableFeatures, UserColumn>[] = [
    {
       accessorKey: 'name',
-      header: 'Name',
+      header: 'نام مشتری',
       cell: ({ row }) => (
          <Link href={`/admin/users/${row.original.id}`}>
             <p>{row.original.name}</p>
@@ -27,20 +27,23 @@ export const columns: ColumnDef<TableFeatures, UserColumn>[] = [
    },
    {
       accessorKey: 'email',
-      header: 'Email',
+      header: 'ایمیل',
    },
    {
       accessorKey: 'phone',
-      header: 'Phone',
+      header: 'شماره تماس',
    },
    {
       accessorKey: 'orders',
-      header: 'Order #',
+      header: 'تعداد سفارش‌ها',
       cell: ({ row }) => (
          <Link href={`/admin/orders?userId=${row.original.id}`}>
             <Badge className="items-center flex gap-1 w-min">
                <LinkIcon className="h-3" />
-               <p className="shrink-0">{row.original.orders} Orders</p>
+               <p className="shrink-0">
+                  {new Intl.NumberFormat('fa-IR').format(row.original.orders)}{' '}
+                  سفارش
+               </p>
             </Badge>
          </Link>
       ),
@@ -51,7 +54,7 @@ export const columns: ColumnDef<TableFeatures, UserColumn>[] = [
          <Link href={`/admin/users/${row.original.id}`}>
             <Badge className="items-center flex gap-1 w-min">
                <EditIcon className="h-3 p-0" />
-               <p>Edit</p>
+               <p>ویرایش</p>
             </Badge>
          </Link>
       ),

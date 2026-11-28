@@ -25,8 +25,8 @@ export default async function PaymentPage({
       return (
          <div className="block space-y-4 my-6">
             <Heading
-               title="Payment Data"
-               description="This payment could not be found."
+               title="جزئیات پرداخت"
+               description="این تراکنش پرداخت پیدا نشد."
             />
             <Separator />
          </div>
@@ -36,8 +36,8 @@ export default async function PaymentPage({
    return (
       <div className="block space-y-4 my-6">
          <Heading
-            title="Payment Data"
-            description="Items in this order and data about the user."
+            title="جزئیات پرداخت"
+            description="اطلاعات تراکنش و وضعیت تسویه پرداخت."
          />
          <Separator />
       </div>

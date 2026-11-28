@@ -1,9 +1,9 @@
+import { AddressForm } from '@/app/(store)/(routes)/profile/addresses/[addressId]/components/address-form'
+import { UserForm } from '@/app/(store)/(routes)/profile/edit/components/user-form'
+import { OrderForm } from '@/app/(store)/(routes)/profile/orders/[orderId]/components/order-form'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-import { UserForm } from '@/app/(store)/(routes)/profile/edit/components/user-form'
-import { AddressForm } from '@/app/(store)/(routes)/profile/addresses/[addressId]/components/address-form'
-import { OrderForm } from '@/app/(store)/(routes)/profile/orders/[orderId]/components/order-form'
 import { routerMock } from '../support/navigation'
 
 vi.mock('next/navigation', async (importOriginal) => {
@@ -32,22 +32,32 @@ beforeEach(() => {
 
 describe('profile UserForm', () => {
    it('prefills from the profile and submits', async () => {
-      const fetchMock = vi.fn((_url: string, _init?: RequestInit) => Promise.resolve(new Response('{}', { status: 200 })))
+      const fetchMock = vi.fn((_url: string, _init?: RequestInit) =>
+         Promise.resolve(new Response('{}', { status: 200 }))
+      )
       vi.stubGlobal('fetch', fetchMock)
       const { toast } = await import('react-hot-toast')
 
       render(
-         <UserForm initialData={{ name: 'Ada', email: 'a@b.co', phone: '0912' } as never} />
+         <UserForm
+            initialData={
+               { name: 'Ada', email: 'a@b.co', phone: '0912' } as never
+            }
+         />
       )
 
       expect(screen.getByDisplayValue('Ada')).toBeInTheDocument()
 
-      await user().click(screen.getByRole('button', { name: 'Save changes' }))
+      await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
 
-      await waitFor(() => { expect(fetchMock).toHaveBeenCalled(); })
+      await waitFor(() => {
+         expect(fetchMock).toHaveBeenCalled()
+      })
       expect(fetchMock.mock.calls[0][0]).toBe('/api/products/undefined')
       expect(routerMock.refresh).toHaveBeenCalled()
-      expect(toast.success).toHaveBeenCalledWith('User updated.')
+      expect(toast.success).toHaveBeenCalledWith(
+         'اطلاعات کاربری به‌روزرسانی شد.'
+      )
    })
 
    it('starts from placeholders without a profile', () => {
@@ -60,29 +70,55 @@ describe('profile UserForm', () => {
       const fetchMock = vi.fn(() => Promise.resolve(new Response('{}')))
       vi.stubGlobal('fetch', fetchMock)
 
-      render(<UserForm initialData={{ name: '', email: 'a@b.co', phone: '1' } as never} />)
+      render(
+         <UserForm
+            initialData={{ name: '', email: 'a@b.co', phone: '1' } as never}
+         />
+      )
 
-      await user().click(screen.getByRole('button', { name: 'Save changes' }))
+      await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
 
       await act(() => {
-         fireEvent.submit(screen.getByRole('button', { name: 'Save changes' }).closest('form'))
-      return Promise.resolve(); })
+         fireEvent.submit(
+            screen
+               .getByRole('button', { name: 'ذخیره تغییرات' })
+               .closest('form')
+         )
+         return Promise.resolve()
+      })
 
-      await waitFor(() => { expect(fetchMock).not.toHaveBeenCalled(); })
-      expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument()
+      await waitFor(() => {
+         expect(fetchMock).not.toHaveBeenCalled()
+      })
+      expect(
+         screen.getByRole('button', { name: 'ذخیره تغییرات' })
+      ).toBeInTheDocument()
    })
 
    it('reports a failed request with a toast', async () => {
-      vi.stubGlobal('fetch', vi.fn(() => { return Promise.reject(new Error('offline')); }))
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => {
+            return Promise.reject(new Error('offline'))
+         })
+      )
       const { toast } = await import('react-hot-toast')
 
       render(
-         <UserForm initialData={{ name: 'Ada', email: 'a@b.co', phone: '0912' } as never} />
+         <UserForm
+            initialData={
+               { name: 'Ada', email: 'a@b.co', phone: '0912' } as never
+            }
+         />
       )
 
-      await user().click(screen.getByRole('button', { name: 'Save changes' }))
+      await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
 
-      await waitFor(() => { expect(toast.error).toHaveBeenCalledWith('Something went wrong.'); })
+      await waitFor(() => {
+         expect(toast.error).toHaveBeenCalledWith(
+            'خطایی رخ داد. دوباره تلاش کنید.'
+         )
+      })
    })
 })
 
@@ -94,18 +130,26 @@ describe('profile AddressForm', () => {
 
       render(<AddressForm initialData={null} />)
 
-      expect(screen.getByText('Create address')).toBeInTheDocument()
+      expect(screen.getByText('افزودن نشانی')).toBeInTheDocument()
 
-      await user().type(screen.getByPlaceholderText('Tehran'), 'Shiraz')
-      await user().type(screen.getByPlaceholderText('09123456789'), '09120000000')
-      await user().type(screen.getByPlaceholderText('1234567890'), '1234567890')
-      await user().type(screen.getByPlaceholderText('Street - Building Number'), 'Main St')
+      await user().type(screen.getByPlaceholderText('تهران'), 'Shiraz')
+      await user().type(
+         screen.getByPlaceholderText('۰۹۱۲۳۴۵۶۷۸۹'),
+         '09120000000'
+      )
+      await user().type(screen.getByPlaceholderText('۱۲۳۴۵۶۷۸۹۰'), '1234567890')
+      await user().type(
+         screen.getByPlaceholderText('خیابان، کوچه، پلاک، واحد'),
+         'Main St'
+      )
 
-      await user().click(screen.getByRole('button', { name: 'Create' }))
+      await user().click(screen.getByRole('button', { name: 'ثبت نشانی' }))
 
-      await waitFor(() => { expect(fetchMock).toHaveBeenCalled(); })
+      await waitFor(() => {
+         expect(fetchMock).toHaveBeenCalled()
+      })
       expect(routerMock.push).toHaveBeenCalledWith('/profile/addresses')
-      expect(toast.success).toHaveBeenCalledWith('Address created.')
+      expect(toast.success).toHaveBeenCalledWith('نشانی ثبت شد.')
    })
 
    it('edits an existing address and deletes it after confirmation', async () => {
@@ -127,10 +171,12 @@ describe('profile AddressForm', () => {
          />
       )
 
-      expect(screen.getByText('Edit address')).toBeInTheDocument()
+      expect(screen.getByText('ویرایش نشانی')).toBeInTheDocument()
 
-      await user().click(screen.getByRole('button', { name: 'Save changes' }))
-      await waitFor(() => { expect(toast.success).toHaveBeenCalledWith('Address updated.'); })
+      await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+      await waitFor(() => {
+         expect(toast.success).toHaveBeenCalledWith('نشانی به‌روزرسانی شد.')
+      })
 
       /* The delete affordance is the icon-only destructive button. */
       const trash = screen
@@ -139,26 +185,40 @@ describe('profile AddressForm', () => {
       await user().click(trash)
 
       await waitFor(async () =>
-         expect(await screen.findByRole('button', { name: 'Continue' })).toBeInTheDocument()
+         expect(
+            await screen.findByRole('button', { name: 'تأیید و ادامه' })
+         ).toBeInTheDocument()
       )
-      await user().click(screen.getByRole('button', { name: 'Continue' }))
+      await user().click(screen.getByRole('button', { name: 'تأیید و ادامه' }))
 
-      await waitFor(() => { expect(fetchMock).toHaveBeenCalledWith(
+      await waitFor(() => {
+         expect(fetchMock).toHaveBeenCalledWith(
             '/api/address/ad1',
             expect.objectContaining({ method: 'DELETE' })
-         ); }
-      )
+         )
+      })
       expect(routerMock.push).toHaveBeenCalledWith('/addresses')
    })
 
    it('reports a failed delete', async () => {
-      vi.stubGlobal('fetch', vi.fn(() => { return Promise.reject(new Error('offline')); }))
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => {
+            return Promise.reject(new Error('offline'))
+         })
+      )
       const { toast } = await import('react-hot-toast')
 
       render(
          <AddressForm
             initialData={
-               { id: 'ad1', city: 'T', address: 'A', phone: '1', postalCode: '2' } as never
+               {
+                  id: 'ad1',
+                  city: 'T',
+                  address: 'A',
+                  phone: '1',
+                  postalCode: '2',
+               } as never
             }
          />
       )
@@ -168,12 +228,17 @@ describe('profile AddressForm', () => {
          .find((button) => button.className.includes('destructive'))
       await user().click(trash)
       await waitFor(async () =>
-         expect(await screen.findByRole('button', { name: 'Continue' })).toBeInTheDocument()
+         expect(
+            await screen.findByRole('button', { name: 'تأیید و ادامه' })
+         ).toBeInTheDocument()
       )
-      await user().click(screen.getByRole('button', { name: 'Continue' }))
+      await user().click(screen.getByRole('button', { name: 'تأیید و ادامه' }))
 
-      await waitFor(() => { expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/removed all categories/)); }
-      )
+      await waitFor(() => {
+         expect(toast.error).toHaveBeenCalledWith(
+            expect.stringMatching(/حذف این نشانی/)
+         )
+      })
    })
 })
 
@@ -198,9 +263,11 @@ describe('profile OrderForm', () => {
          />
       )
 
-      await user().click(screen.getByRole('button', { name: /save/i }))
+      await user().click(screen.getByRole('button', { name: /ذخیره/i }))
 
-      await waitFor(() => { expect(fetchMock).toHaveBeenCalled(); })
+      await waitFor(() => {
+         expect(fetchMock).toHaveBeenCalled()
+      })
       expect(routerMock.push).toHaveBeenCalled()
       expect(toast.success).toHaveBeenCalled()
    })
@@ -217,7 +284,8 @@ describe('profile OrderForm', () => {
       const checkboxes = screen.getAllByRole('checkbox')
       await act(() => {
          fireEvent.click(checkboxes[0])
-      return Promise.resolve(); })
+         return Promise.resolve()
+      })
 
       expect(checkboxes[0]).toHaveAttribute('data-state', 'checked')
    })

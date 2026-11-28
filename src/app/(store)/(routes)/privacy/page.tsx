@@ -2,36 +2,37 @@ const PrivacyPolicy = () => {
    return (
       <div className="p-6 bg-muted-foreground/5 rounded-md">
          <div className="container mx-auto p-4">
-            <h1 className="text-3xl font-semibold mb-4">Privacy Policy</h1>
+            <h1 className="text-3xl font-semibold mb-4">سیاست حریم خصوصی</h1>
 
             <p className="mb-4">
-               These terms describe how this store collects, uses, and protects
-               your personal information when you use our website.
+               این شرایط نحوه جمع‌آوری، استفاده و حفاظت از اطلاعات شخصی شما را
+               هنگام استفاده از وب‌سایت فروشگاه آوالونا شاپ توضیح می‌دهد.
             </p>
 
             <h2 className="text-xl font-semibold mb-2">
-               1. Information We Collect
+               ۱. اطلاعاتی که جمع‌آوری می‌کنیم
             </h2>
             <p className="mb-4">
-               We may collect personal information, such as your name, email
-               address, and shipping address, when you make a purchase on our
-               website.
+               هنگام ثبت سفارش در وب‌سایت، ممکن است اطلاعات شخصی مانند نام،
+               نشانی ایمیل، شماره تماس و نشانی پستی شما را برای ارسال سفارش
+               دریافت کنیم.
             </p>
 
             <h2 className="text-xl font-semibold mb-2">
-               2. How We Use Your Information
+               ۲. نحوه استفاده از اطلاعات شما
             </h2>
             <p className="mb-4">
-               We use your personal information to process and fulfill your
-               orders, provide customer support, and send you updates about your
-               orders.
+               اطلاعات شخصی شما صرفاً برای پردازش و ارسال سفارش‌ها، ارائه
+               پشتیبانی به مشتریان و اطلاع‌رسانی درباره وضعیت سفارش‌ها استفاده
+               می‌شود.
             </p>
 
-            <h2 className="text-xl font-semibold mb-2">Contact Us</h2>
+            <h2 className="text-xl font-semibold mb-2">تماس با ما</h2>
             <p className="mb-4">
-               If you have any questions or concerns about our Privacy Policy,
-               please contact us at{' '}
-               <a href="mailto:contact@yourstore.com">contact@yourstore.com</a>.
+               در صورت داشتن هرگونه پرسش درباره سیاست حریم خصوصی، لطفاً از طریق
+               نشانی{' '}
+               <a href="mailto:hello@avaluashop.com">hello@avaluashop.com</a> با
+               ما در ارتباط باشید.
             </p>
          </div>
       </div>

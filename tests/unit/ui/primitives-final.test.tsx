@@ -1,6 +1,9 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-
+import { MainNav } from '@/components/admin/main-nav'
+import {
+   Avatar,
+   AvatarFallback,
+   AvatarImage,
+} from '@/components/admin/ui/avatar'
 import {
    Command,
    CommandDialog,
@@ -12,7 +15,13 @@ import {
    CommandSeparator,
    CommandShortcut,
 } from '@/components/admin/ui/command'
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/admin/ui/dialog'
+import {
+   Dialog,
+   DialogContent,
+   DialogFooter,
+   DialogHeader,
+   DialogTitle,
+} from '@/components/admin/ui/dialog'
 import {
    Select,
    SelectContent,
@@ -30,7 +39,7 @@ import {
    TableRow,
 } from '@/components/admin/ui/table'
 import { CommandMenu } from '@/components/composites/command'
-import { Toaster } from '@/components/ui/toaster'
+import { UserNav } from '@/components/native/nav/user'
 import {
    Toast,
    ToastAction,
@@ -40,10 +49,11 @@ import {
    ToastTitle,
    ToastViewport,
 } from '@/components/ui/toast'
-import { Avatar, AvatarImage, AvatarFallback } from '@/components/admin/ui/avatar'
-import { MainNav } from '@/components/admin/main-nav'
-import { UserNav } from '@/components/native/nav/user'
+import { Toaster } from '@/components/ui/toaster'
 import { ThemeProvider } from '@/providers/theme-provider'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+
 import { routerMock } from '../support/navigation'
 
 const themeMock = { resolvedTheme: 'light', setTheme: vi.fn() }
@@ -180,7 +190,9 @@ describe('command menu secondary actions', () => {
    it('navigates to the FAQ page from the search button', async () => {
       render(<CommandMenu />)
 
-      await user().click(screen.getByRole('button', { name: /جستجو در فروشگاه/i }))
+      await user().click(
+         screen.getByRole('button', { name: /جستجو در فروشگاه/i })
+      )
       await user().click(await screen.findByText('سوالات متداول'))
 
       expect(routerMock.push).toHaveBeenCalledWith('/faq')
@@ -221,7 +233,9 @@ describe('admin main nav active state', () => {
       render(<MainNav />, {})
 
       /* pathname is /admin/productos, so no route matches exactly. */
-      expect(screen.getByRole('link', { name: 'Products' }).className).toContain('font-light')
+      expect(screen.getByRole('link', { name: 'محصولات' }).className).toContain(
+         'font-light'
+      )
    })
 })
 
@@ -243,7 +257,9 @@ describe('storefront user nav items', () => {
 
       await user().click(screen.getByRole('button'))
 
-      await waitFor(() => { expect(screen.getAllByRole('menuitem').length).toBeGreaterThan(2); })
+      await waitFor(() => {
+         expect(screen.getAllByRole('menuitem').length).toBeGreaterThan(2)
+      })
       expect(screen.getAllByText('سفارش‌های من').length).toBeGreaterThan(0)
    })
 })

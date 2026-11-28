@@ -29,12 +29,12 @@ export default async function CategoriesPage() {
       <div className="my-6 block space-y-4">
          <div className="flex items-center justify-between">
             <Heading
-               title={`Categories (${categories.length})`}
-               description="Manage categories for your store"
+               title={`دسته‌بندی‌ها (${new Intl.NumberFormat('fa-IR').format(categories.length)})`}
+               description="مدیریت دسته‌بندی‌های فروشگاه"
             />
             <Link href="/admin/categories/new">
                <Button>
-                  <Plus className="mr-2 h-4" /> Add New
+                  <Plus className="me-2 h-4" /> افزودن دسته‌بندی جدید
                </Button>
             </Link>
          </div>

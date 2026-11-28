@@ -62,7 +62,7 @@ export function SortBy({ initialData }) {
          }}
       >
          <SelectTrigger className="w-full">
-            <SelectValue placeholder="Sort By" />
+            <SelectValue placeholder="مرتب‌سازی بر اساس" />
          </SelectTrigger>
          <SelectContent>
             <SelectItem value="newest">جدیدترین سفارش</SelectItem>
@@ -96,14 +96,14 @@ export function CategoriesCombobox({ categories, initialCategory }) {
                aria-expanded={open}
                className="w-full justify-between"
             >
-               {value ? getCategoryTitle() : 'Select category...'}
-               <ChevronsUpDown className="ml-2 h-4 shrink-0 opacity-50" />
+               {value ? getCategoryTitle() : 'انتخاب دسته‌بندی...'}
+               <ChevronsUpDown className="ms-2 h-4 shrink-0 opacity-50" />
             </Button>
          </PopoverTrigger>
          <PopoverContent className="w-full p-0">
             <Command>
-               <CommandInput placeholder="Search category..." />
-               <CommandEmpty>No category found.</CommandEmpty>
+               <CommandInput placeholder="جستجوی دسته‌بندی..." />
+               <CommandEmpty>دسته‌بندی پیدا نشد.</CommandEmpty>
                <CommandGroup>
                   {categories.map((category) => (
                      <CommandItem
@@ -135,7 +135,7 @@ export function CategoriesCombobox({ categories, initialCategory }) {
                      >
                         <Check
                            className={cn(
-                              'mr-2 h-4 w-4',
+                              'me-2 h-4 w-4',
                               value === category.title
                                  ? 'opacity-100'
                                  : 'opacity-0'
@@ -174,14 +174,14 @@ export function BrandCombobox({ brands, initialBrand }) {
                aria-expanded={open}
                className="w-full justify-between"
             >
-               {value ? getBrandTitle() : 'Select brand...'}
-               <ChevronsUpDown className="ml-2 h-4 shrink-0 opacity-50" />
+               {value ? getBrandTitle() : 'انتخاب برند...'}
+               <ChevronsUpDown className="ms-2 h-4 shrink-0 opacity-50" />
             </Button>
          </PopoverTrigger>
          <PopoverContent className="w-full p-0">
             <Command>
-               <CommandInput placeholder="Search brand..." />
-               <CommandEmpty>No brand found.</CommandEmpty>
+               <CommandInput placeholder="جستجوی برند..." />
+               <CommandEmpty>برندی پیدا نشد.</CommandEmpty>
                <CommandGroup>
                   {brands.map((brand) => (
                      <CommandItem
@@ -213,7 +213,7 @@ export function BrandCombobox({ brands, initialBrand }) {
                      >
                         <Check
                            className={cn(
-                              'mr-2 h-4',
+                              'me-2 h-4',
                               value === brand.title
                                  ? 'opacity-100'
                                  : 'opacity-0'
@@ -261,7 +261,7 @@ export function AvailableToggle({ initialData }) {
                }}
                id="available"
             />
-            <Label htmlFor="available">Only Available</Label>
+            <Label htmlFor="available">فقط موجودها</Label>
          </div>
       </div>
    )

@@ -6,18 +6,18 @@ interface GraphData {
 }
 
 const MONTHS = [
-   'Jan',
-   'Feb',
-   'Mar',
-   'Apr',
-   'May',
-   'Jun',
-   'Jul',
-   'Aug',
-   'Sep',
-   'Oct',
-   'Nov',
-   'Dec',
+   'ژانویه',
+   'فوریه',
+   'مارس',
+   'آوریل',
+   'مه',
+   'ژوئن',
+   'ژوئیه',
+   'اوت',
+   'سپتامبر',
+   'اکتبر',
+   'نوامبر',
+   'دسامبر',
 ]
 
 export const getGraphRevenue = async (): Promise<GraphData[]> => {

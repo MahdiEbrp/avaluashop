@@ -1,54 +1,55 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-
-import * as AccordionUI from '@/components/ui/accordion'
 import * as AdminAccordion from '@/components/admin/ui/accordion'
 import * as AdminAlert from '@/components/admin/ui/alert'
 import { ApiAlert } from '@/components/admin/ui/api-alert'
-import * as AvatarUI from '@/components/ui/avatar'
 import * as AdminAvatar from '@/components/admin/ui/avatar'
-import { Badge, badgeVariants } from '@/components/ui/badge'
 import * as AdminBadge from '@/components/admin/ui/badge'
 import * as AdminCard from '@/components/admin/ui/card'
-import * as CardUI from '@/components/ui/card'
 import * as AdminCheckbox from '@/components/admin/ui/checkbox'
-import { Checkbox } from '@/components/ui/checkbox'
-import * as CommandUI from '@/components/ui/command'
 import * as AdminCommand from '@/components/admin/ui/command'
-import * as DialogUI from '@/components/ui/dialog'
 import * as AdminDialog from '@/components/admin/ui/dialog'
-import * as DropdownUI from '@/components/ui/dropdown-menu'
 import * as AdminDropdown from '@/components/admin/ui/dropdown-menu'
-import * as FormUI from '@/components/ui/form'
 import * as AdminForm from '@/components/admin/ui/form'
 import { Heading } from '@/components/admin/ui/heading'
-import { Input } from '@/components/ui/input'
 import * as AdminInput from '@/components/admin/ui/input'
-import { Label } from '@/components/ui/label'
 import * as AdminLabel from '@/components/admin/ui/label'
 import { Loader as AdminLoader } from '@/components/admin/ui/loader'
-import { Loader } from '@/components/ui/loader'
 import { Modal as AdminModal } from '@/components/admin/ui/modal'
+import * as AdminPopover from '@/components/admin/ui/popover'
+import * as AdminSelect from '@/components/admin/ui/select'
+import * as AdminSeparator from '@/components/admin/ui/separator'
+import * as AdminSwitch from '@/components/admin/ui/switch'
+import * as AdminTable from '@/components/admin/ui/table'
+import * as AdminTabs from '@/components/admin/ui/tabs'
+import * as AccordionUI from '@/components/ui/accordion'
+import * as AvatarUI from '@/components/ui/avatar'
+import { Badge, badgeVariants } from '@/components/ui/badge'
+import { buttonVariants } from '@/components/ui/button'
+import * as CardUI from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
+import * as CommandUI from '@/components/ui/command'
+import * as DialogUI from '@/components/ui/dialog'
+import * as DropdownUI from '@/components/ui/dropdown-menu'
+import * as FormUI from '@/components/ui/form'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Loader } from '@/components/ui/loader'
 import * as NavMenu from '@/components/ui/navigation-menu'
 import * as PopoverUI from '@/components/ui/popover'
-import * as AdminPopover from '@/components/admin/ui/popover'
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area'
 import * as SelectUI from '@/components/ui/select'
-import * as AdminSelect from '@/components/admin/ui/select'
 import { Separator } from '@/components/ui/separator'
-import * as AdminSeparator from '@/components/admin/ui/separator'
 import * as SheetUI from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
-import * as AdminSwitch from '@/components/admin/ui/switch'
 import * as TableUI from '@/components/ui/table'
-import * as AdminTable from '@/components/admin/ui/table'
-import * as AdminTabs from '@/components/admin/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { Toggle, toggleVariants } from '@/components/ui/toggle'
-import { buttonVariants } from '@/components/ui/button'
+import { fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 
-const noop = () => {/* noop */ }
+const noop = () => {
+   /* noop */
+}
 
 describe('ui/card parts', () => {
    it('renders every slot with its variant', () => {
@@ -82,7 +83,9 @@ describe('admin/ui/card parts', () => {
          <AdminCard.Card>
             <AdminCard.CardHeader>
                <AdminCard.CardTitle>Admin title</AdminCard.CardTitle>
-               <AdminCard.CardDescription>Admin description</AdminCard.CardDescription>
+               <AdminCard.CardDescription>
+                  Admin description
+               </AdminCard.CardDescription>
             </AdminCard.CardHeader>
             <AdminCard.CardContent>Admin body</AdminCard.CardContent>
             <AdminCard.CardFooter>Admin foot</AdminCard.CardFooter>
@@ -132,9 +135,9 @@ describe('separators, badges, buttons and skeletons', () => {
          </>
       )
 
-      expect(container.querySelectorAll('[role="none"], [data-orientation]').length).toBeGreaterThan(
-         0
-      )
+      expect(
+         container.querySelectorAll('[role="none"], [data-orientation]').length
+      ).toBeGreaterThan(0)
    })
 
    it('renders badges in both flavours', () => {
@@ -150,9 +153,15 @@ describe('separators, badges, buttons and skeletons', () => {
    })
 
    it('exposes the variant helpers', () => {
-      expect(buttonVariants({ variant: 'search', size: 'sm' })).toContain('border')
-      expect(badgeVariants({ variant: 'destructive' })).toContain('bg-destructive')
-      expect(toggleVariants({ variant: 'outline', size: 'lg' })).toContain('border')
+      expect(buttonVariants({ variant: 'search', size: 'sm' })).toContain(
+         'border'
+      )
+      expect(badgeVariants({ variant: 'destructive' })).toContain(
+         'bg-destructive'
+      )
+      expect(toggleVariants({ variant: 'outline', size: 'lg' })).toContain(
+         'border'
+      )
    })
 
    it('renders loaders', () => {
@@ -172,28 +181,39 @@ describe('heading and api alert', () => {
    it('renders an admin heading', () => {
       render(<Heading title="Products" description="All of them" />)
 
-      expect(screen.getByRole('heading', { name: 'Products' })).toBeInTheDocument()
+      expect(
+         screen.getByRole('heading', { name: 'Products' })
+      ).toBeInTheDocument()
       expect(screen.getByText('All of them')).toBeInTheDocument()
    })
 
    it('renders an api alert and copies the route', () => {
-      const writeText = vi.fn(() => {return Promise.resolve(); })
+      const writeText = vi.fn(() => {
+         return Promise.resolve()
+      })
       Object.defineProperty(navigator, 'clipboard', {
          value: { writeText },
          configurable: true,
       })
 
-      render(<ApiAlert title="Products" description="/api/products" variant="admin" />)
+      render(
+         <ApiAlert
+            title="Products"
+            description="/api/products"
+            variant="admin"
+         />
+      )
 
       expect(screen.getByText('Products')).toBeInTheDocument()
-      expect(screen.getByText('Admin')).toBeInTheDocument()
+      expect(screen.getByText('مدیر')).toBeInTheDocument()
       expect(screen.getByText('/api/products')).toBeInTheDocument()
 
       /* userEvent.setup() swaps in its own clipboard stub, so click raw. */
       fireEvent.click(screen.getAllByRole('button')[0])
 
       expect(writeText).toHaveBeenCalledWith('/api/products')
-   return Promise.resolve(); })
+      return Promise.resolve()
+   })
 })
 
 describe('checkbox and switch', () => {
@@ -212,10 +232,22 @@ describe('checkbox and switch', () => {
       await userEvent.setup().click(screen.getByLabelText('live'))
       await userEvent.setup().click(screen.getByLabelText('admin live'))
 
-      expect(screen.getByLabelText('tos')).toHaveAttribute('data-state', 'checked')
-      expect(screen.getByLabelText('admin tos')).toHaveAttribute('data-state', 'checked')
-      expect(screen.getByLabelText('live')).toHaveAttribute('data-state', 'checked')
-      expect(screen.getByLabelText('admin live')).toHaveAttribute('data-state', 'checked')
+      expect(screen.getByLabelText('tos')).toHaveAttribute(
+         'data-state',
+         'checked'
+      )
+      expect(screen.getByLabelText('admin tos')).toHaveAttribute(
+         'data-state',
+         'checked'
+      )
+      expect(screen.getByLabelText('live')).toHaveAttribute(
+         'data-state',
+         'checked'
+      )
+      expect(screen.getByLabelText('admin live')).toHaveAttribute(
+         'data-state',
+         'checked'
+      )
    })
 })
 
@@ -242,8 +274,12 @@ describe('accordions', () => {
       render(
          <AccordionUI.Accordion type="single" collapsible>
             <AccordionUI.AccordionItem value="a">
-               <AccordionUI.AccordionTrigger>Trigger</AccordionUI.AccordionTrigger>
-               <AccordionUI.AccordionContent>Panel</AccordionUI.AccordionContent>
+               <AccordionUI.AccordionTrigger>
+                  Trigger
+               </AccordionUI.AccordionTrigger>
+               <AccordionUI.AccordionContent>
+                  Panel
+               </AccordionUI.AccordionContent>
             </AccordionUI.AccordionItem>
          </AccordionUI.Accordion>
       )
@@ -257,8 +293,12 @@ describe('accordions', () => {
       render(
          <AdminAccordion.Accordion type="single" collapsible>
             <AdminAccordion.AccordionItem value="a">
-               <AdminAccordion.AccordionTrigger>Admin trigger</AdminAccordion.AccordionTrigger>
-               <AdminAccordion.AccordionContent>Admin panel</AdminAccordion.AccordionContent>
+               <AdminAccordion.AccordionTrigger>
+                  Admin trigger
+               </AdminAccordion.AccordionTrigger>
+               <AdminAccordion.AccordionContent>
+                  Admin panel
+               </AdminAccordion.AccordionContent>
             </AdminAccordion.AccordionItem>
          </AdminAccordion.Accordion>
       )
@@ -274,7 +314,9 @@ describe('alert', () => {
       render(
          <AdminAlert.Alert>
             <AdminAlert.AlertTitle>Careful</AdminAlert.AlertTitle>
-            <AdminAlert.AlertDescription>Something happened</AdminAlert.AlertDescription>
+            <AdminAlert.AlertDescription>
+               Something happened
+            </AdminAlert.AlertDescription>
          </AdminAlert.Alert>
       )
 
@@ -291,7 +333,9 @@ describe('dialogs and modals', () => {
             <DialogUI.DialogContent>
                <DialogUI.DialogHeader>
                   <DialogUI.DialogTitle>Dialog title</DialogUI.DialogTitle>
-                  <DialogUI.DialogDescription>Dialog body</DialogUI.DialogDescription>
+                  <DialogUI.DialogDescription>
+                     Dialog body
+                  </DialogUI.DialogDescription>
                </DialogUI.DialogHeader>
                <DialogUI.DialogFooter>Footer</DialogUI.DialogFooter>
                <DialogUI.DialogClose>Close</DialogUI.DialogClose>
@@ -312,7 +356,9 @@ describe('dialogs and modals', () => {
             <AdminDialog.DialogTrigger>Admin open</AdminDialog.DialogTrigger>
             <AdminDialog.DialogContent>
                <AdminDialog.DialogHeader>
-                  <AdminDialog.DialogTitle>Admin dialog</AdminDialog.DialogTitle>
+                  <AdminDialog.DialogTitle>
+                     Admin dialog
+                  </AdminDialog.DialogTitle>
                </AdminDialog.DialogHeader>
             </AdminDialog.DialogContent>
          </AdminDialog.Dialog>
@@ -327,7 +373,12 @@ describe('dialogs and modals', () => {
       const onClose = vi.fn()
 
       render(
-         <AdminModal title="Delete?" description="Forever" isOpen onClose={onClose}>
+         <AdminModal
+            title="Delete?"
+            description="Forever"
+            isOpen
+            onClose={onClose}
+         >
             <p>body</p>
          </AdminModal>
       )
@@ -367,25 +418,37 @@ describe('dropdown menus', () => {
    it('opens a storefront menu with every item flavour', async () => {
       render(
          <DropdownUI.DropdownMenu>
-            <DropdownUI.DropdownMenuTrigger>Actions</DropdownUI.DropdownMenuTrigger>
+            <DropdownUI.DropdownMenuTrigger>
+               Actions
+            </DropdownUI.DropdownMenuTrigger>
             <DropdownUI.DropdownMenuContent>
-               <DropdownUI.DropdownMenuLabel>Group</DropdownUI.DropdownMenuLabel>
+               <DropdownUI.DropdownMenuLabel>
+                  Group
+               </DropdownUI.DropdownMenuLabel>
                <DropdownUI.DropdownMenuGroup>
                   <DropdownUI.DropdownMenuItem>
                      Edit
-                     <DropdownUI.DropdownMenuShortcut>⌘E</DropdownUI.DropdownMenuShortcut>
+                     <DropdownUI.DropdownMenuShortcut>
+                        ⌘E
+                     </DropdownUI.DropdownMenuShortcut>
                   </DropdownUI.DropdownMenuItem>
                   <DropdownUI.DropdownMenuCheckboxItem checked>
                      Pinned
                   </DropdownUI.DropdownMenuCheckboxItem>
                   <DropdownUI.DropdownMenuSeparator />
                   <DropdownUI.DropdownMenuRadioGroup value="a">
-                     <DropdownUI.DropdownMenuRadioItem value="a">Radio A</DropdownUI.DropdownMenuRadioItem>
+                     <DropdownUI.DropdownMenuRadioItem value="a">
+                        Radio A
+                     </DropdownUI.DropdownMenuRadioItem>
                   </DropdownUI.DropdownMenuRadioGroup>
                   <DropdownUI.DropdownMenuSub>
-                     <DropdownUI.DropdownMenuSubTrigger>More</DropdownUI.DropdownMenuSubTrigger>
+                     <DropdownUI.DropdownMenuSubTrigger>
+                        More
+                     </DropdownUI.DropdownMenuSubTrigger>
                      <DropdownUI.DropdownMenuSubContent>
-                        <DropdownUI.DropdownMenuItem>Nested</DropdownUI.DropdownMenuItem>
+                        <DropdownUI.DropdownMenuItem>
+                           Nested
+                        </DropdownUI.DropdownMenuItem>
                      </DropdownUI.DropdownMenuSubContent>
                   </DropdownUI.DropdownMenuSub>
                </DropdownUI.DropdownMenuGroup>
@@ -405,9 +468,13 @@ describe('dropdown menus', () => {
    it('opens an admin menu', async () => {
       render(
          <AdminDropdown.DropdownMenu>
-            <AdminDropdown.DropdownMenuTrigger>Admin actions</AdminDropdown.DropdownMenuTrigger>
+            <AdminDropdown.DropdownMenuTrigger>
+               Admin actions
+            </AdminDropdown.DropdownMenuTrigger>
             <AdminDropdown.DropdownMenuContent>
-               <AdminDropdown.DropdownMenuItem>Delete</AdminDropdown.DropdownMenuItem>
+               <AdminDropdown.DropdownMenuItem>
+                  Delete
+               </AdminDropdown.DropdownMenuItem>
             </AdminDropdown.DropdownMenuContent>
          </AdminDropdown.DropdownMenu>
       )
@@ -435,8 +502,12 @@ describe('popovers', () => {
    it('opens the admin popover', async () => {
       render(
          <AdminPopover.Popover>
-            <AdminPopover.PopoverTrigger>Admin filters</AdminPopover.PopoverTrigger>
-            <AdminPopover.PopoverContent>Admin panel</AdminPopover.PopoverContent>
+            <AdminPopover.PopoverTrigger>
+               Admin filters
+            </AdminPopover.PopoverTrigger>
+            <AdminPopover.PopoverContent>
+               Admin panel
+            </AdminPopover.PopoverContent>
          </AdminPopover.Popover>
       )
 
@@ -465,7 +536,8 @@ describe('selects', () => {
       )
 
       expect(screen.getByText('A')).toBeInTheDocument()
-   return Promise.resolve(); })
+      return Promise.resolve()
+   })
 
    it('opens the admin select', () => {
       render(
@@ -474,13 +546,16 @@ describe('selects', () => {
                <AdminSelect.SelectValue placeholder="Pick" />
             </AdminSelect.SelectTrigger>
             <AdminSelect.SelectContent>
-               <AdminSelect.SelectItem value="a">Admin A</AdminSelect.SelectItem>
+               <AdminSelect.SelectItem value="a">
+                  Admin A
+               </AdminSelect.SelectItem>
             </AdminSelect.SelectContent>
          </AdminSelect.Select>
       )
 
       expect(screen.getByText('Admin A')).toBeInTheDocument()
-   return Promise.resolve(); })
+      return Promise.resolve()
+   })
 })
 
 describe('tables', () => {
@@ -581,9 +656,13 @@ describe('navigation menu', () => {
          <NavMenu.NavigationMenu>
             <NavMenu.NavigationMenuList>
                <NavMenu.NavigationMenuItem>
-                  <NavMenu.NavigationMenuTrigger>Products</NavMenu.NavigationMenuTrigger>
+                  <NavMenu.NavigationMenuTrigger>
+                     Products
+                  </NavMenu.NavigationMenuTrigger>
                   <NavMenu.NavigationMenuContent>
-                     <NavMenu.NavigationMenuLink href="/products">All</NavMenu.NavigationMenuLink>
+                     <NavMenu.NavigationMenuLink href="/products">
+                        All
+                     </NavMenu.NavigationMenuLink>
                   </NavMenu.NavigationMenuContent>
                </NavMenu.NavigationMenuItem>
                <NavMenu.NavigationMenuIndicator />
@@ -593,7 +672,8 @@ describe('navigation menu', () => {
       )
 
       expect(screen.getByText('Products')).toBeInTheDocument()
-   return Promise.resolve(); })
+      return Promise.resolve()
+   })
 })
 
 describe('command palette', () => {
@@ -616,7 +696,9 @@ describe('command palette', () => {
          </CommandUI.Command>
       )
 
-      await userEvent.setup().type(screen.getByPlaceholderText('Search...'), 'alp')
+      await userEvent
+         .setup()
+         .type(screen.getByPlaceholderText('Search...'), 'alp')
       await userEvent.setup().click(screen.getByText('Alpha'))
 
       expect(onSelect).toHaveBeenCalled()
@@ -635,7 +717,9 @@ describe('command palette', () => {
          </CommandUI.Command>
       )
 
-      await userEvent.setup().type(screen.getByPlaceholderText('Search...'), 'zzz')
+      await userEvent
+         .setup()
+         .type(screen.getByPlaceholderText('Search...'), 'zzz')
 
       expect(screen.getByText('Nothing found')).toBeInTheDocument()
    })
@@ -651,7 +735,8 @@ describe('command palette', () => {
       )
 
       expect(screen.getByText('Dialog item')).toBeInTheDocument()
-   return Promise.resolve(); })
+      return Promise.resolve()
+   })
 
    it('renders the admin command palette', () => {
       render(
@@ -660,7 +745,9 @@ describe('command palette', () => {
             <AdminCommand.CommandList>
                <AdminCommand.CommandEmpty>Empty</AdminCommand.CommandEmpty>
                <AdminCommand.CommandGroup>
-                  <AdminCommand.CommandItem>Admin item</AdminCommand.CommandItem>
+                  <AdminCommand.CommandItem>
+                     Admin item
+                  </AdminCommand.CommandItem>
                </AdminCommand.CommandGroup>
             </AdminCommand.CommandList>
          </AdminCommand.Command>

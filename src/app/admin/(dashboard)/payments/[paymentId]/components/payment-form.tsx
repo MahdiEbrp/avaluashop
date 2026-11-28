@@ -41,8 +41,8 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({ initialData }) => {
 
    const [loading, setLoading] = useState(false)
 
-   const toastMessage = 'Order updated.'
-   const action = 'Save changes'
+   const toastMessage = 'اطلاعات پرداخت به‌روزرسانی شد.'
+   const action = 'ذخیره تغییرات'
 
    const defaultValues = initialData
       ? {
@@ -92,7 +92,9 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({ initialData }) => {
          toast.success(toastMessage)
       } catch (error) {
          toast.error(
-            error instanceof Error ? error.message : 'Something went wrong.'
+            error instanceof Error
+               ? error.message
+               : 'خطایی رخ داد. دوباره تلاش کنید.'
          )
       } finally {
          setLoading(false)
@@ -113,12 +115,12 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({ initialData }) => {
                   name="shipping"
                   render={({ field }) => (
                      <FormItem>
-                        <FormLabel>Price</FormLabel>
+                        <FormLabel>هزینه ارسال</FormLabel>
                         <FormControl>
                            <Input
                               type="number"
                               disabled={loading}
-                              placeholder="9.99"
+                              placeholder="۵۰۰۰۰"
                               {...field}
                            />
                         </FormControl>
@@ -131,12 +133,12 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({ initialData }) => {
                   name="payable"
                   render={({ field }) => (
                      <FormItem>
-                        <FormLabel>Discount</FormLabel>
+                        <FormLabel>مبلغ قابل پرداخت</FormLabel>
                         <FormControl>
                            <Input
                               type="number"
                               disabled={loading}
-                              placeholder="9.99"
+                              placeholder="۲۵۰۰۰۰"
                               {...field}
                            />
                         </FormControl>
@@ -149,12 +151,12 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({ initialData }) => {
                   name="discount"
                   render={({ field }) => (
                      <FormItem>
-                        <FormLabel>Discount</FormLabel>
+                        <FormLabel>تخفیف</FormLabel>
                         <FormControl>
                            <Input
                               type="number"
                               disabled={loading}
-                              placeholder="9.99"
+                              placeholder="۰"
                               {...field}
                            />
                         </FormControl>
@@ -174,9 +176,9 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({ initialData }) => {
                            />
                         </FormControl>
                         <div className="space-y-1 leading-none">
-                           <FormLabel>Featured</FormLabel>
+                           <FormLabel>پرداخت‌شده</FormLabel>
                            <FormDescription>
-                              This product will appear on the home page
+                              وضعیت پرداخت این سفارش تأیید شده است.
                            </FormDescription>
                         </div>
                      </FormItem>
@@ -194,9 +196,9 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({ initialData }) => {
                            />
                         </FormControl>
                         <div className="space-y-1 leading-none">
-                           <FormLabel>Available</FormLabel>
+                           <FormLabel>تکمیل‌شده</FormLabel>
                            <FormDescription>
-                              This product will appear in the store.
+                              فرایند این سفارش تکمیل شده است.
                            </FormDescription>
                         </div>
                      </FormItem>

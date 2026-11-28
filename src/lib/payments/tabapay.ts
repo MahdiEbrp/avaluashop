@@ -32,12 +32,16 @@ async function getConfig(requireActive = true) {
    })
 
    if (!provider) throw new Error('TABAPAY_NOT_CONFIGURED')
-   if (requireActive && !provider.isActive) throw new Error('PAYMENT_PROVIDER_DISABLED')
+   if (requireActive && !provider.isActive)
+      throw new Error('PAYMENT_PROVIDER_DISABLED')
    if (!provider.credentialsEncrypted) throw new Error('TABAPAY_NOT_CONFIGURED')
 
    const merchantKey = decryptSettingSecret(provider.credentialsEncrypted)
    const sandbox = providerSettings(provider.settings).sandbox !== false
-   const appUrl = process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_URL
+   const appUrl =
+      process.env.APP_URL ||
+      process.env.NEXT_PUBLIC_APP_URL ||
+      process.env.NEXT_PUBLIC_URL
    if (!appUrl) throw new Error('APP_URL_NOT_CONFIGURED')
 
    const base = appUrl.replace(/\/$/, '')
@@ -56,10 +60,18 @@ export function validateTabapayConfiguration() {
 }
 
 export function isTabapayAmountValid(amountRial: number) {
-   return Number.isSafeInteger(amountRial) && amountRial >= 100_000 && amountRial <= 500_000_000
+   return (
+      Number.isSafeInteger(amountRial) &&
+      amountRial >= 100_000 &&
+      amountRial <= 500_000_000
+   )
 }
 
-async function postForm(url: string, merchantKey: string, fields: Record<string, string>) {
+async function postForm(
+   url: string,
+   merchantKey: string,
+   fields: Record<string, string>
+) {
    const form = new FormData()
    for (const [key, value] of Object.entries(fields)) form.set(key, value)
 
@@ -87,27 +99,42 @@ export async function createTabapayPayment(input: {
    const result = await postForm(config.createUrl, config.merchantKey, {
       amount: String(input.amountRial),
       callbackURL: `${config.appUrl}/api/payments/tabapay/callback`,
-      description: `Avaluona Shop order #${input.orderNumber}`,
+      description: `سفارش شماره #${input.orderNumber} آوالونا شاپ`,
       additionalData: JSON.stringify({ orderNumber: input.orderNumber }),
-      ...(input.mobile && /^09\d{9}$/.test(input.mobile) ? { mobile: input.mobile } : {}),
+      ...(input.mobile && /^09\d{9}$/.test(input.mobile)
+         ? { mobile: input.mobile }
+         : {}),
    })
 
    if (result.status === 'failed') {
-      throw new Error(`TABAPAY_CREATE_REJECTED:${result.message || 'TABAPAY_CREATE_FAILED'}`)
+      throw new Error(
+         `TABAPAY_CREATE_REJECTED:${result.message || 'TABAPAY_CREATE_FAILED'}`
+      )
    }
-   if (result.status !== 'success' || result.responseCode !== 1 || !result.token || !result.url) {
+   if (
+      result.status !== 'success' ||
+      result.responseCode !== 1 ||
+      !result.token ||
+      !result.url
+   ) {
       throw new Error('TABAPAY_CREATE_UNCONFIRMED')
    }
 
    const paymentUrl = new URL(result.url)
-   if (paymentUrl.protocol !== 'https:' || paymentUrl.hostname !== 'api.tabapay.ir') {
+   if (
+      paymentUrl.protocol !== 'https:' ||
+      paymentUrl.hostname !== 'api.tabapay.ir'
+   ) {
       throw new Error('TABAPAY_INVALID_PAYMENT_URL')
    }
 
    return { token: result.token, paymentUrl: paymentUrl.toString() }
 }
 
-export async function verifyTabapayPayment(input: { token: string; amountRial: number }) {
+export async function verifyTabapayPayment(input: {
+   token: string
+   amountRial: number
+}) {
    /* Existing in-flight payments stay verifiable after new ones are disabled:
       the callback still has to settle or release the reservation. */
    const config = await getConfig(false)

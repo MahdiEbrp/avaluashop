@@ -25,7 +25,10 @@ import * as z from 'zod'
 const formSchema = z.object({
    title: z.string().min(2),
    description: z.string().max(500).nullable().optional(),
-   logo: z.union([z.url(), z.literal('')]).nullable().optional(),
+   logo: z
+      .union([z.url(), z.literal('')])
+      .nullable()
+      .optional(),
 })
 
 type BrandFormValues = z.infer<typeof formSchema>
@@ -41,10 +44,10 @@ export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
    const [open, setOpen] = useState(false)
    const [loading, setLoading] = useState(false)
 
-   const title = initialData ? 'Edit Brand' : 'Create Brand'
-   const description = initialData ? 'Edit a brand.' : 'Add a new brand'
-   const toastMessage = initialData ? 'Brand updated.' : 'Brand created.'
-   const action = initialData ? 'Save changes' : 'Create'
+   const title = initialData ? 'ویرایش برند' : 'ایجاد برند'
+   const description = initialData ? 'ویرایش اطلاعات برند.' : 'افزودن برند جدید'
+   const toastMessage = initialData ? 'برند به‌روزرسانی شد.' : 'برند ایجاد شد.'
+   const action = initialData ? 'ذخیره تغییرات' : 'ایجاد برند'
 
    const form = useForm<BrandFormValues>({
       resolver: zodResolver(formSchema),
@@ -76,7 +79,7 @@ export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
          router.push(`/admin/brands`)
          toast.success(toastMessage)
       } catch {
-         toast.error('Something went wrong.')
+         toast.error('خطایی رخ داد. دوباره تلاش کنید.')
       } finally {
          setLoading(false)
       }
@@ -86,19 +89,20 @@ export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
       try {
          setLoading(true)
 
-         const response = await fetch(`/api/admin/brands/${String(params.brandId)}`, {
-            method: 'DELETE',
-            cache: 'no-store',
-         })
+         const response = await fetch(
+            `/api/admin/brands/${String(params.brandId)}`,
+            {
+               method: 'DELETE',
+               cache: 'no-store',
+            }
+         )
          if (!response.ok) throw new Error('Brand delete failed')
 
          router.refresh()
          router.push(`/admin/brands`)
-         toast.success('Brand deleted.')
+         toast.success('برند حذف شد.')
       } catch {
-         toast.error(
-            'Make sure you removed all products using this brand first.'
-         )
+         toast.error('ابتدا مطمئن شوید هیچ محصولی از این برند استفاده نمی‌کند.')
       } finally {
          setLoading(false)
          setOpen(false)
@@ -146,11 +150,11 @@ export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
                      name="title"
                      render={({ field }) => (
                         <FormItem>
-                           <FormLabel>Title</FormLabel>
+                           <FormLabel>عنوان برند</FormLabel>
                            <FormControl>
                               <Input
                                  disabled={loading}
-                                 placeholder="Brand title"
+                                 placeholder="نام برند"
                                  {...field}
                               />
                            </FormControl>
@@ -163,11 +167,11 @@ export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
                      name="description"
                      render={({ field }) => (
                         <FormItem>
-                           <FormLabel>Description</FormLabel>
+                           <FormLabel>توضیحات</FormLabel>
                            <FormControl>
                               <Input
                                  disabled={loading}
-                                 placeholder="Brand description"
+                                 placeholder="توضیحات برند"
                                  {...field}
                               />
                            </FormControl>
@@ -180,7 +184,7 @@ export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
                      name="logo"
                      render={({ field }) => (
                         <FormItem>
-                           <FormLabel>Logo URL</FormLabel>
+                           <FormLabel>نشانی لوگو</FormLabel>
                            <FormControl>
                               <Input
                                  disabled={loading}

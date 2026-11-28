@@ -41,12 +41,12 @@ export default async function ProductsPage() {
       <div className="block space-y-4 my-6">
          <div className="flex items-center justify-between">
             <Heading
-               title={`Products (${products.length})`}
-               description="Manage products for your store"
+               title={`محصولات (${new Intl.NumberFormat('fa-IR').format(products.length)})`}
+               description="مدیریت محصولات فروشگاه"
             />
             <Link href="/admin/products/new">
                <Button>
-                  <Plus className="mr-2 h-4" /> Add New
+                  <Plus className="me-2 h-4" /> افزودن محصول جدید
                </Button>
             </Link>
          </div>

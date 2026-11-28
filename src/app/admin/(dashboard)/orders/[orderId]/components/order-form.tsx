@@ -12,17 +12,17 @@ import {
 } from '@/components/admin/ui/form'
 import { Input } from '@/components/admin/ui/input'
 import {
-   getNextOrderStatuses,
    ORDER_STATUSES,
    ORDER_STATUS_LABELS,
    type OrderStatus,
+   getNextOrderStatuses,
 } from '@/lib/order-status'
 import type { OrderWithIncludes } from '@/types/prisma'
-import { toast } from 'react-hot-toast'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useParams, useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
+import { toast } from 'react-hot-toast'
 import * as z from 'zod'
 
 const formSchema = z.object({
@@ -42,7 +42,9 @@ export const OrderForm: React.FC<OrderFormProps> = ({ initialData }) => {
    const [loading, setLoading] = useState(false)
 
    const currentStatus: OrderStatus = initialData?.status ?? 'PendingPayment'
-   const nextStatuses = initialData?.isPaid ? getNextOrderStatuses(currentStatus) : []
+   const nextStatuses = initialData?.isPaid
+      ? getNextOrderStatuses(currentStatus)
+      : []
 
    const form = useForm<OrderFormValues>({
       resolver: zodResolver(formSchema),
@@ -72,9 +74,13 @@ export const OrderForm: React.FC<OrderFormProps> = ({ initialData }) => {
 
          router.refresh()
          router.push('/admin/orders')
-         toast.success('Order updated.')
+         toast.success('سفارش به‌روزرسانی شد.')
       } catch (error) {
-         toast.error(error instanceof Error ? error.message : 'Something went wrong.')
+         toast.error(
+            error instanceof Error
+               ? error.message
+               : 'خطایی رخ داد. دوباره تلاش کنید.'
+         )
       } finally {
          setLoading(false)
       }
@@ -112,7 +118,8 @@ export const OrderForm: React.FC<OrderFormProps> = ({ initialData }) => {
                         </select>
                      </FormControl>
                      <FormDescription>
-                        وضعیت پرداخت از طریق تأیید درگاه مدیریت می‌شود؛ این بخش فقط مراحل ارسال را تغییر می‌دهد.
+                        وضعیت پرداخت از طریق تأیید درگاه مدیریت می‌شود؛ این بخش
+                        فقط مراحل ارسال را تغییر می‌دهد.
                      </FormDescription>
                      <FormMessage />
                   </FormItem>
@@ -133,14 +140,15 @@ export const OrderForm: React.FC<OrderFormProps> = ({ initialData }) => {
                         />
                      </FormControl>
                      <FormDescription>
-                        برای تغییر وضعیت به «ارسال شده»، ثبت کد رهگیری الزامی است.
+                        برای تغییر وضعیت به «ارسال شده»، ثبت کد رهگیری الزامی
+                        است.
                      </FormDescription>
                      <FormMessage />
                   </FormItem>
                )}
             />
             <Button disabled={loading} className="ml-auto" type="submit">
-               Save changes
+               ذخیره تغییرات
             </Button>
          </form>
       </Form>

@@ -11,7 +11,7 @@ export default async function Index() {
    return (
       <div className="flex flex-col border-border">
          <h3 className="mb-6 text-2xl font-bold tracking-tight md:text-4xl">
-            Blog Posts
+            مقالات وبلاگ
          </h3>
          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             {blogs.map((post) => (

@@ -19,7 +19,7 @@ export const Spinner = () => (
 
 export const VerifiedAccount = () => (
    <svg
-      aria-label="Verified Account"
+      aria-label="حساب تأییدشده"
       className="ml-1 inline h-4 w-4 text-primary dark:text-white"
       viewBox="0 0 24 24"
    >

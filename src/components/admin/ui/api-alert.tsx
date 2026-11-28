@@ -15,8 +15,8 @@ interface ApiAlertProps {
 }
 
 const textMap: Record<ApiAlertProps['variant'], string> = {
-   public: 'Public',
-   admin: 'Admin',
+   public: 'عمومی',
+   admin: 'مدیر',
 }
 
 const variantMap: Record<ApiAlertProps['variant'], BadgeProps['variant']> = {
@@ -26,7 +26,7 @@ const variantMap: Record<ApiAlertProps['variant'], BadgeProps['variant']> = {
 
 function onCopy(description: string) {
    void navigator.clipboard.writeText(description)
-   toast.success('API Route copied to clipboard.')
+   toast.success('مسیر API در حافظه کپی شد.')
 }
 
 export const ApiAlert: React.FC<ApiAlertProps> = ({

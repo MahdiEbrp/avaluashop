@@ -1,5 +1,4 @@
 import { VerifiedAccount } from '@/components/native/icons'
-import { format } from 'date-fns'
 import Image from 'next/image'
 
 /**
@@ -116,10 +115,10 @@ export default function Tweet({
             rel="noreferrer"
          >
             <time
-               title={`Time Posted: ${createdAt.toUTCString()}`}
+               title={`زمان انتشار: ${createdAt.toLocaleString('fa-IR')}`}
                dateTime={createdAt.toISOString()}
             >
-               {format(createdAt, 'h:mm a - MMM d, y')}
+               {createdAt.toLocaleString('fa-IR')}
             </time>
          </a>
          <div className="mt-2 flex text-sm text-foreground">
@@ -136,7 +135,7 @@ export default function Tweet({
                   />
                </svg>
                <span>
-                  {Number(public_metrics.reply_count).toLocaleString('en', {
+                  {Number(public_metrics.reply_count).toLocaleString('fa-IR', {
                      notation: 'compact',
                   })}
                </span>
@@ -154,9 +153,12 @@ export default function Tweet({
                   />
                </svg>
                <span>
-                  {Number(public_metrics.retweet_count).toLocaleString('en', {
-                     notation: 'compact',
-                  })}
+                  {Number(public_metrics.retweet_count).toLocaleString(
+                     'fa-IR',
+                     {
+                        notation: 'compact',
+                     }
+                  )}
                </span>
             </a>
             <a
@@ -172,7 +174,7 @@ export default function Tweet({
                   />
                </svg>
                <span>
-                  {Number(public_metrics.like_count).toLocaleString('en', {
+                  {Number(public_metrics.like_count).toLocaleString('fa-IR', {
                      notation: 'compact',
                   })}
                </span>

@@ -3,7 +3,7 @@ import { CheckSquareIcon } from 'lucide-react'
 export default function ConsCard({ title, cons }) {
    return (
       <div className="my-6 w-full rounded-xl border border-destructive/30 bg-destructive/10 p-6">
-         <span>{`You might not use ${String(title)} if...`}</span>
+         <span>{`مواردی که شاید ${String(title)} مناسب شما نباشد:`}</span>
          <div className="mt-4">
             {cons.map((con) => (
                <div

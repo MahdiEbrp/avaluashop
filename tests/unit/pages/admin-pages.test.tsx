@@ -1,49 +1,61 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
-
-import BannersLoading from '@/app/admin/(dashboard)/banners/loading'
-import BannersPage from '@/app/admin/(dashboard)/banners/page'
-import BannerPage from '@/app/admin/(dashboard)/banners/[bannerId]/page'
-import BrandsLoading from '@/app/admin/(dashboard)/brands/loading'
-import BrandsPage from '@/app/admin/(dashboard)/brands/page'
-import BrandPage from '@/app/admin/(dashboard)/brands/[brandId]/page'
-import CategoriesLoading from '@/app/admin/(dashboard)/categories/loading'
-import CategoriesPage from '@/app/admin/(dashboard)/categories/page'
-import CategoryPage from '@/app/admin/(dashboard)/categories/[categoryId]/page'
-import OrdersLoading from '@/app/admin/(dashboard)/orders/loading'
-import OrdersPage from '@/app/admin/(dashboard)/orders/page'
-import OrderPage from '@/app/admin/(dashboard)/orders/[orderId]/page'
-import PaymentsLoading from '@/app/admin/(dashboard)/payments/loading'
-import PaymentsPage from '@/app/admin/(dashboard)/payments/page'
-import PaymentPage from '@/app/admin/(dashboard)/payments/[paymentId]/page'
-import ProductsLoading from '@/app/admin/(dashboard)/products/loading'
-import ProductsPage from '@/app/admin/(dashboard)/products/page'
-import ProductPage from '@/app/admin/(dashboard)/products/[productId]/page'
-import UsersLoading from '@/app/admin/(dashboard)/users/loading'
-import UsersPage from '@/app/admin/(dashboard)/users/page'
-import UserPage from '@/app/admin/(dashboard)/users/[userId]/page'
-import AddressesPage from '@/app/(store)/(routes)/profile/addresses/page'
-import AddressPage from '@/app/(store)/(routes)/profile/addresses/[addressId]/page'
-import EditProfilePage from '@/app/(store)/(routes)/profile/edit/page'
-import OrdersProfilePage from '@/app/(store)/(routes)/profile/orders/page'
-import ProfileOrderPage from '@/app/(store)/(routes)/profile/orders/[orderId]/page'
-import ProductsListPage from '@/app/(store)/(routes)/products/page'
 import ProductDetailPage, {
    generateMetadata,
 } from '@/app/(store)/(routes)/products/[productId]/page'
+import ProductsListPage from '@/app/(store)/(routes)/products/page'
+import AddressPage from '@/app/(store)/(routes)/profile/addresses/[addressId]/page'
+import AddressesPage from '@/app/(store)/(routes)/profile/addresses/page'
+import EditProfilePage from '@/app/(store)/(routes)/profile/edit/page'
+import ProfileOrderPage from '@/app/(store)/(routes)/profile/orders/[orderId]/page'
+import OrdersProfilePage from '@/app/(store)/(routes)/profile/orders/page'
 import WishlistPage from '@/app/(store)/(routes)/wishlist/page'
+import BannerPage from '@/app/admin/(dashboard)/banners/[bannerId]/page'
+import BannersLoading from '@/app/admin/(dashboard)/banners/loading'
+import BannersPage from '@/app/admin/(dashboard)/banners/page'
+import BrandPage from '@/app/admin/(dashboard)/brands/[brandId]/page'
+import BrandsLoading from '@/app/admin/(dashboard)/brands/loading'
+import BrandsPage from '@/app/admin/(dashboard)/brands/page'
+import CategoryPage from '@/app/admin/(dashboard)/categories/[categoryId]/page'
+import CategoriesLoading from '@/app/admin/(dashboard)/categories/loading'
+import CategoriesPage from '@/app/admin/(dashboard)/categories/page'
+import OrderPage from '@/app/admin/(dashboard)/orders/[orderId]/page'
+import OrdersLoading from '@/app/admin/(dashboard)/orders/loading'
+import OrdersPage from '@/app/admin/(dashboard)/orders/page'
+import PaymentPage from '@/app/admin/(dashboard)/payments/[paymentId]/page'
+import PaymentsLoading from '@/app/admin/(dashboard)/payments/loading'
+import PaymentsPage from '@/app/admin/(dashboard)/payments/page'
+import ProductPage from '@/app/admin/(dashboard)/products/[productId]/page'
+import ProductsLoading from '@/app/admin/(dashboard)/products/loading'
+import ProductsPage from '@/app/admin/(dashboard)/products/page'
+import UserPage from '@/app/admin/(dashboard)/users/[userId]/page'
+import UsersLoading from '@/app/admin/(dashboard)/users/loading'
+import UsersPage from '@/app/admin/(dashboard)/users/page'
 import { ProductGrid } from '@/components/native/Product'
+import { act, render, screen, waitFor } from '@testing-library/react'
+
+import { setCookie } from '../support/cookies'
 import { prismaMock } from '../support/db'
 import { notFound, routerMock } from '../support/navigation'
-import { setCookie } from '../support/cookies'
 
-vi.mock('@/lib/prisma', () => import('../support/db').then((m) => m.prismaModule()))
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
 vi.mock('next/cache', () => import('../support/cache'))
 
 /* The wishlist guard keys off the provider, whose default state is "loading". */
 vi.mock('@/state/User', async () => {
-   const actual = await vi.importActual<typeof import('@/state/User')>('@/state/User')
+   const actual =
+      await vi.importActual<typeof import('@/state/User')>('@/state/User')
 
-   return { ...actual, useUserContext: () => ({ user: null, loading: false, refreshUser() {/* noop */ } }) }
+   return {
+      ...actual,
+      useUserContext: () => ({
+         user: null,
+         loading: false,
+         refreshUser() {
+            /* noop */
+         },
+      }),
+   }
 })
 
 vi.mock('next/navigation', async (importOriginal) => {
@@ -66,9 +78,25 @@ vi.mock('next/navigation', async (importOriginal) => {
    }
 })
 
-const banner = { id: 'b1', label: 'Summer', image: '/s.png', createdAt: new Date('2024-01-02') }
-const brand = { id: 'br1', title: 'Acme', products: [{}, {}], _count: { products: 2 } }
-const category = { id: 'c1', title: 'Shoes', products: [{}], description: 'b1', _count: { products: 1 } }
+const banner = {
+   id: 'b1',
+   label: 'Summer',
+   image: '/s.png',
+   createdAt: new Date('2024-01-02'),
+}
+const brand = {
+   id: 'br1',
+   title: 'Acme',
+   products: [{}, {}],
+   _count: { products: 2 },
+}
+const category = {
+   id: 'c1',
+   title: 'Shoes',
+   products: [{}],
+   description: 'b1',
+   _count: { products: 1 },
+}
 const product = {
    id: 'p1',
    title: 'Runner',
@@ -96,7 +124,15 @@ const order = {
    address: {},
    discountCode: null,
    refund: null,
-   user: { id: 'u1', name: 'Ada', email: 'a@b.co', phone: '0912', addresses: [], payments: [], orders: [] },
+   user: {
+      id: 'u1',
+      name: 'Ada',
+      email: 'a@b.co',
+      phone: '0912',
+      addresses: [],
+      payments: [],
+      orders: [],
+   },
    payments: [{ id: 'pay1', provider: { title: 'Stripe' } }],
    orderItems: [{ product: { ...product } }],
 }
@@ -134,7 +170,7 @@ describe('admin list pages', () => {
 
       render(await BannersPage())
 
-      expect(screen.getByText('Banners (1)')).toBeInTheDocument()
+      expect(screen.getByText('بنرها (۱)')).toBeInTheDocument()
       expect(screen.getByText('Summer')).toBeInTheDocument()
    })
 
@@ -143,7 +179,7 @@ describe('admin list pages', () => {
 
       render(await BrandsPage())
 
-      expect(screen.getByText('Brands (1)')).toBeInTheDocument()
+      expect(screen.getByText('برندها (۱)')).toBeInTheDocument()
       expect(screen.getByText('Acme')).toBeInTheDocument()
    })
 
@@ -152,7 +188,7 @@ describe('admin list pages', () => {
 
       render(await CategoriesPage())
 
-      expect(screen.getByText('Categories (1)')).toBeInTheDocument()
+      expect(screen.getByText('دسته‌بندی‌ها (۱)')).toBeInTheDocument()
    })
 
    it('products list', async () => {
@@ -163,7 +199,7 @@ describe('admin list pages', () => {
 
       render(await ProductsPage())
 
-      expect(screen.getByText('Products (2)')).toBeInTheDocument()
+      expect(screen.getByText('محصولات (۲)')).toBeInTheDocument()
       expect(screen.getByText('Runner')).toBeInTheDocument()
    })
 
@@ -208,9 +244,22 @@ describe('admin list pages', () => {
       prismaMock.order.findMany.mockResolvedValue([])
       prismaMock.order.count.mockResolvedValue(25)
 
-      const { unmount } = render(await OrdersPage({ searchParams: Promise.resolve({ page: 'abc', maxPayable: '50', category: 'Shoes', brand: '' }) }))
+      const { unmount } = render(
+         await OrdersPage({
+            searchParams: Promise.resolve({
+               page: 'abc',
+               maxPayable: '50',
+               category: 'Shoes',
+               brand: '',
+            }),
+         })
+      )
       unmount()
-      render(await OrdersPage({ searchParams: Promise.resolve({ minPayable: '10', brand: 'Acme' }) }))
+      render(
+         await OrdersPage({
+            searchParams: Promise.resolve({ minPayable: '10', brand: 'Acme' }),
+         })
+      )
 
       const args = prismaMock.order.findMany.mock.calls[0][0]
       expect(args.skip).toBe(0)
@@ -221,9 +270,15 @@ describe('admin list pages', () => {
    it('orders list sorts by cheapest on demand', async () => {
       prismaMock.order.findMany.mockResolvedValue([])
 
-      render(await OrdersPage({ searchParams: Promise.resolve({ sort: 'lowest_payable' }) }))
+      render(
+         await OrdersPage({
+            searchParams: Promise.resolve({ sort: 'lowest_payable' }),
+         })
+      )
 
-      expect(prismaMock.order.findMany.mock.calls[0][0].orderBy).toEqual({ payable: 'asc' })
+      expect(prismaMock.order.findMany.mock.calls[0][0].orderBy).toEqual({
+         payable: 'asc',
+      })
    })
 
    it('users list with nullable fields and pagination', async () => {
@@ -233,7 +288,9 @@ describe('admin list pages', () => {
       ])
       prismaMock.user.count.mockResolvedValue(45)
 
-      const { unmount } = render(await UsersPage({ searchParams: Promise.resolve({ page: '2' }) }))
+      const { unmount } = render(
+         await UsersPage({ searchParams: Promise.resolve({ page: '2' }) })
+      )
 
       expect(screen.getByText('مشتریان (۴۵)')).toBeInTheDocument()
       expect(screen.getByText('Ada')).toBeInTheDocument()
@@ -243,7 +300,9 @@ describe('admin list pages', () => {
 
       prismaMock.user.findMany.mockResolvedValue([])
       prismaMock.user.count.mockResolvedValue(0)
-      render(await UsersPage({ searchParams: Promise.resolve({ page: 'invalid' }) }))
+      render(
+         await UsersPage({ searchParams: Promise.resolve({ page: 'invalid' }) })
+      )
       expect(screen.getByText('مشتریان (۰)')).toBeInTheDocument()
    })
 
@@ -252,8 +311,8 @@ describe('admin list pages', () => {
 
       render(await PaymentsPage())
 
-      expect(screen.getByText('Payments (1)')).toBeInTheDocument()
-      expect(screen.getByText('Payment #7')).toBeInTheDocument()
+      expect(screen.getByText('پرداخت‌ها (۱)')).toBeInTheDocument()
+      expect(screen.getByText('پرداخت #۷')).toBeInTheDocument()
    })
 })
 
@@ -279,7 +338,7 @@ describe('admin detail pages', () => {
 
       render(await BannerPage({ params: Promise.resolve({ bannerId: 'b1' }) }))
 
-      expect(screen.getByText('Edit banner')).toBeInTheDocument()
+      expect(screen.getByText('ویرایش بنر')).toBeInTheDocument()
    })
 
    it('brand detail', async () => {
@@ -287,16 +346,20 @@ describe('admin detail pages', () => {
 
       render(await BrandPage({ params: Promise.resolve({ brandId: 'br1' }) }))
 
-      expect(screen.getByText('Edit Brand')).toBeInTheDocument()
+      expect(screen.getByText('ویرایش برند')).toBeInTheDocument()
    })
 
    it('category detail', async () => {
       prismaMock.category.findUnique.mockResolvedValue(category)
       prismaMock.banner.findMany.mockResolvedValue([banner])
 
-      render(await CategoryPage({ params: Promise.resolve({ categoryId: 'c1', id: 'b1' }) }))
+      render(
+         await CategoryPage({
+            params: Promise.resolve({ categoryId: 'c1', id: 'b1' }),
+         })
+      )
 
-      expect(screen.getByText('Edit category')).toBeInTheDocument()
+      expect(screen.getByText('ویرایش دسته‌بندی')).toBeInTheDocument()
    })
 
    it('product detail', async () => {
@@ -304,9 +367,11 @@ describe('admin detail pages', () => {
       prismaMock.category.findMany.mockResolvedValue([category])
       prismaMock.brand.findMany.mockResolvedValue([brand])
 
-      render(await ProductPage({ params: Promise.resolve({ productId: 'p1' }) }))
+      render(
+         await ProductPage({ params: Promise.resolve({ productId: 'p1' }) })
+      )
 
-      expect(screen.getByText('Edit product')).toBeInTheDocument()
+      expect(screen.getByText('ویرایش محصول')).toBeInTheDocument()
    })
 
    it('order detail', async () => {
@@ -314,11 +379,13 @@ describe('admin detail pages', () => {
 
       render(await OrderPage({ params: Promise.resolve({ orderId: 'o1' }) }))
 
-      expect(screen.getByText('Order Data')).toBeInTheDocument()
+      expect(screen.getByText('جزئیات سفارش')).toBeInTheDocument()
       /* The user panel is a collapsed accordion, so only its trigger is
          rendered until the visitor expands it. */
-      expect(screen.getByText('USER')).toBeInTheDocument()
-      expect(screen.getAllByText('User in this order.').length).toBeGreaterThan(0)
+      expect(screen.getByText('اطلاعات مشتری')).toBeInTheDocument()
+      expect(
+         screen.getAllByText('مشخصات ثبت‌کننده سفارش.').length
+      ).toBeGreaterThan(0)
    })
 
    it('user detail', async () => {
@@ -326,24 +393,30 @@ describe('admin detail pages', () => {
 
       render(await UserPage({ params: Promise.resolve({ userId: 'u1' }) }))
 
-      expect(screen.getByText('USER')).toBeInTheDocument()
-      expect(screen.getByText('ORDER HISTORY')).toBeInTheDocument()
+      expect(screen.getByText('مشخصات مشتری')).toBeInTheDocument()
+      expect(screen.getByText('سوابق سفارش‌ها')).toBeInTheDocument()
    })
 
    it('payment detail', async () => {
       prismaMock.payment.findUnique.mockResolvedValue(payment)
 
-      render(await PaymentPage({ params: Promise.resolve({ paymentId: 'pay1' }) }))
+      render(
+         await PaymentPage({ params: Promise.resolve({ paymentId: 'pay1' }) })
+      )
 
-      expect(screen.getAllByText(/payment/i).length).toBeGreaterThan(0)
+      expect(screen.getAllByText(/پرداخت/).length).toBeGreaterThan(0)
    })
 
    it('payment detail for a missing payment', async () => {
       prismaMock.payment.findUnique.mockResolvedValue(null)
 
-      render(await PaymentPage({ params: Promise.resolve({ paymentId: 'gone' }) }))
+      render(
+         await PaymentPage({ params: Promise.resolve({ paymentId: 'gone' }) })
+      )
 
-      expect(screen.getByText('This payment could not be found.')).toBeInTheDocument()
+      expect(
+         screen.getByText('این تراکنش پرداخت پیدا نشد.')
+      ).toBeInTheDocument()
    })
 })
 
@@ -355,12 +428,17 @@ describe('storefront product pages', () => {
 
       render(
          await ProductsListPage({
-            searchParams: Promise.resolve({ sort: 'least_expensive', isAvailable: 'true' }),
+            searchParams: Promise.resolve({
+               sort: 'least_expensive',
+               isAvailable: 'true',
+            }),
          })
       )
 
       expect(screen.getByText('فروشگاه اکسسوری')).toBeInTheDocument()
-      expect(prismaMock.product.findMany.mock.calls[0][0].orderBy).toEqual({ price: 'asc' })
+      expect(prismaMock.product.findMany.mock.calls[0][0].orderBy).toEqual({
+         price: 'asc',
+      })
    })
 
    it('narrows the catalogue to a single accessory category', async () => {
@@ -369,7 +447,10 @@ describe('storefront product pages', () => {
 
       render(
          await ProductsListPage({
-            searchParams: Promise.resolve({ category: 'زیورآلات', isAvailable: 'true' }),
+            searchParams: Promise.resolve({
+               category: 'زیورآلات',
+               isAvailable: 'true',
+            }),
          })
       )
 
@@ -399,7 +480,11 @@ describe('storefront product pages', () => {
 
       render(
          await ProductsListPage({
-            searchParams: Promise.resolve({ page: 'abc', brand: ['a', 'b'], category: 'x'.repeat(200) }),
+            searchParams: Promise.resolve({
+               page: 'abc',
+               brand: ['a', 'b'],
+               category: 'x'.repeat(200),
+            }),
          })
       )
 
@@ -411,9 +496,15 @@ describe('storefront product pages', () => {
       prismaMock.category.findMany.mockResolvedValue([])
       prismaMock.product.findMany.mockResolvedValue([])
 
-      render(await ProductsListPage({ searchParams: Promise.resolve({ page: '99999999' }) }))
+      render(
+         await ProductsListPage({
+            searchParams: Promise.resolve({ page: '99999999' }),
+         })
+      )
 
-      expect(prismaMock.product.findMany.mock.calls[0][0].skip).toBe((100_000 - 1) * 12)
+      expect(prismaMock.product.findMany.mock.calls[0][0].skip).toBe(
+         (100_000 - 1) * 12
+      )
    })
 
    it('treats a non-numeric page as the first page', async () => {
@@ -421,7 +512,11 @@ describe('storefront product pages', () => {
       prismaMock.category.findMany.mockResolvedValue([])
       prismaMock.product.findMany.mockResolvedValue([])
 
-      render(await ProductsListPage({ searchParams: Promise.resolve({ page: '1e9' }) }))
+      render(
+         await ProductsListPage({
+            searchParams: Promise.resolve({ page: '1e9' }),
+         })
+      )
 
       expect(prismaMock.product.findMany.mock.calls[0][0].skip).toBe(0)
    })
@@ -431,7 +526,11 @@ describe('storefront product pages', () => {
       prismaMock.category.findMany.mockResolvedValue([])
       prismaMock.product.findMany.mockResolvedValue([])
 
-      render(await ProductsListPage({ searchParams: Promise.resolve({ page: '-4' }) }))
+      render(
+         await ProductsListPage({
+            searchParams: Promise.resolve({ page: '-4' }),
+         })
+      )
 
       expect(prismaMock.product.findMany.mock.calls[0][0].skip).toBe(0)
    })
@@ -441,10 +540,18 @@ describe('storefront product pages', () => {
          category guard can be part of the where clause. */
       prismaMock.product.findFirst.mockResolvedValue(product)
 
-      render(await ProductDetailPage({ params: Promise.resolve({ productId: 'p1' }) }))
+      render(
+         await ProductDetailPage({
+            params: Promise.resolve({ productId: 'p1' }),
+         })
+      )
 
-      expect(screen.getByRole('navigation', { name: 'مسیر صفحه' })).toBeInTheDocument()
-      expect(screen.getByRole('heading', { name: 'Runner' })).toBeInTheDocument()
+      expect(
+         screen.getByRole('navigation', { name: 'مسیر صفحه' })
+      ).toBeInTheDocument()
+      expect(
+         screen.getByRole('heading', { name: 'Runner' })
+      ).toBeInTheDocument()
       expect(screen.getByText('۱۵ تومان')).toBeInTheDocument()
    })
 
@@ -512,19 +619,26 @@ describe('storefront profile pages', () => {
       signIn()
       vi.stubGlobal(
          'fetch',
-         vi.fn(
-            () =>
-               Promise.resolve(Response.json(
-                  [
-                     { id: 'ad1', city: 'Tehran', address: 'Main', phone: '0912', postalCode: '123' },
-                  ]
-               ))
+         vi.fn(() =>
+            Promise.resolve(
+               Response.json([
+                  {
+                     id: 'ad1',
+                     city: 'Tehran',
+                     address: 'Main',
+                     phone: '0912',
+                     postalCode: '123',
+                  },
+               ])
+            )
          )
       )
 
       render(<AddressesPage />)
 
-      await waitFor(() => expect(screen.getByText('Tehran')).toBeInTheDocument())
+      await waitFor(() =>
+         expect(screen.getByText('Tehran')).toBeInTheDocument()
+      )
       vi.unstubAllGlobals()
    })
 
@@ -532,15 +646,18 @@ describe('storefront profile pages', () => {
       signIn()
       vi.stubGlobal(
          'fetch',
-         vi.fn(
-            () =>
-               Promise.resolve(Response.json({ name: 'Ada', email: 'a@b.co', phone: '0912' }))
+         vi.fn(() =>
+            Promise.resolve(
+               Response.json({ name: 'Ada', email: 'a@b.co', phone: '0912' })
+            )
          )
       )
 
       render(<EditProfilePage />)
 
-      await waitFor(() => expect(screen.getByDisplayValue('Ada')).toBeInTheDocument())
+      await waitFor(() =>
+         expect(screen.getByDisplayValue('Ada')).toBeInTheDocument()
+      )
       vi.unstubAllGlobals()
    })
 
@@ -548,19 +665,18 @@ describe('storefront profile pages', () => {
       signIn()
       vi.stubGlobal(
          'fetch',
-         vi.fn(
-            () =>
-               Promise.resolve(Response.json(
-                  [
-                     {
-                        id: 'o1',
-                        number: 42,
-                        createdAt: '2024-02-01',
-                        payable: 120,
-                        isPaid: true,
-                     },
-                  ]
-               ))
+         vi.fn(() =>
+            Promise.resolve(
+               Response.json([
+                  {
+                     id: 'o1',
+                     number: 42,
+                     createdAt: '2024-02-01',
+                     payable: 120,
+                     isPaid: true,
+                  },
+               ])
+            )
          )
       )
 
@@ -579,9 +695,11 @@ describe('storefront profile pages', () => {
          postalCode: '123',
       })
 
-      render(await AddressPage({ params: Promise.resolve({ addressId: 'ad1' }) }))
+      render(
+         await AddressPage({ params: Promise.resolve({ addressId: 'ad1' }) })
+      )
 
-      expect(screen.getByText('Edit address')).toBeInTheDocument()
+      expect(screen.getByText('ویرایش نشانی')).toBeInTheDocument()
    })
 
    it('order detail page loads the order id for a signed-in visitor', async () => {
@@ -589,27 +707,36 @@ describe('storefront profile pages', () => {
       vi.stubGlobal(
          'fetch',
          vi.fn(() =>
-            Promise.resolve(Response.json(
-               {
+            Promise.resolve(
+               Response.json({
                   id: 'o1',
                   status: 'Processing',
                   shippingMethodName: null,
                   shippingCarrierName: null,
                   shippingTrackingNumber: null,
-               }
-            ))
+               })
+            )
          )
       )
 
       /* `use(params)` suspends on first render; flushing inside `act` lets the
          promise settle and the page render its content. */
       await act(() => {
-         render(<ProfileOrderPage params={Promise.resolve({ orderId: 'o1' })} />)
-      return Promise.resolve(); })
+         render(
+            <ProfileOrderPage params={Promise.resolve({ orderId: 'o1' })} />
+         )
+         return Promise.resolve()
+      })
 
-      await waitFor(() => expect(screen.getByText(/شماره سفارش:\s*o1/)).toBeInTheDocument())
-      expect(screen.getByText(/وضعیت سفارش:\s*در حال پردازش/)).toBeInTheDocument()
-      expect(screen.getByText('کد رهگیری هنوز ثبت نشده است.')).toBeInTheDocument()
+      await waitFor(() =>
+         expect(screen.getByText(/شماره سفارش:\s*o1/)).toBeInTheDocument()
+      )
+      expect(
+         screen.getByText(/وضعیت سفارش:\s*در حال پردازش/)
+      ).toBeInTheDocument()
+      expect(
+         screen.getByText('کد رهگیری هنوز ثبت نشده است.')
+      ).toBeInTheDocument()
       expect(screen.getByText(/روش ارسال:\s*—/)).toBeInTheDocument()
       expect(screen.getByText(/شرکت حمل‌ونقل:\s*—/)).toBeInTheDocument()
       expect(routerMock.push).not.toHaveBeenCalled()
@@ -621,23 +748,28 @@ describe('storefront profile pages', () => {
       vi.stubGlobal(
          'fetch',
          vi.fn(() =>
-            Promise.resolve(Response.json(
-               {
+            Promise.resolve(
+               Response.json({
                   id: 'o3',
                   status: 'AwaitingCustoms',
                   shippingMethodName: null,
                   shippingCarrierName: null,
                   shippingTrackingNumber: null,
-               }
-            ))
+               })
+            )
          )
       )
 
       await act(() => {
-         render(<ProfileOrderPage params={Promise.resolve({ orderId: 'o3' })} />)
-      return Promise.resolve(); })
+         render(
+            <ProfileOrderPage params={Promise.resolve({ orderId: 'o3' })} />
+         )
+         return Promise.resolve()
+      })
 
-      await waitFor(() => expect(screen.getByText(/AwaitingCustoms/)).toBeInTheDocument())
+      await waitFor(() =>
+         expect(screen.getByText(/AwaitingCustoms/)).toBeInTheDocument()
+      )
       vi.unstubAllGlobals()
    })
 
@@ -646,8 +778,8 @@ describe('storefront profile pages', () => {
       vi.stubGlobal(
          'fetch',
          vi.fn(() =>
-            Promise.resolve(Response.json(
-               {
+            Promise.resolve(
+               Response.json({
                   id: 'o2',
                   number: 42,
                   status: 'Shipped',
@@ -666,20 +798,27 @@ describe('storefront profile pages', () => {
                         product: { title: 'کیف چرمی' },
                      },
                   ],
-               }
-            ))
+               })
+            )
          )
       )
 
       await act(() => {
-         render(<ProfileOrderPage params={Promise.resolve({ orderId: 'o2' })} />)
-      return Promise.resolve(); })
+         render(
+            <ProfileOrderPage params={Promise.resolve({ orderId: 'o2' })} />
+         )
+         return Promise.resolve()
+      })
 
-      await waitFor(() => expect(screen.getByText('TRK-987')).toBeInTheDocument())
+      await waitFor(() =>
+         expect(screen.getByText('TRK-987')).toBeInTheDocument()
+      )
       expect(screen.getByText(/روش ارسال:\s*پست پیشتاز/)).toBeInTheDocument()
       expect(screen.getByText(/شرکت حمل‌ونقل:\s*پست/)).toBeInTheDocument()
       expect(screen.getByText(/وضعیت سفارش:\s*ارسال شده/)).toBeInTheDocument()
-      expect(screen.queryByText('کد رهگیری هنوز ثبت نشده است.')).not.toBeInTheDocument()
+      expect(
+         screen.queryByText('کد رهگیری هنوز ثبت نشده است.')
+      ).not.toBeInTheDocument()
       vi.unstubAllGlobals()
    })
 })
@@ -693,7 +832,9 @@ describe('wishlist page', () => {
             screen.getByText('برای دیدن علاقه‌مندی‌ها وارد حساب خود شوید.')
          ).toBeInTheDocument()
       )
-      expect(screen.getByRole('link', { name: 'ورود به حساب' })).toHaveAttribute('href', '/login')
+      expect(
+         screen.getByRole('link', { name: 'ورود به حساب' })
+      ).toHaveAttribute('href', '/login')
    })
 
    it('keeps a signed-in visitor on the page and renders saved wishlist products', async () => {
@@ -704,7 +845,9 @@ describe('wishlist page', () => {
       )
       render(<WishlistPage />)
 
-      await waitFor(() => expect(screen.getByText(product.title)).toBeInTheDocument())
+      await waitFor(() =>
+         expect(screen.getByText(product.title)).toBeInTheDocument()
+      )
       vi.unstubAllGlobals()
    })
 })
@@ -713,7 +856,10 @@ describe('ProductGrid', () => {
    it('frames each product card in a link', () => {
       render(<ProductGrid products={[product as never]} />)
 
-      expect(screen.getAllByRole('link')[0]).toHaveAttribute('href', '/products/p1')
+      expect(screen.getAllByRole('link')[0]).toHaveAttribute(
+         'href',
+         '/products/p1'
+      )
    })
 
    it('renders an empty grid for a catalogue with no products', () => {
@@ -722,4 +868,3 @@ describe('ProductGrid', () => {
       expect(container.querySelectorAll('a')).toHaveLength(0)
    })
 })
-

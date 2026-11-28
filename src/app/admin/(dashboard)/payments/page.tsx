@@ -1,5 +1,4 @@
 import prisma from '@/lib/prisma'
-import { format } from 'date-fns'
 
 import { PaymentClient } from './components/client'
 import type { PaymentColumn } from './components/columns'
@@ -21,12 +20,12 @@ export default async function PaymentsPage() {
 
    const formattedPayments: PaymentColumn[] = payments.map((payment) => ({
       id: payment.id,
-      number: 'Payment #' + payment.number.toString(),
+      number: `پرداخت #${new Intl.NumberFormat('fa-IR').format(payment.number)}`,
       status: payment.status,
-      date: payment.createdAt.toUTCString(),
-      payable: '$' + payment.payable.toString(),
+      date: payment.createdAt.toLocaleDateString('fa-IR'),
+      payable: `${new Intl.NumberFormat('fa-IR').format(Math.round(payment.payable))} تومان`,
       isSuccessful: payment.isSuccessful,
-      createdAt: format(payment.createdAt, 'MMMM do, yyyy'),
+      createdAt: payment.createdAt.toLocaleDateString('fa-IR'),
    }))
 
    return <PaymentClient data={formattedPayments} />

@@ -2,7 +2,13 @@ import config from '@/config/site'
 import Mail from '@/emails/verify'
 import { generateOtp, isOtpCoolingDown, otpFields } from '@/lib/otp'
 import prisma from '@/lib/prisma'
-import { AUTH_SEND_POLICY, clientIp, consume, limitKey, tooManyRequests } from '@/lib/rate-limit'
+import {
+   AUTH_SEND_POLICY,
+   clientIp,
+   consume,
+   limitKey,
+   tooManyRequests,
+} from '@/lib/rate-limit'
 import { getErrorResponse } from '@/lib/utils'
 import { sendMail } from '@persepolis/mail'
 import { isEmailValid } from '@persepolis/regex'
@@ -47,14 +53,17 @@ export async function POST(req: NextRequest) {
          await sendMail({
             name: config.name,
             to: address,
-            subject: 'Verify your email.',
+            subject: 'کد تأیید ورود به آوالونا شاپ',
             html: await render(Mail({ code: OTP, name: config.name })),
          }).catch((error) => {
             console.error('[ADMIN_OTP_EMAIL_DELIVERY]', error)
          })
       }
 
-      return NextResponse.json({ status: 'success', email: address }, { status: 200 })
+      return NextResponse.json(
+         { status: 'success', email: address },
+         { status: 200 }
+      )
    } catch (error) {
       if (error instanceof ZodError) {
          return getErrorResponse(400, 'failed validations', error)

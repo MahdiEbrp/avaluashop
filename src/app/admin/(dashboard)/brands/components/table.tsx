@@ -16,11 +16,11 @@ export interface BrandColumn {
 export const columns: ColumnDef<TableFeatures, BrandColumn>[] = [
    {
       accessorKey: 'title',
-      header: 'Title',
+      header: 'نام برند',
    },
    {
       accessorKey: 'products',
-      header: 'Products #',
+      header: 'تعداد محصولات',
    },
    {
       id: 'actions',

@@ -16,18 +16,22 @@ export default function StorefrontError({
 }: Readonly<{ error: Error & { digest?: string }; reset: () => void }>) {
    return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">
-         <TriangleAlertIcon className="h-10 w-10 text-foreground/40" aria-hidden />
+         <TriangleAlertIcon
+            className="h-10 w-10 text-foreground/40"
+            aria-hidden
+         />
          <h1 className="text-2xl font-semibold tracking-tight">
-            Something went wrong on our side
+            مشکلی در نمایش این صفحه پیش آمد
          </h1>
          <p className="max-w-md text-sm text-foreground/70">
-            The page could not finish loading. Nothing was charged and nothing
-            was added to your cart. Try again — if it keeps happening, quote this
-            reference: <span className="font-mono">{error.digest ?? 'n/a'}</span>
+            بارگذاری صفحه کامل نشد. هیچ مبلغی کسر نشده و تغییری در سبد خرید شما
+            ایجاد نشده است. دوباره تلاش کنید؛ در صورت تکرار، این کد پیگیری را
+            اعلام کنید:{' '}
+            <span className="font-mono">{error.digest ?? 'نامشخص'}</span>
          </p>
          <Button onClick={reset} className="flex gap-2">
             <RotateCcwIcon className="h-4" aria-hidden />
-            Try again
+            تلاش دوباره
          </Button>
       </div>
    )

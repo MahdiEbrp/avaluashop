@@ -16,11 +16,11 @@ export interface CategoryColumn {
 export const columns: ColumnDef<TableFeatures, CategoryColumn>[] = [
    {
       accessorKey: 'title',
-      header: 'Title',
+      header: 'عنوان دسته‌بندی',
    },
    {
       accessorKey: 'products',
-      header: 'Products #',
+      header: 'تعداد محصولات',
    },
    {
       id: 'actions',

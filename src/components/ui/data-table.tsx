@@ -46,7 +46,7 @@ export function DataTable<TData extends RowData, TValue>({
       <div>
          <div className="flex items-center py-4">
             <Input
-               placeholder="Search"
+               placeholder="جستجو..."
                value={
                   (table.getColumn(searchKey)?.getFilterValue() as string) ?? ''
                }
@@ -102,14 +102,14 @@ export function DataTable<TData extends RowData, TValue>({
                            colSpan={columns.length}
                            className="h-24 text-center"
                         >
-                           No results.
+                           موردی یافت نشد.
                         </TableCell>
                      </TableRow>
                   )}
                </TableBody>
             </Table>
          </div>
-         <div className="flex items-center justify-end space-x-2 py-4">
+         <div className="flex items-center justify-end gap-2 py-4">
             <Button
                variant="outline"
                size="sm"
@@ -118,7 +118,7 @@ export function DataTable<TData extends RowData, TValue>({
                }}
                disabled={!table.getCanPreviousPage()}
             >
-               Previous
+               قبلی
             </Button>
             <Button
                variant="outline"
@@ -128,7 +128,7 @@ export function DataTable<TData extends RowData, TValue>({
                }}
                disabled={!table.getCanNextPage()}
             >
-               Next
+               بعدی
             </Button>
          </div>
       </div>

@@ -9,7 +9,7 @@ export function cn(...inputs: ClassValue[]) {
 
 export function formatDate(input: string | number): string {
    const date = new Date(input)
-   return date.toLocaleDateString('en-US', {
+   return date.toLocaleDateString('fa-IR', {
       month: 'long',
       day: 'numeric',
       year: 'numeric',
@@ -52,8 +52,11 @@ export function getErrorResponse(
    )
 }
 
-export const formatter = new Intl.NumberFormat('en-US', {
-   style: 'currency',
-   currency: 'USD',
-   maximumFractionDigits: 2,
+const persianNumberFormatter = new Intl.NumberFormat('fa-IR', {
+   maximumFractionDigits: 0,
 })
+
+export const formatter = {
+   format: (value: number) =>
+      `${persianNumberFormatter.format(Math.round(value))} تومان`,
+}

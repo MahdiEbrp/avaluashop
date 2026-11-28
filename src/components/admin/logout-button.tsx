@@ -17,7 +17,12 @@ async function logOut() {
 
 export function LogoutButton() {
    return (
-      <Button variant="outline" size="icon" onClick={() => void logOut()}>
+      <Button
+         variant="outline"
+         size="icon"
+         aria-label="خروج از پنل مدیریت"
+         onClick={() => void logOut()}
+      >
          <LogOutIcon className="h-4" />
       </Button>
    )

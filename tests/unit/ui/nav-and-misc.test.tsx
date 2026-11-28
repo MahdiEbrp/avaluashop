@@ -1,11 +1,7 @@
-import { stubLocation } from '../support/location'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-
 import { LogoutButton } from '@/components/admin/logout-button'
 import { MainNav as AdminMainNav } from '@/components/admin/main-nav'
-import { ThemeToggle as AdminThemeToggle } from '@/components/admin/theme-toggle'
 import { Overview } from '@/components/admin/overview'
+import { ThemeToggle as AdminThemeToggle } from '@/components/admin/theme-toggle'
 import { UserNav as AdminUserNav } from '@/components/admin/user-nav'
 import { CommandMenu } from '@/components/composites/command'
 import Carousel from '@/components/native/Carousel'
@@ -22,8 +18,12 @@ import Header from '@/components/native/nav/parent'
 import { SidebarNav } from '@/components/native/nav/sidebar'
 import { UserNav } from '@/components/native/nav/user'
 import { ModalProvider } from '@/providers/modal-provider'
-import { routerMock } from '../support/navigation'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+
 import { setCookie } from '../support/cookies'
+import { stubLocation } from '../support/location'
+import { routerMock } from '../support/navigation'
 
 const themeMock = { resolvedTheme: 'light', setTheme: vi.fn() }
 
@@ -45,7 +45,9 @@ const emblaHandlers: Record<string, () => void> = {}
 const emblaState = { snap: 1 }
 vi.mock('embla-carousel-react', () => ({
    default: () => [
-      () => {/* noop */ },
+      () => {
+         /* noop */
+      },
       {
          selectedScrollSnap: () => emblaState.snap,
          on: (event: string, handler: () => void) => {
@@ -63,16 +65,20 @@ vi.mock('embla-carousel-autoplay', () => ({ default: () => ({}) }))
 
 /* Recharts measures the DOM, which jsdom reports as zero-sized. */
 vi.mock('recharts', () => ({
-   ResponsiveContainer: ({ children }: never) => <div data-testid="chart">{children}</div>,
+   ResponsiveContainer: ({ children }: never) => (
+      <div data-testid="chart">{children}</div>
+   ),
    BarChart: ({ children, data }: never) => (
       <div data-testid="bars" data-count={(data as unknown[]).length}>
          {children}
       </div>
    ),
    XAxis: () => null,
-   YAxis: ({ tickFormatter }: { tickFormatter?: (value: number) => string }) => (
-      <p>{tickFormatter?.(12)}</p>
-   ),
+   YAxis: ({
+      tickFormatter,
+   }: {
+      tickFormatter?: (value: number) => string
+   }) => <p>{tickFormatter?.(12)}</p>,
    Bar: () => null,
 }))
 
@@ -86,11 +92,13 @@ describe('admin chrome', () => {
    it('main nav highlights the active section', () => {
       render(<AdminMainNav />)
 
-      expect(screen.getByRole('link', { name: 'Banners' })).toHaveAttribute(
+      expect(screen.getByRole('link', { name: 'بنرها' })).toHaveAttribute(
          'href',
          '/admin/banners'
       )
-      expect(screen.getByRole('link', { name: 'Discount Codes' })).toBeInTheDocument()
+      expect(
+         screen.getByRole('link', { name: 'کدهای تخفیف' })
+      ).toBeInTheDocument()
    })
 
    it('theme toggle flips the theme', async () => {
@@ -112,7 +120,9 @@ describe('admin chrome', () => {
    })
 
    it('logout button posts and reloads', async () => {
-      const fetchMock = vi.fn(() => Promise.resolve(new Response('{}', { status: 200 })))
+      const fetchMock = vi.fn(() =>
+         Promise.resolve(new Response('{}', { status: 200 }))
+      )
       vi.stubGlobal('fetch', fetchMock)
       const reload = vi.fn()
       stubLocation({ reload })
@@ -120,19 +130,32 @@ describe('admin chrome', () => {
       render(<LogoutButton />)
       await userEvent.setup().click(screen.getByRole('button'))
 
-      expect(fetchMock).toHaveBeenCalledWith('/api/admin/auth/logout', { cache: 'no-store' })
-      await waitFor(() => { expect(reload).toHaveBeenCalled(); })
+      expect(fetchMock).toHaveBeenCalledWith('/api/admin/auth/logout', {
+         cache: 'no-store',
+      })
+      await waitFor(() => {
+         expect(reload).toHaveBeenCalled()
+      })
       vi.unstubAllGlobals()
    })
 
    it('logout button swallows a network failure', async () => {
-      vi.stubGlobal('fetch', vi.fn(() => { return Promise.reject(new Error('offline')); }))
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {/* noop */ })
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => {
+            return Promise.reject(new Error('offline'))
+         })
+      )
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {
+         /* noop */
+      })
 
       render(<LogoutButton />)
       await userEvent.setup().click(screen.getByRole('button'))
 
-      await waitFor(() => { expect(errorSpy).toHaveBeenCalled(); })
+      await waitFor(() => {
+         expect(errorSpy).toHaveBeenCalled()
+      })
       vi.unstubAllGlobals()
       errorSpy.mockRestore()
    })
@@ -142,12 +165,19 @@ describe('admin chrome', () => {
 
       await userEvent.setup().click(screen.getByRole('button'))
 
-      expect(await screen.findByText('shadcn')).toBeInTheDocument()
-      expect(screen.getByText('m@example.com')).toBeInTheDocument()
+      expect(await screen.findByText('مدیر فروشگاه')).toBeInTheDocument()
+      expect(screen.getByText('admin@avaluashop.com')).toBeInTheDocument()
    })
 
    it('overview chart receives the series', () => {
-      render(<Overview data={[{ name: 'Jan', total: 10 }, { name: 'Feb', total: 20 }]} />)
+      render(
+         <Overview
+            data={[
+               { name: 'Jan', total: 10 },
+               { name: 'Feb', total: 20 },
+            ]}
+         />
+      )
 
       expect(screen.getByTestId('bars')).toHaveAttribute('data-count', '2')
       expect(screen.getByText('۱۲')).toBeInTheDocument()
@@ -160,10 +190,9 @@ describe('storefront shell navigation', () => {
 
       /* The redesign labels the guest call to action in Persian. */
       expect(screen.getByText('ورود / ثبت‌نام')).toBeInTheDocument()
-      expect(screen.getByRole('link', { name: /ورود \/ ثبت‌نام/ })).toHaveAttribute(
-         'href',
-         '/login'
-      )
+      expect(
+         screen.getByRole('link', { name: /ورود \/ ثبت‌نام/ })
+      ).toHaveAttribute('href', '/login')
    })
 
    it('shows the account menu to signed-in visitors', () => {
@@ -182,14 +211,12 @@ describe('storefront shell navigation', () => {
 
       /* The storefront nav is accessor-only: a single catalogue link plus
          the two brand pages. */
-      expect(screen.getByRole('link', { name: 'همه اکسسوری‌ها' })).toHaveAttribute(
-         'href',
-         '/products'
-      )
-      expect(screen.getByRole('link', { name: 'درباره آوالونا شاپ' })).toHaveAttribute(
-         'href',
-         '/about'
-      )
+      expect(
+         screen.getByRole('link', { name: 'همه اکسسوری‌ها' })
+      ).toHaveAttribute('href', '/products')
+      expect(
+         screen.getByRole('link', { name: 'درباره آوالونا شاپ' })
+      ).toHaveAttribute('href', '/about')
       expect(screen.getByRole('link', { name: 'تماس با ما' })).toHaveAttribute(
          'href',
          '/contact'
@@ -199,17 +226,17 @@ describe('storefront shell navigation', () => {
    it('mobile nav opens the sheet', async () => {
       render(<MobileNav />)
 
-      await userEvent.setup().click(screen.getByRole('button', { name: /باز کردن منو/i }))
+      await userEvent
+         .setup()
+         .click(screen.getByRole('button', { name: /باز کردن منو/i }))
 
       /* The mobile sheet lists the same five storefront pages as links. */
-      expect(await screen.findByRole('link', { name: 'فروشگاه اکسسوری' })).toHaveAttribute(
-         'href',
-         '/products'
-      )
-      expect(screen.getByRole('link', { name: 'سوالات متداول' })).toHaveAttribute(
-         'href',
-         '/faq'
-      )
+      expect(
+         await screen.findByRole('link', { name: 'فروشگاه اکسسوری' })
+      ).toHaveAttribute('href', '/products')
+      expect(
+         screen.getByRole('link', { name: 'سوالات متداول' })
+      ).toHaveAttribute('href', '/faq')
    })
 
    it('mobile nav closes after choosing a link', async () => {
@@ -222,17 +249,32 @@ describe('storefront shell navigation', () => {
       fireEvent.click(link)
 
       /* Choosing a link closes the sheet. */
-      await waitFor(() => expect(screen.queryByRole('link', { name: 'فروشگاه اکسسوری' })).not.toBeInTheDocument())
+      await waitFor(() =>
+         expect(
+            screen.queryByRole('link', { name: 'فروشگاه اکسسوری' })
+         ).not.toBeInTheDocument()
+      )
    })
 
    it('sidebar nav marks the current page', () => {
-      render(<SidebarNav items={[{ href: '/', title: 'Home' }, { href: '/x', title: 'X' }]} />)
+      render(
+         <SidebarNav
+            items={[
+               { href: '/', title: 'Home' },
+               { href: '/x', title: 'X' },
+            ]}
+         />
+      )
 
-      expect(screen.getByRole('link', { name: 'Home' }).className).toContain('bg-muted')
+      expect(screen.getByRole('link', { name: 'Home' }).className).toContain(
+         'bg-muted'
+      )
    })
 
    it('user nav logs out through the API', async () => {
-      const fetchMock = vi.fn(() => Promise.resolve(new Response('{}', { status: 200 })))
+      const fetchMock = vi.fn(() =>
+         Promise.resolve(new Response('{}', { status: 200 }))
+      )
       vi.stubGlobal('fetch', fetchMock)
       const reload = vi.fn()
       stubLocation({ reload })
@@ -243,8 +285,11 @@ describe('storefront shell navigation', () => {
       const logOut = await screen.findByText(/خروج از حساب/i)
       await userEvent.setup().click(logOut)
 
-      await waitFor(() => { expect(fetchMock).toHaveBeenCalledWith('/api/auth/logout', { cache: 'no-store' }); }
-      )
+      await waitFor(() => {
+         expect(fetchMock).toHaveBeenCalledWith('/api/auth/logout', {
+            cache: 'no-store',
+         })
+      })
       vi.unstubAllGlobals()
    })
 })
@@ -255,7 +300,8 @@ describe('command menu', () => {
 
       await act(() => {
          fireEvent.keyDown(document, { key: 'k', ctrlKey: true })
-      return Promise.resolve(); })
+         return Promise.resolve()
+      })
 
       const link = await screen.findByText('فروشگاه اکسسوری')
       await userEvent.setup().click(link)
@@ -267,8 +313,12 @@ describe('command menu', () => {
       render(<CommandMenu />)
 
       /* The palette is search-only now; theme switching lives in the admin. */
-      await userEvent.setup().click(screen.getByRole('button', { name: /جستجو در فروشگاه/i }))
-      await userEvent.setup().click(await screen.findByText('درباره آوالونا شاپ'))
+      await userEvent
+         .setup()
+         .click(screen.getByRole('button', { name: /جستجو در فروشگاه/i }))
+      await userEvent
+         .setup()
+         .click(await screen.findByText('درباره آوالونا شاپ'))
 
       expect(routerMock.push).toHaveBeenCalledWith('/about')
    })
@@ -278,9 +328,12 @@ describe('command menu', () => {
 
       await act(() => {
          fireEvent.keyDown(document, { key: 'j' })
-      return Promise.resolve(); })
+         return Promise.resolve()
+      })
 
-      expect(screen.queryByPlaceholderText('Type a command or search...')).not.toBeInTheDocument()
+      expect(
+         screen.queryByPlaceholderText('Type a command or search...')
+      ).not.toBeInTheDocument()
    })
 })
 
@@ -294,8 +347,10 @@ describe('MDX components', () => {
          </>
       )
 
-      expect(screen.getByText('You might use Vite if...')).toBeInTheDocument()
-      expect(screen.getByText('You might not use Webpack if...')).toBeInTheDocument()
+      expect(screen.getByText('مزایای استفاده از Vite:')).toBeInTheDocument()
+      expect(
+         screen.getByText('مواردی که شاید Webpack مناسب شما نباشد:')
+      ).toBeInTheDocument()
       expect(screen.getByText('Install')).toBeInTheDocument()
    })
 
@@ -311,7 +366,9 @@ describe('MDX components', () => {
       )
 
       expect(screen.getByText('🔥')).toBeInTheDocument()
-      expect(screen.getByRole('heading', { name: 'Section' })).toBeInTheDocument()
+      expect(
+         screen.getByRole('heading', { name: 'Section' })
+      ).toBeInTheDocument()
       expect(screen.getByAltText('diagram')).toBeInTheDocument()
    })
 
@@ -341,7 +398,11 @@ describe('MDX components', () => {
                      profile_image_url: '/b.png',
                      verified: false,
                   },
-                  public_metrics: { like_count: 0, retweet_count: 0, reply_count: 0 },
+                  public_metrics: {
+                     like_count: 0,
+                     retweet_count: 0,
+                     reply_count: 0,
+                  },
                },
             ]}
          />
@@ -349,9 +410,10 @@ describe('MDX components', () => {
 
       expect(screen.getAllByText('Quoted').length).toBeGreaterThan(0)
       expect(
-         screen.getAllByRole('link').filter((link) =>
-            link.getAttribute('href').includes('tweet_id=1')
-         ).length
+         screen
+            .getAllByRole('link')
+            .filter((link) => link.getAttribute('href').includes('tweet_id=1'))
+            .length
       ).toBeGreaterThan(0)
    })
 })

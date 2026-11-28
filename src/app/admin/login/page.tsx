@@ -1,11 +1,12 @@
-import { UserAuthForm } from './components/user-auth-form'
 import config from '@/config/site'
 import { Metadata } from 'next'
 import Link from 'next/link'
 
+import { UserAuthForm } from './components/user-auth-form'
+
 export const metadata: Metadata = {
-   title: 'Authentication',
-   description: 'Authentication forms built using the components.',
+   title: 'ورود مدیران',
+   description: 'ورود به پنل مدیریت فروشگاه آوالونا شاپ.',
 }
 
 export default function AuthenticationPage() {
@@ -36,22 +37,22 @@ export default function AuthenticationPage() {
             <div className="mx-auto flex w-full flex-col justify-center space-y-6 sm:w-87.5">
                <div className="flex flex-col space-y-2 text-center">
                   <h1 className="text-2xl font-semibold tracking-tight">
-                     Login
+                     ورود به پنل مدیریت
                   </h1>
                   <p className="text-sm text-muted-foreground">
-                     Enter your admin email to receive a one-time code.
+                     ایمیل مدیریت خود را برای دریافت کد یک‌بارمصرف وارد کنید.
                   </p>
                </div>
                <UserAuthForm />
                <p className="px-8 text-center text-sm text-muted-foreground">
-                  By clicking continue, you agree to our{' '}
+                  با ادامه این فرایند، شما با{' '}
                   <Link
                      href="/privacy"
                      className="underline underline-offset-4 hover:text-primary"
                   >
-                     Privacy Policy
-                  </Link>
-                  .
+                     سیاست حریم خصوصی
+                  </Link>{' '}
+                  موافقت می‌کنید.
                </p>
             </div>
          </div>
