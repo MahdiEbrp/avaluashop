@@ -46,96 +46,93 @@ async function main() {
    const createdProducts = [],
       createdProviders = []
 
-   const providers = ['Parsian', 'Pasargad', 'Dey']
+   const providers = ['پارسیان', 'پاسارگاد', 'دی']
 
    const owners = ['admin@avaluashop.com']
 
    const categories = [
-      'Electronics',
-      'Clothing',
-      'Books',
-      'Home & Kitchen',
-      'Toys',
-      'Jewelery',
-      'Accessories',
+      'اکسسوری زنانه',
+      'زیورآلات',
+      'کیف زنانه',
+      'عینک آفتابی زنانه',
+      'شال و روسری',
+      'اکسسوری مو',
+      'ساعت زنانه',
    ]
 
    const products = [
       {
-         title: 'BKID Pipe',
-         brand: 'BKID',
-         categories: ['Accessories'],
-         keywords: ['pipe', 'brushed', 'wood'],
-         price: 69.99,
+         title: 'گردنبند ظریف مروارید آوالونا',
+         brand: 'آوالونا',
+         categories: ['زیورآلات'],
+         keywords: ['گردنبند', 'مروارید', 'زیورآلات'],
+         price: 690_000,
          images: ['https://lemanoosh.com/app/uploads/bkid-pipe-01.jpg'],
       },
       {
-         title: 'Bang and Olufsen Speaker',
-         brand: 'Bang and Olufsen',
-         categories: ['Electronics'],
-         keywords: ['speaker', 'brushed', 'mechanical'],
-         price: 9.99,
+         title: 'کیف دوشی چرمی کلاسیک وانا',
+         brand: 'وانا استایل',
+         categories: ['کیف زنانه'],
+         keywords: ['کیف', 'چرم', 'دوشی'],
+         price: 980_000,
          images: [
             'https://lemanoosh.com/app/uploads/BO_2019_A1_Natural_Brushed_05-768x1156.jpg',
          ],
       },
       {
-         title: 'Audio Technica Turn-table',
-         brand: 'Audio Technica',
-
-         categories: ['Electronics'],
-         keywords: ['music', 'brushed', 'mechanical'],
-         price: 12.99,
+         title: 'عینک آفتابی فریم گربه‌ای لونا',
+         brand: 'لونا اپتیک',
+         categories: ['عینک آفتابی زنانه'],
+         keywords: ['عینک', 'آفتابی', 'زنانه'],
+         price: 750_000,
          images: [
             'https://lemanoosh.com/app/uploads/gerhardt-kellermann-zeitmagazin-10.jpg',
          ],
       },
       {
-         title: 'Monocle Sneakers',
-         brand: 'Monocle',
-
-         categories: ['Electronics'],
-         keywords: ['shoes', 'brushed', 'mechanical'],
-         price: 1.99,
+         title: 'شال حریر طرح‌دار بهاره مونوکل',
+         brand: 'مونوکل',
+         categories: ['شال و روسری'],
+         keywords: ['شال', 'روسری', 'حریر'],
+         price: 420_000,
          images: [
             'https://lemanoosh.com/app/uploads/plp-women-footwear-sneakers-04-07-768x1246.jpg',
          ],
       },
       {
-         title: 'Zone2 Mens Watch',
-         brand: 'Zone2',
-
-         categories: ['Electronics'],
-         keywords: ['shoes', 'brushed', 'mechanical'],
-         price: 129.99,
+         title: 'ساعت مچی زنانه بند استیل زون',
+         brand: 'زون واچ',
+         categories: ['ساعت زنانه'],
+         keywords: ['ساعت', 'زنانه', 'استیل'],
+         price: 1_290_000,
          images: ['https://lemanoosh.com/app/uploads/0055-768x1023.jpg'],
       },
       {
-         title: 'Carl Hauser L1 Phone',
-         brand: 'Carl Hauser',
-         categories: ['Electronics'],
-         keywords: ['shoes', 'brushed', 'mechanical'],
-         price: 5.99,
+         title: 'گیره مو صدفی دست‌ساز کارل',
+         brand: 'کارل دیزاین',
+         categories: ['اکسسوری مو'],
+         keywords: ['گیره مو', 'صدفی', 'اکسسوری'],
+         price: 290_000,
          images: [
             'https://lemanoosh.com/app/uploads/carl-hauser-0121-768x993.jpg',
          ],
       },
       {
-         title: 'Carl Hauser Scanner',
-         brand: 'Carl Hauser',
-         categories: ['Electronics'],
-         keywords: ['shoes', 'brushed', 'mechanical'],
-         price: 22.99,
+         title: 'دستبند زنجیری مینیمال کارل',
+         brand: 'کارل دیزاین',
+         categories: ['زیورآلات'],
+         keywords: ['دستبند', 'زنجیری', 'مینیمال'],
+         price: 520_000,
          images: [
             'https://lemanoosh.com/app/uploads/carl-hauser-020-768x973.jpg',
          ],
       },
       {
-         title: 'Bright Neon Helmet',
-         brand: 'Bright',
-         categories: ['Electronics'],
-         keywords: ['shoes', 'brushed', 'mechanical'],
-         price: 17.99,
+         title: 'ست تل و کش مو مخمل برایت',
+         brand: 'برایت',
+         categories: ['اکسسوری زنانه'],
+         keywords: ['تل مو', 'کش مو', 'مخمل'],
+         price: 340_000,
          images: [
             'https://lemanoosh.com/app/uploads/Orange_white-_Helmet_01.jpg',
          ],
@@ -145,50 +142,52 @@ async function main() {
    const blogPosts = [
       {
          slug: 'how-can-ai',
-         title: 'How can AI be used to generate revenue in the cryptocurrency space',
-         description: 'In this article, young and...',
+         title: 'راهنمای ست کردن زیورآلات ظریف با استایل روزمره و رسمی',
+         description:
+            'چگونه با انتخاب گردنبند، دستبند و گوشواره‌های هماهنگ، جلوه‌ای شیک و ماندگار بسازیم.',
          image: 'https://media.product.which.co.uk/prod/images/original/3cc919e52b08-apple-wwcd23-vision-pro-lifestyle-working-230605.jpg',
-         categories: ['technology', 'architecture'],
+         categories: ['زیورآلات', 'راهنمای استایل'],
          content:
-            "In this blog post we'll go over how AI can be used to generate revenue in the cryptocurrency space. For example in spaces like DAOs ( Decentralized autonomous organizations ). Decentralized autonomous organizations, or DAOs, are using AI to manage and automate their processes in order to save on costs. This increased efficiency can lead to more revenue for the organization. <MDXImage alt='Artificial Intelligence' src='https://cdn.dribbble.com/users/1358460/screenshots/14313986/media/cf14d4ef432f3a05078df0ac1d1e7387.jpg' /> To provide a clear real-world example of how AI tools like OpenAI's GPT-3 or DALL·E 2 can be used in the DAO ( Decentralized Autonomous Organizations ) space, let's take a look at the example of a digital marketing campaign: In the past, a typical digital marketing campaign might have required hiring an external agency or consultants to manage various aspects of the project including content creation, graphic design, website development, and social media outreach. With AI tools like GPT-3 and DALL·E 2 now available, however, it's possible for DAOs to automate many of these tasks internally without needing to hire outside help. This can lead to significant cost savings for the organization while still maintaining high-quality standards. Additionally, by using AI-powered tools like GPT-3 or DALL·E 2 , DAOs can scale their operations much more easily and reach a larger audience with less effort than traditional methods require.",
+            "در دنیای مد امروز، اکسسوری‌های ظریف نقش کلیدی در تکمیل استایل روزمره و رسمی ایفا می‌کنند. انتخاب هوشمندانه یک گردنبند مروارید یا زنجیر مینیمال در کنار ساعت مچی ظریف، بدون شلوغ کردن ظاهر، جلوه‌ای متمایز و چشم‌نواز ایجاد می‌کند. <MDXImage alt='زیورآلات زنانه آوالونا' src='https://cdn.dribbble.com/users/1358460/screenshots/14313986/media/cf14d4ef432f3a05078df0ac1d1e7387.jpg' /> برای استایل‌های کژوال و روزانه، ترکیب دو زنجیر با طول‌های متفاوت و یک دستبند ظریف بهترین انتخاب است. در مهمانی‌ها و موقعیت‌های رسمی نیز می‌توانید بر یک قطعه شاخص تمرکز کنید تا تعادل رنگی میان لباس، کیف و زیورآلات به‌خوبی حفظ شود.",
       },
       {
          slug: 'how-ai-generated',
-         title: 'How AI-Generated Content Will Impact the Future of Architectural Engineering',
-         description: 'AI-powered software Midjourney...',
+         title: 'نکات طلایی برای انتخاب کیف و عینک آفتابی متناسب با فرم چهره و اندام',
+         description:
+            'بررسی اصول هماهنگی رنگ، ابعاد کیف دستی و فریم عینک آفتابی برای استایل چهارفصل.',
          image: 'https://pbs.twimg.com/media/Fx5CjjBWcAEEte0.jpg',
-         categories: ['technology', 'design', 'academic'],
+         categories: ['کیف زنانه', 'عینک آفتابی'],
          content:
-            "With the increased use of artificial intelligence (AI) in content generation, it is important to consider how this technology will impact the future of architectural engineering. For example, OpenAI's GPT3 or DALL·E 2 can be used to generate realistic 3D models of buildings or structures. This could potentially reduce the need for architects to create these models by hand. Additionally, AI-generated content could be used to create realistic simulations of proposed buildings or structures, and to render them in very realistic manners. <MDXImage alt='AI Generated Content' src='vhttps://cdn.80.lv/api/upload/content/ef/62ab0fc526d9a.jpeg' /> This could help architects to better assess the feasibility of a project before construction begins. It is important to note that AI-generated content is not perfect and there may be some errors. However, as the technology improves, it is likely that these error rates will decrease. Additionally, AI-generated content can be customized to meet the specific needs of a project. For example, if an architect wants to see how a building will look in different lighting conditions, they can use an AI program to generate multiple versions of the same model. They can change the design of the model to make it look more original. Overall, AI-generated content has the potential to greatly impact the field of architectural engineering. As technology improves, it is likely that more and more architects will begin to use AI-generated content in their work. In conclusion, AI-generated content has the potential to revolutionize architectural engineering. It can help reduce the workload of architects and provide them with more accurate information about proposed projects.",
+            "کیف دستی و عینک آفتابی دو رکن جدایی‌ناپذیر در استایل بیرون از خانه هستند. هنگام انتخاب فریم عینک آفتابی، توجه به فرم صورت اهمیت زیادی دارد؛ فریم‌های گربه‌ای و زاویه‌دار برای چهره‌های گرد تعادل فوق‌العاده‌ای ایجاد می‌کنند و فریم‌های بیضی برای چهره‌های زاویه‌دار بسیار مناسب هستند. <MDXImage alt='استایل کیف و عینک زنانه' src='https://cdn.dribbble.com/users/1358460/screenshots/14313986/media/cf14d4ef432f3a05078df0ac1d1e7387.jpg' /> در انتخاب کیف دوشی یا دستی نیز تناسب اندازه کیف با کاربری روزانه و هماهنگی یراق‌آلات فلزی آن با ساعت یا زیورآلات، راز یک استایل یکدست و حرفه‌ای است.",
       },
       {
          slug: 'sci-fi-environmental',
-         title: 'Sci-Fi Environmental Concept Art with Midjourney',
+         title: 'روش‌های نگهداری از شال، روسری و اکسسوری‌های دست‌ساز برای افزایش ماندگاری',
          description:
-            'Examples AI Generated Images can be used to enhance concept design.',
+            'توصیه‌های کاربردی برای شست‌وشو، نگهداری و حفظ درخشش اکسسوری‌ها و پارچه‌های لطیف.',
          image: 'https://intl.nothing.tech/cdn/shop/files/PC2_2160x.jpg?v=1680179311',
-         categories: ['technology', 'design', 'game-design'],
+         categories: ['مراقبت و نگهداری', 'شال و روسری'],
          content:
-            "In this blog post we'll go over how AI can be used to generate revenue in the cryptocurrency space. For example in spaces like DAOs ( Decentralized autonomous organizations ). Decentralized autonomous organizations, or DAOs, are using AI to manage and automate their processes in order to save on costs. This increased efficiency can lead to more revenue for the organization. <MDXImage alt='Artificial Intelligence' src='https://cdn.dribbble.com/users/1358460/screenshots/14313986/media/cf14d4ef432f3a05078df0ac1d1e7387.jpg' /> To provide a clear real-world example of how AI tools like OpenAI's GPT-3 or DALL·E 2 can be used in the DAO ( Decentralized Autonomous Organizations ) space, let's take a look at the example of a digital marketing campaign: In the past, a typical digital marketing campaign might have required hiring an external agency or consultants to manage various aspects of the project including content creation, graphic design, website development, and social media outreach. With AI tools like GPT-3 and DALL·E 2 now available, however, it's possible for DAOs to automate many of these tasks internally without needing to hire outside help. This can lead to significant cost savings for the organization while still maintaining high-quality standards. Additionally, by using AI-powered tools like GPT-3 or DALL·E 2 , DAOs can scale their operations much more easily and reach a larger audience with less effort than traditional methods require.",
+            "نگهداری اصولی از اکسسوری‌های ظریف و شال‌های حریر و ابریشمی باعث می‌شود زیبایی و کیفیت اولیه آن‌ها برای سال‌ها حفظ شود. توصیه می‌شود زیورآلات را دور از رطوبت مستقیم و عطر نگهداری کنید و پس از هر بار استفاده با دستمال نرم و خشک تمیز نمایید. <MDXImage alt='مراقبت از اکسسوری زنانه' src='https://cdn.dribbble.com/users/1358460/screenshots/14313986/media/cf14d4ef432f3a05078df0ac1d1e7387.jpg' /> همچنین برای شست‌وشوی شال و روسری‌های لطیف، استفاده از آب سرد و شوینده ملایم بدون چلاندن پارچه بهترین روش برای جلوگیری از آسیب به بافت و رنگ آن است.",
       },
    ]
 
    const banners = [
       {
          image: 'https://marketplace.canva.com/EAFgoIbXL34/1/0/1600w/canva-beige-minimalist-mother%27s-day-sale-promotional-banner-YpclZeIn87Q.jpg',
-         label: 'Something',
+         label: 'کلکسیون بهاره اکسسوری زنانه آوالونا',
       },
       {
          image: 'https://globaltv.es/wp-content/uploads/2022/10/bang-olufsen-salon.webp',
-         label: 'Something',
+         label: 'زیورآلات دست‌ساز و مینیمال با طراحی ماندگار',
       },
       {
          image: 'https://marketplace.canva.com/EAFhXw50O8Q/1/0/1600w/canva-beige-minimalist-fashion-collection-photo-collage-banner-VTuOcmKhSd4.jpg',
-         label: 'Something',
+         label: 'جدیدترین کیف‌ها و شال‌های فصل با ارسال سریع',
       },
       {
          image: 'https://marketplace.canva.com/EAFOMzwkPtk/1/0/1600w/canva-chic-website-homepage-fashion-collage-banner-QtOtaBX5FCE.jpg',
-         label: 'Something',
+         label: 'تخفیف‌های ویژه آخر فصل در آوالونا شاپ',
       },
    ]
 
@@ -244,11 +243,11 @@ async function main() {
       for (const product of products) {
          const createdProduct = await prisma.product.create({
             data: {
-               isAvailable: getRandomBoolean(),
+               isAvailable: createdProducts.length === 0 || getRandomBoolean(),
                title: product.title,
-               price: getRandomFloat(20, 100, 2),
-               stock: getRandomIntInRange(1, 20),
-               discount: getRandomIntInRange(1, 15),
+               price: product.price,
+               stock: getRandomIntInRange(3, 20),
+               discount: getRandomIntInRange(10_000, 90_000),
                brand: {
                   connectOrCreate: {
                      where: {
@@ -256,12 +255,14 @@ async function main() {
                      },
                      create: {
                         title: product.brand,
-                        description: 'Description of this brand.',
+                        description:
+                           'برند منتخب اکسسوری و زیورآلات زنانه در آوالونا شاپ.',
                         logo: 'https://cdn.logojoy.com/wp-content/uploads/20221122125557/morridge-coffee-vintage-logo-600x392.png',
                      },
                   },
                },
-               description: 'Description of this product.',
+               description:
+                  'اکسسوری زنانه با طراحی ظریف، کیفیت ساخت بالا و مناسب استفاده روزمره و مجلسی.',
                images: product.images,
                keywords: product.keywords,
                categories: {
@@ -287,7 +288,7 @@ async function main() {
    try {
       await prisma.author.create({
          data: {
-            name: 'Amirhossein Mohammadi',
+            name: 'امیرحسین محمدی',
             email: 'admin@avaluashop.com',
             blogs: {
                create: blogPosts,
@@ -304,7 +305,7 @@ async function main() {
    const user = await prisma.user.create({
       data: {
          email: 'admin@avaluashop.com',
-         name: 'Amirhossein Mohammadi',
+         name: 'امیرحسین محمدی',
          cart: {
             create: {},
          },

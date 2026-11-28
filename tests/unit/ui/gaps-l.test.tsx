@@ -1,12 +1,12 @@
-import { stubLocation } from '../support/location'
+import EditProfilePage from '@/app/(store)/(routes)/profile/edit/page'
+import AdminImageUpload from '@/components/admin/ui/image-upload'
+import { UserNav } from '@/components/native/nav/user'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-import EditProfilePage from '@/app/(store)/(routes)/profile/edit/page'
-import { UserNav } from '@/components/native/nav/user'
-import AdminImageUpload from '@/components/admin/ui/image-upload'
-import { routerMock } from '../support/navigation'
 import { setCookie } from '../support/cookies'
+import { stubLocation } from '../support/location'
+import { routerMock } from '../support/navigation'
 
 vi.mock('next/navigation', async (importOriginal) => {
    const actual = await importOriginal<typeof import('next/navigation')>()
@@ -25,12 +25,21 @@ afterEach(() => {
 describe('profile edit page loader', () => {
    it('logs a refused profile read', async () => {
       setCookie('logged-in=true')
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {/* noop */ })
-      vi.stubGlobal('fetch', vi.fn(() => { return Promise.reject(new Error('offline')); }))
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {
+         /* noop */
+      })
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => {
+            return Promise.reject(new Error('offline'))
+         })
+      )
 
       render(<EditProfilePage />)
 
-      await waitFor(() => { expect(errorSpy).toHaveBeenCalled(); })
+      await waitFor(() => {
+         expect(errorSpy).toHaveBeenCalled()
+      })
       errorSpy.mockRestore()
    })
 
@@ -38,21 +47,31 @@ describe('profile edit page loader', () => {
       setCookie('logged-in=true')
       vi.stubGlobal(
          'fetch',
-         vi.fn(
-            () =>
-               Promise.resolve(Response.json({ id: 'u1', name: 'Ada', phone: '0912', email: 'a@b.co' }))
+         vi.fn(() =>
+            Promise.resolve(
+               Response.json({
+                  id: 'u1',
+                  name: 'Ada',
+                  phone: '0912',
+                  email: 'a@b.co',
+               })
+            )
          )
       )
 
       render(<EditProfilePage />)
 
-      expect(await screen.findByRole('button', { name: /save changes/i })).toBeInTheDocument()
+      expect(
+         await screen.findByRole('button', { name: /ذخیره تغییرات/i })
+      ).toBeInTheDocument()
    })
 })
 
 describe('storefront user nav logout', () => {
    it('reloads after a successful logout', async () => {
-      const fetchMock = vi.fn(() => Promise.resolve(new Response('{}', { status: 200 })))
+      const fetchMock = vi.fn(() =>
+         Promise.resolve(new Response('{}', { status: 200 }))
+      )
       vi.stubGlobal('fetch', fetchMock)
       const reload = vi.fn()
       stubLocation({ reload, origin: 'http://localhost' })
@@ -63,13 +82,21 @@ describe('storefront user nav logout', () => {
       const logout = await screen.findByText('خروج از حساب')
       await user().click(logout)
 
-      await waitFor(() => { expect(fetchMock).toHaveBeenCalledWith('/api/auth/logout', { cache: 'no-store' }); }
-      )
-      await waitFor(() => { expect(reload).toHaveBeenCalled(); })
+      await waitFor(() => {
+         expect(fetchMock).toHaveBeenCalledWith('/api/auth/logout', {
+            cache: 'no-store',
+         })
+      })
+      await waitFor(() => {
+         expect(reload).toHaveBeenCalled()
+      })
    })
 
    it('does not reload when the server refuses', async () => {
-      vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('{}', { status: 401 }))))
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => Promise.resolve(new Response('{}', { status: 401 })))
+      )
       const reload = vi.fn()
       stubLocation({ reload, origin: 'http://localhost' })
 
@@ -77,19 +104,30 @@ describe('storefront user nav logout', () => {
       await user().click(screen.getByRole('button'))
       await user().click(await screen.findByText('خروج از حساب'))
 
-      await waitFor(() => { expect(globalThis.fetch).toHaveBeenCalled(); })
+      await waitFor(() => {
+         expect(globalThis.fetch).toHaveBeenCalled()
+      })
       expect(reload).not.toHaveBeenCalled()
    })
 
    it('logs a network failure', async () => {
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {/* noop */ })
-      vi.stubGlobal('fetch', vi.fn(() => { return Promise.reject(new Error('offline')); }))
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {
+         /* noop */
+      })
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => {
+            return Promise.reject(new Error('offline'))
+         })
+      )
 
       render(<UserNav />)
       await user().click(screen.getByRole('button'))
       await user().click(await screen.findByText('خروج از حساب'))
 
-      await waitFor(() => { expect(errorSpy).toHaveBeenCalled(); })
+      await waitFor(() => {
+         expect(errorSpy).toHaveBeenCalled()
+      })
       errorSpy.mockRestore()
    })
 
@@ -100,7 +138,9 @@ describe('storefront user nav logout', () => {
       expect(
          await screen.findByRole('menuitem', { name: /ویرایش حساب کاربری/i })
       ).toBeInTheDocument()
-      expect(screen.getByRole('menuitem', { name: /سفارش‌های من/i })).toBeInTheDocument()
+      expect(
+         screen.getByRole('menuitem', { name: /سفارش‌های من/i })
+      ).toBeInTheDocument()
    })
 
    it('leaves the router alone', () => {
@@ -114,7 +154,8 @@ describe('compare image without a position callback', () => {
    /* The default `noop` handler is only reachable when the caller omits
       onSliderPositionChange, which no real page does. */
    it('slides without a callback', async () => {
-      const { default: CompareImage } = await import('@/components/native/CompareImage')
+      const { default: CompareImage } =
+         await import('@/components/native/CompareImage')
 
       class Observer {
          static readonly live: Observer[] = []
@@ -123,12 +164,24 @@ describe('compare image without a position callback', () => {
             this.cb = cb
             Observer.live.push(this)
          }
-         observe() {/* noop */ }
-         unobserve() {/* noop */ }
-         disconnect() {/* noop */ }
+         observe() {
+            /* noop */
+         }
+         unobserve() {
+            /* noop */
+         }
+         disconnect() {
+            /* noop */
+         }
          fire(width: number) {
             this.cb(
-               [{ target: { getBoundingClientRect: () => ({ width, height: width }) } }] as never,
+               [
+                  {
+                     target: {
+                        getBoundingClientRect: () => ({ width, height: width }),
+                     },
+                  },
+               ] as never,
                this
             )
          }
@@ -140,7 +193,9 @@ describe('compare image without a position callback', () => {
          get: () => false,
       })
 
-      const { container } = render(<CompareImage leftImage="/l.png" rightImage="/r.png" />)
+      const { container } = render(
+         <CompareImage leftImage="/l.png" rightImage="/r.png" />
+      )
 
       const left = container.querySelector('[data-testid="left-image"]')
       const right = container.querySelector('[data-testid="right-image"]')
@@ -148,16 +203,19 @@ describe('compare image without a position callback', () => {
       await act(() => {
          fireEvent.load(left)
          fireEvent.load(right)
-      return Promise.resolve(); })
+         return Promise.resolve()
+      })
       await act(() => {
          for (const observer of Observer.live) observer.fire(400)
-      return Promise.resolve(); })
+         return Promise.resolve()
+      })
 
       const surface = container.querySelector('[data-testid="container"]')
       await act(() => {
          fireEvent.mouseDown(surface, { pageX: 200, pageY: 0 })
          fireEvent.mouseUp(document)
-      return Promise.resolve(); })
+         return Promise.resolve()
+      })
 
       expect(surface).toBeInTheDocument()
    })
@@ -168,9 +226,8 @@ describe('profile pages for a signed-out visitor', () => {
       const fetchMock = vi.fn()
       vi.stubGlobal('fetch', fetchMock)
 
-      const { default: ProfileOrdersPage } = await import(
-         '@/app/(store)/(routes)/profile/orders/page'
-      )
+      const { default: ProfileOrdersPage } =
+         await import('@/app/(store)/(routes)/profile/orders/page')
       render(<ProfileOrdersPage />)
 
       expect(fetchMock).not.toHaveBeenCalled()
@@ -180,12 +237,14 @@ describe('profile pages for a signed-out visitor', () => {
       const fetchMock = vi.fn()
       vi.stubGlobal('fetch', fetchMock)
 
-      const { default: ProfileOrderPage } = await import(
-         '@/app/(store)/(routes)/profile/orders/[orderId]/page'
-      )
+      const { default: ProfileOrderPage } =
+         await import('@/app/(store)/(routes)/profile/orders/[orderId]/page')
       await act(() => {
-         render(<ProfileOrderPage params={Promise.resolve({ orderId: 'o1' })} />)
-      return Promise.resolve(); })
+         render(
+            <ProfileOrderPage params={Promise.resolve({ orderId: 'o1' })} />
+         )
+         return Promise.resolve()
+      })
 
       expect(fetchMock).not.toHaveBeenCalled()
    })
@@ -194,14 +253,19 @@ describe('profile pages for a signed-out visitor', () => {
 describe('admin logout button', () => {
    it('does not reload when the server refuses', async () => {
       const { LogoutButton } = await import('@/components/admin/logout-button')
-      vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('{}', { status: 401 }))))
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => Promise.resolve(new Response('{}', { status: 401 })))
+      )
       const reload = vi.fn()
       stubLocation({ reload, origin: 'http://localhost' })
 
       render(<LogoutButton />)
       await user().click(screen.getByRole('button'))
 
-      await waitFor(() => { expect(globalThis.fetch).toHaveBeenCalled(); })
+      await waitFor(() => {
+         expect(globalThis.fetch).toHaveBeenCalled()
+      })
       expect(reload).not.toHaveBeenCalled()
    })
 })
@@ -212,11 +276,18 @@ describe('image upload without a secure url', () => {
       const onChange = vi.fn()
 
       render(
-         <AdminImageUpload disabled={false} value={[]} onChange={onChange} onRemove={vi.fn()} />
+         <AdminImageUpload
+            disabled={false}
+            value={[]}
+            onChange={onChange}
+            onRemove={vi.fn()}
+         />
       )
 
       await waitFor(() =>
-         expect(screen.getByRole('button', { name: /upload an image/i })).toBeInTheDocument()
+         expect(
+            screen.getByRole('button', { name: /بارگذاری تصویر/i })
+         ).toBeInTheDocument()
       )
 
       act(() => {

@@ -42,7 +42,7 @@ export default function AddressesPage() {
                <UserCombobox initialValue={pathname} />
                <Link href="/profile/addresses/new">
                   <Button>
-                     <PlusIcon className="mr-2 h-4" /> Add New
+                     <PlusIcon className="me-2 h-4" /> افزودن نشانی جدید
                   </Button>
                </Link>
             </div>

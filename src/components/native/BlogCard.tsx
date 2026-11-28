@@ -41,7 +41,7 @@ export function BlogPostCard({ post }: Readonly<{ post: BlogPost }>) {
                   <Image
                      className="rounded-t-lg object-cover"
                      src={image}
-                     alt="product image"
+                     alt="تصویر مقاله"
                      fill
                      sizes="(min-width: 1000px) 30vw, 50vw"
                   />

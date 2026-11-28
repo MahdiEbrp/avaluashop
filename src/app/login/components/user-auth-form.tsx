@@ -61,7 +61,7 @@ export function UserAuthForm({
                   </div>
                   <div className="relative flex justify-center text-xs uppercase">
                      <span className="bg-background px-2 text-muted-foreground">
-                        Or continue with
+                        یا ادامه با
                      </span>
                   </div>
                </div>
@@ -98,7 +98,7 @@ function ChangeMethodButton({ isLoading }) {
             ) : (
                <MailIcon className="me-2 h-4" />
             )}
-            Email
+            ایمیل
          </Button>
       )
 
@@ -109,7 +109,7 @@ function ChangeMethodButton({ isLoading }) {
          ) : (
             <SmartphoneIcon className="me-2 h-4" />
          )}
-         Phone Number
+         شماره موبایل
       </Button>
    )
 }
@@ -171,7 +171,7 @@ function TryComponents({
          <>
             <div className="grid gap-1">
                <Label variant="subtle" htmlFor="phone">
-                  Phone
+                  شماره موبایل
                </Label>
                <Input
                   id="phone"
@@ -192,7 +192,7 @@ function TryComponents({
                />
                {isVariableValid(phone) && !isIranianPhoneNumberValid(phone) && (
                   <p className="mt-2 text-sm text-destructive">
-                     Phone Number is not valid.
+                     شماره موبایل واردشده معتبر نیست.
                   </p>
                )}
             </div>
@@ -203,7 +203,7 @@ function TryComponents({
                disabled={isLoading || !isIranianPhoneNumberValid(phone)}
             >
                {isLoading && <Loader className="me-2 h-4 animate-spin" />}
-               Login with Phone
+               ورود با شماره موبایل
             </Button>
          </>
       )
@@ -212,7 +212,7 @@ function TryComponents({
       <>
          <div className="grid gap-1">
             <Label variant="subtle" htmlFor="email">
-               Email
+               ایمیل
             </Label>
             <Input
                id="email"
@@ -238,13 +238,20 @@ function TryComponents({
             disabled={isLoading || !isEmailValid(email)}
          >
             {isLoading && <Loader className="me-2 h-4 animate-spin" />}
-            Login with Email
+            ورود با ایمیل
          </Button>
       </>
    )
 }
 
-function VerifyComponents({ isLoading, setIsLoading, email, phone, otp, setOtp }) {
+function VerifyComponents({
+   isLoading,
+   setIsLoading,
+   email,
+   phone,
+   otp,
+   setOtp,
+}) {
    const searchParams = useSearchParams()
    const method = searchParams.get('method')
 
@@ -287,7 +294,7 @@ function VerifyComponents({ isLoading, setIsLoading, email, phone, otp, setOtp }
       <>
          <div className="grid gap-1">
             <Label variant="subtle" htmlFor="otp">
-               One-Time Password
+               کد تأیید یک‌بارمصرف
             </Label>
             <Input
                id="otp"
@@ -300,7 +307,9 @@ function VerifyComponents({ isLoading, setIsLoading, email, phone, otp, setOtp }
                value={otp}
                disabled={isLoading}
                onChange={(event) => {
-                  setOtp(toLatinDigits(event.target.value).replaceAll(/\D/g, ''))
+                  setOtp(
+                     toLatinDigits(event.target.value).replaceAll(/\D/g, '')
+                  )
                }}
                required
             />
@@ -312,7 +321,7 @@ function VerifyComponents({ isLoading, setIsLoading, email, phone, otp, setOtp }
             disabled={isLoading || otp.length !== OTP_LENGTH}
          >
             {isLoading && <Loader className="me-2 h-4 animate-spin" />}
-            Submit
+            تأیید و ورود
          </Button>
       </>
    )

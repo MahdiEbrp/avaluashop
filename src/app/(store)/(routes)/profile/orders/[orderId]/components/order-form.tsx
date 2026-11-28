@@ -41,8 +41,8 @@ export const OrderForm: React.FC<ProductFormProps> = ({ initialData }) => {
 
    const [loading, setLoading] = useState(false)
 
-   const toastMessage = 'Order updated.'
-   const action = 'Save changes'
+   const toastMessage = 'سفارش به‌روزرسانی شد.'
+   const action = 'ذخیره تغییرات'
 
    const defaultValues = initialData
       ? {
@@ -87,7 +87,7 @@ export const OrderForm: React.FC<ProductFormProps> = ({ initialData }) => {
          router.push(`/products`)
          toast.success(toastMessage)
       } catch {
-         toast.error('Something went wrong.')
+         toast.error('خطایی رخ داد. دوباره تلاش کنید.')
       } finally {
          setLoading(false)
       }
@@ -106,12 +106,12 @@ export const OrderForm: React.FC<ProductFormProps> = ({ initialData }) => {
                name="shipping"
                render={({ field }) => (
                   <FormItem>
-                     <FormLabel>Price</FormLabel>
+                     <FormLabel>هزینه ارسال</FormLabel>
                      <FormControl>
                         <Input
                            type="number"
                            disabled={loading}
-                           placeholder="9.99"
+                           placeholder="۵۰۰۰۰"
                            {...field}
                         />
                      </FormControl>
@@ -124,12 +124,12 @@ export const OrderForm: React.FC<ProductFormProps> = ({ initialData }) => {
                name="payable"
                render={({ field }) => (
                   <FormItem>
-                     <FormLabel>Discount</FormLabel>
+                     <FormLabel>مبلغ قابل پرداخت</FormLabel>
                      <FormControl>
                         <Input
                            type="number"
                            disabled={loading}
-                           placeholder="9.99"
+                           placeholder="۲۵۰۰۰۰"
                            {...field}
                         />
                      </FormControl>
@@ -142,12 +142,12 @@ export const OrderForm: React.FC<ProductFormProps> = ({ initialData }) => {
                name="discount"
                render={({ field }) => (
                   <FormItem>
-                     <FormLabel>Discount</FormLabel>
+                     <FormLabel>تخفیف</FormLabel>
                      <FormControl>
                         <Input
                            type="number"
                            disabled={loading}
-                           placeholder="9.99"
+                           placeholder="۰"
                            {...field}
                         />
                      </FormControl>
@@ -168,9 +168,9 @@ export const OrderForm: React.FC<ProductFormProps> = ({ initialData }) => {
                            />
                         </FormControl>
                         <div className="space-y-1 leading-none">
-                           <FormLabel>Featured</FormLabel>
+                           <FormLabel>پرداخت‌شده</FormLabel>
                            <FormDescription>
-                              This product will appear on the home page
+                              وضعیت پرداخت این سفارش تأیید شده است.
                            </FormDescription>
                         </div>
                      </FormItem>
@@ -190,9 +190,9 @@ export const OrderForm: React.FC<ProductFormProps> = ({ initialData }) => {
                            />
                         </FormControl>
                         <div className="space-y-1 leading-none">
-                           <FormLabel>Available</FormLabel>
+                           <FormLabel>تکمیل‌شده</FormLabel>
                            <FormDescription>
-                              This product will appear in the store.
+                              فرایند این سفارش تکمیل شده است.
                            </FormDescription>
                         </div>
                      </FormItem>

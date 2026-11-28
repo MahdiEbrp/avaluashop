@@ -14,21 +14,24 @@ export default function AdminError({
 }: Readonly<{ error: Error & { digest?: string }; reset: () => void }>) {
    return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">
-         <ShieldAlertIcon className="h-10 w-10 text-foreground/40" aria-hidden />
+         <ShieldAlertIcon
+            className="h-10 w-10 text-foreground/40"
+            aria-hidden
+         />
          <h1 className="text-2xl font-semibold tracking-tight">
-            This admin screen failed to render
+            خطا در بارگذاری این بخش مدیریت
          </h1>
          <p className="max-w-md text-sm text-foreground/70">
-            The action was not applied. Reference:{' '}
-            <span className="font-mono">{error.digest ?? 'n/a'}</span>
+            عملیات انجام نشد. کد پیگیری:{' '}
+            <span className="font-mono">{error.digest ?? 'نامشخص'}</span>
          </p>
          <div className="flex gap-2">
             <Button onClick={reset} className="flex gap-2">
                <RotateCcwIcon className="h-4" aria-hidden />
-               Retry
+               تلاش دوباره
             </Button>
             <Button asChild variant="outline">
-               <Link href="/admin">Dashboard</Link>
+               <Link href="/admin">داشبورد</Link>
             </Button>
          </div>
       </div>

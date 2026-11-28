@@ -1,29 +1,31 @@
-import { stubLocation } from '../support/location'
-import { render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-
 import { Item } from '@/app/(store)/(routes)/cart/components/item'
 import { ButtonComponent } from '@/app/(store)/(routes)/products/[productId]/components/cart_button'
 import { UserForm } from '@/app/(store)/(routes)/profile/edit/components/user-form'
 import { OrderForm as ProfileOrderForm } from '@/app/(store)/(routes)/profile/orders/[orderId]/components/order-form'
 import { CategoryForm } from '@/app/admin/(dashboard)/categories/[categoryId]/components/category-form'
-import { OrderTable } from '@/app/admin/(dashboard)/orders/components/table'
-import { ProductsTable } from '@/app/admin/(dashboard)/products/components/table'
-import { columns as paymentColumns } from '@/app/admin/(dashboard)/payments/components/columns'
 import AdminError from '@/app/admin/(dashboard)/error'
+import { OrderTable } from '@/app/admin/(dashboard)/orders/components/table'
+import { columns as paymentColumns } from '@/app/admin/(dashboard)/payments/components/columns'
+import { ProductsTable } from '@/app/admin/(dashboard)/products/components/table'
 import { LogoutButton } from '@/components/admin/logout-button'
 import { MainNav } from '@/components/admin/main-nav'
 import { Modal } from '@/components/admin/ui/modal'
-import { AlertModal as StoreAlertModal } from '@/components/modals/alert-modal'
 import { Separator as AdminSeparator } from '@/components/admin/ui/separator'
+import { AlertModal as StoreAlertModal } from '@/components/modals/alert-modal'
+import Carousel from '@/components/native/Carousel'
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area'
 import { CartContextProvider } from '@/state/Cart'
-import Carousel from '@/components/native/Carousel'
-import { prismaMock } from '../support/db'
-import { routerMock } from '../support/navigation'
-import { setCookie } from '../support/cookies'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 
-vi.mock('@/lib/prisma', () => import('../support/db').then((m) => m.prismaModule()))
+import { setCookie } from '../support/cookies'
+import { prismaMock } from '../support/db'
+import { stubLocation } from '../support/location'
+import { routerMock } from '../support/navigation'
+
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
 vi.mock('next/cache', () => import('../support/cache'))
 vi.mock('react-hot-toast', () => ({
    toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
@@ -64,54 +66,83 @@ afterEach(() => {
 
 describe('profile edit form', () => {
    it('creates the profile through /api/products', async () => {
-      const fetchMock = vi.fn((_url: string, _init?: RequestInit) => Promise.resolve(new Response('{}', { status: 200 })))
+      const fetchMock = vi.fn((_url: string, _init?: RequestInit) =>
+         Promise.resolve(new Response('{}', { status: 200 }))
+      )
       vi.stubGlobal('fetch', fetchMock)
 
       render(<UserForm initialData={null} />)
 
-      await user().clear(screen.getByPlaceholderText('Full Name'))
-      await user().type(screen.getByPlaceholderText('Full Name'), 'Ada')
-      await user().click(screen.getByRole('button', { name: /save changes/i }))
+      await user().clear(screen.getByPlaceholderText('نام کامل'))
+      await user().type(screen.getByPlaceholderText('نام کامل'), 'Ada')
+      await user().click(screen.getByRole('button', { name: /ذخیره تغییرات/i }))
 
-      await waitFor(() => { expect(fetchMock).toHaveBeenCalled(); })
+      await waitFor(() => {
+         expect(fetchMock).toHaveBeenCalled()
+      })
       expect(fetchMock.mock.calls[0][0]).toBe('/api/products')
       expect(routerMock.refresh).toHaveBeenCalled()
    })
 
    it('patches the profile when there is existing data', async () => {
-      const fetchMock = vi.fn((_url: string, _init?: RequestInit) => Promise.resolve(new Response('{}', { status: 200 })))
+      const fetchMock = vi.fn((_url: string, _init?: RequestInit) =>
+         Promise.resolve(new Response('{}', { status: 200 }))
+      )
       vi.stubGlobal('fetch', fetchMock)
 
       render(
          <UserForm
-            initialData={{ id: 'u1', name: 'Ada', phone: '0912', email: 'a@b.co' } as never}
+            initialData={
+               {
+                  id: 'u1',
+                  name: 'Ada',
+                  phone: '0912',
+                  email: 'a@b.co',
+               } as never
+            }
          />
       )
 
-      await user().click(screen.getByRole('button', { name: /save changes/i }))
+      await user().click(screen.getByRole('button', { name: /ذخیره تغییرات/i }))
 
-      await waitFor(() => { expect(fetchMock).toHaveBeenCalled(); })
+      await waitFor(() => {
+         expect(fetchMock).toHaveBeenCalled()
+      })
       expect(fetchMock.mock.calls[0][0]).toBe('/api/products/p1')
       expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'PATCH' })
    })
 
    it('reports a rejected request', async () => {
       const { toast } = await import('react-hot-toast')
-      vi.stubGlobal('fetch', vi.fn(() => { return Promise.reject(new Error('offline')); }))
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => {
+            return Promise.reject(new Error('offline'))
+         })
+      )
 
       render(<UserForm initialData={null} />)
 
-      await user().type(screen.getByPlaceholderText('Full Name'), 'Ada')
-      await user().click(screen.getByRole('button', { name: /save changes/i }))
+      await user().type(screen.getByPlaceholderText('نام کامل'), 'Ada')
+      await user().click(screen.getByRole('button', { name: /ذخیره تغییرات/i }))
 
-      await waitFor(() => { expect(toast.error).toHaveBeenCalledWith('Something went wrong.'); })
+      await waitFor(() => {
+         expect(toast.error).toHaveBeenCalledWith(
+            'خطایی رخ داد. دوباره تلاش کنید.'
+         )
+      })
    })
 })
 
 describe('profile order form', () => {
    it('reports a failed cancellation', async () => {
       const { toast } = await import('react-hot-toast')
-      vi.stubGlobal('fetch', vi.fn(() => { return Promise.reject(new Error('offline')); }))
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => {
+            return Promise.reject(new Error('offline'))
+         })
+      )
 
       render(
          <ProfileOrderForm
@@ -129,28 +160,42 @@ describe('profile order form', () => {
          />
       )
 
-      await user().click(screen.getByRole('button', { name: /save changes/i }))
+      await user().click(screen.getByRole('button', { name: /ذخیره تغییرات/i }))
 
-      await waitFor(() => { expect(toast.error).toHaveBeenCalledWith('Something went wrong.'); })
+      await waitFor(() => {
+         expect(toast.error).toHaveBeenCalledWith(
+            'خطایی رخ داد. دوباره تلاش کنید.'
+         )
+      })
    })
 })
 
 describe('category form failure', () => {
    it('reports a rejected save', async () => {
       const { toast } = await import('react-hot-toast')
-      vi.stubGlobal('fetch', vi.fn(() => { return Promise.reject(new Error('offline')); }))
-
-      render(
-         <CategoryForm
-            initialData={null}
-         />
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => {
+            return Promise.reject(new Error('offline'))
+         })
       )
 
-      await user().type(screen.getByPlaceholderText('Category name'), 'Shoes')
-      await user().type(screen.getByPlaceholderText('Category description'), 'Shoes')
-      await user().click(screen.getByRole('button', { name: /create/i }))
+      render(<CategoryForm initialData={null} />)
 
-      await waitFor(() => { expect(toast.error).toHaveBeenCalledWith('Something went wrong.'); })
+      await user().type(screen.getByPlaceholderText('نام دسته‌بندی'), 'Shoes')
+      await user().type(
+         screen.getByPlaceholderText('توضیحات دسته‌بندی'),
+         'Shoes'
+      )
+      await user().click(
+         screen.getByRole('button', { name: 'ایجاد دسته‌بندی' })
+      )
+
+      await waitFor(() => {
+         expect(toast.error).toHaveBeenCalledWith(
+            'خطایی رخ داد. دوباره تلاش کنید.'
+         )
+      })
    })
 })
 
@@ -204,18 +249,25 @@ describe('admin table status cells', () => {
 
    it('renders successful and failed payment marks', () => {
       const Cell = paymentColumns.find(
-         (column) => (column as { accessorKey?: string }).accessorKey === 'isSuccessful'
+         (column) =>
+            (column as { accessorKey?: string }).accessorKey === 'isSuccessful'
       ) as never
 
       render(
          <table>
-            <thead><tr><th>Status</th></tr></thead>
+            <thead>
+               <tr>
+                  <th>Status</th>
+               </tr>
+            </thead>
             <tbody>
                <tr>
                   <td>
-                     {(Cell as { cell: (p: unknown) => unknown }).cell({
-                        cell: { getValue: () => false },
-                     }) as never}
+                     {
+                        (Cell as { cell: (p: unknown) => unknown }).cell({
+                           cell: { getValue: () => false },
+                        }) as never
+                     }
                   </td>
                </tr>
             </tbody>
@@ -235,19 +287,23 @@ describe('admin chrome', () => {
    })
 
    it('shows the error digest', () => {
-      render(<AdminError error={{ digest: 'abc123' } as never} reset={vi.fn()} />)
+      render(
+         <AdminError error={{ digest: 'abc123' } as never} reset={vi.fn()} />
+      )
 
       expect(screen.getByText('abc123')).toBeInTheDocument()
    })
 
-   it('falls back to n/a without a digest', () => {
+   it('falls back to نامشخص without a digest', () => {
       render(<AdminError error={{} as never} reset={vi.fn()} />)
 
-      expect(screen.getByText('n/a')).toBeInTheDocument()
+      expect(screen.getByText('نامشخص')).toBeInTheDocument()
    })
 
    it('reloads the page after logging out', async () => {
-      const fetchMock = vi.fn((_url: string, _init?: RequestInit) => Promise.resolve(new Response('{}', { status: 200 })))
+      const fetchMock = vi.fn((_url: string, _init?: RequestInit) =>
+         Promise.resolve(new Response('{}', { status: 200 }))
+      )
       vi.stubGlobal('fetch', fetchMock)
       const reload = vi.fn()
       stubLocation({ reload, origin: 'http://localhost' })
@@ -255,17 +311,28 @@ describe('admin chrome', () => {
       render(<LogoutButton />)
       await user().click(screen.getByRole('button'))
 
-      await waitFor(() => { expect(reload).toHaveBeenCalled(); })
+      await waitFor(() => {
+         expect(reload).toHaveBeenCalled()
+      })
    })
 
    it('logs a failed logout request', async () => {
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {/* noop */ })
-      vi.stubGlobal('fetch', vi.fn(() => { return Promise.reject(new Error('offline')); }))
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {
+         /* noop */
+      })
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => {
+            return Promise.reject(new Error('offline'))
+         })
+      )
 
       render(<LogoutButton />)
       await user().click(screen.getByRole('button'))
 
-      await waitFor(() => { expect(errorSpy).toHaveBeenCalled(); })
+      await waitFor(() => {
+         expect(errorSpy).toHaveBeenCalled()
+      })
       errorSpy.mockRestore()
    })
 })
@@ -273,13 +340,23 @@ describe('admin chrome', () => {
 describe('modals and separators', () => {
    it('renders the admin modal only when open', () => {
       const { rerender } = render(
-         <Modal title="Delete?" description="Gone for good." isOpen={false} onClose={vi.fn()} />
+         <Modal
+            title="Delete?"
+            description="Gone for good."
+            isOpen={false}
+            onClose={vi.fn()}
+         />
       )
 
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
       rerender(
-         <Modal title="Delete?" description="Gone for good." isOpen onClose={vi.fn()}>
+         <Modal
+            title="Delete?"
+            description="Gone for good."
+            isOpen
+            onClose={vi.fn()}
+         >
             <p>modal child</p>
          </Modal>
       )
@@ -290,12 +367,24 @@ describe('modals and separators', () => {
 
    it('renders the storefront alert modal only when open', () => {
       const { rerender } = render(
-         <StoreAlertModal isOpen={false} onClose={vi.fn()} onConfirm={vi.fn()} loading={false} />
+         <StoreAlertModal
+            isOpen={false}
+            onClose={vi.fn()}
+            onConfirm={vi.fn()}
+            loading={false}
+         />
       )
 
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
-      rerender(<StoreAlertModal isOpen onClose={vi.fn()} onConfirm={vi.fn()} loading={false} />)
+      rerender(
+         <StoreAlertModal
+            isOpen
+            onClose={vi.fn()}
+            onConfirm={vi.fn()}
+            loading={false}
+         />
+      )
 
       expect(screen.getByRole('dialog')).toBeInTheDocument()
    })
@@ -303,7 +392,10 @@ describe('modals and separators', () => {
    it('renders a vertical separator', () => {
       const { container } = render(<AdminSeparator orientation="vertical" />)
 
-      expect(container.firstChild).toHaveAttribute('data-orientation', 'vertical')
+      expect(container.firstChild).toHaveAttribute(
+         'data-orientation',
+         'vertical'
+      )
    })
 
    it('renders a horizontal scroll area with its bar', () => {
@@ -334,7 +426,9 @@ describe('carousel without images', () => {
 
 describe('cart item storage failures', () => {
    it('logs when localStorage refuses the write', async () => {
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {/* noop */ })
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {
+         /* noop */
+      })
       const setItem = vi
          .spyOn(Storage.prototype, 'setItem')
          .mockImplementation(() => {
@@ -354,7 +448,9 @@ describe('cart item storage failures', () => {
 
       await user().click(screen.getAllByRole('button').at(-1))
 
-      await waitFor(() => { expect(errorSpy).toHaveBeenCalled(); })
+      await waitFor(() => {
+         expect(errorSpy).toHaveBeenCalled()
+      })
       setItem.mockRestore()
       errorSpy.mockRestore()
    })
@@ -362,34 +458,43 @@ describe('cart item storage failures', () => {
 
 describe('product cart button failures', () => {
    it('logs a failed guest adjustment', async () => {
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {/* noop */ })
-      localStorage.setItem('Cart', JSON.stringify({ items: [{ productId: 'p1', count: 1 }] }))
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {
+         /* noop */
+      })
+      localStorage.setItem(
+         'Cart',
+         JSON.stringify({ items: [{ productId: 'p1', count: 1 }] })
+      )
       /* Both reads and writes fail, so the guest path cannot recover. */
-      const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-         throw new Error('storage disabled')
-      })
-      const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-         throw new Error('quota exceeded')
-      })
+      const getItem = vi
+         .spyOn(Storage.prototype, 'getItem')
+         .mockImplementation(() => {
+            throw new Error('storage disabled')
+         })
+      const setItem = vi
+         .spyOn(Storage.prototype, 'setItem')
+         .mockImplementation(() => {
+            throw new Error('quota exceeded')
+         })
 
       render(
          <ButtonComponent
-            product={
-               {
-                  id: 'p1',
-                  title: 'Shoe',
-                  description: 'Blue',
-                  price: 100,
-                  discount: 0,
-                  images: ['/a.png'],
-               }
-            }
+            product={{
+               id: 'p1',
+               title: 'Shoe',
+               description: 'Blue',
+               price: 100,
+               discount: 0,
+               images: ['/a.png'],
+            }}
          />
       )
 
       await user().click(screen.getAllByRole('button').at(-1))
 
-      await waitFor(() => { expect(errorSpy).toHaveBeenCalled(); })
+      await waitFor(() => {
+         expect(errorSpy).toHaveBeenCalled()
+      })
       getItem.mockRestore()
       setItem.mockRestore()
       errorSpy.mockRestore()
@@ -402,7 +507,8 @@ describe('product listing search params', () => {
       prismaMock.category.findMany.mockResolvedValue([])
       prismaMock.product.findMany.mockResolvedValue([])
 
-      const { default: Products } = await import('@/app/(store)/(routes)/products/page')
+      const { default: Products } =
+         await import('@/app/(store)/(routes)/products/page')
 
       const element = await Products({ searchParams: undefined })
       render(element)
@@ -415,7 +521,8 @@ describe('product listing search params', () => {
       prismaMock.category.findMany.mockResolvedValue([])
       prismaMock.product.findMany.mockResolvedValue([])
 
-      const { default: Products } = await import('@/app/(store)/(routes)/products/page')
+      const { default: Products } =
+         await import('@/app/(store)/(routes)/products/page')
 
       const element = await Products({ searchParams: Promise.resolve(null) })
       render(element)
@@ -429,7 +536,8 @@ describe('admin orders page search params', () => {
       prismaMock.order.findMany.mockResolvedValue([])
       prismaMock.user.findMany.mockResolvedValue([])
 
-      const { default: OrdersPage } = await import('@/app/admin/(dashboard)/orders/page')
+      const { default: OrdersPage } =
+         await import('@/app/admin/(dashboard)/orders/page')
 
       render(await OrdersPage({ searchParams: {} } as never))
 
@@ -442,16 +550,16 @@ describe('profile pages without a session', () => {
       const fetchMock = vi.fn()
       vi.stubGlobal('fetch', fetchMock)
 
-      const { default: AddressesPage } = await import(
-         '@/app/(store)/(routes)/profile/addresses/page'
-      )
+      const { default: AddressesPage } =
+         await import('@/app/(store)/(routes)/profile/addresses/page')
       render(<AddressesPage />)
 
       expect(fetchMock).not.toHaveBeenCalled()
    })
 
    it('renders the edit page loader while signed out', async () => {
-      const { default: EditPage } = await import('@/app/(store)/(routes)/profile/edit/page')
+      const { default: EditPage } =
+         await import('@/app/(store)/(routes)/profile/edit/page')
 
       render(<EditPage />)
 
@@ -462,19 +570,23 @@ describe('profile pages without a session', () => {
       signIn()
       vi.stubGlobal(
          'fetch',
-         vi.fn(
-            () =>
-               Promise.resolve(Response.json(
-                  [
-                     { id: 'a1', city: 'T', address: 'A', phone: '1', postalCode: '2' },
-                  ]
-               ))
+         vi.fn(() =>
+            Promise.resolve(
+               Response.json([
+                  {
+                     id: 'a1',
+                     city: 'T',
+                     address: 'A',
+                     phone: '1',
+                     postalCode: '2',
+                  },
+               ])
+            )
          )
       )
 
-      const { default: AddressesPage } = await import(
-         '@/app/(store)/(routes)/profile/addresses/page'
-      )
+      const { default: AddressesPage } =
+         await import('@/app/(store)/(routes)/profile/addresses/page')
       render(<AddressesPage />)
 
       expect(await screen.findByRole('table')).toBeInTheDocument()
@@ -495,7 +607,8 @@ describe('admin order page with a session', () => {
       ])
       prismaMock.user.findMany.mockResolvedValue([{ id: 'u1', name: 'Ada' }])
 
-      const { default: OrdersPage } = await import('@/app/admin/(dashboard)/orders/page')
+      const { default: OrdersPage } =
+         await import('@/app/admin/(dashboard)/orders/page')
       render(
          await OrdersPage({
             searchParams: {
@@ -527,7 +640,10 @@ describe('cart controls with a nonsensical negative count', () => {
    /* A corrupt local cart can hold a negative count; neither the "add" nor the
       "quantity" branch matches, so the controls render nothing at all. */
    it('renders nothing for a negative line count in the cart page', () => {
-      localStorage.setItem('Cart', JSON.stringify({ items: [{ productId: 'p1', count: -2 }] }))
+      localStorage.setItem(
+         'Cart',
+         JSON.stringify({ items: [{ productId: 'p1', count: -2 }] })
+      )
 
       render(
          <CartContextProvider>
@@ -535,11 +651,14 @@ describe('cart controls with a nonsensical negative count', () => {
          </CartContextProvider>
       )
 
-      expect(screen.queryByText(/add to cart/i)).not.toBeInTheDocument()
+      expect(screen.queryByText(/افزودن به سبد خرید/i)).not.toBeInTheDocument()
    })
 
    it('renders nothing for a negative line count on the product page', () => {
-      localStorage.setItem('Cart', JSON.stringify({ items: [{ productId: 'p1', count: -2 }] }))
+      localStorage.setItem(
+         'Cart',
+         JSON.stringify({ items: [{ productId: 'p1', count: -2 }] })
+      )
 
       render(
          <CartContextProvider>
@@ -547,6 +666,6 @@ describe('cart controls with a nonsensical negative count', () => {
          </CartContextProvider>
       )
 
-      expect(screen.queryByText(/add to cart/i)).not.toBeInTheDocument()
+      expect(screen.queryByText(/افزودن به سبد خرید/i)).not.toBeInTheDocument()
    })
 })

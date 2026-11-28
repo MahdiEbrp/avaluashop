@@ -18,19 +18,19 @@ export interface AddressColumn {
 export const columns: ColumnDef<TableFeatures, AddressColumn>[] = [
    {
       accessorKey: 'city',
-      header: 'City',
+      header: 'شهر',
    },
    {
       accessorKey: 'address',
-      header: 'Address',
+      header: 'نشانی',
    },
    {
       accessorKey: 'phone',
-      header: 'Phone Number',
+      header: 'شماره تماس',
    },
    {
       accessorKey: 'postal',
-      header: 'Postal Code',
+      header: 'کد پستی',
    },
    {
       id: 'actions',

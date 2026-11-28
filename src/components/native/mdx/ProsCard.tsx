@@ -3,7 +3,7 @@ import { CheckSquareIcon } from 'lucide-react'
 export default function ProsCard({ title, pros }) {
    return (
       <div className="my-4 w-full rounded-xl border border-success/30 bg-success/10 p-6">
-         <span>{`You might use ${String(title)} if...`}</span>
+         <span>{`مزایای استفاده از ${String(title)}:`}</span>
          <div className="mt-4">
             {pros.map((pro) => (
                <div

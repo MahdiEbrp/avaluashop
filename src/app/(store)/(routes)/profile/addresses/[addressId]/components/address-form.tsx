@@ -43,10 +43,10 @@ export const AddressForm: React.FC<AddressFormProps> = ({ initialData }) => {
    const [open, setOpen] = useState(false)
    const [loading, setLoading] = useState(false)
 
-   const title = initialData ? 'Edit address' : 'Create address'
-   const description = initialData ? 'Edit a address.' : 'Add a new address'
-   const toastMessage = initialData ? 'Address updated.' : 'Address created.'
-   const action = initialData ? 'Save changes' : 'Create'
+   const title = initialData ? 'ویرایش نشانی' : 'افزودن نشانی'
+   const description = initialData ? 'ویرایش اطلاعات نشانی.' : 'ثبت نشانی جدید'
+   const toastMessage = initialData ? 'نشانی به‌روزرسانی شد.' : 'نشانی ثبت شد.'
+   const action = initialData ? 'ذخیره تغییرات' : 'ثبت نشانی'
 
    const form = useForm<AddressFormValues>({
       resolver: zodResolver(formSchema),
@@ -72,7 +72,7 @@ export const AddressForm: React.FC<AddressFormProps> = ({ initialData }) => {
          router.push(`/profile/addresses`)
          toast.success(toastMessage)
       } catch {
-         toast.error('Something went wrong.')
+         toast.error('خطایی رخ داد. دوباره تلاش کنید.')
       } finally {
          setLoading(false)
       }
@@ -89,11 +89,9 @@ export const AddressForm: React.FC<AddressFormProps> = ({ initialData }) => {
 
          router.refresh()
          router.push(`/addresses`)
-         toast.success('Address deleted.')
+         toast.success('نشانی حذف شد.')
       } catch {
-         toast.error(
-            'Make sure you removed all categories using this address first.'
-         )
+         toast.error('امکان حذف این نشانی در حال حاضر وجود ندارد.')
       } finally {
          setLoading(false)
          setOpen(false)
@@ -141,11 +139,11 @@ export const AddressForm: React.FC<AddressFormProps> = ({ initialData }) => {
                      name="city"
                      render={({ field }) => (
                         <FormItem>
-                           <FormLabel>Label</FormLabel>
+                           <FormLabel>شهر</FormLabel>
                            <FormControl>
                               <Input
                                  disabled={loading}
-                                 placeholder="Tehran"
+                                 placeholder="تهران"
                                  {...field}
                               />
                            </FormControl>
@@ -159,11 +157,11 @@ export const AddressForm: React.FC<AddressFormProps> = ({ initialData }) => {
                      name="phone"
                      render={({ field }) => (
                         <FormItem>
-                           <FormLabel>Phone</FormLabel>
+                           <FormLabel>شماره تماس</FormLabel>
                            <FormControl>
                               <Input
                                  disabled={loading}
-                                 placeholder="09123456789"
+                                 placeholder="۰۹۱۲۳۴۵۶۷۸۹"
                                  {...field}
                               />
                            </FormControl>
@@ -176,11 +174,11 @@ export const AddressForm: React.FC<AddressFormProps> = ({ initialData }) => {
                      name="postalCode"
                      render={({ field }) => (
                         <FormItem>
-                           <FormLabel>Postal Code</FormLabel>
+                           <FormLabel>کد پستی</FormLabel>
                            <FormControl>
                               <Input
                                  disabled={loading}
-                                 placeholder="1234567890"
+                                 placeholder="۱۲۳۴۵۶۷۸۹۰"
                                  {...field}
                               />
                            </FormControl>
@@ -194,11 +192,11 @@ export const AddressForm: React.FC<AddressFormProps> = ({ initialData }) => {
                         name="address"
                         render={({ field }) => (
                            <FormItem>
-                              <FormLabel>Address</FormLabel>
+                              <FormLabel>نشانی دقیق</FormLabel>
                               <FormControl>
                                  <Textarea
                                     disabled={loading}
-                                    placeholder="Street - Building Number"
+                                    placeholder="خیابان، کوچه، پلاک، واحد"
                                     {...field}
                                  />
                               </FormControl>

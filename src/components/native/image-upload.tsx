@@ -58,7 +58,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
                      fill
                      sizes="(min-width: 1000px) 30vw, 50vw"
                      className="object-cover"
-                     alt="Image"
+                     alt="تصویر بارگذاری‌شده"
                      src={url}
                   />
                </div>
@@ -77,8 +77,8 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
                      variant="secondary"
                      onClick={onClick}
                   >
-                     <ImagePlus className="h-4 mr-2" />
-                     Upload an Image
+                     <ImagePlus className="h-4 me-2" />
+                     بارگذاری تصویر
                   </Button>
                )
             }}

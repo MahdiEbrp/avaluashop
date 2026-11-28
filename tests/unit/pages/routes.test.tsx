@@ -1,27 +1,29 @@
-import { render, screen } from '@testing-library/react'
-
+import BlogPostPage from '@/app/(store)/(routes)/blog/[slug]/page'
+import BlogIndex from '@/app/(store)/(routes)/blog/page'
+import CartPage from '@/app/(store)/(routes)/cart/page'
+import CheckoutPage from '@/app/(store)/(routes)/checkout/page'
+import Index from '@/app/(store)/(routes)/page'
+import PrivacyPage from '@/app/(store)/(routes)/privacy/page'
+import StoreLayout from '@/app/(store)/layout'
 import AdminError from '@/app/admin/(dashboard)/error'
-import AdminDashboard from '@/app/admin/(dashboard)/page'
 import AdminDashboardLayout from '@/app/admin/(dashboard)/layout'
+import AdminDashboard from '@/app/admin/(dashboard)/page'
 import AdminLoginLayout from '@/app/admin/login/layout'
 import AdminLoginPage from '@/app/admin/login/page'
 import StorefrontError from '@/app/error'
 import RootLayout, { metadata } from '@/app/layout'
 import Loading from '@/app/loading'
+import LoginPage from '@/app/login/page'
 import NotFound from '@/app/not-found'
 import robots from '@/app/robots'
 import sitemap from '@/app/sitemap'
-import StoreLayout from '@/app/(store)/layout'
-import Index from '@/app/(store)/(routes)/page'
-import BlogIndex from '@/app/(store)/(routes)/blog/page'
-import BlogPostPage from '@/app/(store)/(routes)/blog/[slug]/page'
-import CartPage from '@/app/(store)/(routes)/cart/page'
-import CheckoutPage from '@/app/(store)/(routes)/checkout/page'
-import PrivacyPage from '@/app/(store)/(routes)/privacy/page'
-import LoginPage from '@/app/login/page'
+import { render, screen } from '@testing-library/react'
+
 import { prismaMock } from '../support/db'
 
-vi.mock('@/lib/prisma', () => import('../support/db').then((m) => m.prismaModule()))
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
 /* The real Next router only exists inside a request; the double resolves to
    the shared router spy so client navigation is assertable. */
 vi.mock('next/navigation', async (importOriginal) => {
@@ -34,7 +36,7 @@ vi.mock('next-mdx-remote', () => ({
    MDXRemote: ({ source }: { source: string }) => <article>{source}</article>,
 }))
 vi.mock('next-mdx-remote/serialize', () => ({
-   serialize: (source: string) => Promise.resolve(({ source })),
+   serialize: (source: string) => Promise.resolve({ source }),
 }))
 
 describe('root layout', () => {
@@ -103,12 +105,17 @@ describe('home page', () => {
 describe('blog', () => {
    it('lists every post', async () => {
       prismaMock.blog.findMany.mockResolvedValue([
-         { slug: 'post', title: 'Post', image: '/p.png', author: { name: 'Ada' } },
+         {
+            slug: 'post',
+            title: 'Post',
+            image: '/p.png',
+            author: { name: 'Ada' },
+         },
       ])
 
       render(await BlogIndex())
 
-      expect(screen.getByText('Blog Posts')).toBeInTheDocument()
+      expect(screen.getByText('مقالات وبلاگ')).toBeInTheDocument()
       expect(screen.getByText('Post')).toBeInTheDocument()
    })
 
@@ -121,7 +128,12 @@ describe('blog', () => {
          author: { name: 'Ada' },
       })
       prismaMock.blog.findMany.mockResolvedValue([
-         { slug: 'other', title: 'Other', image: '/o.png', author: { name: 'Bob' } },
+         {
+            slug: 'other',
+            title: 'Other',
+            image: '/o.png',
+            author: { name: 'Bob' },
+         },
       ])
 
       render(await BlogPostPage({ params: Promise.resolve({ slug: 'post' }) }))
@@ -136,8 +148,10 @@ describe('static storefront pages', () => {
    it('privacy policy has content', () => {
       render(<PrivacyPage />)
 
-      expect(screen.getByText('Privacy Policy')).toBeInTheDocument()
-      expect(screen.getByText('1. Information We Collect')).toBeInTheDocument()
+      expect(screen.getByText('سیاست حریم خصوصی')).toBeInTheDocument()
+      expect(
+         screen.getByText('۱. اطلاعاتی که جمع‌آوری می‌کنیم')
+      ).toBeInTheDocument()
    })
 
    /* The checkout route used to render a stray Privacy Policy; the real page
@@ -145,7 +159,7 @@ describe('static storefront pages', () => {
    it('checkout page no longer renders the privacy policy', () => {
       render(<CheckoutPage />)
 
-      expect(screen.queryByText('Privacy Policy')).not.toBeInTheDocument()
+      expect(screen.queryByText('سیاست حریم خصوصی')).not.toBeInTheDocument()
       /* Unauthenticated by default, so the page offers the sign-in path. */
       expect(
          screen.getByText('برای ادامه خرید وارد حساب کاربری شوید')
@@ -161,17 +175,23 @@ describe('static storefront pages', () => {
    it('login page renders the auth form', () => {
       render(<LoginPage />)
 
-      expect(screen.getByRole('heading', { name: 'Login' })).toBeInTheDocument()
+      expect(
+         screen.getByRole('heading', { name: 'ورود یا ثبت‌نام' })
+      ).toBeInTheDocument()
    })
 
    it('admin login page renders the admin form', () => {
       render(<AdminLoginPage />)
 
-      expect(screen.getAllByText(/login/i).length).toBeGreaterThan(0)
+      expect(screen.getAllByText(/ورود/).length).toBeGreaterThan(0)
    })
 
    it('admin login layout is a passthrough', () => {
-      render(<AdminLoginLayout><p>wrapped</p></AdminLoginLayout>)
+      render(
+         <AdminLoginLayout>
+            <p>wrapped</p>
+         </AdminLoginLayout>
+      )
 
       expect(screen.getByText('wrapped')).toBeInTheDocument()
    })
@@ -179,22 +199,32 @@ describe('static storefront pages', () => {
 
 describe('dashboard shell', () => {
    it('renders the admin navbar and children', () => {
-      render(<AdminDashboardLayout><p>admin child</p></AdminDashboardLayout>)
+      render(
+         <AdminDashboardLayout>
+            <p>admin child</p>
+         </AdminDashboardLayout>
+      )
 
-      expect(screen.getByText('ADMIN')).toBeInTheDocument()
+      expect(screen.getByText('پنل مدیریت')).toBeInTheDocument()
       expect(screen.getByText('admin child')).toBeInTheDocument()
    })
 
    it('dashboard aggregates are formatted', async () => {
       prismaMock.order.findMany.mockResolvedValue([
-         { createdAt: new Date('2024-05-01'), payable: 100, orderItems: [{ price: 100 }] },
+         {
+            createdAt: new Date('2024-05-01'),
+            payable: 100,
+            orderItems: [{ price: 100 }],
+         },
       ])
       prismaMock.order.count.mockResolvedValue(1)
       prismaMock.product.count.mockResolvedValue(3)
 
       render(await AdminDashboard())
 
-      expect(screen.getByText('درآمد کل سفارش‌های پرداخت‌شده')).toBeInTheDocument()
+      expect(
+         screen.getByText('درآمد کل سفارش‌های پرداخت‌شده')
+      ).toBeInTheDocument()
       expect(screen.getByText('۱۰۰ تومان')).toBeInTheDocument()
       expect(screen.getByText('تعداد سفارش‌های پرداخت‌شده')).toBeInTheDocument()
       expect(screen.getByText('محصولات دارای موجودی')).toBeInTheDocument()
@@ -205,37 +235,49 @@ describe('error boundaries and 404', () => {
    it('storefront error shows the digest and retries', () => {
       const reset = vi.fn()
 
-      render(<StorefrontError error={Object.assign(new Error('x'), { digest: 'd-1' })} reset={reset} />)
+      render(
+         <StorefrontError
+            error={Object.assign(new Error('x'), { digest: 'd-1' })}
+            reset={reset}
+         />
+      )
 
       expect(screen.getByText('d-1')).toBeInTheDocument()
-      screen.getByRole('button', { name: /try again/i }).click()
+      screen.getByRole('button', { name: /تلاش دوباره/i }).click()
       expect(reset).toHaveBeenCalled()
    })
 
-   it('storefront error falls back to n/a without a digest', () => {
+   it('storefront error falls back to نامشخص without a digest', () => {
       render(<StorefrontError error={new Error('x')} reset={vi.fn()} />)
 
-      expect(screen.getByText('n/a')).toBeInTheDocument()
+      expect(screen.getByText('نامشخص')).toBeInTheDocument()
    })
 
    it('admin error links back to the dashboard', () => {
       const reset = vi.fn()
 
-      render(<AdminError error={Object.assign(new Error('x'), { digest: 'd-2' })} reset={reset} />)
+      render(
+         <AdminError
+            error={Object.assign(new Error('x'), { digest: 'd-2' })}
+            reset={reset}
+         />
+      )
 
       expect(screen.getByText('d-2')).toBeInTheDocument()
-      expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/admin')
-      screen.getByRole('button', { name: /retry/i }).click()
+      expect(screen.getByRole('link', { name: 'داشبورد' })).toHaveAttribute(
+         'href',
+         '/admin'
+      )
+      screen.getByRole('button', { name: /تلاش دوباره/i }).click()
       expect(reset).toHaveBeenCalled()
    })
 
    it('404 keeps the visitor in the shop', () => {
       render(<NotFound />)
 
-      expect(screen.getByRole('link', { name: 'Browse products' })).toHaveAttribute(
-         'href',
-         '/products'
-      )
+      expect(
+         screen.getByRole('link', { name: 'مشاهده محصولات' })
+      ).toHaveAttribute('href', '/products')
    })
 
    it('loading placeholder renders a loader', () => {

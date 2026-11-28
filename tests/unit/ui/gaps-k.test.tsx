@@ -1,14 +1,20 @@
-import { rejectWith } from '../support/http'
-import { noop } from '../support/noop'
-import { act, render, renderHook, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-
 import { ProductForm } from '@/app/admin/(dashboard)/products/[productId]/components/product-form'
 import { UserForm as AdminUserForm } from '@/app/admin/(dashboard)/users/[userId]/components/user-form'
-import { UserContextProvider, useUserContext } from '@/state/User'
 import { toast, useToast } from '@/components/ui/use-toast'
+import { UserContextProvider, useUserContext } from '@/state/User'
+import {
+   act,
+   render,
+   renderHook,
+   screen,
+   waitFor,
+} from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+
 import { widgetState } from '../../stubs/next-cloudinary'
 import { setCookie } from '../support/cookies'
+import { rejectWith } from '../support/http'
+import { noop } from '../support/noop'
 
 vi.mock('next/navigation', async (importOriginal) => {
    const actual = await importOriginal<typeof import('next/navigation')>()
@@ -30,31 +36,52 @@ const user = () => userEvent.setup({ pointerEventsCheck: 0 })
 
 describe('admin product form image list', () => {
    it('appends an upload and removes it again', async () => {
-      render(<ProductForm categories={[{ id: 'c1', title: 'Shoes' }] as never} brands={[] as never} initialData={null} />)
+      render(
+         <ProductForm
+            categories={[{ id: 'c1', title: 'Shoes' }] as never}
+            brands={[] as never}
+            initialData={null}
+         />
+      )
 
       act(() => {
-         widgetState.onSuccess?.({ info: { secure_url: 'https://cdn/first.png' } })
+         widgetState.onSuccess?.({
+            info: { secure_url: 'https://cdn/first.png' },
+         })
       })
 
       /* One thumbnail now exists: its trash button removes that very URL. */
-      await waitFor(() => { expect(
-            screen.getAllByRole('button').filter((b) => b.className.includes('destructive'))
-         ).toHaveLength(1); }
-      )
-
-      act(() => {
-         widgetState.onSuccess?.({ info: { secure_url: 'https://cdn/second.png' } })
+      await waitFor(() => {
+         expect(
+            screen
+               .getAllByRole('button')
+               .filter((b) => b.className.includes('destructive'))
+         ).toHaveLength(1)
       })
 
-      await waitFor(() => { expect(
-            screen.getAllByRole('button').filter((b) => b.className.includes('destructive'))
-         ).toHaveLength(2); }
-      )
+      act(() => {
+         widgetState.onSuccess?.({
+            info: { secure_url: 'https://cdn/second.png' },
+         })
+      })
+
+      await waitFor(() => {
+         expect(
+            screen
+               .getAllByRole('button')
+               .filter((b) => b.className.includes('destructive'))
+         ).toHaveLength(2)
+      })
    })
 
    it('reports a failed delete with the generic message', async () => {
       const { toast: hot } = await import('react-hot-toast')
-      vi.stubGlobal('fetch', vi.fn(() => { return Promise.reject(new Error('nope')); }))
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => {
+            return Promise.reject(new Error('nope'))
+         })
+      )
 
       render(
          <ProductForm
@@ -81,23 +108,40 @@ describe('admin product form image list', () => {
          .getAllByRole('button')
          .find((button) => button.className.includes('destructive'))
       await user().click(destructive)
-      await user().click(await screen.findByRole('button', { name: 'Continue' }))
+      await user().click(
+         await screen.findByRole('button', { name: 'تأیید و ادامه' })
+      )
 
-      await waitFor(() => { expect(hot.error).toHaveBeenCalledWith('Something went wrong.'); })
+      await waitFor(() => {
+         expect(hot.error).toHaveBeenCalledWith(
+            'خطایی رخ داد. دوباره تلاش کنید.'
+         )
+      })
       vi.unstubAllGlobals()
    })
 
    it('reports a rejected save with the generic message', async () => {
       const { toast: hot } = await import('react-hot-toast')
-      vi.stubGlobal('fetch', vi.fn(() => { return Promise.reject(new Error('nope')); }))
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => {
+            return Promise.reject(new Error('nope'))
+         })
+      )
 
-      render(<ProductForm categories={[{ id: 'c1', title: 'Shoes' }] as never} brands={[{ id: 'b1', title: 'Nike' }] as never} initialData={null} />)
+      render(
+         <ProductForm
+            categories={[{ id: 'c1', title: 'Shoes' }] as never}
+            brands={[{ id: 'b1', title: 'Nike' }] as never}
+            initialData={null}
+         />
+      )
 
       /* price, stock, category and brand are required before the submit handler runs */
-      await user().type(screen.getByPlaceholderText('Product title'), 'Shoe')
-      await user().type(screen.getAllByPlaceholderText('9.99')[0], '100')
+      await user().type(screen.getByPlaceholderText('عنوان محصول'), 'Shoe')
+      await user().type(screen.getByPlaceholderText('۲۵۰۰۰۰'), '100')
 
-      const stock = screen.getByPlaceholderText('10')
+      const stock = screen.getByPlaceholderText('۱۰')
       await user().clear(stock)
       await user().type(stock, '5')
 
@@ -108,9 +152,13 @@ describe('admin product form image list', () => {
       const findAllByTextResult2 = await screen.findAllByText('Nike')
       await user().click(findAllByTextResult2.at(-1))
 
-      await user().click(screen.getByRole('button', { name: /create/i }))
+      await user().click(screen.getByRole('button', { name: 'ایجاد محصول' }))
 
-      await waitFor(() => { expect(hot.error).toHaveBeenCalledWith('Something went wrong.'); })
+      await waitFor(() => {
+         expect(hot.error).toHaveBeenCalledWith(
+            'خطایی رخ داد. دوباره تلاش کنید.'
+         )
+      })
       vi.unstubAllGlobals()
    })
 })
@@ -118,19 +166,34 @@ describe('admin product form image list', () => {
 describe('admin user form error normalisation', () => {
    it('surfaces a non-Error rejection as the generic message', async () => {
       const { toast: hot } = await import('react-hot-toast')
-      vi.stubGlobal('fetch', vi.fn(() => { return rejectWith('offline'); }))
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => {
+            return rejectWith('offline')
+         })
+      )
 
       render(
          <AdminUserForm
             initialData={
-               { id: 'u1', name: 'Ada', email: 'a@b.co', phone: '0912', isBanned: false } as never
+               {
+                  id: 'u1',
+                  name: 'Ada',
+                  email: 'a@b.co',
+                  phone: '0912',
+                  isBanned: false,
+               } as never
             }
          />
       )
 
-      await user().click(screen.getByRole('button', { name: /save changes/i }))
+      await user().click(screen.getByRole('button', { name: /ذخیره تغییرات/i }))
 
-      await waitFor(() => { expect(hot.error).toHaveBeenCalledWith('Something went wrong.'); })
+      await waitFor(() => {
+         expect(hot.error).toHaveBeenCalledWith(
+            'خطایی رخ داد. دوباره تلاش کنید.'
+         )
+      })
       vi.unstubAllGlobals()
    })
 })
@@ -138,18 +201,27 @@ describe('admin user form error normalisation', () => {
 describe('user context refresh adapter', () => {
    it('refreshUser kicks off a fetch without being awaited', async () => {
       setCookie('logged-in=true')
-      const fetchMock = vi.fn(() => Promise.resolve(Response.json({ id: 'u1', name: 'Ada' })))
+      const fetchMock = vi.fn(() =>
+         Promise.resolve(Response.json({ id: 'u1', name: 'Ada' }))
+      )
       vi.stubGlobal('fetch', fetchMock)
 
-      const { result } = renderHook(() => useUserContext(), { wrapper: UserContextProvider })
+      const { result } = renderHook(() => useUserContext(), {
+         wrapper: UserContextProvider,
+      })
 
-      await waitFor(() => { expect(result.current.user).not.toBeNull(); })
+      await waitFor(() => {
+         expect(result.current.user).not.toBeNull()
+      })
 
       await act(() => {
          result.current.refreshUser()
-      return Promise.resolve(); })
+         return Promise.resolve()
+      })
 
-      await waitFor(() => { expect(fetchMock).toHaveBeenCalledTimes(2); })
+      await waitFor(() => {
+         expect(fetchMock).toHaveBeenCalledTimes(2)
+      })
       vi.unstubAllGlobals()
       setCookie('logged-in=; expires=Thu, 01 Jan 1970 00:00:00 GMT')
    })
@@ -159,13 +231,16 @@ describe('user context refresh adapter', () => {
       const fetchMock = vi.fn()
       vi.stubGlobal('fetch', fetchMock)
 
-      const { result } = renderHook(() => useUserContext(), { wrapper: UserContextProvider })
+      const { result } = renderHook(() => useUserContext(), {
+         wrapper: UserContextProvider,
+      })
 
       expect(result.current.user).toBeNull()
       expect(result.current.loading).toBe(false)
       expect(fetchMock).not.toHaveBeenCalled()
       vi.unstubAllGlobals()
-   return Promise.resolve(); })
+      return Promise.resolve()
+   })
 })
 
 describe('toast retention timer', () => {
@@ -176,7 +251,9 @@ describe('toast retention timer', () => {
          toast({ title: 'expiring' })
       })
 
-      await waitFor(() => { expect(result.current.toasts.length).toBe(1); })
+      await waitFor(() => {
+         expect(result.current.toasts.length).toBe(1)
+      })
 
       const entry = result.current.toasts[0]
 
@@ -189,7 +266,9 @@ describe('toast retention timer', () => {
       })
       vi.useRealTimers()
 
-      await waitFor(() => { expect(result.current.toasts.length).toBe(0); })
+      await waitFor(() => {
+         expect(result.current.toasts.length).toBe(0)
+      })
    })
 })
 
@@ -199,11 +278,14 @@ describe('user context refreshUser guards', () => {
       const fetchMock = vi.fn()
       vi.stubGlobal('fetch', fetchMock)
 
-      const { result } = renderHook(() => useUserContext(), { wrapper: UserContextProvider })
+      const { result } = renderHook(() => useUserContext(), {
+         wrapper: UserContextProvider,
+      })
 
       await act(() => {
          result.current.refreshUser()
-      return Promise.resolve(); })
+         return Promise.resolve()
+      })
 
       expect(fetchMock).not.toHaveBeenCalled()
       vi.unstubAllGlobals()
@@ -211,22 +293,31 @@ describe('user context refreshUser guards', () => {
 
    it('logs a failure from the manual refresh path', async () => {
       setCookie('logged-in=true')
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {/* noop */ })
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {
+         /* noop */
+      })
       const fetchMock = vi
          .fn()
          .mockResolvedValueOnce(Response.json({ id: 'u1', name: 'Ada' }))
          .mockRejectedValueOnce(new Error('offline'))
       vi.stubGlobal('fetch', fetchMock)
 
-      const { result } = renderHook(() => useUserContext(), { wrapper: UserContextProvider })
+      const { result } = renderHook(() => useUserContext(), {
+         wrapper: UserContextProvider,
+      })
 
-      await waitFor(() => { expect(result.current.user).not.toBeNull(); })
+      await waitFor(() => {
+         expect(result.current.user).not.toBeNull()
+      })
 
       await act(() => {
          result.current.refreshUser()
-      return Promise.resolve(); })
+         return Promise.resolve()
+      })
 
-      await waitFor(() => { expect(errorSpy).toHaveBeenCalled(); })
+      await waitFor(() => {
+         expect(errorSpy).toHaveBeenCalled()
+      })
       vi.unstubAllGlobals()
       setCookie('logged-in=; expires=Thu, 01 Jan 1970 00:00:00 GMT')
       errorSpy.mockRestore()
@@ -240,7 +331,10 @@ describe('user context cancellation', () => {
       const pending = new Promise<Response>((resolve) => {
          release = resolve
       })
-      vi.stubGlobal('fetch', vi.fn(() => pending))
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => pending)
+      )
 
       const { result, unmount } = renderHook(() => useUserContext(), {
          wrapper: UserContextProvider,
@@ -263,15 +357,23 @@ describe('user context cancellation', () => {
 describe('user context with an empty profile payload', () => {
    it('keeps the user null when the API answers null', async () => {
       setCookie('logged-in=true')
-      vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(Response.json(null))))
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => Promise.resolve(Response.json(null)))
+      )
 
-      const { result } = renderHook(() => useUserContext(), { wrapper: UserContextProvider })
+      const { result } = renderHook(() => useUserContext(), {
+         wrapper: UserContextProvider,
+      })
 
-      await waitFor(() => { expect(globalThis.fetch).toHaveBeenCalled(); })
+      await waitFor(() => {
+         expect(globalThis.fetch).toHaveBeenCalled()
+      })
 
       await act(() => {
          result.current.refreshUser()
-      return Promise.resolve(); })
+         return Promise.resolve()
+      })
 
       expect(result.current.user).toBeNull()
       vi.unstubAllGlobals()
@@ -282,12 +384,18 @@ describe('user context with an empty profile payload', () => {
 describe('user context mount failure', () => {
    it('logs a rejected profile fetch', async () => {
       setCookie('logged-in=true')
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {/* noop */ })
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {
+         /* noop */
+      })
       vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
 
-      const { result } = renderHook(() => useUserContext(), { wrapper: UserContextProvider })
+      const { result } = renderHook(() => useUserContext(), {
+         wrapper: UserContextProvider,
+      })
 
-      await waitFor(() => { expect(errorSpy).toHaveBeenCalled(); })
+      await waitFor(() => {
+         expect(errorSpy).toHaveBeenCalled()
+      })
       expect(result.current.user).toBeNull()
 
       vi.unstubAllGlobals()

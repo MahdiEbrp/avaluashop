@@ -14,10 +14,12 @@ type UserAuthFormProps = React.HTMLAttributes<HTMLDivElement>
 const OTP_LENGTH = 6
 
 const MESSAGES = {
-   tooMany: 'Too many attempts. Try again in a few minutes.',
-   requestFailed: 'The code could not be sent. Check the address and try again.',
-   invalidCode: 'The code is incorrect or has expired.',
-   network: 'The server could not be reached. Check your connection.',
+   tooMany:
+      'تعداد تلاش‌ها بیش از حد مجاز است. چند دقیقه دیگر دوباره تلاش کنید.',
+   requestFailed:
+      'ارسال کد انجام نشد. نشانی ایمیل را بررسی کرده و دوباره تلاش کنید.',
+   invalidCode: 'کد واردشده نادرست یا منقضی شده است.',
+   network: 'ارتباط با سرور برقرار نشد. اتصال اینترنت خود را بررسی کنید.',
 } as const
 
 /* Admin login is email-only. The storefront form is not reused here: it posts
@@ -45,7 +47,11 @@ export function UserAuthForm({
          })
 
          if (!response.ok) {
-            setError(response.status === 429 ? MESSAGES.tooMany : MESSAGES.requestFailed)
+            setError(
+               response.status === 429
+                  ? MESSAGES.tooMany
+                  : MESSAGES.requestFailed
+            )
             return
          }
 
@@ -76,7 +82,9 @@ export function UserAuthForm({
             return
          }
 
-         setError(response.status === 429 ? MESSAGES.tooMany : MESSAGES.invalidCode)
+         setError(
+            response.status === 429 ? MESSAGES.tooMany : MESSAGES.invalidCode
+         )
       } catch {
          setError(MESSAGES.network)
       } finally {
@@ -101,8 +109,11 @@ export function UserAuthForm({
                }}
             >
                <div className="grid gap-1">
-                  <Label className="text-sm font-light text-foreground/60" htmlFor="email">
-                     Email
+                  <Label
+                     className="text-sm font-light text-foreground/60"
+                     htmlFor="email"
+                  >
+                     ایمیل
                   </Label>
                   <Input
                      id="email"
@@ -122,9 +133,12 @@ export function UserAuthForm({
                      required
                   />
                </div>
-               <Button type="submit" disabled={isLoading || !isEmailValid(email)}>
+               <Button
+                  type="submit"
+                  disabled={isLoading || !isEmailValid(email)}
+               >
                   {isLoading && <Loader className="me-2 h-4 animate-spin" />}
-                  Login with Email
+                  دریافت کد ورود
                </Button>
             </form>
          ) : (
@@ -136,8 +150,11 @@ export function UserAuthForm({
                }}
             >
                <div className="grid gap-1">
-                  <Label className="text-sm font-light text-foreground/60" htmlFor="otp">
-                     One-Time Password
+                  <Label
+                     className="text-sm font-light text-foreground/60"
+                     htmlFor="otp"
+                  >
+                     کد تأیید یک‌بارمصرف
                   </Label>
                   <Input
                      id="otp"
@@ -150,21 +167,29 @@ export function UserAuthForm({
                      value={otp}
                      disabled={isLoading}
                      onChange={(event) => {
-                          setOtp(toLatinDigits(event.target.value).replaceAll(/\D/g, ''))
+                        setOtp(
+                           toLatinDigits(event.target.value).replaceAll(
+                              /\D/g,
+                              ''
+                           )
+                        )
                      }}
                      required
                   />
                </div>
-               <Button type="submit" disabled={isLoading || otp.length !== OTP_LENGTH}>
+               <Button
+                  type="submit"
+                  disabled={isLoading || otp.length !== OTP_LENGTH}
+               >
                   {isLoading && <Loader className="me-2 h-4 animate-spin" />}
-                  Submit
+                  تأیید و ورود
                </Button>
                <button
                   type="button"
                   className="text-sm text-muted-foreground underline underline-offset-4"
                   onClick={useAnotherEmail}
                >
-                  Use another email
+                  استفاده از ایمیل دیگر
                </button>
             </form>
          )}

@@ -1,16 +1,18 @@
-import { renderToString } from 'react-dom/server'
-
-import { VercelInviteUserEmail as AdminOrderEmail } from '@/emails/order_notification_owner.admin'
 import { VercelInviteUserEmail as OrderEmail } from '@/emails/order_notification_owner'
+import { VercelInviteUserEmail as AdminOrderEmail } from '@/emails/order_notification_owner.admin'
+import { renderToString } from 'react-dom/server'
 
 /* @react-email's <Tailwind> resolves its preset through a promise, which makes
    the whole tree suspend; the email's own markup is what these tests cover. */
 vi.mock('@react-email/components', async (importOriginal) => {
-   const actual = await importOriginal<typeof import('@react-email/components')>()
+   const actual =
+      await importOriginal<typeof import('@react-email/components')>()
 
    return {
       ...actual,
-      Tailwind: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+      Tailwind: ({ children }: { children: React.ReactNode }) => (
+         <>{children}</>
+      ),
    }
 })
 
@@ -45,7 +47,7 @@ describe('order notification owner email', () => {
    it('defaults every prop', () => {
       const html = renderToString(<OrderEmail />)
 
-      expect(html).toContain('$<!-- -->0')
+      expect(html).toContain('0<!-- --> تومان')
    })
 })
 
@@ -63,15 +65,17 @@ describe('admin order notification email', () => {
    it('defaults every prop when nothing is supplied', () => {
       const html = renderToString(<AdminOrderEmail />)
 
-      expect(html).toContain('My Project')
+      expect(html).toContain('آوالونا شاپ')
    })
 })
 
 describe('email preview text', () => {
    it('describes the order number and payable amount', () => {
-      const html = renderToString(<OrderEmail orderNum="3" payable="50" id="x" />)
+      const html = renderToString(
+         <OrderEmail orderNum="3" payable="50" id="x" />
+      )
 
-      expect(html).toMatch(/Order #3/)
+      expect(html).toMatch(/سفارش شماره #3/)
    })
 })
 
@@ -89,18 +93,28 @@ describe('email assets on Vercel', () => {
    })
 
    it('prefixes the logo with the deployment host', async () => {
-      const { VercelInviteUserEmail } = await import('@/emails/order_notification_owner')
+      const { VercelInviteUserEmail } =
+         await import('@/emails/order_notification_owner')
 
-      const html = renderToString(<VercelInviteUserEmail orderNum="1" payable="2" id="x" />)
+      const html = renderToString(
+         <VercelInviteUserEmail orderNum="1" payable="2" id="x" />
+      )
 
-      expect(html).toContain('https://shop-abc.vercel.app/static/vercel-logo.png')
+      expect(html).toContain(
+         'https://shop-abc.vercel.app/static/vercel-logo.png'
+      )
    })
 
    it('does the same for the admin copy', async () => {
-      const { VercelInviteUserEmail } = await import('@/emails/order_notification_owner.admin')
+      const { VercelInviteUserEmail } =
+         await import('@/emails/order_notification_owner.admin')
 
-      const html = renderToString(<VercelInviteUserEmail orderNum="1" payable="2" id="x" />)
+      const html = renderToString(
+         <VercelInviteUserEmail orderNum="1" payable="2" id="x" />
+      )
 
-      expect(html).toContain('https://shop-abc.vercel.app/static/vercel-logo.png')
+      expect(html).toContain(
+         'https://shop-abc.vercel.app/static/vercel-logo.png'
+      )
    })
 })

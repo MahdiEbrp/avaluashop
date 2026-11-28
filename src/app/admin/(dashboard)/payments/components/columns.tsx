@@ -18,19 +18,19 @@ export interface PaymentColumn {
 export const columns: ColumnDef<TableFeatures, PaymentColumn>[] = [
    {
       accessorKey: 'number',
-      header: 'Payment Number',
+      header: 'شماره پرداخت',
    },
    {
       accessorKey: 'date',
-      header: 'Date',
+      header: 'تاریخ ثبت',
    },
    {
       accessorKey: 'payable',
-      header: 'Payable',
+      header: 'مبلغ',
    },
    {
       accessorKey: 'isSuccessful',
-      header: 'Successful',
+      header: 'موفق',
       cell: (props) => {
          return props.cell.getValue() ? <CheckIcon /> : <XIcon />
       },

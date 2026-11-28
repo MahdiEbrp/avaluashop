@@ -9,7 +9,7 @@ export default function Navbar() {
       <div className="border-b flex justify-between h-16 items-center px-5.5 md:px-16 lg:px-24 xl:px-32 2xl:px-48">
          <div className="flex gap-6">
             <Link href="/" className="font-bold tracking-wider">
-               ADMIN
+               پنل مدیریت
             </Link>
             <MainNav />
          </div>

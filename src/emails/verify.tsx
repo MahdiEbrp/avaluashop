@@ -17,13 +17,13 @@ interface VercelInviteUserEmailProps {
 }
 
 export default function Verification({
-   name = 'My Project',
+   name = 'آوالونا شاپ',
    code = ``,
 }: Readonly<VercelInviteUserEmailProps>) {
-   const previewText = `Verify your email.`
+   const previewText = `کد تأیید ورود به حساب کاربری`
 
    return (
-      <Html>
+      <Html lang="fa" dir="rtl">
          <Head />
          <Preview>{previewText}</Preview>
          <Tailwind>
@@ -31,21 +31,20 @@ export default function Verification({
                <Container className="border border-solid border-neutral-500/25 rounded mx-auto p-6">
                   <Heading className="mt-0">{name}</Heading>
                   <Text>
-                     Let’s make sure this is the right address we should use for
-                     your account.
+                     برای اطمینان از تعلق این نشانی ایمیل به حساب کاربری شما، کد
+                     زیر ارسال شده است.
                   </Text>
                   <div className="w-3/4 bg-neutral-500/5 border border-solid border-neutral-400/25 rounded-lg px-6">
                      <pre className="text-base">{code}</pre>
                   </div>
                   <Text>
-                     Your confirmation code is above. Enter it in your open
-                     browser window and we&apos;ll help you get signed in. If
-                     you didn&apos;t try to login, you can safely ignore this
-                     email.
+                     کد تأیید شما در بالا درج شده است. آن را در پنجره باز مرورگر
+                     خود وارد کنید تا وارد حساب شوید. اگر شما درخواست ورود ثبت
+                     نکرده‌اید، این ایمیل را نادیده بگیرید.
                   </Text>
                   <Hr className="border border-solid border-neutral-500/25 my-4 mx-0 w-full" />
                   <Text className="text-xs text-center mx-auto text-muted-foreground/75">
-                     © {new Date().getFullYear()} {name}™. All Rights Reserved.
+                     © {new Date().getFullYear()} {name}. تمامی حقوق محفوظ است.
                   </Text>
                </Container>
             </Body>

@@ -29,12 +29,12 @@ export default async function BrandsPage() {
       <div className="my-6 block space-y-4">
          <div className="flex items-center justify-between">
             <Heading
-               title={`Brands (${brands.length})`}
-               description="Manage brands for your store"
+               title={`برندها (${new Intl.NumberFormat('fa-IR').format(brands.length)})`}
+               description="مدیریت برندهای فروشگاه"
             />
             <Link href="/admin/brands/new">
                <Button>
-                  <Plus className="mr-2 h-4" /> Add New
+                  <Plus className="me-2 h-4" /> افزودن برند جدید
                </Button>
             </Link>
          </div>

@@ -1,15 +1,20 @@
-import { noop } from '../support/noop'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-
-import { BrandCombobox, CategoriesCombobox, SortBy as AdminSortBy, AvailableToggle as AdminAvailableToggle } from '@/app/admin/(dashboard)/orders/components/options'
 import { Item } from '@/app/(store)/(routes)/cart/components/item'
 import { ButtonComponent } from '@/app/(store)/(routes)/products/[productId]/components/cart_button'
+import {
+   AvailableToggle as AdminAvailableToggle,
+   SortBy as AdminSortBy,
+   BrandCombobox,
+   CategoriesCombobox,
+} from '@/app/admin/(dashboard)/orders/components/options'
 import { ProductForm } from '@/app/admin/(dashboard)/products/[productId]/components/product-form'
 import AdminImageUpload from '@/components/admin/ui/image-upload'
 import StoreImageUpload from '@/components/native/image-upload'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+
 import { widgetState } from '../../stubs/next-cloudinary'
 import { routerMock } from '../support/navigation'
+import { noop } from '../support/noop'
 
 const searchParams = new URLSearchParams()
 const authState = { authenticated: false }
@@ -66,46 +71,58 @@ beforeEach(() => {
 describe('authenticated cart mutations', () => {
    it('posts the increment for a signed-in cart line', async () => {
       authState.authenticated = true
-      cartValue.cart = { items: [{ productId: 'p1', product, count: 1 }] } as never
-      const fetchMock = vi.fn(() => Promise.resolve(Response.json({ items: [] })))
+      cartValue.cart = {
+         items: [{ productId: 'p1', product, count: 1 }],
+      } as never
+      const fetchMock = vi.fn(() =>
+         Promise.resolve(Response.json({ items: [] }))
+      )
       vi.stubGlobal('fetch', fetchMock)
 
       render(<Item cartItem={{ productId: 'p1', product, count: 1 }} />)
 
       await act(() => {
          fireEvent.click(screen.getAllByRole('button').at(-1))
-      return Promise.resolve(); })
+         return Promise.resolve()
+      })
 
-      await waitFor(() => { expect(fetchMock).toHaveBeenCalledWith(
+      await waitFor(() => {
+         expect(fetchMock).toHaveBeenCalledWith(
             '/api/cart',
             expect.objectContaining({
                body: JSON.stringify({ productId: 'p1', count: 2 }),
             })
-         ); }
-      )
+         )
+      })
       expect(cartValue.dispatchCart).toHaveBeenCalled()
       vi.unstubAllGlobals()
    })
 
    it('posts the decrement for a signed-in cart line', async () => {
       authState.authenticated = true
-      cartValue.cart = { items: [{ productId: 'p1', product, count: 2 }] } as never
-      const fetchMock = vi.fn(() => Promise.resolve(Response.json({ items: [] })))
+      cartValue.cart = {
+         items: [{ productId: 'p1', product, count: 2 }],
+      } as never
+      const fetchMock = vi.fn(() =>
+         Promise.resolve(Response.json({ items: [] }))
+      )
       vi.stubGlobal('fetch', fetchMock)
 
       render(<Item cartItem={{ productId: 'p1', product, count: 2 }} />)
 
       await act(() => {
          fireEvent.click(screen.getAllByRole('button')[0])
-      return Promise.resolve(); })
+         return Promise.resolve()
+      })
 
-      await waitFor(() => { expect(fetchMock).toHaveBeenCalledWith(
+      await waitFor(() => {
+         expect(fetchMock).toHaveBeenCalledWith(
             '/api/cart',
             expect.objectContaining({
                body: JSON.stringify({ productId: 'p1', count: 1 }),
             })
-         ); }
-      )
+         )
+      })
       vi.unstubAllGlobals()
    })
 
@@ -115,15 +132,21 @@ describe('authenticated cart mutations', () => {
       const pending = new Promise<Response>((resolve) => {
          release = resolve
       })
-      vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(pending)))
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => Promise.resolve(pending))
+      )
 
       render(<Item cartItem={{ productId: 'p1', product, count: 0 }} />)
 
       /* The "+ افزودن" control is replaced by a disabled spinner button for the
          duration of the product lookup. */
       await act(() => {
-         fireEvent.click(screen.getByRole('button', { name: /افزودن به سبد خرید/i }))
-      return Promise.resolve(); })
+         fireEvent.click(
+            screen.getByRole('button', { name: /افزودن به سبد خرید/i })
+         )
+         return Promise.resolve()
+      })
 
       expect(screen.getByRole('button')).toBeDisabled()
 
@@ -137,7 +160,9 @@ describe('authenticated cart mutations', () => {
    it('removes a guest line whose product is no longer in the stored cart', async () => {
       /* The stored cart has no matching entry, so the guarded splice must not
          run — but the dispatch still happens. */
-      cartValue.cart = { items: [{ productId: 'p1', product, count: 1 }] } as never
+      cartValue.cart = {
+         items: [{ productId: 'p1', product, count: 1 }],
+      } as never
       localStorage.setItem(
          'Cart',
          JSON.stringify({ items: [{ productId: 'other', product, count: 3 }] })
@@ -147,7 +172,8 @@ describe('authenticated cart mutations', () => {
 
       await act(() => {
          fireEvent.click(screen.getByRole('button', { name: 'کاهش تعداد' }))
-      return Promise.resolve(); })
+         return Promise.resolve()
+      })
 
       expect(cartValue.dispatchCart).toHaveBeenCalled()
       const dispatched = cartValue.dispatchCart.mock.calls.at(-1)[0]
@@ -158,15 +184,27 @@ describe('authenticated cart mutations', () => {
    it('logs a failed authenticated add', async () => {
       authState.authenticated = true
       cartValue.cart = { items: [] } as never
-      vi.stubGlobal('fetch', vi.fn(() => { return Promise.reject(new Error('offline')); }))
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {/* noop */ })
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => {
+            return Promise.reject(new Error('offline'))
+         })
+      )
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {
+         /* noop */
+      })
 
       render(<Item cartItem={{ productId: 'p1', product, count: 0 }} />)
       await act(() => {
-         fireEvent.click(screen.getByRole('button', { name: /افزودن به سبد خرید/i }))
-      return Promise.resolve(); })
+         fireEvent.click(
+            screen.getByRole('button', { name: /افزودن به سبد خرید/i })
+         )
+         return Promise.resolve()
+      })
 
-      await waitFor(() => { expect(errorSpy).toHaveBeenCalled(); })
+      await waitFor(() => {
+         expect(errorSpy).toHaveBeenCalled()
+      })
       vi.unstubAllGlobals()
       errorSpy.mockRestore()
    })
@@ -176,32 +214,42 @@ describe('cart button authenticated remove', () => {
    it('posts the decrement when the visitor is signed in', async () => {
       authState.authenticated = true
       cartValue.cart = { items: [{ productId: 'p1', count: 1 }] } as never
-      const fetchMock = vi.fn(() => Promise.resolve(Response.json({ items: [] })))
+      const fetchMock = vi.fn(() =>
+         Promise.resolve(Response.json({ items: [] }))
+      )
       vi.stubGlobal('fetch', fetchMock)
 
       render(<ButtonComponent product={product} />)
 
       await act(() => {
          fireEvent.click(screen.getAllByRole('button')[0])
-      return Promise.resolve(); })
+         return Promise.resolve()
+      })
 
-      await waitFor(() => { expect(fetchMock).toHaveBeenCalledWith(
+      await waitFor(() => {
+         expect(fetchMock).toHaveBeenCalledWith(
             '/api/cart',
-            expect.objectContaining({ body: JSON.stringify({ productId: 'p1', count: 0 }) })
-         ); }
-      )
+            expect.objectContaining({
+               body: JSON.stringify({ productId: 'p1', count: 0 }),
+            })
+         )
+      })
       vi.unstubAllGlobals()
    })
 
    it('removes the only guest unit through the X control', async () => {
       cartValue.cart = { items: [{ productId: 'p1', count: 1 }] } as never
-      localStorage.setItem('Cart', JSON.stringify({ items: [{ productId: 'p1', count: 1 }] }))
+      localStorage.setItem(
+         'Cart',
+         JSON.stringify({ items: [{ productId: 'p1', count: 1 }] })
+      )
 
       render(<ButtonComponent product={product} />)
 
       await act(() => {
          fireEvent.click(screen.getAllByRole('button')[0])
-      return Promise.resolve(); })
+         return Promise.resolve()
+      })
 
       expect(cartValue.dispatchCart.mock.calls.at(-1)[0].items).toHaveLength(0)
    })
@@ -214,9 +262,12 @@ describe('admin order filter chrome', () => {
       await user().click(screen.getByRole('combobox'))
       await user().click(await screen.findByText('کمترین مبلغ'))
 
-      expect(routerMock.replace).toHaveBeenCalledWith('/admin/orders?sort=lowest_payable', {
-         scroll: false,
-      })
+      expect(routerMock.replace).toHaveBeenCalledWith(
+         '/admin/orders?sort=lowest_payable',
+         {
+            scroll: false,
+         }
+      )
    })
 
    it('sets the sort choice with the shared control', async () => {
@@ -225,7 +276,9 @@ describe('admin order filter chrome', () => {
       await user().click(screen.getByRole('combobox'))
       await user().click(screen.getAllByText('جدیدترین سفارش').at(-1))
 
-      expect(routerMock.replace).toHaveBeenCalledWith('/admin/orders', { scroll: false })
+      expect(routerMock.replace).toHaveBeenCalledWith('/admin/orders', {
+         scroll: false,
+      })
    })
 
    it('narrows the order list by category', async () => {
@@ -239,20 +292,31 @@ describe('admin order filter chrome', () => {
       await user().click(screen.getByRole('combobox'))
       await user().click(await screen.findByText('Shoes'))
 
-      expect(routerMock.replace).toHaveBeenCalledWith('/admin/orders?category=Shoes', {
-         scroll: false,
-      })
+      expect(routerMock.replace).toHaveBeenCalledWith(
+         '/admin/orders?category=Shoes',
+         {
+            scroll: false,
+         }
+      )
    })
 
    it('narrows the order list by brand', async () => {
-      render(<BrandCombobox initialBrand="" brands={[{ id: 'b1', title: 'Acme' }]} />)
+      render(
+         <BrandCombobox
+            initialBrand=""
+            brands={[{ id: 'b1', title: 'Acme' }]}
+         />
+      )
 
       await user().click(screen.getByRole('combobox'))
       await user().click(await screen.findByText('Acme'))
 
-      expect(routerMock.replace).toHaveBeenCalledWith('/admin/orders?brand=Acme', {
-         scroll: false,
-      })
+      expect(routerMock.replace).toHaveBeenCalledWith(
+         '/admin/orders?brand=Acme',
+         {
+            scroll: false,
+         }
+      )
    })
 
    it('filters to paid orders only', async () => {
@@ -260,9 +324,12 @@ describe('admin order filter chrome', () => {
 
       await user().click(screen.getByRole('switch'))
 
-      expect(routerMock.replace).toHaveBeenCalledWith('/admin/orders?isAvailable=true', {
-         scroll: false,
-      })
+      expect(routerMock.replace).toHaveBeenCalledWith(
+         '/admin/orders?isAvailable=true',
+         {
+            scroll: false,
+         }
+      )
    })
 })
 
@@ -270,20 +337,36 @@ describe('product form image field', () => {
    const categories = [{ id: 'c1', title: 'Shoes' }]
 
    it('appends an uploaded image and removes it', async () => {
-      render(<ProductForm categories={categories as never} brands={[] as never} initialData={null} />)
+      render(
+         <ProductForm
+            categories={categories as never}
+            brands={[] as never}
+            initialData={null}
+         />
+      )
 
       act(() => {
-         widgetState.onSuccess?.({ info: { secure_url: 'https://cdn/new.png' } })
+         widgetState.onSuccess?.({
+            info: { secure_url: 'https://cdn/new.png' },
+         })
       })
 
       const remove = await screen.findByRole('button', { name: '' })
       fireEvent.click(remove)
 
-      expect(screen.getByText('Create product')).toBeInTheDocument()
+      expect(
+         screen.getByRole('heading', { name: 'ایجاد محصول' })
+      ).toBeInTheDocument()
    })
 
    it('toggles the featured and available switches', async () => {
-      render(<ProductForm categories={categories as never} brands={[] as never} initialData={null} />)
+      render(
+         <ProductForm
+            categories={categories as never}
+            brands={[] as never}
+            initialData={null}
+         />
+      )
 
       const switches = screen.getAllByRole('checkbox')
       await user().click(switches[0])
@@ -295,15 +378,30 @@ describe('product form image field', () => {
 
 describe('image upload chrome', () => {
    it('disables the admin upload button while saving', () => {
-      render(<AdminImageUpload disabled value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+      render(
+         <AdminImageUpload
+            disabled
+            value={[]}
+            onChange={vi.fn()}
+            onRemove={vi.fn()}
+         />
+      )
 
-      expect(screen.getByRole('button', { name: /upload an image/i })).toBeDisabled()
+      expect(
+         screen.getByRole('button', { name: /بارگذاری تصویر/i })
+      ).toBeDisabled()
    })
 
    it('removes a storefront image', () => {
       const onRemove = vi.fn()
 
-      render(<StoreImageUpload value={['https://cdn/a.png']} onChange={vi.fn()} onRemove={onRemove} />)
+      render(
+         <StoreImageUpload
+            value={['https://cdn/a.png']}
+            onChange={vi.fn()}
+            onRemove={onRemove}
+         />
+      )
 
       fireEvent.click(screen.getAllByRole('button')[0])
 

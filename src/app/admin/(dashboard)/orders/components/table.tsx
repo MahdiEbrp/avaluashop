@@ -27,19 +27,19 @@ export interface OrderColumn {
 export const OrderColumns: ColumnDef<TableFeatures, OrderColumn>[] = [
    {
       accessorKey: 'number',
-      header: 'Order Number',
+      header: 'شماره سفارش',
    },
    {
       accessorKey: 'date',
-      header: 'Date',
+      header: 'تاریخ ثبت',
    },
    {
       accessorKey: 'payable',
-      header: 'Payable',
+      header: 'مبلغ قابل پرداخت',
    },
    {
       accessorKey: 'isPaid',
-      header: 'Paid',
+      header: 'پرداخت‌شده',
       cell: (props) => (props.cell.getValue() ? <CheckIcon /> : <XIcon />),
    },
    {

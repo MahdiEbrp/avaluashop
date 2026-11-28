@@ -6,7 +6,7 @@ describe('utils smoke', () => {
    })
 
    it('formats dates', () => {
-      expect(formatDate('2024-01-15')).toContain('January')
+      expect(formatDate('2024-01-15')).toContain('دی')
    })
 
    it('validates variables', () => {

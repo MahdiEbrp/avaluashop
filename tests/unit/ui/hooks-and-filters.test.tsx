@@ -1,18 +1,22 @@
+import {
+   AvailableToggle,
+   CategoriesCombobox,
+   SortBy,
+} from '@/app/(store)/(routes)/products/components/options'
+import { DataTable as AdminDataTable } from '@/components/admin/ui/data-table'
+import StoreImageUpload from '@/components/native/image-upload'
+import { DataTable } from '@/components/ui/data-table'
+import { reducer, toast, useToast } from '@/components/ui/use-toast'
+import { useIsClient } from '@/hooks/use-is-client'
+import { publishLocalCart, useLocalCart } from '@/hooks/use-local-cart'
+import { useOrigin } from '@/hooks/use-origin'
+import { useAuthenticated } from '@/hooks/useAuthentication'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-import { AvailableToggle, CategoriesCombobox, SortBy } from '@/app/(store)/(routes)/products/components/options'
-import { DataTable } from '@/components/ui/data-table'
-import { DataTable as AdminDataTable } from '@/components/admin/ui/data-table'
-import { reducer, toast, useToast } from '@/components/ui/use-toast'
-import { useIsClient } from '@/hooks/use-is-client'
-import { useLocalCart, publishLocalCart } from '@/hooks/use-local-cart'
-import { useOrigin } from '@/hooks/use-origin'
-import { useAuthenticated } from '@/hooks/useAuthentication'
-import StoreImageUpload from '@/components/native/image-upload'
 import { widgetState } from '../../stubs/next-cloudinary'
-import { routerMock } from '../support/navigation'
 import { setCookie } from '../support/cookies'
+import { routerMock } from '../support/navigation'
 
 /** Renders the local cart's item count, or -1 while the store is unavailable. */
 function CartCount() {
@@ -54,9 +58,12 @@ describe('catalog filter controls', () => {
       await user().click(screen.getByRole('combobox'))
       await user().click(await screen.findByText('گران‌ترین'))
 
-      expect(routerMock.replace).toHaveBeenCalledWith('/products?sort=most_expensive', {
-         scroll: false,
-      })
+      expect(routerMock.replace).toHaveBeenCalledWith(
+         '/products?sort=most_expensive',
+         {
+            scroll: false,
+         }
+      )
    })
 
    it('SortBy ignores a re-pick of the active ordering', async () => {
@@ -65,7 +72,9 @@ describe('catalog filter controls', () => {
       await user().click(screen.getByRole('combobox'))
       /* The redesigned Select is controlled by the synced state, so picking the
          option that is already active never fires onValueChange. */
-      await user().click(await screen.findByRole('option', { name: 'پیشنهادی' }))
+      await user().click(
+         await screen.findByRole('option', { name: 'پیشنهادی' })
+      )
 
       expect(routerMock.replace).not.toHaveBeenCalled()
    })
@@ -89,9 +98,12 @@ describe('catalog filter controls', () => {
       await user().click(screen.getByRole('combobox'))
       await user().click(await screen.findByText('Shoes'))
 
-      expect(routerMock.replace).toHaveBeenCalledWith('/products?category=Shoes', {
-         scroll: false,
-      })
+      expect(routerMock.replace).toHaveBeenCalledWith(
+         '/products?category=Shoes',
+         {
+            scroll: false,
+         }
+      )
    })
 
    it('CategoriesCombobox shows the active category title', () => {
@@ -107,13 +119,18 @@ describe('catalog filter controls', () => {
 
    it('CategoriesCombobox clears an already-selected category', async () => {
       render(
-         <CategoriesCombobox initialCategory="shoes" categories={[{ id: 'c1', title: 'shoes' }]} />
+         <CategoriesCombobox
+            initialCategory="shoes"
+            categories={[{ id: 'c1', title: 'shoes' }]}
+         />
       )
 
       await user().click(screen.getByRole('combobox'))
       await user().click(screen.getAllByText('shoes').at(-1))
 
-      expect(routerMock.replace).toHaveBeenCalledWith('/products', { scroll: false })
+      expect(routerMock.replace).toHaveBeenCalledWith('/products', {
+         scroll: false,
+      })
    })
 
    /* The accessories-only storefront drops brand filtering entirely, so the
@@ -124,15 +141,21 @@ describe('catalog filter controls', () => {
 
       await user().click(screen.getByRole('switch'))
 
-      expect(routerMock.replace).toHaveBeenCalledWith('/products?isAvailable=true', {
-         scroll: false,
-      })
+      expect(routerMock.replace).toHaveBeenCalledWith(
+         '/products?isAvailable=true',
+         {
+            scroll: false,
+         }
+      )
    })
 
    it('AvailableToggle starts checked when the filter is on', () => {
       render(<AvailableToggle initialData="true" />)
 
-      expect(screen.getByRole('switch')).toHaveAttribute('data-state', 'checked')
+      expect(screen.getByRole('switch')).toHaveAttribute(
+         'data-state',
+         'checked'
+      )
    })
 })
 
@@ -158,68 +181,110 @@ describe('data tables', () => {
 
       expect(screen.getByText('alpha')).toBeInTheDocument()
 
-      fireEvent.change(screen.getByPlaceholderText('Search'), { target: { value: 'alp' } })
+      fireEvent.change(screen.getByPlaceholderText('جستجو...'), {
+         target: { value: 'alp' },
+      })
 
       /* The value round-trips through the table's column filter state. */
-      expect(screen.getByPlaceholderText('Search')).toHaveValue('alp')
+      expect(screen.getByPlaceholderText('جستجو...')).toHaveValue('alp')
    })
 
    it('shows the empty state without rows', () => {
-      render(<DataTable columns={columns as never} data={[]} searchKey="name" />)
+      render(
+         <DataTable columns={columns as never} data={[]} searchKey="name" />
+      )
 
-      expect(screen.getByText('No results.')).toBeInTheDocument()
+      expect(screen.getByText('موردی یافت نشد.')).toBeInTheDocument()
    })
 
    it('paginates with previous and next', async () => {
-      const rows = Array.from({ length: 15 }, (_, index) => ({ name: `row-${index}` }))
+      const rows = Array.from({ length: 15 }, (_, index) => ({
+         name: `row-${index}`,
+      }))
 
-      render(<DataTable columns={columns as never} data={rows} searchKey="name" />)
+      render(
+         <DataTable columns={columns as never} data={rows} searchKey="name" />
+      )
 
-      const next = screen.getByRole('button', { name: 'Next' })
-      expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled()
+      const next = screen.getByRole('button', { name: 'بعدی' })
+      expect(screen.getByRole('button', { name: 'قبلی' })).toBeDisabled()
 
       await user().click(next)
 
-      await waitFor(() => expect(screen.getByRole('button', { name: 'Previous' })).toBeEnabled())
+      await waitFor(() =>
+         expect(screen.getByRole('button', { name: 'قبلی' })).toBeEnabled()
+      )
    })
 
    it('the admin table renders rows without the search box', () => {
-      render(<AdminDataTable columns={columns as never} data={[{ name: 'alpha' }]} searchKey="name" />)
+      render(
+         <AdminDataTable
+            columns={columns as never}
+            data={[{ name: 'alpha' }]}
+            searchKey="name"
+         />
+      )
 
-      expect(screen.queryByPlaceholderText('Search')).not.toBeInTheDocument()
+      expect(screen.queryByPlaceholderText('جستجو...')).not.toBeInTheDocument()
       expect(screen.getByText('alpha')).toBeInTheDocument()
    })
 
    it('the admin table paginates forward and back', async () => {
-      const rows = Array.from({ length: 15 }, (_, index) => ({ name: `row-${index}` }))
+      const rows = Array.from({ length: 15 }, (_, index) => ({
+         name: `row-${index}`,
+      }))
 
-      render(<AdminDataTable columns={columns as never} data={rows} searchKey="name" />)
+      render(
+         <AdminDataTable
+            columns={columns as never}
+            data={rows}
+            searchKey="name"
+         />
+      )
 
-      expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'قبلی' })).toBeDisabled()
 
-      await user().click(screen.getByRole('button', { name: 'Next' }))
-      await waitFor(() => expect(screen.getByRole('button', { name: 'Previous' })).toBeEnabled())
+      await user().click(screen.getByRole('button', { name: 'بعدی' }))
+      await waitFor(() =>
+         expect(screen.getByRole('button', { name: 'قبلی' })).toBeEnabled()
+      )
 
-      await user().click(screen.getByRole('button', { name: 'Previous' }))
-      await waitFor(() => expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled())
+      await user().click(screen.getByRole('button', { name: 'قبلی' }))
+      await waitFor(() =>
+         expect(screen.getByRole('button', { name: 'قبلی' })).toBeDisabled()
+      )
    })
 
    it('the admin table shows its empty state without rows', () => {
-      render(<AdminDataTable columns={columns as never} data={[]} searchKey="name" />)
+      render(
+         <AdminDataTable
+            columns={columns as never}
+            data={[]}
+            searchKey="name"
+         />
+      )
 
-      expect(screen.getByText('No results.')).toBeInTheDocument()
+      expect(screen.getByText('موردی یافت نشد.')).toBeInTheDocument()
    })
 
    it('the storefront table pages back after moving forward', async () => {
-      const rows = Array.from({ length: 15 }, (_, index) => ({ name: `row-${index}` }))
+      const rows = Array.from({ length: 15 }, (_, index) => ({
+         name: `row-${index}`,
+      }))
 
-      render(<DataTable columns={columns as never} data={rows} searchKey="name" />)
+      render(
+         <DataTable columns={columns as never} data={rows} searchKey="name" />
+      )
 
-      await user().click(screen.getByRole('button', { name: 'Next' }))
-      await waitFor(() => expect(screen.getByRole('button', { name: 'Previous' })).toBeEnabled())
+      await user().click(screen.getByRole('button', { name: 'بعدی' }))
+      await waitFor(() =>
+         expect(screen.getByRole('button', { name: 'قبلی' })).toBeEnabled()
+      )
 
-      await user().click(screen.getByRole('button', { name: 'Previous' }))
-      await waitFor(() => expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled())
+      await user().click(screen.getByRole('button', { name: 'قبلی' }))
+      await waitFor(() =>
+         expect(screen.getByRole('button', { name: 'قبلی' })).toBeDisabled()
+      )
    })
 })
 
@@ -255,7 +320,12 @@ describe('toast store', () => {
 
    it('dismisses every toast when no id is given', () => {
       const state = reducer(
-         { toasts: [{ id: '1', open: true }, { id: '2', open: true }] },
+         {
+            toasts: [
+               { id: '1', open: true },
+               { id: '2', open: true },
+            ],
+         },
          { type: 'DISMISS_TOAST' }
       )
 
@@ -263,14 +333,22 @@ describe('toast store', () => {
    })
 
    it('removes every toast when no id is given', () => {
-      const state = reducer({ toasts: [{ id: '1', open: false }] }, { type: 'REMOVE_TOAST' })
+      const state = reducer(
+         { toasts: [{ id: '1', open: false }] },
+         { type: 'REMOVE_TOAST' }
+      )
 
       expect(state.toasts).toEqual([])
    })
 
    it('removes only the matching toast', () => {
       const state = reducer(
-         { toasts: [{ id: '1', open: false }, { id: '2', open: false }] },
+         {
+            toasts: [
+               { id: '1', open: false },
+               { id: '2', open: false },
+            ],
+         },
          { type: 'REMOVE_TOAST', toastId: '1' }
       )
 
@@ -284,7 +362,9 @@ describe('toast store', () => {
          handle.update({ id: handle.id, title: 'updated' })
       })
 
-      await waitFor(() => { expect(handle.id).toBeTruthy(); })
+      await waitFor(() => {
+         expect(handle.id).toBeTruthy()
+      })
       act(() => {
          handle.dismiss()
       })
@@ -324,7 +404,9 @@ describe('toast store', () => {
 
       render(<Harness />)
       await user().click(screen.getByText('push'))
-      await waitFor(() => expect(screen.getByTestId('count')).toHaveTextContent('1'))
+      await waitFor(() =>
+         expect(screen.getByTestId('count')).toHaveTextContent('1')
+      )
 
       await user().click(screen.getByText('dismiss one'))
       await user().click(screen.getByText('dismiss all'))
@@ -366,7 +448,9 @@ describe('browser-state hooks', () => {
             throw new Error('blocked')
          },
       })
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {/* noop */ })
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {
+         /* noop */
+      })
       const Harness = () => <p>{String(useAuthenticated().authenticated)}</p>
 
       render(<Harness />)
@@ -378,7 +462,6 @@ describe('browser-state hooks', () => {
    })
 
    it('useLocalCart tracks writes and storage events', async () => {
-
       render(<CartCount />)
       expect(screen.getByTestId('items')).toHaveTextContent('0')
 
@@ -386,14 +469,18 @@ describe('browser-state hooks', () => {
          publishLocalCart({ items: [{ productId: 'p1', count: 1 }] })
       })
 
-      await waitFor(() => expect(screen.getByTestId('items')).toHaveTextContent('1'))
+      await waitFor(() =>
+         expect(screen.getByTestId('items')).toHaveTextContent('1')
+      )
 
       act(() => {
          localStorage.setItem('Cart', JSON.stringify({ items: [] }))
          globalThis.dispatchEvent(new Event('storage'))
       })
 
-      await waitFor(() => expect(screen.getByTestId('items')).toHaveTextContent('0'))
+      await waitFor(() =>
+         expect(screen.getByTestId('items')).toHaveTextContent('0')
+      )
    })
 
    it('useLocalCart normalises a corrupt store', async () => {
@@ -401,7 +488,9 @@ describe('browser-state hooks', () => {
 
       render(<CartCount />)
 
-      await waitFor(() => expect(screen.getByTestId('items')).toHaveTextContent('0'))
+      await waitFor(() =>
+         expect(screen.getByTestId('items')).toHaveTextContent('0')
+      )
    })
 })
 

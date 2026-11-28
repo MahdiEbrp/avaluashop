@@ -44,7 +44,7 @@ function Content({ blog, mdx }) {
       <div className="rounded-lg bg-card p-6 text-justify text-card-foreground md:col-span-3">
          <h1 className="mb-1 text-3xl font-medium">{title}</h1>
          <p className="mt-2 text-sm font-medium text-muted-foreground">
-            Last Updated @Date
+            مجله آموزشی آوالونا شاپ
          </p>
          <Separator />
          <MDXRemote lazy {...mdx} components={MDXComponents} />
@@ -66,7 +66,7 @@ function Recomendations({ recommendations }) {
                            <Image
                               className="rounded-t-lg object-cover"
                               src={image}
-                              alt="Blog Post Cover"
+                              alt="تصویر کاور مقاله"
                               fill
                               sizes="(min-width: 1000px) 30vw, 50vw"
                            />
@@ -77,7 +77,7 @@ function Recomendations({ recommendations }) {
                                  {title}
                               </h5>
                               <p className="block text-sm text-foreground dark:text-muted-foreground">
-                                 <span>{author?.name}, Date</span>
+                                 <span>{author?.name}</span>
                               </p>
                            </div>
                         </div>

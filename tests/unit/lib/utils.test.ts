@@ -1,15 +1,14 @@
-import { z } from 'zod'
-
 import {
    absoluteUrl,
    cn,
-   formatter,
    formatDate,
+   formatter,
    getErrorResponse,
    isMacOs,
    isVariableValid,
    validateBoolean,
 } from '@/lib/utils'
+import { z } from 'zod'
 
 describe('cn', () => {
    it('merges conflicting tailwind classes, last wins', () => {
@@ -28,12 +27,12 @@ describe('cn', () => {
 
 describe('formatDate', () => {
    it('formats an ISO string', () => {
-      expect(formatDate('2024-03-05T00:00:00Z')).toMatch(/2024/)
-      expect(formatDate('2024-03-05T00:00:00Z')).toContain('March')
+      expect(formatDate('2024-03-05T00:00:00Z')).toMatch(/۱۴۰۲/)
+      expect(formatDate('2024-03-05T00:00:00Z')).toContain('اسفند')
    })
 
    it('formats a timestamp', () => {
-      expect(formatDate(0)).toContain('1970')
+      expect(formatDate(0)).toContain('۱۳۴۸')
    })
 })
 
@@ -95,7 +94,9 @@ describe('isMacOs', () => {
 
 describe('getErrorResponse', () => {
    it('labels 4xx as fail', async () => {
-      vi.spyOn(console, 'error').mockImplementation(() => {/* noop */ })
+      vi.spyOn(console, 'error').mockImplementation(() => {
+         /* noop */
+      })
 
       const response = getErrorResponse(404, 'NOT FOUND')
 
@@ -109,7 +110,9 @@ describe('getErrorResponse', () => {
    })
 
    it('labels 5xx as error and defaults to 500', async () => {
-      vi.spyOn(console, 'error').mockImplementation(() => {/* noop */ })
+      vi.spyOn(console, 'error').mockImplementation(() => {
+         /* noop */
+      })
 
       const response = getErrorResponse(undefined, 'BOOM')
 
@@ -118,7 +121,9 @@ describe('getErrorResponse', () => {
    })
 
    it('flattens validation errors', async () => {
-      vi.spyOn(console, 'error').mockImplementation(() => {/* noop */ })
+      vi.spyOn(console, 'error').mockImplementation(() => {
+         /* noop */
+      })
 
       const schema = z.object({ email: z.email(), age: z.number() })
       const parsed = schema.safeParse({ email: 'nope', age: 'old' })
@@ -134,7 +139,7 @@ describe('getErrorResponse', () => {
 })
 
 describe('formatter', () => {
-   it('renders USD currency', () => {
-      expect(formatter.format(12.5)).toBe('$12.50')
+   it('renders Persian Toman currency', () => {
+      expect(formatter.format(12.5)).toBe('۱۳ تومان')
    })
 })

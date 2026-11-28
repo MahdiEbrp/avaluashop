@@ -28,12 +28,12 @@ const baseUrl = process.env.VERCEL_URL
 export const VercelInviteUserEmail = ({
    orderNum = '0',
    payable = '0',
-   id = 'My Project',
+   id = 'آوالونا شاپ',
 }: VercelInviteUserEmailProps) => {
-   const previewText = `Order #${orderNum} was created was created with a value of $${payable}.`
+   const previewText = `سفارش شماره #${orderNum} به مبلغ ${payable} تومان ثبت شد.`
    const orderLink = process.env.NEXT_PUBLIC_URL + `/orders/${id}`
    return (
-      <Html>
+      <Html lang="fa" dir="rtl">
          <Head />
          <Preview>{previewText}</Preview>
          <Tailwind>
@@ -44,19 +44,19 @@ export const VercelInviteUserEmail = ({
                         src={`${baseUrl}/static/vercel-logo.png`}
                         width="40"
                         height="37"
-                        alt="Vercel"
+                        alt="آوالونا شاپ"
                         className="my-0 mx-auto"
                      />
                   </Section>
                   <Heading className="text-black text-[24px] font-normal text-center p-0 my-[30px] mx-0">
-                     Check the order.
+                     ثبت سفارش جدید
                   </Heading>
                   <Text className="text-black text-[14px] leading-[24px]">
-                     Hello!
+                     سلام!
                   </Text>
                   <Text className="text-black text-[14px] leading-[24px]">
-                     Order #{orderNum} was created was created with a value of $
-                     {payable}.
+                     سفارش شماره #{orderNum} به مبلغ {payable} تومان در فروشگاه
+                     ثبت شد.
                   </Text>
 
                   <Section className="text-center mt-[32px] mb-[32px] ">
@@ -64,11 +64,11 @@ export const VercelInviteUserEmail = ({
                         className="px-20 py-12 bg-[#000000] rounded text-white text-[12px] font-semibold no-underline text-center"
                         href={orderLink}
                      >
-                        See the order.
+                        مشاهده سفارش
                      </Button>
                   </Section>
                   <Text className="text-black text-[14px] leading-[24px]">
-                     or copy and paste this URL into your browser:{' '}
+                     یا این نشانی را در مرورگر خود باز کنید:{' '}
                      <Link
                         href={orderLink}
                         className="text-blue-600 no-underline"
@@ -78,9 +78,9 @@ export const VercelInviteUserEmail = ({
                   </Text>
                   <Hr className="border border-solid border-[#eaeaea] my-[26px] mx-0 w-full" />
                   <Text className="text-[#666666] text-[12px] leading-[24px]">
-                     If you were not expecting this invitation, you can ignore
-                     this email. If you are concerned about your account&apos;s
-                     safety, please reply to this email to get in touch with us.
+                     اگر این پیام برای شما آشنا نیست، می‌توانید این ایمیل را
+                     نادیده بگیرید. در صورت نیاز به بررسی امنیت حساب خود، به
+                     همین ایمیل پاسخ دهید.
                   </Text>
                </Container>
             </Body>

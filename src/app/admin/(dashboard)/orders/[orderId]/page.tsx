@@ -61,30 +61,30 @@ const ProductPage = async ({
                   <AccordionItem value="item-2">
                      <AccordionTrigger>
                         <div className="block">
-                           <h2 className="text-lg font-bold tracking-wider text-left">
-                              USER
+                           <h2 className="text-lg font-bold tracking-wider text-start">
+                              اطلاعات مشتری
                            </h2>
                            <p className="text-sm font-light text-foreground/70">
-                              User in this order.
+                              مشخصات ثبت‌کننده سفارش.
                            </p>
                         </div>
                      </AccordionTrigger>
                      <AccordionContent>
                         <div className="block space-y-4">
                            <div className="grid w-full items-center">
-                              <h3>Name</h3>
+                              <h3>نام و نام خانوادگی</h3>
                               <p className="text-muted-foreground">
                                  {order?.user?.name}
                               </p>
                            </div>
                            <div className="grid w-full items-center">
-                              <h3>Email</h3>
+                              <h3>ایمیل</h3>
                               <p className="text-muted-foreground">
                                  {order?.user?.email}
                               </p>
                            </div>
                            <div className="grid w-full items-center">
-                              <h3>Phone</h3>
+                              <h3>شماره تماس</h3>
                               <p className="text-muted-foreground">
                                  {order?.user?.phone}
                               </p>
@@ -99,7 +99,7 @@ const ProductPage = async ({
                   href={`/admin/users/${order?.user?.id}`}
                   className="text-sm underline text-muted-foreground transition-colors hover:text-primary"
                >
-                  Visit this user&apos;s profile.
+                  مشاهده پروفایل این مشتری
                </Link>
             </CardFooter>
          </Card>
@@ -114,11 +114,11 @@ const ProductPage = async ({
                   <AccordionItem value="item-2">
                      <AccordionTrigger>
                         <div className="block">
-                           <h2 className="text-lg font-bold tracking-wider text-left">
-                              EDIT ORDER
+                           <h2 className="text-lg font-bold tracking-wider text-start">
+                              مدیریت وضعیت سفارش
                            </h2>
                            <p className="text-sm font-light text-foreground/70">
-                              User in this order.
+                              به‌روزرسانی وضعیت ارسال و کد رهگیری.
                            </p>
                         </div>
                      </AccordionTrigger>
@@ -137,8 +137,8 @@ const ProductPage = async ({
          <div className="flex-1 pt-6 pb-12">
             <div className="flex items-center justify-between">
                <Heading
-                  title="Order Data"
-                  description="Items in this order and data about the user."
+                  title="جزئیات سفارش"
+                  description="اطلاعات مشتری و مدیریت وضعیت ارسال سفارش."
                />
             </div>
             {UserCard()}

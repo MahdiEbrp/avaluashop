@@ -1,7 +1,6 @@
-import { render, screen } from '@testing-library/react'
-
-import { DataTable } from '@/components/ui/data-table'
 import { DataTable as AdminDataTable } from '@/components/admin/ui/data-table'
+import { DataTable } from '@/components/ui/data-table'
+import { render, screen } from '@testing-library/react'
 
 vi.mock('next/navigation', async (importOriginal) => {
    const actual = await importOriginal<typeof import('next/navigation')>()
@@ -9,7 +8,6 @@ vi.mock('next/navigation', async (importOriginal) => {
 
    return { ...actual, ...navigation, usePathname: () => '/' }
 })
-
 
 /* The luxury redesign ships a fixed light palette and drops the storefront
    theme toggle, so there is no longer a control here to exercise. The admin
@@ -25,25 +23,41 @@ describe('tables with a placeholder header', () => {
    ]
 
    it('renders a null header without breaking the row', () => {
-      render(<DataTable columns={columns as never} data={[{ name: 'alpha' }]} searchKey="name" />)
+      render(
+         <DataTable
+            columns={columns as never}
+            data={[{ name: 'alpha' }]}
+            searchKey="name"
+         />
+      )
 
       expect(screen.getByText('cell')).toBeInTheDocument()
    })
 
    it('does the same in the admin table', () => {
-      render(<AdminDataTable columns={columns as never} data={[{ name: 'alpha' }]} searchKey="name" />)
+      render(
+         <AdminDataTable
+            columns={columns as never}
+            data={[{ name: 'alpha' }]}
+            searchKey="name"
+         />
+      )
 
       expect(screen.getByText('cell')).toBeInTheDocument()
    })
 })
 
 describe('tables without a header at all', () => {
-   const columns = [
-      { id: 'bare', cell: () => <span>bare cell</span> },
-   ]
+   const columns = [{ id: 'bare', cell: () => <span>bare cell</span> }]
 
    it('reads the header through the placeholder path', () => {
-      render(<DataTable columns={columns as never} data={[{ name: 'a' }]} searchKey="name" />)
+      render(
+         <DataTable
+            columns={columns as never}
+            data={[{ name: 'a' }]}
+            searchKey="name"
+         />
+      )
 
       expect(screen.getByText('bare cell')).toBeInTheDocument()
    })
@@ -66,24 +80,36 @@ describe('tables with grouped columns', () => {
 
    it('skips the placeholder cell in the storefront table', () => {
       const { container } = render(
-         <DataTable columns={columns as never} data={[{ a: 1, b: 2, c: 3 }]} searchKey="a" />
+         <DataTable
+            columns={columns as never}
+            data={[{ a: 1, b: 2, c: 3 }]}
+            searchKey="a"
+         />
       )
 
       expect(screen.getByText('Group')).toBeInTheDocument()
       expect(screen.getByText('ca')).toBeInTheDocument()
       expect(
-         [...container.querySelectorAll('th')].some((cell) => cell.textContent === '')
+         [...container.querySelectorAll('th')].some(
+            (cell) => cell.textContent === ''
+         )
       ).toBe(true)
    })
 
    it('skips the placeholder cell in the admin table', () => {
       const { container } = render(
-         <AdminDataTable columns={columns as never} data={[{ a: 1, b: 2, c: 3 }]} searchKey="a" />
+         <AdminDataTable
+            columns={columns as never}
+            data={[{ a: 1, b: 2, c: 3 }]}
+            searchKey="a"
+         />
       )
 
       expect(screen.getByText('Group')).toBeInTheDocument()
       expect(
-         [...container.querySelectorAll('th')].some((cell) => cell.textContent === '')
+         [...container.querySelectorAll('th')].some(
+            (cell) => cell.textContent === ''
+         )
       ).toBe(true)
    })
 })
@@ -92,16 +118,24 @@ describe('tables with no rows', () => {
    const columns = [{ id: 'name', header: 'Name', cell: () => null }]
 
    it('renders the empty-state row in the storefront table', () => {
-      render(<DataTable columns={columns as never} data={[]} searchKey="name" />)
+      render(
+         <DataTable columns={columns as never} data={[]} searchKey="name" />
+      )
 
-      expect(screen.getByText('No results.')).toBeInTheDocument()
-      expect(screen.getByPlaceholderText('Search')).toBeInTheDocument()
+      expect(screen.getByText('موردی یافت نشد.')).toBeInTheDocument()
+      expect(screen.getByPlaceholderText('جستجو...')).toBeInTheDocument()
    })
 
    it('renders the empty-state row in the admin table', () => {
-      render(<AdminDataTable columns={columns as never} data={[]} searchKey="name" />)
+      render(
+         <AdminDataTable
+            columns={columns as never}
+            data={[]}
+            searchKey="name"
+         />
+      )
 
-      expect(screen.getByText('No results.')).toBeInTheDocument()
+      expect(screen.getByText('موردی یافت نشد.')).toBeInTheDocument()
    })
 })
 
@@ -118,7 +152,9 @@ describe('admin main nav on an active route', () => {
       const { MainNav } = await import('@/components/admin/main-nav')
       render(<MainNav />)
 
-      expect(screen.getByRole('link', { name: 'Orders' }).className).toContain('font-semibold')
+      expect(
+         screen.getByRole('link', { name: 'سفارش‌ها' }).className
+      ).toContain('font-semibold')
       vi.doUnmock('next/navigation')
       vi.resetModules()
    })

@@ -39,8 +39,8 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
 
    const [loading, setLoading] = useState(false)
 
-   const toastMessage = 'User updated.'
-   const action = 'Save changes'
+   const toastMessage = 'اطلاعات مشتری به‌روزرسانی شد.'
+   const action = 'ذخیره تغییرات'
 
    const defaultValues = initialData
       ? {
@@ -86,7 +86,9 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
          toast.success(toastMessage)
       } catch (error) {
          toast.error(
-            error instanceof Error ? error.message : 'Something went wrong.'
+            error instanceof Error
+               ? error.message
+               : 'خطایی رخ داد. دوباره تلاش کنید.'
          )
       } finally {
          setLoading(false)
@@ -106,11 +108,11 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
                name="name"
                render={({ field }) => (
                   <FormItem>
-                     <FormLabel>Name</FormLabel>
+                     <FormLabel>نام و نام خانوادگی</FormLabel>
                      <FormControl>
                         <Input
                            disabled={loading}
-                           placeholder="Full Name"
+                           placeholder="نام کامل"
                            {...field}
                         />
                      </FormControl>
@@ -123,11 +125,11 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
                name="email"
                render={({ field }) => (
                   <FormItem>
-                     <FormLabel>Email</FormLabel>
+                     <FormLabel>ایمیل</FormLabel>
                      <FormControl>
                         <Input
                            disabled={loading}
-                           placeholder="Email"
+                           placeholder="ایمیل"
                            {...field}
                         />
                      </FormControl>
@@ -140,11 +142,11 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
                name="phone"
                render={({ field }) => (
                   <FormItem>
-                     <FormLabel>Phone</FormLabel>
+                     <FormLabel>شماره تماس</FormLabel>
                      <FormControl>
                         <Input
                            disabled={loading}
-                           placeholder="Phone"
+                           placeholder="شماره تماس"
                            {...field}
                         />
                      </FormControl>
@@ -164,10 +166,10 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
                         />
                      </FormControl>
                      <div className="space-y-1 leading-none">
-                        <FormLabel>Banned</FormLabel>
+                        <FormLabel>مسدود کردن کاربر</FormLabel>
                         <FormDescription>
-                           This user will not be able to submit reviews or
-                           orders.
+                           در صورت فعال بودن، این کاربر امکان ثبت دیدگاه یا
+                           سفارش جدید را نخواهد داشت.
                         </FormDescription>
                      </div>
                   </FormItem>

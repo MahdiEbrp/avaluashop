@@ -1,29 +1,31 @@
-import { noop } from '../support/noop'
-import { act, render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-
-import BannersPage from '@/app/admin/(dashboard)/banners/page'
-import BrandsPage from '@/app/admin/(dashboard)/brands/page'
-import CategoriesPage from '@/app/admin/(dashboard)/categories/page'
-import ProductsPage from '@/app/admin/(dashboard)/products/page'
-import UsersPage from '@/app/admin/(dashboard)/users/page'
-import OrdersPage from '@/app/admin/(dashboard)/orders/page'
-import PaymentsPage from '@/app/admin/(dashboard)/payments/page'
+import Index from '@/app/(store)/(routes)/page'
+import ProductsListPage from '@/app/(store)/(routes)/products/page'
+import { AddressForm } from '@/app/(store)/(routes)/profile/addresses/[addressId]/components/address-form'
 import AddressesPage from '@/app/(store)/(routes)/profile/addresses/page'
 import EditProfilePage from '@/app/(store)/(routes)/profile/edit/page'
 import ProfileOrdersPage from '@/app/(store)/(routes)/profile/orders/page'
-import ProductsListPage from '@/app/(store)/(routes)/products/page'
-import Index from '@/app/(store)/(routes)/page'
 import WishlistPage from '@/app/(store)/(routes)/wishlist/page'
 import { BannerForm } from '@/app/admin/(dashboard)/banners/[bannerId]/components/banner-form'
+import BannersPage from '@/app/admin/(dashboard)/banners/page'
 import { BrandForm } from '@/app/admin/(dashboard)/brands/[brandId]/components/brand-form'
+import BrandsPage from '@/app/admin/(dashboard)/brands/page'
 import { CategoryForm } from '@/app/admin/(dashboard)/categories/[categoryId]/components/category-form'
-import { AddressForm } from '@/app/(store)/(routes)/profile/addresses/[addressId]/components/address-form'
+import CategoriesPage from '@/app/admin/(dashboard)/categories/page'
+import OrdersPage from '@/app/admin/(dashboard)/orders/page'
+import PaymentsPage from '@/app/admin/(dashboard)/payments/page'
+import ProductsPage from '@/app/admin/(dashboard)/products/page'
+import UsersPage from '@/app/admin/(dashboard)/users/page'
+import { act, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+
+import { setCookie } from '../support/cookies'
 import { prismaMock } from '../support/db'
 import { routerMock } from '../support/navigation'
-import { setCookie } from '../support/cookies'
+import { noop } from '../support/noop'
 
-vi.mock('@/lib/prisma', () => import('../support/db').then((m) => m.prismaModule()))
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
 vi.mock('next/cache', () => import('../support/cache'))
 vi.mock('react-hot-toast', () => ({
    toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
@@ -36,7 +38,12 @@ vi.mock('next/navigation', async (importOriginal) => {
    return {
       ...actual,
       ...navigation,
-      useParams: () => ({ addressId: 'ad1', bannerId: 'b1', brandId: 'br1', categoryId: 'c1' }),
+      useParams: () => ({
+         addressId: 'ad1',
+         bannerId: 'b1',
+         brandId: 'br1',
+         categoryId: 'c1',
+      }),
       usePathname: () => '/profile/addresses',
    }
 })
@@ -59,13 +66,28 @@ afterEach(signOut)
 
 describe('empty admin collections still render their headings', () => {
    it.each([
-      ['banners', () => prismaMock.banner.findMany, 'Banners (0)', BannersPage],
-      ['brands', () => prismaMock.brand.findMany, 'Brands (0)', BrandsPage],
-      ['categories', () => prismaMock.category.findMany, 'Categories (0)', CategoriesPage],
-      ['products', () => prismaMock.product.findMany, 'Products (0)', ProductsPage],
+      ['banners', () => prismaMock.banner.findMany, 'بنرها (۰)', BannersPage],
+      ['brands', () => prismaMock.brand.findMany, 'برندها (۰)', BrandsPage],
+      [
+         'categories',
+         () => prismaMock.category.findMany,
+         'دسته‌بندی‌ها (۰)',
+         CategoriesPage,
+      ],
+      [
+         'products',
+         () => prismaMock.product.findMany,
+         'محصولات (۰)',
+         ProductsPage,
+      ],
       ['users', () => prismaMock.user.findMany, 'مشتریان (۰)', UsersPage],
       ['orders', () => prismaMock.order.findMany, 'سفارش‌ها (۰)', OrdersPage],
-      ['payments', () => prismaMock.payment.findMany, 'Payments (0)', PaymentsPage],
+      [
+         'payments',
+         () => prismaMock.payment.findMany,
+         'پرداخت‌ها (۰)',
+         PaymentsPage,
+      ],
    ])('%s', async (_name, getDelegate, heading, Page) => {
       getDelegate().mockResolvedValue([])
 
@@ -73,7 +95,7 @@ describe('empty admin collections still render their headings', () => {
       render(element)
 
       expect(screen.getByText(heading)).toBeInTheDocument()
-      expect(screen.getByText('No results.')).toBeInTheDocument()
+      expect(screen.getByText('موردی یافت نشد.')).toBeInTheDocument()
    })
 })
 
@@ -86,7 +108,9 @@ describe('empty storefront listings reveal their empty states', () => {
       render(await Index())
 
       expect(screen.getByText('اکسسوری‌های منتخب')).toBeInTheDocument()
-      expect(screen.getByText('مجموعه آوالونا شاپ در حال تکمیل است')).toBeInTheDocument()
+      expect(
+         screen.getByText('مجموعه آوالونا شاپ در حال تکمیل است')
+      ).toBeInTheDocument()
    })
 
    it('products page falls back to its empty catalogue panel', async () => {
@@ -94,10 +118,14 @@ describe('empty storefront listings reveal their empty states', () => {
       prismaMock.product.findMany.mockResolvedValue([])
 
       render(
-         await ProductsListPage({ searchParams: Promise.resolve({ sort: 'featured' }) })
+         await ProductsListPage({
+            searchParams: Promise.resolve({ sort: 'featured' }),
+         })
       )
 
-      expect(screen.getByText('محصولی در این دسته موجود نیست')).toBeInTheDocument()
+      expect(
+         screen.getByText('محصولی در این دسته موجود نیست')
+      ).toBeInTheDocument()
    })
 
    it('products page falls back to the featured ordering', async () => {
@@ -105,7 +133,9 @@ describe('empty storefront listings reveal their empty states', () => {
       prismaMock.product.findMany.mockResolvedValue([])
 
       render(
-         await ProductsListPage({ searchParams: Promise.resolve({ sort: 'featured' }) })
+         await ProductsListPage({
+            searchParams: Promise.resolve({ sort: 'featured' }),
+         })
       )
 
       expect(prismaMock.product.findMany.mock.calls[0][0].orderBy).toEqual([
@@ -119,17 +149,25 @@ describe('empty storefront listings reveal their empty states', () => {
       prismaMock.product.findMany.mockResolvedValue([])
 
       render(
-         await ProductsListPage({ searchParams: Promise.resolve({ sort: 'most_expensive' }) })
+         await ProductsListPage({
+            searchParams: Promise.resolve({ sort: 'most_expensive' }),
+         })
       )
 
-      expect(prismaMock.product.findMany.mock.calls[0][0].orderBy).toEqual({ price: 'desc' })
+      expect(prismaMock.product.findMany.mock.calls[0][0].orderBy).toEqual({
+         price: 'desc',
+      })
    })
 
    it('products page ignores an unknown sort', async () => {
       prismaMock.category.findMany.mockResolvedValue([])
       prismaMock.product.findMany.mockResolvedValue([])
 
-      render(await ProductsListPage({ searchParams: Promise.resolve({ sort: 'weird' }) }))
+      render(
+         await ProductsListPage({
+            searchParams: Promise.resolve({ sort: 'weird' }),
+         })
+      )
 
       /* An unknown ordering falls back to the featured shelf, never to no sort
          at all, so the catalogue stays deterministic. */
@@ -149,7 +187,9 @@ describe('profile pages when the API payloads are unusable', () => {
 
       render(<AddressesPage />)
 
-      await waitFor(() => { expect(globalThis.fetch).toHaveBeenCalled(); })
+      await waitFor(() => {
+         expect(globalThis.fetch).toHaveBeenCalled()
+      })
       expect(screen.queryByRole('table')).not.toBeInTheDocument()
       vi.unstubAllGlobals()
    })
@@ -160,7 +200,9 @@ describe('profile pages when the API payloads are unusable', () => {
 
       render(<EditProfilePage />)
 
-      await waitFor(() => { expect(globalThis.fetch).toHaveBeenCalled(); })
+      await waitFor(() => {
+         expect(globalThis.fetch).toHaveBeenCalled()
+      })
       vi.unstubAllGlobals()
    })
 
@@ -170,43 +212,67 @@ describe('profile pages when the API payloads are unusable', () => {
 
       render(<ProfileOrdersPage />)
 
-      await waitFor(() => { expect(globalThis.fetch).toHaveBeenCalled(); })
+      await waitFor(() => {
+         expect(globalThis.fetch).toHaveBeenCalled()
+      })
       vi.unstubAllGlobals()
    })
 
    it('every profile loader logs a network failure', async () => {
       signIn()
-      vi.stubGlobal('fetch', vi.fn(() => { return Promise.reject(new Error('offline')); }))
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {/* noop */ })
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => {
+            return Promise.reject(new Error('offline'))
+         })
+      )
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {
+         /* noop */
+      })
 
       render(<AddressesPage />)
-      await waitFor(() => { expect(errorSpy).toHaveBeenCalled(); })
+      await waitFor(() => {
+         expect(errorSpy).toHaveBeenCalled()
+      })
       vi.unstubAllGlobals()
       errorSpy.mockRestore()
    })
 
    it('wishlist refreshes its own items for a signed-in visitor', async () => {
       signIn()
-      const fetchMock = vi.fn(
-         () => Promise.resolve(Response.json({ wishlist: { items: ['p1'] } }))
+      const fetchMock = vi.fn(() =>
+         Promise.resolve(Response.json({ wishlist: { items: ['p1'] } }))
       )
       vi.stubGlobal('fetch', fetchMock)
 
       render(<WishlistPage />)
 
-      await waitFor(() => { expect(fetchMock).toHaveBeenCalledWith('/api/wishlist', expect.anything()); }
-      )
+      await waitFor(() => {
+         expect(fetchMock).toHaveBeenCalledWith(
+            '/api/wishlist',
+            expect.anything()
+         )
+      })
       vi.unstubAllGlobals()
    })
 
    it('wishlist logs a network failure', async () => {
       signIn()
-      vi.stubGlobal('fetch', vi.fn(() => { return Promise.reject(new Error('offline')); }))
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {/* noop */ })
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => {
+            return Promise.reject(new Error('offline'))
+         })
+      )
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {
+         /* noop */
+      })
 
       render(<WishlistPage />)
 
-      await waitFor(() => { expect(errorSpy).toHaveBeenCalled(); })
+      await waitFor(() => {
+         expect(errorSpy).toHaveBeenCalled()
+      })
       vi.unstubAllGlobals()
       errorSpy.mockRestore()
    })
@@ -215,11 +281,16 @@ describe('profile pages when the API payloads are unusable', () => {
 describe('admin form upload and delete wiring', () => {
    it('banner form clears the image through the upload widget', () => {
       render(
-         <BannerForm initialData={{ id: 'b1', label: 'Sale', image: 'https://cdn/x.png' } as never} />
+         <BannerForm
+            initialData={
+               { id: 'b1', label: 'Sale', image: 'https://cdn/x.png' } as never
+            }
+         />
       )
 
-      expect(screen.getByText('Edit banner')).toBeInTheDocument()
-   return Promise.resolve(); })
+      expect(screen.getByText('ویرایش بنر')).toBeInTheDocument()
+      return Promise.resolve()
+   })
 
    it('banner create path clears the uploaded image', async () => {
       const fetchMock = vi.fn(() => Promise.resolve(new Response('{}')))
@@ -233,20 +304,23 @@ describe('admin form upload and delete wiring', () => {
          .find((button) => button.className.includes('destructive'))
       expect(removeButton).toBeUndefined()
 
-      await user().type(screen.getByPlaceholderText('Banner label'), 'Sale')
+      await user().type(screen.getByPlaceholderText('عنوان بنر'), 'Sale')
       vi.unstubAllGlobals()
    })
 
    it('brand form replace/remove hooks are wired', () => {
       render(
          <BrandForm
-            initialData={
-               { id: 'br1', title: 'Acme', description: 'Shoes', logo: 'https://cdn/l.png' }
-            }
+            initialData={{
+               id: 'br1',
+               title: 'Acme',
+               description: 'Shoes',
+               logo: 'https://cdn/l.png',
+            }}
          />
       )
 
-      expect(screen.getByText('Edit Brand')).toBeInTheDocument()
+      expect(screen.getByText('ویرایش برند')).toBeInTheDocument()
    })
 
    it('category form delete closes the modal', async () => {
@@ -255,7 +329,9 @@ describe('admin form upload and delete wiring', () => {
 
       render(
          <CategoryForm
-            initialData={{ id: 'c1', title: 'Shoes', description: 'b1' } as never}
+            initialData={
+               { id: 'c1', title: 'Shoes', description: 'b1' } as never
+            }
          />
       )
 
@@ -263,16 +339,26 @@ describe('admin form upload and delete wiring', () => {
          .getAllByRole('button')
          .find((button) => button.className.includes('destructive'))
       await user().click(destructive)
-      await user().click(await screen.findByRole('button', { name: 'Cancel' }))
+      await user().click(await screen.findByRole('button', { name: 'انصراف' }))
 
-      expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument()
+      expect(
+         screen.queryByRole('button', { name: 'تأیید و ادامه' })
+      ).not.toBeInTheDocument()
       vi.unstubAllGlobals()
    })
 
    it('address form cancels a delete', async () => {
       render(
          <AddressForm
-            initialData={{ id: 'ad1', city: 'T', address: 'A', phone: '1', postalCode: '2' } as never}
+            initialData={
+               {
+                  id: 'ad1',
+                  city: 'T',
+                  address: 'A',
+                  phone: '1',
+                  postalCode: '2',
+               } as never
+            }
          />
       )
 
@@ -280,9 +366,11 @@ describe('admin form upload and delete wiring', () => {
          .getAllByRole('button')
          .find((button) => button.className.includes('destructive'))
       await user().click(destructive)
-      await user().click(await screen.findByRole('button', { name: 'Cancel' }))
+      await user().click(await screen.findByRole('button', { name: 'انصراف' }))
 
-      expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument()
+      expect(
+         screen.queryByRole('button', { name: 'تأیید و ادامه' })
+      ).not.toBeInTheDocument()
    })
 })
 
@@ -293,11 +381,13 @@ describe('wishlist button while the request is in flight', () => {
       const pending = new Promise<Response>((resolve) => {
          release = resolve
       })
-      vi.stubGlobal('fetch', vi.fn(() => pending))
-
-      const { default: WishlistButton } = await import(
-         '@/app/(store)/(routes)/products/[productId]/components/wishlist_button'
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => pending)
       )
+
+      const { default: WishlistButton } =
+         await import('@/app/(store)/(routes)/products/[productId]/components/wishlist_button')
       render(<WishlistButton product={{ id: 'p1' }} />)
 
       await waitFor(() => expect(screen.getByRole('button')).toBeDisabled())
@@ -316,24 +406,35 @@ describe('admin users table without rows', () => {
       render(await UsersPage({ searchParams: Promise.resolve({}) }))
 
       expect(screen.getByText('مشتریان (۰)')).toBeInTheDocument()
-      expect(screen.getByText('No results.')).toBeInTheDocument()
+      expect(screen.getByText('موردی یافت نشد.')).toBeInTheDocument()
    })
 })
 
 describe('profile order detail loader', () => {
    it('logs a network failure for the detail fetch', async () => {
       signIn()
-      vi.stubGlobal('fetch', vi.fn(() => { return Promise.reject(new Error('offline')); }))
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {/* noop */ })
-
-      const { default: ProfileOrderPage } = await import(
-         '@/app/(store)/(routes)/profile/orders/[orderId]/page'
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => {
+            return Promise.reject(new Error('offline'))
+         })
       )
-      await act(() => {
-         render(<ProfileOrderPage params={Promise.resolve({ orderId: 'o1' })} />)
-      return Promise.resolve(); })
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {
+         /* noop */
+      })
 
-      await waitFor(() => { expect(errorSpy).toHaveBeenCalled(); })
+      const { default: ProfileOrderPage } =
+         await import('@/app/(store)/(routes)/profile/orders/[orderId]/page')
+      await act(() => {
+         render(
+            <ProfileOrderPage params={Promise.resolve({ orderId: 'o1' })} />
+         )
+         return Promise.resolve()
+      })
+
+      await waitFor(() => {
+         expect(errorSpy).toHaveBeenCalled()
+      })
       vi.unstubAllGlobals()
       errorSpy.mockRestore()
    })
@@ -342,12 +443,21 @@ describe('profile order detail loader', () => {
 describe('profile orders loader', () => {
    it('logs a network failure while listing orders', async () => {
       signIn()
-      vi.stubGlobal('fetch', vi.fn(() => { return Promise.reject(new Error('offline')); }))
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {/* noop */ })
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => {
+            return Promise.reject(new Error('offline'))
+         })
+      )
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {
+         /* noop */
+      })
 
       render(<ProfileOrdersPage />)
 
-      await waitFor(() => { expect(errorSpy).toHaveBeenCalled(); })
+      await waitFor(() => {
+         expect(errorSpy).toHaveBeenCalled()
+      })
       vi.unstubAllGlobals()
       errorSpy.mockRestore()
    })
@@ -358,9 +468,8 @@ describe('google analytics in production', () => {
       vi.stubEnv('NODE_ENV', 'production')
       delete process.env.NEXT_PUBLIC_GOOGLE_ANALYTICS_ID
 
-      const { default: GoogleAnalytics } = await import(
-         '@/components/native/GoogleAnalytics'
-      )
+      const { default: GoogleAnalytics } =
+         await import('@/components/native/GoogleAnalytics')
       const { container } = render(<GoogleAnalytics />)
 
       expect(container).toBeEmptyDOMElement()

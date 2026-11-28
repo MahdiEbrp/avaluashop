@@ -1,19 +1,22 @@
-import prisma from '@/lib/prisma'
 import {
    completePendingOrder,
    releasePendingOrder,
 } from '@/lib/payments/order-lifecycle'
 import { verifyTabapayPayment } from '@/lib/payments/tabapay'
+import prisma from '@/lib/prisma'
 import { NextResponse } from 'next/server'
 
-function checkoutRedirect(result: 'success' | 'failed' | 'pending', orderId?: string) {
+function checkoutRedirect(
+   result: 'success' | 'failed' | 'pending',
+   orderId?: string
+) {
    const appUrl =
       process.env.APP_URL ||
       process.env.NEXT_PUBLIC_APP_URL ||
       process.env.NEXT_PUBLIC_URL
 
    if (!appUrl) {
-      return new NextResponse('Payment status is being checked', { status: 503 })
+      return new NextResponse('وضعیت پرداخت در حال بررسی است.', { status: 503 })
    }
 
    const redirectUrl = new URL(`/checkout?payment=${result}`, appUrl)

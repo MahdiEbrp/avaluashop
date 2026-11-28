@@ -29,31 +29,31 @@ export interface ProductColumn {
 export const columns: ColumnDef<TableFeatures, ProductColumn>[] = [
    {
       accessorKey: 'title',
-      header: 'Title',
+      header: 'عنوان محصول',
    },
    {
       accessorKey: 'price',
-      header: 'Price',
+      header: 'قیمت',
    },
    {
       accessorKey: 'discount',
-      header: 'Discount',
+      header: 'تخفیف',
    },
    {
       accessorKey: 'category',
-      header: 'Category',
+      header: 'دسته‌بندی',
    },
    {
       accessorKey: 'stock',
-      header: 'Stock',
+      header: 'موجودی',
    },
    {
       accessorKey: 'sales',
-      header: 'Sales #',
+      header: 'تعداد فروش',
    },
    {
       accessorKey: 'isAvailable',
-      header: 'Availability',
+      header: 'وضعیت موجودی',
       cell: (props) => (props.cell.getValue() ? <CheckIcon /> : <XIcon />),
    },
    {

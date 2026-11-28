@@ -2,7 +2,6 @@ import { Heading } from '@/components/admin/ui/heading'
 import { Separator } from '@/components/admin/ui/separator'
 import type { Prisma } from '@/generated/prisma/client'
 import prisma from '@/lib/prisma'
-import { format } from 'date-fns'
 import Link from 'next/link'
 
 import { SortBy } from './components/options'
@@ -32,7 +31,10 @@ function getOrderBy(sort?: string): Prisma.OrderOrderByWithRelationInput {
 
 function buildPageUrl(params: SearchParams, page: number) {
    const query = new URLSearchParams()
-   for (const [key, value] of Object.entries({ ...params, page: String(page) })) {
+   for (const [key, value] of Object.entries({
+      ...params,
+      page: String(page),
+   })) {
       if (value) query.set(key, value)
    }
    return `/admin/orders?${query.toString()}`
@@ -68,7 +70,10 @@ function buildOrderWhere(params: SearchParams): Prisma.OrderWhereInput {
                ...(params.brand
                   ? {
                        brand: {
-                          title: { contains: params.brand, mode: 'insensitive' },
+                          title: {
+                             contains: params.brand,
+                             mode: 'insensitive',
+                          },
                        },
                     }
                   : {}),
@@ -125,7 +130,7 @@ export default async function OrdersPage({
       date: order.createdAt.toLocaleDateString('fa-IR'),
       payable: `${new Intl.NumberFormat('fa-IR').format(Math.round(order.payable))} تومان`,
       isPaid: order.isPaid,
-      createdAt: format(order.createdAt, 'MMMM do, yyyy'),
+      createdAt: order.createdAt.toLocaleDateString('fa-IR'),
    }))
 
    return (

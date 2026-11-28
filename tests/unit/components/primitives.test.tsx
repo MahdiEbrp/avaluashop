@@ -1,22 +1,33 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { useState } from 'react'
-
 import { AlertModal as AdminAlertModal } from '@/components/admin/modals/alert-modal'
 import { Heading as AdminHeading } from '@/components/admin/ui/heading'
 import { Loader as AdminLoader } from '@/components/admin/ui/loader'
 import { Modal as AdminModal } from '@/components/admin/ui/modal'
 import { AlertModal } from '@/components/modals/alert-modal'
-import { BlogPostGrid, BlogPostSkeletonGrid } from '@/components/native/BlogCard'
+import {
+   BlogPostGrid,
+   BlogPostSkeletonGrid,
+} from '@/components/native/BlogCard'
 import Carousel from '@/components/native/Carousel'
 import Footer from '@/components/native/Footer'
 import GoogleAnalytics from '@/components/native/GoogleAnalytics'
-import { ProductGrid, ProductSkeleton, ProductSkeletonGrid } from '@/components/native/Product'
+import {
+   ProductGrid,
+   ProductSkeleton,
+   ProductSkeletonGrid,
+} from '@/components/native/Product'
 import Toast from '@/components/native/Toast'
 import { Heading } from '@/components/native/heading'
-import { Checkbox, Spinner, TomanIcon, VerifiedAccount } from '@/components/native/icons'
+import {
+   Checkbox,
+   Spinner,
+   TomanIcon,
+   VerifiedAccount,
+} from '@/components/native/icons'
 import { Modal } from '@/components/native/modal'
 import { Separator } from '@/components/native/separator'
 import { Skeleton } from '@/components/ui/skeleton'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { useState } from 'react'
 
 const product = {
    id: 'p1',
@@ -89,7 +100,12 @@ describe('modal wrappers', () => {
    it('storefront Modal renders content only when open', () => {
       const onClose = vi.fn()
       const { rerender } = render(
-         <Modal title="Title" description="Body" isOpen={false} onClose={onClose}>
+         <Modal
+            title="Title"
+            description="Body"
+            isOpen={false}
+            onClose={onClose}
+         >
             <p>child</p>
          </Modal>
       )
@@ -115,7 +131,7 @@ describe('modal wrappers', () => {
          </Modal>
       )
 
-      fireEvent.click(screen.getByRole('button', { name: /close/i }))
+      fireEvent.click(screen.getByRole('button', { name: /بستن/i }))
 
       expect(onClose).toHaveBeenCalled()
    })
@@ -138,21 +154,30 @@ describe('modal wrappers', () => {
       const onConfirm = vi.fn()
 
       render(
-         <Component isOpen onClose={onClose} onConfirm={onConfirm} loading={false} />
+         <Component
+            isOpen
+            onClose={onClose}
+            onConfirm={onConfirm}
+            loading={false}
+         />
       )
 
-      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+      fireEvent.click(screen.getByRole('button', { name: 'انصراف' }))
+      fireEvent.click(screen.getByRole('button', { name: 'تأیید و ادامه' }))
 
       expect(onClose).toHaveBeenCalled()
       expect(onConfirm).toHaveBeenCalled()
    })
 
    it('AlertModal disables both actions while loading', () => {
-      render(<AlertModal isOpen onClose={vi.fn()} onConfirm={vi.fn()} loading />)
+      render(
+         <AlertModal isOpen onClose={vi.fn()} onConfirm={vi.fn()} loading />
+      )
 
-      expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
-      expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'انصراف' })).toBeDisabled()
+      expect(
+         screen.getByRole('button', { name: 'تأیید و ادامه' })
+      ).toBeDisabled()
    })
 })
 
@@ -162,7 +187,12 @@ describe('product and blog cards', () => {
          <ProductGrid
             products={[
                product,
-               { ...(product as object), id: 'p2', discount: 0, isAvailable: false } as never,
+               {
+                  ...(product as object),
+                  id: 'p2',
+                  discount: 0,
+                  isAvailable: false,
+               } as never,
             ]}
          />
       )
@@ -176,7 +206,11 @@ describe('product and blog cards', () => {
    })
 
    it('renders a full-price product without a badge', () => {
-      render(<ProductGrid products={[{ ...(product as object), discount: 0 } as never]} />)
+      render(
+         <ProductGrid
+            products={[{ ...(product as object), discount: 0 } as never]}
+         />
+      )
 
       expect(screen.getByText('۱۰۰ تومان')).toBeInTheDocument()
       expect(screen.queryByText(/تخفیف/)).toBeNull()
@@ -185,7 +219,13 @@ describe('product and blog cards', () => {
    it('omits the category and description when a product has neither', () => {
       render(
          <ProductGrid
-            products={[{ ...(product as object), categories: [], description: null } as never]}
+            products={[
+               {
+                  ...(product as object),
+                  categories: [],
+                  description: null,
+               } as never,
+            ]}
          />
       )
 
@@ -204,14 +244,23 @@ describe('product and blog cards', () => {
 
       /* The skeleton grid renders eight cards plus the standalone one; each
          card carries its own pulse wrapper plus three pulsing lines. */
-      expect(container.querySelectorAll('.animate-pulse').length).toBeGreaterThan(8)
+      expect(
+         container.querySelectorAll('.animate-pulse').length
+      ).toBeGreaterThan(8)
    })
 
    it('renders blog cards and skeletons', () => {
       const { container } = render(
          <div>
             <BlogPostGrid
-               blogs={[{ title: 'Post', image: '/p.png', slug: 'post', author: { name: 'Ada' } }]}
+               blogs={[
+                  {
+                     title: 'Post',
+                     image: '/p.png',
+                     slug: 'post',
+                     author: { name: 'Ada' },
+                  },
+               ]}
             />
             <BlogPostSkeletonGrid />
          </div>
@@ -234,15 +283,20 @@ describe('footer and analytics', () => {
       expect(screen.getByText('پشتیبانی')).toBeInTheDocument()
 
       const links = screen.getAllByRole('link')
-      expect(links.some((link) => link.getAttribute('href') === '/privacy')).toBe(true)
-      expect(links.some((link) => link.getAttribute('href') === '/faq')).toBe(true)
+      expect(
+         links.some((link) => link.getAttribute('href') === '/privacy')
+      ).toBe(true)
+      expect(links.some((link) => link.getAttribute('href') === '/faq')).toBe(
+         true
+      )
 
       /* Only Instagram survived the redesign; the GitHub icon is gone. */
-      expect(screen.getByRole('link', { name: 'اینستاگرام آوالونا شاپ' })).toHaveAttribute(
-         'href',
-         'https://instagram.com/avaluashop'
-      )
-      expect(screen.queryByRole('link', { name: 'گیت‌هاب' })).not.toBeInTheDocument()
+      expect(
+         screen.getByRole('link', { name: 'اینستاگرام آوالونا شاپ' })
+      ).toHaveAttribute('href', 'https://instagram.com/avaluashop')
+      expect(
+         screen.queryByRole('link', { name: 'گیت‌هاب' })
+      ).not.toBeInTheDocument()
       expect(screen.getAllByText(/©/).length).toBeGreaterThan(0)
    })
 
@@ -292,7 +346,7 @@ describe('Toast', () => {
 
       expect(screen.getByRole('alert')).toHaveTextContent('Saved')
 
-      fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+      fireEvent.click(screen.getByRole('button', { name: 'بستن' }))
 
       expect(screen.queryByRole('alert')).toBeNull()
    })
@@ -300,15 +354,22 @@ describe('Toast', () => {
    it('auto-dismisses after five seconds', async () => {
       render(<Toast message="Saved" />)
 
-      await waitFor(() => { expect(screen.queryByRole('alert')).toBeNull(); }, {
-         timeout: 7000,
-      })
+      await waitFor(
+         () => {
+            expect(screen.queryByRole('alert')).toBeNull()
+         },
+         {
+            timeout: 7000,
+         }
+      )
    })
 })
 
 describe('carousel', () => {
    it('renders one slide and one dot per image', () => {
-      const { container } = render(<Carousel images={['/a.png', '/b.png', '/c.png']} />)
+      const { container } = render(
+         <Carousel images={['/a.png', '/b.png', '/c.png']} />
+      )
 
       expect(container.querySelectorAll('img')).toHaveLength(3)
       expect(container.querySelectorAll('.rounded-full')).toHaveLength(3)
@@ -327,7 +388,9 @@ describe('useToast store', () => {
                <span data-testid="count">{toasts.length}</span>
                <span data-testid="title">{String(toasts[0]?.title ?? '')}</span>
                <button onClick={() => toast({ title: 'first' })}>add</button>
-               <button onClick={() => toast({ title: 'replaced' })}>replace</button>
+               <button onClick={() => toast({ title: 'replaced' })}>
+                  replace
+               </button>
                <button
                   onClick={() => {
                      const { id } = toast({ title: 'dismissable' })
@@ -336,7 +399,13 @@ describe('useToast store', () => {
                >
                   dismiss
                </button>
-               <button onClick={() => { dismiss(); }}>dismiss all</button>
+               <button
+                  onClick={() => {
+                     dismiss()
+                  }}
+               >
+                  dismiss all
+               </button>
             </div>
          )
       }

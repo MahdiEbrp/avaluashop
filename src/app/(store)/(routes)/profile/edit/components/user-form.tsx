@@ -36,8 +36,8 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
 
    const [loading, setLoading] = useState(false)
 
-   const toastMessage = 'User updated.'
-   const action = 'Save changes'
+   const toastMessage = 'اطلاعات کاربری به‌روزرسانی شد.'
+   const action = 'ذخیره تغییرات'
 
    const defaultValues = initialData
       ? {
@@ -74,7 +74,7 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
          router.push(`/products`)
          toast.success(toastMessage)
       } catch {
-         toast.error('Something went wrong.')
+         toast.error('خطایی رخ داد. دوباره تلاش کنید.')
       } finally {
          setLoading(false)
       }
@@ -93,11 +93,11 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
                name="name"
                render={({ field }) => (
                   <FormItem>
-                     <FormLabel>Name</FormLabel>
+                     <FormLabel>نام و نام خانوادگی</FormLabel>
                      <FormControl>
                         <Input
                            disabled={loading}
-                           placeholder="Full Name"
+                           placeholder="نام کامل"
                            {...field}
                         />
                      </FormControl>
@@ -110,11 +110,11 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
                name="email"
                render={({ field }) => (
                   <FormItem>
-                     <FormLabel>Email</FormLabel>
+                     <FormLabel>ایمیل</FormLabel>
                      <FormControl>
                         <Input
                            disabled={loading}
-                           placeholder="Email"
+                           placeholder="ایمیل"
                            {...field}
                         />
                      </FormControl>
@@ -127,11 +127,11 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
                name="phone"
                render={({ field }) => (
                   <FormItem>
-                     <FormLabel>Phone</FormLabel>
+                     <FormLabel>شماره موبایل</FormLabel>
                      <FormControl>
                         <Input
                            disabled={loading}
-                           placeholder="Phone"
+                           placeholder="شماره موبایل"
                            {...field}
                         />
                      </FormControl>

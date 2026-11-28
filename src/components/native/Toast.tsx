@@ -27,7 +27,7 @@ export default function Toast({ message }) {
                type="button"
                className="-mx-1.5 -my-1.5 ml-auto inline-flex h-8 w-8 rounded-lg bg-card p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
                data-dismiss-target="#toast-warning"
-               aria-label="Close"
+               aria-label="بستن"
                onClick={() => {
                   setToastVisibility(false)
                }}

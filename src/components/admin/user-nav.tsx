@@ -22,41 +22,43 @@ export function UserNav() {
          <DropdownMenuTrigger asChild>
             <Button variant="ghost" className="relative h-8 w-8 rounded-full">
                <Avatar className="h-8 w-8">
-                  <AvatarImage src="/avatars/01.png" alt="@shadcn" />
-                  <AvatarFallback>SC</AvatarFallback>
+                  <AvatarImage src="/avatars/01.png" alt="مدیر فروشگاه" />
+                  <AvatarFallback>مد</AvatarFallback>
                </Avatar>
             </Button>
          </DropdownMenuTrigger>
          <DropdownMenuContent className="w-56" align="end" forceMount>
             <DropdownMenuLabel className="font-normal">
                <div className="flex flex-col space-y-1">
-                  <p className="text-sm font-medium leading-none">shadcn</p>
+                  <p className="text-sm font-medium leading-none">
+                     مدیر فروشگاه
+                  </p>
                   <p className="text-xs leading-none text-muted-foreground">
-                     m@example.com
+                     admin@avaluashop.com
                   </p>
                </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
                <DropdownMenuItem>
-                  <User className="mr-2 h-4" />
-                  <span>Profile</span>
+                  <User className="me-2 h-4" />
+                  <span>پروفایل</span>
                   <DropdownMenuShortcut>⇧⌘P</DropdownMenuShortcut>
                </DropdownMenuItem>
                <DropdownMenuItem>
-                  <CreditCard className="mr-2 h-4" />
-                  <span>Billing</span>
+                  <CreditCard className="me-2 h-4" />
+                  <span>امور مالی</span>
                   <DropdownMenuShortcut>⌘B</DropdownMenuShortcut>
                </DropdownMenuItem>
                <DropdownMenuItem>
-                  <PlusCircle className="mr-2 h-4" />
-                  <span>New Team</span>
+                  <PlusCircle className="me-2 h-4" />
+                  <span>تیم جدید</span>
                </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem>
-               <LogOut className="mr-2 h-4" />
-               <span>Log out</span>
+               <LogOut className="me-2 h-4" />
+               <span>خروج</span>
                <DropdownMenuShortcut>⇧⌘Q</DropdownMenuShortcut>
             </DropdownMenuItem>
          </DropdownMenuContent>

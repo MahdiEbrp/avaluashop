@@ -33,19 +33,21 @@ interface CategoryFormProps {
    initialData: Category | null
 }
 
-export const CategoryForm: React.FC<CategoryFormProps> = ({
-   initialData,
-}) => {
+export const CategoryForm: React.FC<CategoryFormProps> = ({ initialData }) => {
    const params = useParams()
    const router = useRouter()
 
    const [open, setOpen] = useState(false)
    const [loading, setLoading] = useState(false)
 
-   const title = initialData ? 'Edit category' : 'Create category'
-   const description = initialData ? 'Edit a category.' : 'Add a new category'
-   const toastMessage = initialData ? 'Category updated.' : 'Category created.'
-   const action = initialData ? 'Save changes' : 'Create'
+   const title = initialData ? 'ویرایش دسته‌بندی' : 'ایجاد دسته‌بندی'
+   const description = initialData
+      ? 'ویرایش اطلاعات دسته‌بندی.'
+      : 'افزودن دسته‌بندی جدید'
+   const toastMessage = initialData
+      ? 'دسته‌بندی به‌روزرسانی شد.'
+      : 'دسته‌بندی ایجاد شد.'
+   const action = initialData ? 'ذخیره تغییرات' : 'ایجاد دسته‌بندی'
 
    const form = useForm<CategoryFormValues>({
       resolver: zodResolver(formSchema),
@@ -76,7 +78,7 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
          router.push(`/admin/categories`)
          toast.success(toastMessage)
       } catch {
-         toast.error('Something went wrong.')
+         toast.error('خطایی رخ داد. دوباره تلاش کنید.')
       } finally {
          setLoading(false)
       }
@@ -86,19 +88,20 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
       try {
          setLoading(true)
 
-         const response = await fetch(`/api/admin/categories/${String(params.categoryId)}`, {
-            method: 'DELETE',
-            cache: 'no-store',
-         })
+         const response = await fetch(
+            `/api/admin/categories/${String(params.categoryId)}`,
+            {
+               method: 'DELETE',
+               cache: 'no-store',
+            }
+         )
          if (!response.ok) throw new Error('Category delete failed')
 
          router.refresh()
          router.push(`/admin/categories`)
-         toast.success('Category deleted.')
+         toast.success('دسته‌بندی حذف شد.')
       } catch {
-         toast.error(
-            'Make sure you removed all products using this category first.'
-         )
+         toast.error('ابتدا مطمئن شوید هیچ محصولی در این دسته‌بندی قرار ندارد.')
       } finally {
          setLoading(false)
          setOpen(false)
@@ -146,11 +149,11 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
                      name="title"
                      render={({ field }) => (
                         <FormItem>
-                           <FormLabel>Name</FormLabel>
+                           <FormLabel>نام دسته‌بندی</FormLabel>
                            <FormControl>
                               <Input
                                  disabled={loading}
-                                 placeholder="Category name"
+                                 placeholder="نام دسته‌بندی"
                                  {...field}
                               />
                            </FormControl>
@@ -163,11 +166,11 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
                      name="description"
                      render={({ field }) => (
                         <FormItem>
-                           <FormLabel>Description</FormLabel>
+                           <FormLabel>توضیحات</FormLabel>
                            <FormControl>
                               <Input
                                  disabled={loading}
-                                 placeholder="Category description"
+                                 placeholder="توضیحات دسته‌بندی"
                                  {...field}
                               />
                            </FormControl>

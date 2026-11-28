@@ -12,6 +12,7 @@ export function ThemeToggle() {
       <Button
          variant="outline"
          size="icon"
+         aria-label="تغییر پوسته"
          onClick={() => {
             setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')
          }}

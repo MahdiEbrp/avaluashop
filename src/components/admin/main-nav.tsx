@@ -11,21 +11,21 @@ export function MainNav({
    const pathname = usePathname()
 
    const routes = [
-      { href: '/admin/banners', label: 'Banners' },
-      { href: '/admin/categories', label: 'Categories' },
-      { href: '/admin/products', label: 'Products' },
-      { href: '/admin/orders', label: 'Orders' },
-      { href: '/admin/payments', label: 'Payments' },
-      { href: '/admin/settings', label: 'Settings' },
-      { href: '/admin/shipping', label: 'Shipping' },
-      { href: '/admin/users', label: 'Users' },
-      { href: '/admin/brands', label: 'Brands' },
-      { href: '/admin/codes', label: 'Discount Codes' },
+      { href: '/admin/banners', label: 'بنرها' },
+      { href: '/admin/categories', label: 'دسته‌بندی‌ها' },
+      { href: '/admin/products', label: 'محصولات' },
+      { href: '/admin/orders', label: 'سفارش‌ها' },
+      { href: '/admin/payments', label: 'پرداخت‌ها' },
+      { href: '/admin/settings', label: 'تنظیمات' },
+      { href: '/admin/shipping', label: 'ارسال' },
+      { href: '/admin/users', label: 'مشتریان' },
+      { href: '/admin/brands', label: 'برندها' },
+      { href: '/admin/codes', label: 'کدهای تخفیف' },
    ]
 
    return (
       <nav
-         className={cn('flex items-center space-x-4 lg:space-x-6', className)}
+         className={cn('flex items-center gap-4 lg:gap-6', className)}
          {...props}
       >
          {routes.map((route) => (
