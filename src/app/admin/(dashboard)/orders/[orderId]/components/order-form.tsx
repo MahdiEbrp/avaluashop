@@ -19,6 +19,7 @@ import {
 } from '@/lib/order-status'
 import type { OrderWithIncludes } from '@/types/prisma'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useTranslations } from 'next-intl'
 import { useParams, useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -37,6 +38,8 @@ interface OrderFormProps {
 }
 
 export const OrderForm: React.FC<OrderFormProps> = ({ initialData }) => {
+   const t = useTranslations('adminOrders')
+   const commonT = useTranslations('common')
    const params = useParams()
    const router = useRouter()
    const [loading, setLoading] = useState(false)
@@ -74,12 +77,10 @@ export const OrderForm: React.FC<OrderFormProps> = ({ initialData }) => {
 
          router.refresh()
          router.push('/admin/orders')
-         toast.success('سفارش به‌روزرسانی شد.')
+         toast.success(t('updatedToast'))
       } catch (error) {
          toast.error(
-            error instanceof Error
-               ? error.message
-               : 'خطایی رخ داد. دوباره تلاش کنید.'
+            error instanceof Error ? error.message : commonT('genericError')
          )
       } finally {
          setLoading(false)
@@ -99,7 +100,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({ initialData }) => {
                name="status"
                render={({ field }) => (
                   <FormItem>
-                     <FormLabel>وضعیت سفارش</FormLabel>
+                     <FormLabel>{t('statusLabel')}</FormLabel>
                      <FormControl>
                         <select
                            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
@@ -117,10 +118,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({ initialData }) => {
                            ))}
                         </select>
                      </FormControl>
-                     <FormDescription>
-                        وضعیت پرداخت از طریق تأیید درگاه مدیریت می‌شود؛ این بخش
-                        فقط مراحل ارسال را تغییر می‌دهد.
-                     </FormDescription>
+                     <FormDescription>{t('statusHelp')}</FormDescription>
                      <FormMessage />
                   </FormItem>
                )}
@@ -130,25 +128,22 @@ export const OrderForm: React.FC<OrderFormProps> = ({ initialData }) => {
                name="shippingTrackingNumber"
                render={({ field }) => (
                   <FormItem>
-                     <FormLabel>شماره مرسوله / کد رهگیری</FormLabel>
+                     <FormLabel>{t('trackingLabel')}</FormLabel>
                      <FormControl>
                         <Input
                            disabled={loading}
-                           placeholder="کد رهگیری را وارد کنید"
+                           placeholder={t('trackingPlaceholder')}
                            value={field.value}
                            onChange={field.onChange}
                         />
                      </FormControl>
-                     <FormDescription>
-                        برای تغییر وضعیت به «ارسال شده»، ثبت کد رهگیری الزامی
-                        است.
-                     </FormDescription>
+                     <FormDescription>{t('trackingHelp')}</FormDescription>
                      <FormMessage />
                   </FormItem>
                )}
             />
             <Button disabled={loading} className="ml-auto" type="submit">
-               ذخیره تغییرات
+               {commonT('saveChanges')}
             </Button>
          </form>
       </Form>

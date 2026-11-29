@@ -1,11 +1,15 @@
+import messages from '@/message/fa.json'
+import { createTranslator } from 'next-intl'
+
+const siteT = createTranslator({ locale: 'fa', messages, namespace: 'site' })
+
 const config = {
-   name: 'آوالونا شاپ',
+   name: siteT('name'),
    handle: '@avaluashop',
    url: 'https://avaluashop.vercel.app',
    ogImage:
       'https://og-image.vercel.app/AvalonaShop.png?theme=light&md=1&fontSize=100px',
-   description:
-      'فروشگاه آنلاین اکسسوری زنانه آوالونا شاپ؛ انتخابی ظریف برای استایل روزمره و خاص شما.',
+   description: siteT('description'),
    links: {
       site: 'https://avaluashop.vercel.app',
       support: 'mailto:hello@avaluashop.com',

@@ -2,6 +2,7 @@ import { getGraphRevenue } from '@/actions/get-graph-revenue'
 import { getSalesCount } from '@/actions/get-sales-count'
 import { getStockCount } from '@/actions/get-stock-count'
 import { getTotalRevenue } from '@/actions/get-total-revenue'
+import { addDays, addMonths, addYears, startOfYear } from 'date-fns-jalali'
 
 import { prismaMock } from '../support/db'
 
@@ -59,54 +60,55 @@ describe('dashboard aggregates', () => {
 describe('getGraphRevenue', () => {
    beforeEach(() => prismaMock.order.findMany.mockReset())
 
-   it('returns twelve months, zeroed, in order', async () => {
+   it('returns twelve Jalali months, zeroed, in order', async () => {
       prismaMock.order.findMany.mockResolvedValue([])
+      const now = new Date()
+      const yearStart = startOfYear(now)
 
       const graph = await getGraphRevenue()
 
       expect(graph).toHaveLength(12)
       expect(graph.map((point) => point.name)).toEqual([
-         'ژانویه',
-         'فوریه',
-         'مارس',
-         'آوریل',
-         'مه',
-         'ژوئن',
-         'ژوئیه',
-         'اوت',
-         'سپتامبر',
-         'اکتبر',
-         'نوامبر',
-         'دسامبر',
+         'فروردین',
+         'اردیبهشت',
+         'خرداد',
+         'تیر',
+         'مرداد',
+         'شهریور',
+         'مهر',
+         'آبان',
+         'آذر',
+         'دی',
+         'بهمن',
+         'اسفند',
       ])
       expect(graph.every((point) => point.total === 0)).toBe(true)
-      const year = new Date().getFullYear()
       expect(prismaMock.order.findMany).toHaveBeenCalledWith({
          where: {
             isPaid: true,
             createdAt: {
-               gte: new Date(year, 0, 1),
-               lt: new Date(year + 1, 0, 1),
+               gte: yearStart,
+               lt: startOfYear(addYears(now, 1)),
             },
          },
          select: { createdAt: true, payable: true },
       })
    })
 
-   it('adds each paid order onto the month it was created in', async () => {
-      const year = new Date().getFullYear()
+   it('adds each paid order onto the Jalali month it was created in', async () => {
+      const yearStart = startOfYear(new Date())
       prismaMock.order.findMany.mockResolvedValue([
-         paidOrder(new Date(year, 0, 15), 100),
-         paidOrder(new Date(year, 0, 20), 50),
-         paidOrder(new Date(year, 6, 2), 25),
-         paidOrder(new Date(year, 11, 31), 5),
+         paidOrder(addDays(yearStart, 5), 100),
+         paidOrder(addDays(yearStart, 10), 50),
+         paidOrder(addDays(addMonths(yearStart, 6), 2), 25),
+         paidOrder(addDays(addMonths(yearStart, 11), 5), 5),
       ])
 
       const graph = await getGraphRevenue()
 
-      expect(graph[0]).toEqual({ name: 'ژانویه', total: 150 })
-      expect(graph[6]).toEqual({ name: 'ژوئیه', total: 25 })
-      expect(graph[11]).toEqual({ name: 'دسامبر', total: 5 })
-      expect(graph[3]).toEqual({ name: 'آوریل', total: 0 })
+      expect(graph[0]).toEqual({ name: 'فروردین', total: 150 })
+      expect(graph[6]).toEqual({ name: 'مهر', total: 25 })
+      expect(graph[11]).toEqual({ name: 'اسفند', total: 5 })
+      expect(graph[3]).toEqual({ name: 'تیر', total: 0 })
    })
 })

@@ -1,6 +1,7 @@
 import MDXComponents from '@/components/native/mdx/MDXComponents'
 import { Separator } from '@/components/native/separator'
 import prisma from '@/lib/prisma'
+import { useTranslations } from 'next-intl'
 import { MDXRemote } from 'next-mdx-remote'
 import { serialize } from 'next-mdx-remote/serialize'
 import Image from 'next/image'
@@ -38,13 +39,14 @@ export default async function Blog({
 }
 
 function Content({ blog, mdx }) {
+   const t = useTranslations('blog')
    const { title } = blog
 
    return (
       <div className="rounded-lg bg-card p-6 text-justify text-card-foreground md:col-span-3">
          <h1 className="mb-1 text-3xl font-medium">{title}</h1>
          <p className="mt-2 text-sm font-medium text-muted-foreground">
-            مجله آموزشی آوالونا شاپ
+            {t('magazineSubtitle')}
          </p>
          <Separator />
          <MDXRemote lazy {...mdx} components={MDXComponents} />
@@ -53,6 +55,8 @@ function Content({ blog, mdx }) {
 }
 
 function Recomendations({ recommendations }) {
+   const t = useTranslations('blog')
+
    return (
       <div className="col-span-1">
          {recommendations.map((rec) => {
@@ -66,7 +70,7 @@ function Recomendations({ recommendations }) {
                            <Image
                               className="rounded-t-lg object-cover"
                               src={image}
-                              alt="تصویر کاور مقاله"
+                              alt={t('coverImageAlt')}
                               fill
                               sizes="(min-width: 1000px) 30vw, 50vw"
                            />

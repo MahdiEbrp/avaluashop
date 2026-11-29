@@ -1,11 +1,11 @@
-import { parseGuestCart, mergeGuestCart } from '@/lib/cart-merge'
+import { mergeGuestCart, parseGuestCart } from '@/lib/cart-merge'
+import { digitsOf } from '@/lib/digits'
 import {
    OTP_MAX_ATTEMPTS,
    OTP_PATTERN,
    isOtpUsable,
    otpMatches,
 } from '@/lib/otp'
-import { digitsOf } from '@/lib/digits'
 import prisma from '@/lib/prisma'
 import {
    AUTH_VERIFY_POLICY,
@@ -18,7 +18,7 @@ import {
 import { USER_SESSION_MINUTES, startSession } from '@/lib/session'
 import { getErrorResponse } from '@/lib/utils'
 import { NextRequest } from 'next/server'
-import { z, ZodError } from 'zod'
+import { ZodError, z } from 'zod'
 
 const verifyBody = z.object({
    email: z.coerce.string().min(3).max(200),
@@ -40,7 +40,8 @@ export async function POST(req: NextRequest) {
 
       const user = await prisma.user.findUnique({ where: { email: address } })
 
-      if (!user || !isOtpUsable(user)) return getErrorResponse(401, 'INVALID OTP')
+      if (!user || !isOtpUsable(user))
+         return getErrorResponse(401, 'INVALID OTP')
 
       /* Reserve the attempt before comparing, in one conditional write. Parallel
          guesses then cannot all read the counter before any of them increments it. */
@@ -71,7 +72,10 @@ export async function POST(req: NextRequest) {
       await forget(attemptKey)
       await mergeGuestCart(verified.id, parseGuestCart(cart))
 
-      return await startSession({ sub: verified.id, role: 'user' }, USER_SESSION_MINUTES)
+      return await startSession(
+         { sub: verified.id, role: 'user' },
+         USER_SESSION_MINUTES
+      )
    } catch (error: unknown) {
       if (error instanceof ZodError) {
          return getErrorResponse(400, 'failed validations', error)

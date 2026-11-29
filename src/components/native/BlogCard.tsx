@@ -1,5 +1,6 @@
 import { ImageSkeleton } from '@/components/native/icons'
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
+import { useTranslations } from 'next-intl'
 import Image from 'next/image'
 import Link from 'next/link'
 
@@ -31,6 +32,7 @@ export function BlogPostSkeletonGrid() {
 }
 
 export function BlogPostCard({ post }: Readonly<{ post: BlogPost }>) {
+   const t = useTranslations('blogCard')
    const { title, image, slug, author } = post
 
    return (
@@ -41,7 +43,7 @@ export function BlogPostCard({ post }: Readonly<{ post: BlogPost }>) {
                   <Image
                      className="rounded-t-lg object-cover"
                      src={image}
-                     alt="تصویر مقاله"
+                     alt={t('imageAlt')}
                      fill
                      sizes="(min-width: 1000px) 30vw, 50vw"
                   />

@@ -24,10 +24,12 @@ import { Switch } from '@/components/ui/switch'
 import { useSyncedState } from '@/hooks/use-synced-state'
 import { cn } from '@/lib/utils'
 import { Check, ChevronsUpDown } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import React from 'react'
 
 export function SortBy({ initialData }) {
+   const t = useTranslations('products')
    const router = useRouter()
    const pathname = usePathname()
    const searchParams = useSearchParams()
@@ -42,22 +44,29 @@ export function SortBy({ initialData }) {
             current.set('sort', nextValue)
             current.delete('page')
             setValue(nextValue)
-            router.replace(`${pathname}?${current.toString()}`, { scroll: false })
+            router.replace(`${pathname}?${current.toString()}`, {
+               scroll: false,
+            })
          }}
       >
          <SelectTrigger className="w-full" dir="rtl">
-            <SelectValue placeholder="مرتب‌سازی" />
+            <SelectValue placeholder={t('sortPlaceholder')} />
          </SelectTrigger>
          <SelectContent dir="rtl">
-            <SelectItem value="featured">پیشنهادی</SelectItem>
-            <SelectItem value="most_expensive">گران‌ترین</SelectItem>
-            <SelectItem value="least_expensive">ارزان‌ترین</SelectItem>
+            <SelectItem value="featured">{t('sortFeatured')}</SelectItem>
+            <SelectItem value="most_expensive">
+               {t('sortMostExpensive')}
+            </SelectItem>
+            <SelectItem value="least_expensive">
+               {t('sortLeastExpensive')}
+            </SelectItem>
          </SelectContent>
       </Select>
    )
 }
 
 export function CategoriesCombobox({ categories, initialCategory }) {
+   const t = useTranslations('products')
    const router = useRouter()
    const pathname = usePathname()
    const searchParams = useSearchParams()
@@ -74,21 +83,23 @@ export function CategoriesCombobox({ categories, initialCategory }) {
                className="w-full justify-between"
                dir="rtl"
             >
-               <span>{value || 'همه دسته‌ها'}</span>
+               <span>{value || t('allCategories')}</span>
                <ChevronsUpDown className="me-2 h-4 shrink-0 opacity-50" />
             </Button>
          </PopoverTrigger>
          <PopoverContent className="w-full p-0" dir="rtl">
             <Command dir="rtl">
-               <CommandInput placeholder="جستجوی دسته‌بندی..." />
-               <CommandEmpty>دسته‌ای پیدا نشد.</CommandEmpty>
+               <CommandInput placeholder={t('searchCategoryPlaceholder')} />
+               <CommandEmpty>{t('noCategoryFound')}</CommandEmpty>
                <CommandGroup>
                   {categories.map((category) => (
                      <CommandItem
                         key={category.id}
                         value={category.title}
                         onSelect={(selected) => {
-                           const current = new URLSearchParams(searchParams.toString())
+                           const current = new URLSearchParams(
+                              searchParams.toString()
+                           )
                            if (selected === value) {
                               current.delete('category')
                               setValue('')
@@ -98,11 +109,21 @@ export function CategoriesCombobox({ categories, initialCategory }) {
                            }
                            current.delete('page')
                            const query = current.toString()
-                           router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
+                           router.replace(
+                              query ? `${pathname}?${query}` : pathname,
+                              { scroll: false }
+                           )
                            setOpen(false)
                         }}
                      >
-                        <Check className={cn('me-2 h-4 w-4', value === category.title ? 'opacity-100' : 'opacity-0')} />
+                        <Check
+                           className={cn(
+                              'me-2 h-4 w-4',
+                              value === category.title
+                                 ? 'opacity-100'
+                                 : 'opacity-0'
+                           )}
+                        />
                         {category.title}
                      </CommandItem>
                   ))}
@@ -114,13 +135,17 @@ export function CategoriesCombobox({ categories, initialCategory }) {
 }
 
 export function AvailableToggle({ initialData }) {
+   const t = useTranslations('products')
    const router = useRouter()
    const pathname = usePathname()
    const searchParams = useSearchParams()
    const [value, setValue] = useSyncedState<boolean>(initialData === 'true')
 
    return (
-      <div className="flex min-h-10 w-full items-center justify-center gap-3 rounded-md border border-border px-3" dir="rtl">
+      <div
+         className="flex min-h-10 w-full items-center justify-center gap-3 rounded-md border border-border px-3"
+         dir="rtl"
+      >
          <Switch
             dir="rtl"
             checked={value}
@@ -129,11 +154,15 @@ export function AvailableToggle({ initialData }) {
                current.set('isAvailable', String(checked))
                current.delete('page')
                setValue(checked)
-               router.replace(`${pathname}?${current.toString()}`, { scroll: false })
+               router.replace(`${pathname}?${current.toString()}`, {
+                  scroll: false,
+               })
             }}
             id="available"
          />
-         <label htmlFor="available" className="text-sm">فقط کالاهای موجود</label>
+         <label htmlFor="available" className="text-sm">
+            {t('availableOnly')}
+         </label>
       </div>
    )
 }

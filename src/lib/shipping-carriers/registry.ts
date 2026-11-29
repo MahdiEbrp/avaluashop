@@ -1,11 +1,21 @@
-import { CarrierAdapterError, type CarrierOperation, type ShippingCarrierCode } from './types'
 import type { ShippingCarrierAdapter } from './adapter'
+import {
+   CarrierAdapterError,
+   type CarrierOperation,
+   type ShippingCarrierCode,
+} from './types'
 
-const CARRIER_CODES: ReadonlySet<ShippingCarrierCode> = new Set(['Post', 'Tipax', 'Chapar'])
+const CARRIER_CODES: ReadonlySet<ShippingCarrierCode> = new Set([
+   'Post',
+   'Tipax',
+   'Chapar',
+])
 
 /* Rows reach this guard from the database and from request bodies, so the
    value is unknown until it has been checked. */
-export function isShippingCarrierCode(value: unknown): value is ShippingCarrierCode {
+export function isShippingCarrierCode(
+   value: unknown
+): value is ShippingCarrierCode {
    return CARRIER_CODES.has(value as ShippingCarrierCode)
 }
 
@@ -48,4 +58,6 @@ export function createShippingCarrierRegistry(
 
 export const shippingCarrierRegistry = createShippingCarrierRegistry([])
 
-export type ShippingCarrierRegistry = ReturnType<typeof createShippingCarrierRegistry>
+export type ShippingCarrierRegistry = ReturnType<
+   typeof createShippingCarrierRegistry
+>

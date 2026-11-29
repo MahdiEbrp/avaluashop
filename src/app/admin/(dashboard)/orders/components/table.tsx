@@ -3,8 +3,10 @@
 import { Button } from '@/components/admin/ui/button'
 import { DataTable } from '@/components/admin/ui/data-table'
 import type { TableFeatures } from '@/lib/table-features'
+import messages from '@/message/fa.json'
 import { type ColumnDef } from '@tanstack/react-table'
 import { CheckIcon, EditIcon, XIcon } from 'lucide-react'
+import { createTranslator } from 'next-intl'
 import Link from 'next/link'
 
 interface OrderTableProps {
@@ -24,22 +26,28 @@ export interface OrderColumn {
    createdAt: string
 }
 
+const ordersT = createTranslator({
+   locale: 'fa',
+   messages,
+   namespace: 'adminOrders',
+})
+
 export const OrderColumns: ColumnDef<TableFeatures, OrderColumn>[] = [
    {
       accessorKey: 'number',
-      header: 'شماره سفارش',
+      header: ordersT('colNumber'),
    },
    {
       accessorKey: 'date',
-      header: 'تاریخ ثبت',
+      header: ordersT('colDate'),
    },
    {
       accessorKey: 'payable',
-      header: 'مبلغ قابل پرداخت',
+      header: ordersT('colPayable'),
    },
    {
       accessorKey: 'isPaid',
-      header: 'پرداخت‌شده',
+      header: ordersT('colPaid'),
       cell: (props) => (props.cell.getValue() ? <CheckIcon /> : <XIcon />),
    },
    {

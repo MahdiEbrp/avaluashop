@@ -1,9 +1,9 @@
-import { adminId } from '@/lib/require-admin'
 import { CATALOG_TAG } from '@/lib/catalog'
 import prisma from '@/lib/prisma'
+import { adminId } from '@/lib/require-admin'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
-import { z, ZodError } from 'zod'
+import { ZodError, z } from 'zod'
 
 const productSchema = z
    .object({

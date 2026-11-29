@@ -4,7 +4,11 @@ import {
 } from '@/lib/payments/order-lifecycle'
 import { verifyTabapayPayment } from '@/lib/payments/tabapay'
 import prisma from '@/lib/prisma'
+import messages from '@/message/fa.json'
+import { createTranslator } from 'next-intl'
 import { NextResponse } from 'next/server'
+
+const apiT = createTranslator({ locale: 'fa', messages, namespace: 'api' })
 
 function checkoutRedirect(
    result: 'success' | 'failed' | 'pending',
@@ -16,7 +20,7 @@ function checkoutRedirect(
       process.env.NEXT_PUBLIC_URL
 
    if (!appUrl) {
-      return new NextResponse('وضعیت پرداخت در حال بررسی است.', { status: 503 })
+      return new NextResponse(apiT('paymentPending'), { status: 503 })
    }
 
    const redirectUrl = new URL(`/checkout?payment=${result}`, appUrl)

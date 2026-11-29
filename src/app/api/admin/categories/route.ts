@@ -1,9 +1,9 @@
-import { adminId } from '@/lib/require-admin'
 import { CATALOG_TAG } from '@/lib/catalog'
 import prisma from '@/lib/prisma'
+import { adminId } from '@/lib/require-admin'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
-import { z, ZodError } from 'zod'
+import { ZodError, z } from 'zod'
 
 const categorySchema = z.object({
    title: z.string().trim().min(2).max(100),
@@ -27,7 +27,10 @@ export async function GET(req: Request) {
       })
    } catch (error) {
       console.error('[ADMIN_CATEGORIES_GET]', error)
-      return NextResponse.json({ message: 'CATEGORIES_READ_FAILED' }, { status: 500 })
+      return NextResponse.json(
+         { message: 'CATEGORIES_READ_FAILED' },
+         { status: 500 }
+      )
    }
 }
 
@@ -43,12 +46,26 @@ export async function POST(req: Request) {
       return NextResponse.json(category, { status: 201 })
    } catch (error) {
       if (error instanceof SyntaxError || error instanceof ZodError) {
-         return NextResponse.json({ message: 'INVALID_CATEGORY' }, { status: 400 })
+         return NextResponse.json(
+            { message: 'INVALID_CATEGORY' },
+            { status: 400 }
+         )
       }
-      if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002') {
-         return NextResponse.json({ message: 'CATEGORY_ALREADY_EXISTS' }, { status: 409 })
+      if (
+         typeof error === 'object' &&
+         error !== null &&
+         'code' in error &&
+         error.code === 'P2002'
+      ) {
+         return NextResponse.json(
+            { message: 'CATEGORY_ALREADY_EXISTS' },
+            { status: 409 }
+         )
       }
       console.error('[ADMIN_CATEGORIES_POST]', error)
-      return NextResponse.json({ message: 'CATEGORY_CREATE_FAILED' }, { status: 500 })
+      return NextResponse.json(
+         { message: 'CATEGORY_CREATE_FAILED' },
+         { status: 500 }
+      )
    }
 }

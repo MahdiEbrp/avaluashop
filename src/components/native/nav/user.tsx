@@ -18,6 +18,7 @@ import {
    ShoppingBasketIcon,
    UserIcon,
 } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 
 async function logOut() {
@@ -30,10 +31,12 @@ async function logOut() {
 }
 
 export function UserNav() {
+   const t = useTranslations('storeNav')
+
    return (
       <DropdownMenu dir="rtl">
          <DropdownMenuTrigger asChild>
-            <Button size="tile" variant="outline" aria-label="حساب کاربری">
+            <Button size="tile" variant="outline" aria-label={t('account')}>
                <UserIcon className="h-4 w-4" />
             </Button>
          </DropdownMenuTrigger>
@@ -42,45 +45,48 @@ export function UserNav() {
                <Link href="/profile/addresses">
                   <DropdownMenuItem className="flex gap-2">
                      <MapPinIcon className="me-2 h-4 w-4" />
-                     نشانی‌های من
+                     {t('myAddresses')}
                   </DropdownMenuItem>
                </Link>
                <Link href="/profile/edit">
                   <DropdownMenuItem className="flex gap-2">
                      <UserIcon className="me-2 h-4 w-4" />
-                     ویرایش حساب کاربری
+                     {t('editAccount')}
                   </DropdownMenuItem>
                </Link>
                <Link href="/profile/orders">
                   <DropdownMenuItem className="flex gap-2">
                      <ListOrderedIcon className="me-2 h-4 w-4" />
-                     سفارش‌های من
+                     {t('myOrders')}
                   </DropdownMenuItem>
                </Link>
                <Link href="/profile/payments">
                   <DropdownMenuItem className="flex gap-2">
                      <CreditCardIcon className="me-2 h-4 w-4" />
-                     پرداخت‌ها
+                     {t('payments')}
                   </DropdownMenuItem>
                </Link>
                <DropdownMenuSeparator />
                <Link href="/cart">
                   <DropdownMenuItem className="flex gap-2">
                      <ShoppingBasketIcon className="me-2 h-4 w-4" />
-                     سبد خرید
+                     {t('cart')}
                   </DropdownMenuItem>
                </Link>
                <Link href="/wishlist">
                   <DropdownMenuItem className="flex gap-2">
                      <HeartIcon className="me-2 h-4 w-4" />
-                     علاقه‌مندی‌ها
+                     {t('wishlist')}
                   </DropdownMenuItem>
                </Link>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="flex gap-2" onClick={() => void logOut()}>
+            <DropdownMenuItem
+               className="flex gap-2"
+               onClick={() => void logOut()}
+            >
                <LogOutIcon className="me-2 h-4 w-4" />
-               خروج از حساب
+               {t('logout')}
             </DropdownMenuItem>
          </DropdownMenuContent>
       </DropdownMenu>

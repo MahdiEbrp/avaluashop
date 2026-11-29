@@ -3,8 +3,10 @@
 import { Badge } from '@/components/admin/ui/badge'
 import { DataTable } from '@/components/admin/ui/data-table'
 import type { TableFeatures } from '@/lib/table-features'
+import messages from '@/message/fa.json'
 import { type ColumnDef } from '@tanstack/react-table'
 import { EditIcon, LinkIcon } from 'lucide-react'
+import { createTranslator } from 'next-intl'
 import Link from 'next/link'
 
 export interface UserColumn {
@@ -15,10 +17,16 @@ export interface UserColumn {
    orders: number
 }
 
+const usersT = createTranslator({
+   locale: 'fa',
+   messages,
+   namespace: 'adminUsers',
+})
+
 export const columns: ColumnDef<TableFeatures, UserColumn>[] = [
    {
       accessorKey: 'name',
-      header: 'نام مشتری',
+      header: usersT('colName'),
       cell: ({ row }) => (
          <Link href={`/admin/users/${row.original.id}`}>
             <p>{row.original.name}</p>
@@ -27,22 +35,25 @@ export const columns: ColumnDef<TableFeatures, UserColumn>[] = [
    },
    {
       accessorKey: 'email',
-      header: 'ایمیل',
+      header: usersT('colEmail'),
    },
    {
       accessorKey: 'phone',
-      header: 'شماره تماس',
+      header: usersT('colPhone'),
    },
    {
       accessorKey: 'orders',
-      header: 'تعداد سفارش‌ها',
+      header: usersT('colOrders'),
       cell: ({ row }) => (
          <Link href={`/admin/orders?userId=${row.original.id}`}>
             <Badge className="items-center flex gap-1 w-min">
                <LinkIcon className="h-3" />
                <p className="shrink-0">
-                  {new Intl.NumberFormat('fa-IR').format(row.original.orders)}{' '}
-                  سفارش
+                  {usersT('ordersBadge', {
+                     count: new Intl.NumberFormat('fa-IR').format(
+                        row.original.orders
+                     ),
+                  })}
                </p>
             </Badge>
          </Link>
@@ -54,7 +65,7 @@ export const columns: ColumnDef<TableFeatures, UserColumn>[] = [
          <Link href={`/admin/users/${row.original.id}`}>
             <Badge className="items-center flex gap-1 w-min">
                <EditIcon className="h-3 p-0" />
-               <p>ویرایش</p>
+               <p>{usersT('edit')}</p>
             </Badge>
          </Link>
       ),

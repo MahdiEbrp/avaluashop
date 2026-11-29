@@ -1,6 +1,7 @@
 import { Heading } from '@/components/admin/ui/heading'
 import { Separator } from '@/components/admin/ui/separator'
 import prisma from '@/lib/prisma'
+import { getTranslations } from 'next-intl/server'
 
 export const dynamic = 'force-dynamic'
 
@@ -9,7 +10,10 @@ export default async function PaymentPage({
 }: Readonly<{
    params: Promise<{ paymentId: string }>
 }>) {
-   const { paymentId } = await params
+   const [{ paymentId }, t] = await Promise.all([
+      params,
+      getTranslations('adminPayments'),
+   ])
 
    const payment = await prisma.payment.findUnique({
       where: {
@@ -24,10 +28,7 @@ export default async function PaymentPage({
    if (!payment) {
       return (
          <div className="block space-y-4 my-6">
-            <Heading
-               title="جزئیات پرداخت"
-               description="این تراکنش پرداخت پیدا نشد."
-            />
+            <Heading title={t('detailTitle')} description={t('notFoundDesc')} />
             <Separator />
          </div>
       )
@@ -35,10 +36,7 @@ export default async function PaymentPage({
 
    return (
       <div className="block space-y-4 my-6">
-         <Heading
-            title="جزئیات پرداخت"
-            description="اطلاعات تراکنش و وضعیت تسویه پرداخت."
-         />
+         <Heading title={t('detailTitle')} description={t('detailDesc')} />
          <Separator />
       </div>
    )

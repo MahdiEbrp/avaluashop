@@ -1,7 +1,11 @@
-import { adminId } from '@/lib/require-admin'
 import prisma from '@/lib/prisma'
+import { adminId } from '@/lib/require-admin'
+import messages from '@/message/fa.json'
+import { createTranslator } from 'next-intl'
 import { NextResponse } from 'next/server'
-import { z, ZodError } from 'zod'
+import { ZodError, z } from 'zod'
+
+const apiT = createTranslator({ locale: 'fa', messages, namespace: 'api' })
 
 const codeSchema = z
    .string()
@@ -27,7 +31,7 @@ const createSchema = z
       endDate: z.iso.datetime().transform((value) => new Date(value)),
    })
    .refine((value) => value.endDate > value.startDate, {
-      message: 'تاریخ پایان باید بعد از تاریخ شروع باشد',
+      message: apiT('discountCodeEndAfterStart'),
       path: ['endDate'],
    })
 

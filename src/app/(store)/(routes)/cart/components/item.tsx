@@ -13,18 +13,24 @@ import {
 } from '@/lib/cart'
 import { useCartContext } from '@/state/Cart'
 import { MinusIcon, PlusIcon, X } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useState } from 'react'
 
 const toman = new Intl.NumberFormat('fa-IR')
-const formatPrice = (value: number) => `${toman.format(value)} تومان`
 
 export const Item = ({ cartItem }) => {
+   const t = useTranslations('cart')
+   const commonT = useTranslations('common')
+   const carouselT = useTranslations('carousel')
    const { authenticated } = useAuthenticated()
    const { cart, dispatchCart } = useCartContext()
    const [fetchingCart, setFetchingCart] = useState(false)
    const { product, productId } = cartItem
+
+   const formatPrice = (value: number) =>
+      commonT('toman', { amount: toman.format(value) })
 
    async function getProduct() {
       try {
@@ -92,9 +98,7 @@ export const Item = ({ cartItem }) => {
       }
       if (count === 0) {
          return (
-            <Button onClick={() => void updateCart(1)}>
-               افزودن به سبد خرید
-            </Button>
+            <Button onClick={() => void updateCart(1)}>{t('addToCart')}</Button>
          )
       }
       return (
@@ -102,7 +106,7 @@ export const Item = ({ cartItem }) => {
             <Button
                variant="outline"
                size="icon"
-               aria-label="کاهش تعداد"
+               aria-label={t('decreaseQty')}
                onClick={() => void updateCart(-1)}
             >
                {count === 1 ? (
@@ -117,7 +121,7 @@ export const Item = ({ cartItem }) => {
             <Button
                variant="outline"
                size="icon"
-               aria-label="افزایش تعداد"
+               aria-label={t('increaseQty')}
                onClick={() => void updateCart(1)}
             >
                <PlusIcon className="h-4" />
@@ -134,7 +138,7 @@ export const Item = ({ cartItem }) => {
                   <Image
                      className="rounded-t-lg object-cover"
                      src={product?.images[0]}
-                     alt={product?.title || 'تصویر محصول'}
+                     alt={product?.title || carouselT('defaultAlt')}
                      fill
                      sizes="50vw"
                   />
@@ -147,7 +151,7 @@ export const Item = ({ cartItem }) => {
                   <Image
                      className="rounded-lg object-cover"
                      src={product?.images[0]}
-                     alt={product?.title || 'تصویر محصول'}
+                     alt={product?.title || carouselT('defaultAlt')}
                      fill
                   />
                </Link>

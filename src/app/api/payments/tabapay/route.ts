@@ -1,12 +1,12 @@
 import type { Prisma } from '@/generated/prisma/client'
 import { releasePendingOrder } from '@/lib/payments/order-lifecycle'
-import prisma from '@/lib/prisma'
 import {
    TABAPAY_PROVIDER_CODE,
    createTabapayPayment,
    isTabapayAmountValid,
    validateTabapayConfiguration,
 } from '@/lib/payments/tabapay'
+import prisma from '@/lib/prisma'
 import { NextResponse } from 'next/server'
 
 type OrderWithAddress = Prisma.OrderGetPayload<{ include: { address: true } }>
@@ -18,14 +18,22 @@ type Reservation =
    | { kind: 'amount-invalid' }
    | { kind: 'not-configured' }
    | { kind: 'disabled' }
-   | { kind: 'created'; paymentId: string; order: OrderWithAddress; amountRial: number }
+   | {
+        kind: 'created'
+        paymentId: string
+        order: OrderWithAddress
+        amountRial: number
+     }
 
 type RejectedReservation = Exclude<Reservation, { kind: 'created' }>
 
 /* Check for an existing transaction before validating current gateway
    configuration. A configuration change must never cancel an order that
    already has a usable payment URL or an in-flight initialization. */
-async function reservePayment(orderId: string, userId: string): Promise<Reservation> {
+async function reservePayment(
+   orderId: string,
+   userId: string
+): Promise<Reservation> {
    return prisma.$transaction(async (tx): Promise<Reservation> => {
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${orderId}))`
 
@@ -42,8 +50,14 @@ async function reservePayment(orderId: string, userId: string): Promise<Reservat
          select: { id: true, refId: true, paymentUrl: true },
       })
       if (existingPayment) {
-         if (existingPayment.paymentUrl && !existingPayment.refId.startsWith('pending:')) {
-            return { kind: 'existing-url', paymentUrl: existingPayment.paymentUrl }
+         if (
+            existingPayment.paymentUrl &&
+            !existingPayment.refId.startsWith('pending:')
+         ) {
+            return {
+               kind: 'existing-url',
+               paymentUrl: existingPayment.paymentUrl,
+            }
          }
          return { kind: 'initializing' }
       }
@@ -89,25 +103,40 @@ async function respondToRejectedReservation(
 ): Promise<NextResponse> {
    switch (reservation.kind) {
       case 'not-payable': {
-         return NextResponse.json({ message: 'ORDER_NOT_PAYABLE' }, { status: 409 })
+         return NextResponse.json(
+            { message: 'ORDER_NOT_PAYABLE' },
+            { status: 409 }
+         )
       }
       case 'existing-url': {
          return NextResponse.json({ paymentUrl: reservation.paymentUrl })
       }
       case 'initializing': {
-         return NextResponse.json({ message: 'PAYMENT_ALREADY_INITIALIZED' }, { status: 202 })
+         return NextResponse.json(
+            { message: 'PAYMENT_ALREADY_INITIALIZED' },
+            { status: 202 }
+         )
       }
       case 'amount-invalid': {
          await releasePendingOrder(orderId)
-         return NextResponse.json({ message: 'TABAPAY_AMOUNT_OUT_OF_RANGE' }, { status: 400 })
+         return NextResponse.json(
+            { message: 'TABAPAY_AMOUNT_OUT_OF_RANGE' },
+            { status: 400 }
+         )
       }
       case 'not-configured': {
          await releasePendingOrder(orderId)
-         return NextResponse.json({ message: 'TABAPAY_NOT_CONFIGURED' }, { status: 503 })
+         return NextResponse.json(
+            { message: 'TABAPAY_NOT_CONFIGURED' },
+            { status: 503 }
+         )
       }
       case 'disabled': {
          await releasePendingOrder(orderId)
-         return NextResponse.json({ message: 'PAYMENT_PROVIDER_DISABLED' }, { status: 503 })
+         return NextResponse.json(
+            { message: 'PAYMENT_PROVIDER_DISABLED' },
+            { status: 503 }
+         )
       }
    }
 }
@@ -125,14 +154,18 @@ async function handleCreateFailure(
    console.error('[TABAPAY_CREATE]', error)
 
    const definitiveCreateRejection =
-      error instanceof Error && error.message.startsWith('TABAPAY_CREATE_REJECTED:')
+      error instanceof Error &&
+      error.message.startsWith('TABAPAY_CREATE_REJECTED:')
    if (orderId && (!gatewayRequestStarted || definitiveCreateRejection)) {
-      await releasePendingOrder(orderId, paymentId).catch((releaseError: unknown) => {
-         console.error('[TABAPAY_RELEASE]', releaseError)
-      })
+      await releasePendingOrder(orderId, paymentId).catch(
+         (releaseError: unknown) => {
+            console.error('[TABAPAY_RELEASE]', releaseError)
+         }
+      )
    }
 
-   const pendingReconciliation = gatewayRequestStarted && !definitiveCreateRejection
+   const pendingReconciliation =
+      gatewayRequestStarted && !definitiveCreateRejection
    return NextResponse.json(
       {
          message: pendingReconciliation
@@ -157,7 +190,10 @@ export async function POST(req: Request) {
       const body = await req.json()
       orderId = typeof body.orderId === 'string' ? body.orderId : undefined
       if (!orderId) {
-         return NextResponse.json({ message: 'ORDER_ID_REQUIRED' }, { status: 400 })
+         return NextResponse.json(
+            { message: 'ORDER_ID_REQUIRED' },
+            { status: 400 }
+         )
       }
 
       const orderSnapshot = await prisma.order.findFirst({
@@ -165,10 +201,16 @@ export async function POST(req: Request) {
          include: { address: true },
       })
       if (!orderSnapshot) {
-         return NextResponse.json({ message: 'ORDER_NOT_FOUND' }, { status: 404 })
+         return NextResponse.json(
+            { message: 'ORDER_NOT_FOUND' },
+            { status: 404 }
+         )
       }
       if (orderSnapshot.isPaid || orderSnapshot.status !== 'PendingPayment') {
-         return NextResponse.json({ message: 'ORDER_NOT_PAYABLE' }, { status: 409 })
+         return NextResponse.json(
+            { message: 'ORDER_NOT_PAYABLE' },
+            { status: 409 }
+         )
       }
 
       const reservation = await reservePayment(orderId, userId)
@@ -191,6 +233,11 @@ export async function POST(req: Request) {
 
       return NextResponse.json({ paymentUrl: result.paymentUrl })
    } catch (error) {
-      return handleCreateFailure(error, orderId, paymentId, gatewayRequestStarted)
+      return handleCreateFailure(
+         error,
+         orderId,
+         paymentId,
+         gatewayRequestStarted
+      )
    }
 }

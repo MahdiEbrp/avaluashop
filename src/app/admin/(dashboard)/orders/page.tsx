@@ -2,6 +2,8 @@ import { Heading } from '@/components/admin/ui/heading'
 import { Separator } from '@/components/admin/ui/separator'
 import type { Prisma } from '@/generated/prisma/client'
 import prisma from '@/lib/prisma'
+import { format } from 'date-fns-jalali'
+import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 
 import { SortBy } from './components/options'
@@ -102,6 +104,10 @@ export default async function OrdersPage({
    searchParams?: Promise<SearchParams>
 }> = {}) {
    const params = (await searchParams) ?? {}
+   const [t, commonT] = await Promise.all([
+      getTranslations('adminOrders'),
+      getTranslations('common'),
+   ])
    const requestedPage = Number.parseInt(params.page ?? '1', 10)
    const page = Number.isFinite(requestedPage) ? Math.max(1, requestedPage) : 1
    const where = buildOrderWhere(params)
@@ -124,20 +130,26 @@ export default async function OrdersPage({
    ])
 
    const totalPages = Math.max(1, Math.ceil(totalOrders / PAGE_SIZE))
-   const formattedOrders: OrderColumn[] = orders.map((order) => ({
-      id: order.id,
-      number: `سفارش #${new Intl.NumberFormat('fa-IR').format(order.number)}`,
-      date: order.createdAt.toLocaleDateString('fa-IR'),
-      payable: `${new Intl.NumberFormat('fa-IR').format(Math.round(order.payable))} تومان`,
-      isPaid: order.isPaid,
-      createdAt: order.createdAt.toLocaleDateString('fa-IR'),
-   }))
+   const nf = new Intl.NumberFormat('fa-IR')
+   const formattedOrders: OrderColumn[] = orders.map((order) => {
+      const formattedDate = format(order.createdAt, 'P')
+      return {
+         id: order.id,
+         number: t('orderNumberItem', { number: nf.format(order.number) }),
+         date: formattedDate,
+         payable: commonT('toman', {
+            amount: nf.format(Math.round(order.payable)),
+         }),
+         isPaid: order.isPaid,
+         createdAt: formattedDate,
+      }
+   })
 
    return (
       <div className="my-6 block space-y-4">
          <Heading
-            title={`سفارش‌ها (${new Intl.NumberFormat('fa-IR').format(totalOrders)})`}
-            description="بررسی، پیگیری و مدیریت سفارش‌های ثبت‌شده"
+            title={t('pageTitle', { count: nf.format(totalOrders) })}
+            description={t('pageDescription')}
          />
          <Separator />
          <div className="grid grid-cols-1 gap-2 md:grid-cols-4">
@@ -146,8 +158,10 @@ export default async function OrdersPage({
          <OrderTable data={formattedOrders} />
          <div className="flex items-center justify-between text-sm">
             <span>
-               صفحه {new Intl.NumberFormat('fa-IR').format(page)} از{' '}
-               {new Intl.NumberFormat('fa-IR').format(totalPages)}
+               {t('pageOf', {
+                  page: nf.format(page),
+                  totalPages: nf.format(totalPages),
+               })}
             </span>
             <div className="flex gap-2">
                {page > 1 ? (
@@ -155,14 +169,14 @@ export default async function OrdersPage({
                      className="rounded-md border px-3 py-2"
                      href={buildPageUrl(params, page - 1)}
                   >
-                     قبلی
+                     {commonT('previous')}
                   </Link>
                ) : (
                   <span
                      aria-disabled="true"
                      className="rounded-md border px-3 py-2 text-muted-foreground"
                   >
-                     قبلی
+                     {commonT('previous')}
                   </span>
                )}
                {page < totalPages ? (
@@ -170,14 +184,14 @@ export default async function OrdersPage({
                      className="rounded-md border px-3 py-2"
                      href={buildPageUrl(params, page + 1)}
                   >
-                     بعدی
+                     {commonT('next')}
                   </Link>
                ) : (
                   <span
                      aria-disabled="true"
                      className="rounded-md border px-3 py-2 text-muted-foreground"
                   >
-                     بعدی
+                     {commonT('next')}
                   </span>
                )}
             </div>

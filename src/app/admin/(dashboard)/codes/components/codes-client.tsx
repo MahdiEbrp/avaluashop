@@ -1,5 +1,8 @@
 'use client'
 
+import { formatISO } from 'date-fns'
+import { format } from 'date-fns-jalali'
+import { useTranslations } from 'next-intl'
 import { type SyntheticEvent, useEffect, useState } from 'react'
 
 interface DiscountCode {
@@ -15,35 +18,30 @@ interface DiscountCode {
    _count?: { order: number }
 }
 
-const today = () => new Date().toISOString().slice(0, 10)
-const formatDate = (value: string) =>
-   new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium' }).format(
-      new Date(value)
-   )
-
 export function DiscountCodesClient() {
+   const t = useTranslations('adminCodes')
    const [codes, setCodes] = useState<DiscountCode[]>([])
    const [loading, setLoading] = useState(true)
    const [saving, setSaving] = useState(false)
    const [message, setMessage] = useState('')
-   const [form, setForm] = useState({
+   const [form, setForm] = useState(() => ({
       code: '',
       description: '',
       percent: '10',
       stock: '10',
       maxDiscountAmount: '500000',
-      startDate: today(),
+      startDate: formatISO(new Date(), { representation: 'date' }),
       endDate: '',
-   })
+   }))
 
    async function loadCodes() {
       try {
          const response = await fetch('/api/admin/codes', { cache: 'no-store' })
-         if (!response.ok) throw new Error('دریافت کدهای تخفیف ناموفق بود.')
+         if (!response.ok) throw new Error(t('errFetchFailed'))
          setCodes((await response.json()) as DiscountCode[])
       } catch (error) {
          setMessage(
-            error instanceof Error ? error.message : 'خطای دریافت اطلاعات'
+            error instanceof Error ? error.message : t('errFetchFallback')
          )
       } finally {
          setLoading(false)
@@ -56,18 +54,18 @@ export function DiscountCodesClient() {
             const response = await fetch('/api/admin/codes', {
                cache: 'no-store',
             })
-            if (!response.ok) throw new Error('دریافت کدهای تخفیف ناموفق بود.')
+            if (!response.ok) throw new Error(t('errFetchFailed'))
             setCodes((await response.json()) as DiscountCode[])
          } catch (error) {
             setMessage(
-               error instanceof Error ? error.message : 'خطای دریافت اطلاعات'
+               error instanceof Error ? error.message : t('errFetchFallback')
             )
          } finally {
             setLoading(false)
          }
       }
       void init()
-   }, [])
+   }, [t])
 
    async function createCode(event: SyntheticEvent<HTMLFormElement>) {
       event.preventDefault()
@@ -90,20 +88,20 @@ export function DiscountCodesClient() {
          })
          const result = (await response.json()) as { message?: string }
          if (!response.ok) {
-            const messages: Record<string, string> = {
-               DISCOUNT_CODE_ALREADY_EXISTS: 'این کد تخفیف قبلاً ثبت شده است.',
-               INVALID_DISCOUNT_CODE: 'اطلاعات کد تخفیف معتبر نیست.',
+            const errorMessages: Record<string, string> = {
+               DISCOUNT_CODE_ALREADY_EXISTS: t('errDuplicate'),
+               INVALID_DISCOUNT_CODE: t('errInvalid'),
             }
             throw new Error(
-               messages[result.message ?? ''] ?? 'ثبت کد تخفیف انجام نشد.'
+               errorMessages[result.message ?? ''] ?? t('errCreateFailed')
             )
          }
          setForm({ ...form, code: '', description: '' })
-         setMessage('کد تخفیف با موفقیت ثبت شد.')
+         setMessage(t('createdSuccess'))
          await loadCodes()
       } catch (error) {
          setMessage(
-            error instanceof Error ? error.message : 'ثبت کد تخفیف ناموفق بود.'
+            error instanceof Error ? error.message : t('errCreateFallback')
          )
       } finally {
          setSaving(false)
@@ -123,18 +121,20 @@ export function DiscountCodesClient() {
                description: code.description,
             }),
          })
-         if (!response.ok) throw new Error('ذخیره تغییرات انجام نشد.')
-         setMessage('تغییرات ذخیره شد.')
+         if (!response.ok) throw new Error(t('errSaveFailed'))
+         setMessage(t('savedSuccess'))
          await loadCodes()
       } catch (error) {
-         setMessage(error instanceof Error ? error.message : 'خطا در ذخیره')
+         setMessage(
+            error instanceof Error ? error.message : t('errSaveFallback')
+         )
       } finally {
          setSaving(false)
       }
    }
 
    async function deleteCode(code: DiscountCode) {
-      if (!globalThis.confirm('کد تخفیف ' + code.code + ' حذف شود؟')) return
+      if (!globalThis.confirm(t('confirmDelete', { code: code.code }))) return
       setSaving(true)
       setMessage('')
       try {
@@ -144,16 +144,16 @@ export function DiscountCodesClient() {
          const result = (await response.json()) as { message?: string }
          if (!response.ok) {
             if (result.message === 'DISCOUNT_CODE_IN_USE') {
-               throw new Error(
-                  'این کد در سفارش ثبت شده و برای حفظ سوابق قابل حذف نیست.'
-               )
+               throw new Error(t('errInUse'))
             }
-            throw new Error('حذف کد تخفیف انجام نشد.')
+            throw new Error(t('errDeleteFailed'))
          }
-         setMessage('کد تخفیف حذف شد.')
+         setMessage(t('deletedSuccess'))
          await loadCodes()
       } catch (error) {
-         setMessage(error instanceof Error ? error.message : 'خطا در حذف')
+         setMessage(
+            error instanceof Error ? error.message : t('errDeleteFallback')
+         )
       } finally {
          setSaving(false)
       }
@@ -174,7 +174,7 @@ export function DiscountCodesClient() {
             className="grid gap-4 rounded-xl border p-4 md:grid-cols-3"
          >
             <label className="space-y-1 text-sm">
-               کد تخفیف
+               {t('codeLabel')}
                <input
                   required
                   minLength={3}
@@ -187,11 +187,11 @@ export function DiscountCodesClient() {
                      })
                   }}
                   className="w-full rounded-md border bg-background p-2"
-                  placeholder="مثلاً WINTER20"
+                  placeholder={t('codePlaceholder')}
                />
             </label>
             <label className="space-y-1 text-sm">
-               درصد تخفیف
+               {t('percentLabel')}
                <input
                   required
                   type="number"
@@ -205,7 +205,7 @@ export function DiscountCodesClient() {
                />
             </label>
             <label className="space-y-1 text-sm">
-               تعداد قابل استفاده
+               {t('stockLabel')}
                <input
                   required
                   type="number"
@@ -218,7 +218,7 @@ export function DiscountCodesClient() {
                />
             </label>
             <label className="space-y-1 text-sm">
-               حداکثر مبلغ تخفیف (تومان)
+               {t('maxAmountLabel')}
                <input
                   required
                   type="number"
@@ -231,7 +231,7 @@ export function DiscountCodesClient() {
                />
             </label>
             <label className="space-y-1 text-sm">
-               تاریخ شروع
+               {t('startDateLabel')}
                <input
                   required
                   type="date"
@@ -243,7 +243,7 @@ export function DiscountCodesClient() {
                />
             </label>
             <label className="space-y-1 text-sm">
-               تاریخ پایان
+               {t('endDateLabel')}
                <input
                   required
                   type="date"
@@ -256,14 +256,14 @@ export function DiscountCodesClient() {
                />
             </label>
             <label className="space-y-1 text-sm md:col-span-2">
-               توضیحات
+               {t('descriptionLabel')}
                <input
                   value={form.description}
                   onChange={(event) => {
                      setForm({ ...form, description: event.target.value })
                   }}
                   className="w-full rounded-md border bg-background p-2"
-                  placeholder="توضیح کوتاه برای تیم فروش"
+                  placeholder={t('descriptionPlaceholder')}
                />
             </label>
             <div className="flex items-end">
@@ -272,7 +272,7 @@ export function DiscountCodesClient() {
                   className="rounded-md bg-primary px-5 py-2 text-primary-foreground disabled:opacity-50"
                   type="submit"
                >
-                  ثبت کد تخفیف
+                  {t('submitCreate')}
                </button>
             </div>
          </form>
@@ -287,26 +287,26 @@ export function DiscountCodesClient() {
             <table className="w-full min-w-190 text-right text-sm">
                <thead className="bg-muted/50">
                   <tr>
-                     <th className="p-3">کد</th>
-                     <th className="p-3">درصد</th>
-                     <th className="p-3">موجودی</th>
-                     <th className="p-3">سفارش‌ها</th>
-                     <th className="p-3">اعتبار</th>
-                     <th className="p-3">عملیات</th>
+                     <th className="p-3">{t('colCode')}</th>
+                     <th className="p-3">{t('colPercent')}</th>
+                     <th className="p-3">{t('colStock')}</th>
+                     <th className="p-3">{t('colOrders')}</th>
+                     <th className="p-3">{t('colValidity')}</th>
+                     <th className="p-3">{t('colActions')}</th>
                   </tr>
                </thead>
                <tbody>
                   {loading ? (
                      <tr>
                         <td className="p-4" colSpan={6}>
-                           در حال دریافت...
+                           {t('loading')}
                         </td>
                      </tr>
                   ) : null}
                   {!loading && codes.length === 0 ? (
                      <tr>
                         <td className="p-4 text-muted-foreground" colSpan={6}>
-                           هنوز کد تخفیفی ثبت نشده است.
+                           {t('empty')}
                         </td>
                      </tr>
                   ) : null}
@@ -320,7 +320,7 @@ export function DiscountCodesClient() {
                         </td>
                         <td className="p-3">
                            <input
-                              aria-label={'درصد ' + code.code}
+                              aria-label={t('percentAria', { code: code.code })}
                               type="number"
                               min="1"
                               max="100"
@@ -335,7 +335,7 @@ export function DiscountCodesClient() {
                         </td>
                         <td className="p-3">
                            <input
-                              aria-label={'موجودی ' + code.code}
+                              aria-label={t('stockAria', { code: code.code })}
                               type="number"
                               min="0"
                               value={code.stock}
@@ -349,8 +349,10 @@ export function DiscountCodesClient() {
                         </td>
                         <td className="p-3">{code._count?.order ?? 0}</td>
                         <td className="p-3">
-                           {formatDate(code.startDate)} تا{' '}
-                           {formatDate(code.endDate)}
+                           {t('dateRange', {
+                              start: format(new Date(code.startDate), 'PP'),
+                              end: format(new Date(code.endDate), 'PP'),
+                           })}
                         </td>
                         <td className="space-x-2 space-x-reverse p-3">
                            <button
@@ -360,7 +362,7 @@ export function DiscountCodesClient() {
                               }}
                               className="text-primary disabled:opacity-50"
                            >
-                              ذخیره
+                              {t('save')}
                            </button>
                            <button
                               disabled={saving || (code._count?.order ?? 0) > 0}
@@ -369,7 +371,7 @@ export function DiscountCodesClient() {
                               }}
                               className="text-destructive disabled:opacity-40"
                            >
-                              حذف
+                              {t('delete')}
                            </button>
                         </td>
                      </tr>

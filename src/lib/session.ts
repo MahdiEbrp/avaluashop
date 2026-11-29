@@ -15,10 +15,13 @@ export async function startSession(
    const token = await signJWT(payload, { exp: `${lifetimeMinutes}m` })
    const maxAge = lifetimeMinutes * 60
 
-   const response = new NextResponse(JSON.stringify({ status: 'success', token }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-   })
+   const response = new NextResponse(
+      JSON.stringify({ status: 'success', token }),
+      {
+         status: 200,
+         headers: { 'Content-Type': 'application/json' },
+      }
+   )
 
    response.cookies.set({
       name: 'token',

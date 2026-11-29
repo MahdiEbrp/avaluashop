@@ -1,7 +1,13 @@
 import { digitsOf } from '@/lib/digits'
 import { generateOtp, isOtpCoolingDown, otpFields } from '@/lib/otp'
 import prisma from '@/lib/prisma'
-import { AUTH_SEND_POLICY, clientIp, consume, limitKey, tooManyRequests } from '@/lib/rate-limit'
+import {
+   AUTH_SEND_POLICY,
+   clientIp,
+   consume,
+   limitKey,
+   tooManyRequests,
+} from '@/lib/rate-limit'
 import { getErrorResponse } from '@/lib/utils'
 import { isIranianPhoneNumberValid } from '@persepolis/regex'
 import { sendTransactionalSMS } from '@persepolis/sms'
@@ -21,7 +27,8 @@ export async function POST(req: NextRequest) {
 
       if (!verdict.allowed) return tooManyRequests(verdict.retryAfterSeconds)
 
-      if (!isIranianPhoneNumberValid(phone)) return getErrorResponse(400, 'Incorrect phone')
+      if (!isIranianPhoneNumberValid(phone))
+         return getErrorResponse(400, 'Incorrect phone')
 
       const existing = await prisma.user.findUnique({
          where: { phone: number },
@@ -54,7 +61,10 @@ export async function POST(req: NextRequest) {
             return false
          })
 
-      return NextResponse.json({ status: 'success', phone, delivered }, { status: 200 })
+      return NextResponse.json(
+         { status: 'success', phone, delivered },
+         { status: 200 }
+      )
    } catch (error) {
       if (error instanceof ZodError) {
          return getErrorResponse(400, 'failed validations', error)

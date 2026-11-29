@@ -1,4 +1,6 @@
 import prisma from '@/lib/prisma'
+import { format } from 'date-fns-jalali'
+import { getTranslations } from 'next-intl/server'
 
 import { PaymentClient } from './components/client'
 import type { PaymentColumn } from './components/columns'
@@ -6,27 +8,37 @@ import type { PaymentColumn } from './components/columns'
 export const dynamic = 'force-dynamic'
 
 export default async function PaymentsPage() {
-   const payments = await prisma.payment.findMany({
-      where: {},
-      include: {
-         provider: true,
-         user: true,
-         order: true,
-      },
-      orderBy: {
-         updatedAt: 'desc',
-      },
-   })
+   const [t, commonT, payments] = await Promise.all([
+      getTranslations('adminPayments'),
+      getTranslations('common'),
+      prisma.payment.findMany({
+         where: {},
+         include: {
+            provider: true,
+            user: true,
+            order: true,
+         },
+         orderBy: {
+            updatedAt: 'desc',
+         },
+      }),
+   ])
 
-   const formattedPayments: PaymentColumn[] = payments.map((payment) => ({
-      id: payment.id,
-      number: `پرداخت #${new Intl.NumberFormat('fa-IR').format(payment.number)}`,
-      status: payment.status,
-      date: payment.createdAt.toLocaleDateString('fa-IR'),
-      payable: `${new Intl.NumberFormat('fa-IR').format(Math.round(payment.payable))} تومان`,
-      isSuccessful: payment.isSuccessful,
-      createdAt: payment.createdAt.toLocaleDateString('fa-IR'),
-   }))
+   const nf = new Intl.NumberFormat('fa-IR')
+   const formattedPayments: PaymentColumn[] = payments.map((payment) => {
+      const formattedDate = format(payment.createdAt, 'P')
+      return {
+         id: payment.id,
+         number: t('paymentNumberItem', { number: nf.format(payment.number) }),
+         status: payment.status,
+         date: formattedDate,
+         payable: commonT('toman', {
+            amount: nf.format(Math.round(payment.payable)),
+         }),
+         isSuccessful: payment.isSuccessful,
+         createdAt: formattedDate,
+      }
+   })
 
    return <PaymentClient data={formattedPayments} />
 }

@@ -8,6 +8,7 @@ import { toLatinDigits } from '@/lib/digits'
 import { cn, isVariableValid } from '@/lib/utils'
 import { isEmailValid, isIranianPhoneNumberValid } from '@persepolis/regex'
 import { Loader, MailIcon, SmartphoneIcon } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import * as React from 'react'
 
@@ -22,6 +23,7 @@ export function UserAuthForm({
    className,
    ...props
 }: Readonly<UserAuthFormProps>) {
+   const t = useTranslations('auth')
    const [isLoading, setIsLoading] = React.useState<boolean>(false)
    const [fetchedOTP, setFetchedOTP] = React.useState<boolean>(false)
    const [email, setEmail] = React.useState('')
@@ -61,7 +63,7 @@ export function UserAuthForm({
                   </div>
                   <div className="relative flex justify-center text-xs uppercase">
                      <span className="bg-background px-2 text-muted-foreground">
-                        یا ادامه با
+                        {t('orContinueWith')}
                      </span>
                   </div>
                </div>
@@ -73,6 +75,7 @@ export function UserAuthForm({
 }
 
 function ChangeMethodButton({ isLoading }) {
+   const t = useTranslations('auth')
    const router = useRouter()
    const pathname = usePathname()
    const searchParams = useSearchParams()
@@ -98,7 +101,7 @@ function ChangeMethodButton({ isLoading }) {
             ) : (
                <MailIcon className="me-2 h-4" />
             )}
-            ایمیل
+            {t('email')}
          </Button>
       )
 
@@ -109,7 +112,7 @@ function ChangeMethodButton({ isLoading }) {
          ) : (
             <SmartphoneIcon className="me-2 h-4" />
          )}
-         شماره موبایل
+         {t('phone')}
       </Button>
    )
 }
@@ -123,6 +126,7 @@ function TryComponents({
    phone,
    setPhone,
 }) {
+   const t = useTranslations('auth')
    const searchParams = useSearchParams()
    const method = searchParams.get('method')
 
@@ -171,7 +175,7 @@ function TryComponents({
          <>
             <div className="grid gap-1">
                <Label variant="subtle" htmlFor="phone">
-                  شماره موبایل
+                  {t('phone')}
                </Label>
                <Input
                   id="phone"
@@ -192,7 +196,7 @@ function TryComponents({
                />
                {isVariableValid(phone) && !isIranianPhoneNumberValid(phone) && (
                   <p className="mt-2 text-sm text-destructive">
-                     شماره موبایل واردشده معتبر نیست.
+                     {t('invalidPhone')}
                   </p>
                )}
             </div>
@@ -203,7 +207,7 @@ function TryComponents({
                disabled={isLoading || !isIranianPhoneNumberValid(phone)}
             >
                {isLoading && <Loader className="me-2 h-4 animate-spin" />}
-               ورود با شماره موبایل
+               {t('loginWithPhone')}
             </Button>
          </>
       )
@@ -212,7 +216,7 @@ function TryComponents({
       <>
          <div className="grid gap-1">
             <Label variant="subtle" htmlFor="email">
-               ایمیل
+               {t('email')}
             </Label>
             <Input
                id="email"
@@ -238,7 +242,7 @@ function TryComponents({
             disabled={isLoading || !isEmailValid(email)}
          >
             {isLoading && <Loader className="me-2 h-4 animate-spin" />}
-            ورود با ایمیل
+            {t('loginWithEmail')}
          </Button>
       </>
    )
@@ -252,6 +256,7 @@ function VerifyComponents({
    otp,
    setOtp,
 }) {
+   const t = useTranslations('auth')
    const searchParams = useSearchParams()
    const method = searchParams.get('method')
 
@@ -294,7 +299,7 @@ function VerifyComponents({
       <>
          <div className="grid gap-1">
             <Label variant="subtle" htmlFor="otp">
-               کد تأیید یک‌بارمصرف
+               {t('otpLabel')}
             </Label>
             <Input
                id="otp"
@@ -321,7 +326,7 @@ function VerifyComponents({
             disabled={isLoading || otp.length !== OTP_LENGTH}
          >
             {isLoading && <Loader className="me-2 h-4 animate-spin" />}
-            تأیید و ورود
+            {t('verifyAndLogin')}
          </Button>
       </>
    )

@@ -1,26 +1,22 @@
 import { ProductGrid } from '@/components/native/Product'
 import { Heading } from '@/components/native/heading'
 import prisma from '@/lib/prisma'
-import { AvailableToggle, CategoriesCombobox, SortBy } from './components/options'
+import messages from '@/message/fa.json'
 import { SearchIcon } from 'lucide-react'
+import { useTranslations } from 'next-intl'
+import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
+
+import {
+   AvailableToggle,
+   CategoriesCombobox,
+   SortBy,
+} from './components/options'
 
 export const dynamic = 'force-dynamic'
 
 const PAGE_SIZE = 12
-const WOMENS_ACCESSORY_CATEGORIES = [
-   'اکسسوری زنانه',
-   'اکسسوری دخترانه',
-   'زیورآلات',
-   'بدلیجات',
-   'کیف زنانه',
-   'کیف دستی',
-   'کیف دوشی',
-   'عینک آفتابی زنانه',
-   'شال و روسری',
-   'اکسسوری مو',
-   'ساعت زنانه',
-]
+const WOMENS_ACCESSORY_CATEGORIES = Object.values(messages.catalogCategories)
 
 type ProductsSearchParams = Record<string, string | string[] | undefined>
 
@@ -97,10 +93,13 @@ function ProductsPagination({
    totalPages: number
    filters: Record<string, string | undefined>
 }>) {
+   const t = useTranslations('products')
+   const commonT = useTranslations('common')
+
    if (totalPages <= 1) return null
    return (
       <nav
-         aria-label="صفحه‌بندی محصولات"
+         aria-label={t('paginationAria')}
          className="mb-10 flex items-center justify-center gap-3"
       >
          {page > 1 ? (
@@ -108,33 +107,35 @@ function ProductsPagination({
                href={pageHref(page - 1, filters)}
                className="rounded-xl border border-border px-4 py-2 text-sm hover:bg-muted"
             >
-               قبلی
+               {commonT('previous')}
             </Link>
          ) : (
             <span
                aria-disabled="true"
                className="rounded-xl border border-border/50 px-4 py-2 text-sm text-muted-foreground/50"
             >
-               قبلی
+               {commonT('previous')}
             </span>
          )}
          <span className="text-sm text-muted-foreground">
-            صفحه {page.toLocaleString('fa-IR')} از{' '}
-            {totalPages.toLocaleString('fa-IR')}
+            {t('pageOf', {
+               page: page.toLocaleString('fa-IR'),
+               totalPages: totalPages.toLocaleString('fa-IR'),
+            })}
          </span>
          {page < totalPages ? (
             <Link
                href={pageHref(page + 1, filters)}
                className="rounded-xl border border-border px-4 py-2 text-sm hover:bg-muted"
             >
-               بعدی
+               {commonT('next')}
             </Link>
          ) : (
             <span
                aria-disabled="true"
                className="rounded-xl border border-border/50 px-4 py-2 text-sm text-muted-foreground/50"
             >
-               بعدی
+               {commonT('next')}
             </span>
          )}
       </nav>
@@ -147,6 +148,7 @@ export default async function Products({
    searchParams: Promise<ProductsSearchParams>
 }>) {
    const params = (await searchParams) ?? {}
+   const t = await getTranslations('products')
    const sort = toFilterValue(params.sort)
    const isAvailable = toFilterValue(params.isAvailable)
    const category = toFilterValue(params.category)
@@ -192,17 +194,14 @@ export default async function Products({
 
    return (
       <div dir="rtl">
-         <Heading
-            title="فروشگاه اکسسوری"
-            description="زیورآلات، کیف و جزئیات ظریف برای کامل‌کردن استایل شما."
-         />
+         <Heading title={t('title')} description={t('description')} />
          <form
             action="/products"
             method="get"
             className="mb-5 flex flex-col gap-2 sm:flex-row"
          >
             <label htmlFor="product-search" className="sr-only">
-               جستجوی محصولات
+               {t('searchLabel')}
             </label>
             <div className="flex min-h-11 flex-1 items-center gap-2 rounded-xl border border-border bg-card px-3 focus-within:ring-2 focus-within:ring-ring">
                <SearchIcon
@@ -215,7 +214,7 @@ export default async function Products({
                   type="search"
                   maxLength={80}
                   defaultValue={query}
-                  placeholder="نام محصول، توضیحات یا برند را جستجو کنید..."
+                  placeholder={t('searchPlaceholder')}
                   className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
                />
             </div>
@@ -230,14 +229,14 @@ export default async function Products({
                type="submit"
                className="min-h-11 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
             >
-               جستجو
+               {t('searchButton')}
             </button>
             {query ? (
                <Link
                   href={pageHref(1, { sort, category, isAvailable })}
                   className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border px-4 text-sm text-muted-foreground hover:bg-muted"
                >
-                  پاک‌کردن جستجو
+                  {t('clearSearch')}
                </Link>
             ) : null}
          </form>
@@ -250,20 +249,24 @@ export default async function Products({
             <AvailableToggle initialData={isAvailable} />
          </div>
          <div className="mb-4 flex items-center justify-between gap-3 text-sm text-muted-foreground">
-            <p>{totalProducts.toLocaleString('fa-IR')} محصول پیدا شد</p>
-            {query ? <p className="truncate">نتیجه برای «{query}»</p> : null}
+            <p>
+               {t('foundCount', {
+                  count: totalProducts.toLocaleString('fa-IR'),
+               })}
+            </p>
+            {query ? (
+               <p className="truncate">{t('resultsFor', { query })}</p>
+            ) : null}
          </div>
          {products.length > 0 ? (
             <ProductGrid products={products} />
          ) : (
             <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center">
                <p className="font-semibold">
-                  {query
-                     ? 'محصولی پیدا نشد'
-                     : 'محصولی در این دسته موجود نیست'}
+                  {query ? t('noQueryResults') : t('noCategoryProducts')}
                </p>
                <p className="mt-2 text-sm text-muted-foreground">
-                  عبارت جستجو یا فیلترها را تغییر دهید و دوباره تلاش کنید.
+                  {t('emptyHint')}
                </p>
             </div>
          )}

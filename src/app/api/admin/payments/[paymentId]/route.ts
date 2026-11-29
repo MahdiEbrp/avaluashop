@@ -1,5 +1,5 @@
-import { adminId } from '@/lib/require-admin'
 import prisma from '@/lib/prisma'
+import { adminId } from '@/lib/require-admin'
 import { getErrorResponse } from '@/lib/utils'
 import { NextResponse } from 'next/server'
 

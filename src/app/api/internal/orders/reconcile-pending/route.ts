@@ -1,6 +1,6 @@
 import { reconcilePendingOrders } from '@/lib/payments/reconcile-pending-orders'
-import { timingSafeEqual } from 'node:crypto'
 import { NextResponse } from 'next/server'
+import { timingSafeEqual } from 'node:crypto'
 
 function extractCronToken(req: Request): string | null {
    const bearer = req.headers.get('authorization')
@@ -47,9 +47,7 @@ async function reconcile(req: Request) {
    if (rawBody.trim().length > 0) {
       try {
          const parsed = JSON.parse(rawBody) as
-            | { expiryMinutes?: number; limit?: number }
-            | unknown[]
-            | null
+            { expiryMinutes?: number; limit?: number } | unknown[] | null
          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
             return NextResponse.json(
                { message: 'INVALID_RECONCILE_OPTIONS' },
@@ -75,7 +73,10 @@ async function reconcile(req: Request) {
          headers: { 'Cache-Control': 'no-store' },
       })
    } catch (error) {
-      if (error instanceof Error && error.message === 'INVALID_RECONCILE_OPTIONS') {
+      if (
+         error instanceof Error &&
+         error.message === 'INVALID_RECONCILE_OPTIONS'
+      ) {
          return NextResponse.json(
             { message: 'INVALID_RECONCILE_OPTIONS' },
             { status: 400, headers: { 'Cache-Control': 'no-store' } }

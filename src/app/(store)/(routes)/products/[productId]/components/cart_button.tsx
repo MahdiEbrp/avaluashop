@@ -11,6 +11,7 @@ import {
 } from '@/lib/cart'
 import { CartContextProvider, useCartContext } from '@/state/Cart'
 import { MinusIcon, PlusIcon, ShoppingBasketIcon, X } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 
 export default function CartButton({ product }) {
@@ -22,6 +23,7 @@ export default function CartButton({ product }) {
 }
 
 export function ButtonComponent({ product }) {
+   const t = useTranslations('cart')
    const { authenticated } = useAuthenticated()
    const { cart, dispatchCart } = useCartContext()
    const [fetchingCart, setFetchingCart] = useState(false)
@@ -117,7 +119,7 @@ export function ButtonComponent({ product }) {
       return (
          <Button className="flex gap-2" onClick={() => void onAddToCart()}>
             <ShoppingBasketIcon className="h-4 w-4" />
-            افزودن به سبد خرید
+            {t('addToCart')}
          </Button>
       )
    }
@@ -127,7 +129,7 @@ export function ButtonComponent({ product }) {
          <Button
             variant="outline"
             size="icon"
-            aria-label="کاهش تعداد"
+            aria-label={t('decreaseQty')}
             onClick={() => void onRemoveFromCart()}
          >
             {count === 1 ? (
@@ -142,7 +144,7 @@ export function ButtonComponent({ product }) {
          <Button
             variant="outline"
             size="icon"
-            aria-label="افزایش تعداد"
+            aria-label={t('increaseQty')}
             onClick={() => void onAddToCart()}
          >
             <PlusIcon className="h-4 w-4" />

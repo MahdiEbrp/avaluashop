@@ -17,6 +17,7 @@ import {
    flexRender,
    useTable,
 } from '@tanstack/react-table'
+import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 
 interface DataTableProps<TData extends RowData, TValue> {
@@ -29,6 +30,7 @@ export function DataTable<TData extends RowData, TValue>({
    columns,
    data,
 }: Readonly<DataTableProps<TData, TValue>>) {
+   const t = useTranslations('common')
    const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
    const table = useTable({
       features: avaluaTableFeatures,
@@ -88,7 +90,7 @@ export function DataTable<TData extends RowData, TValue>({
                            colSpan={columns.length}
                            className="h-24 text-center"
                         >
-                           موردی یافت نشد.
+                           {t('noResults')}
                         </TableCell>
                      </TableRow>
                   )}
@@ -104,7 +106,7 @@ export function DataTable<TData extends RowData, TValue>({
                }}
                disabled={!table.getCanPreviousPage()}
             >
-               قبلی
+               {t('previous')}
             </Button>
             <Button
                variant="outline"
@@ -114,7 +116,7 @@ export function DataTable<TData extends RowData, TValue>({
                }}
                disabled={!table.getCanNextPage()}
             >
-               بعدی
+               {t('next')}
             </Button>
          </div>
       </div>

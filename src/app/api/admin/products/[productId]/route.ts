@@ -1,9 +1,9 @@
-import { adminId } from '@/lib/require-admin'
 import { CATALOG_TAG } from '@/lib/catalog'
 import prisma from '@/lib/prisma'
+import { adminId } from '@/lib/require-admin'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
-import { z, ZodError } from 'zod'
+import { ZodError, z } from 'zod'
 
 interface RouteContext {
    params: Promise<{ productId: string }>
@@ -23,9 +23,12 @@ const productPatchSchema = z
       isFeatured: z.boolean().optional(),
       isAvailable: z.boolean().optional(),
    })
-   .refine((value) => Object.values(value).some((entry) => entry !== undefined), {
-      message: 'At least one field is required',
-   })
+   .refine(
+      (value) => Object.values(value).some((entry) => entry !== undefined),
+      {
+         message: 'At least one field is required',
+      }
+   )
 
 type ProductPatchInput = z.infer<typeof productPatchSchema>
 
@@ -186,7 +189,9 @@ export async function DELETE(req: Request, context: RouteContext) {
          prisma.orderItem.count({ where: { productId } }),
          prisma.cartItem.count({ where: { productId } }),
          prisma.productReview.count({ where: { productId } }),
-         prisma.user.count({ where: { wishlist: { some: { id: productId } } } }),
+         prisma.user.count({
+            where: { wishlist: { some: { id: productId } } },
+         }),
       ])
 
       if (orders + cartItems + reviews + wishlists > 0) {

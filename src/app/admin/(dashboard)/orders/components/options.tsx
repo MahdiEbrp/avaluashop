@@ -26,10 +26,12 @@ import { useSyncedState } from '@/hooks/use-synced-state'
 import { cn, isVariableValid } from '@/lib/utils'
 import { slugify } from '@persepolis/slugify'
 import { Check, ChevronsUpDown } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import React from 'react'
 
 export function SortBy({ initialData }) {
+   const t = useTranslations('adminOrders')
    const router = useRouter()
    const pathname = usePathname()
    const searchParams = useSearchParams()
@@ -51,9 +53,7 @@ export function SortBy({ initialData }) {
                setValue(currentValue)
             }
 
-            // cast to string
             const search = current.toString()
-            // or const query = `${'?'.repeat(search.length && 1)}${search}`;
             const query = search ? `?${search}` : ''
 
             router.replace(`${pathname}${query}`, {
@@ -62,18 +62,19 @@ export function SortBy({ initialData }) {
          }}
       >
          <SelectTrigger className="w-full">
-            <SelectValue placeholder="مرتب‌سازی بر اساس" />
+            <SelectValue placeholder={t('sortPlaceholder')} />
          </SelectTrigger>
          <SelectContent>
-            <SelectItem value="newest">جدیدترین سفارش</SelectItem>
-            <SelectItem value="highest_payable">بیشترین مبلغ</SelectItem>
-            <SelectItem value="lowest_payable">کمترین مبلغ</SelectItem>
+            <SelectItem value="newest">{t('sortNewest')}</SelectItem>
+            <SelectItem value="highest_payable">{t('sortHighest')}</SelectItem>
+            <SelectItem value="lowest_payable">{t('sortLowest')}</SelectItem>
          </SelectContent>
       </Select>
    )
 }
 
 export function CategoriesCombobox({ categories, initialCategory }) {
+   const t = useTranslations('adminOrders')
    const router = useRouter()
    const pathname = usePathname()
    const searchParams = useSearchParams()
@@ -96,14 +97,14 @@ export function CategoriesCombobox({ categories, initialCategory }) {
                aria-expanded={open}
                className="w-full justify-between"
             >
-               {value ? getCategoryTitle() : 'انتخاب دسته‌بندی...'}
+               {value ? getCategoryTitle() : t('selectCategoryPlaceholder')}
                <ChevronsUpDown className="ms-2 h-4 shrink-0 opacity-50" />
             </Button>
          </PopoverTrigger>
          <PopoverContent className="w-full p-0">
             <Command>
-               <CommandInput placeholder="جستجوی دسته‌بندی..." />
-               <CommandEmpty>دسته‌بندی پیدا نشد.</CommandEmpty>
+               <CommandInput placeholder={t('searchCategoryPlaceholder')} />
+               <CommandEmpty>{t('noCategoryFound')}</CommandEmpty>
                <CommandGroup>
                   {categories.map((category) => (
                      <CommandItem
@@ -121,9 +122,7 @@ export function CategoriesCombobox({ categories, initialCategory }) {
                               setValue(currentValue)
                            }
 
-                           // cast to string
                            const search = current.toString()
-                           // or const query = `${'?'.repeat(search.length && 1)}${search}`;
                            const query = search ? `?${search}` : ''
 
                            router.replace(`${pathname}${query}`, {
@@ -152,6 +151,7 @@ export function CategoriesCombobox({ categories, initialCategory }) {
 }
 
 export function BrandCombobox({ brands, initialBrand }) {
+   const t = useTranslations('adminOrders')
    const router = useRouter()
    const pathname = usePathname()
    const searchParams = useSearchParams()
@@ -174,14 +174,14 @@ export function BrandCombobox({ brands, initialBrand }) {
                aria-expanded={open}
                className="w-full justify-between"
             >
-               {value ? getBrandTitle() : 'انتخاب برند...'}
+               {value ? getBrandTitle() : t('selectBrandPlaceholder')}
                <ChevronsUpDown className="ms-2 h-4 shrink-0 opacity-50" />
             </Button>
          </PopoverTrigger>
          <PopoverContent className="w-full p-0">
             <Command>
-               <CommandInput placeholder="جستجوی برند..." />
-               <CommandEmpty>برندی پیدا نشد.</CommandEmpty>
+               <CommandInput placeholder={t('searchBrandPlaceholder')} />
+               <CommandEmpty>{t('noBrandFound')}</CommandEmpty>
                <CommandGroup>
                   {brands.map((brand) => (
                      <CommandItem
@@ -199,9 +199,7 @@ export function BrandCombobox({ brands, initialBrand }) {
                               setValue(currentValue)
                            }
 
-                           // cast to string
                            const search = current.toString()
-                           // or const query = `${'?'.repeat(search.length && 1)}${search}`;
                            const query = search ? `?${search}` : ''
 
                            router.replace(`${pathname}${query}`, {
@@ -230,6 +228,7 @@ export function BrandCombobox({ brands, initialBrand }) {
 }
 
 export function AvailableToggle({ initialData }) {
+   const t = useTranslations('adminOrders')
    const router = useRouter()
    const pathname = usePathname()
    const searchParams = useSearchParams()
@@ -248,7 +247,6 @@ export function AvailableToggle({ initialData }) {
                   current.set('isAvailable', String(currentValue))
                   setValue(currentValue)
 
-                  // cast to string
                   const search = current.toString()
                   // `params.set` above guarantees a non-empty string, so the
                   // empty-query arm can never be taken.
@@ -261,7 +259,7 @@ export function AvailableToggle({ initialData }) {
                }}
                id="available"
             />
-            <Label htmlFor="available">فقط موجودها</Label>
+            <Label htmlFor="available">{t('availableOnly')}</Label>
          </div>
       </div>
    )

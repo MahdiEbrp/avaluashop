@@ -1,6 +1,8 @@
+import messages from '@/message/fa.json'
 import { ModalProvider } from '@/providers/modal-provider'
 import { ThemeProvider } from '@/providers/theme-provider'
 import { ToastProvider } from '@/providers/toast-provider'
+import { NextIntlClientProvider, createTranslator } from 'next-intl'
 import { Baloo_Bhaijaan_2 } from 'next/font/google'
 
 import './globals.css'
@@ -11,17 +13,24 @@ const baloo = Baloo_Bhaijaan_2({
    variable: '--font-baloo',
 })
 
+const siteT = createTranslator({ locale: 'fa', messages, namespace: 'site' })
+
 export const metadata = {
    title: {
-      default: 'آوالونا شاپ | فروشگاه اکسسوری زنانه',
-      template: '%s | آوالونا شاپ',
+      default: siteT('titleDefault'),
+      template: siteT('titleTemplate'),
    },
-   description:
-      'فروشگاه آنلاین اکسسوری زنانه آوالونا شاپ؛ انتخابی ظریف برای استایل روزمره و خاص شما.',
-   keywords: ['آوالونا شاپ', 'اکسسوری زنانه', 'زیورآلات', 'کیف زنانه', 'اکسسوری مو'],
-   authors: [{ name: 'آوالونا شاپ', url: 'https://avaluashop.vercel.app' }],
-   creator: 'آوالونا شاپ',
-   publisher: 'آوالونا شاپ',
+   description: siteT('description'),
+   keywords: [
+      siteT('kwShop'),
+      siteT('kwWomenAccessories'),
+      siteT('kwJewelry'),
+      siteT('kwWomenBags'),
+      siteT('kwHairAccessories'),
+   ],
+   authors: [{ name: siteT('name'), url: 'https://avaluashop.vercel.app' }],
+   creator: siteT('name'),
+   publisher: siteT('name'),
    metadataBase: new URL('https://avaluashop.vercel.app'),
 }
 
@@ -33,11 +42,17 @@ export default function RootLayout({
    return (
       <html lang="fa" dir="rtl" suppressHydrationWarning>
          <body className={`${baloo.variable} font-sans antialiased`}>
-            <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
-               <ToastProvider />
-               <ModalProvider />
-               {children}
-            </ThemeProvider>
+            <NextIntlClientProvider locale="fa" messages={messages}>
+               <ThemeProvider
+                  attribute="class"
+                  defaultTheme="light"
+                  enableSystem={false}
+               >
+                  <ToastProvider />
+                  <ModalProvider />
+                  {children}
+               </ThemeProvider>
+            </NextIntlClientProvider>
          </body>
       </html>
    )

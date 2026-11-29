@@ -17,6 +17,7 @@ import { Textarea } from '@/components/ui/textarea'
 import type { Address } from '@/generated/prisma/client'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trash } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 import { useParams, useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -37,16 +38,20 @@ interface AddressFormProps {
 }
 
 export const AddressForm: React.FC<AddressFormProps> = ({ initialData }) => {
+   const t = useTranslations('profile')
+   const commonT = useTranslations('common')
    const params = useParams()
    const router = useRouter()
 
    const [open, setOpen] = useState(false)
    const [loading, setLoading] = useState(false)
 
-   const title = initialData ? 'ویرایش نشانی' : 'افزودن نشانی'
-   const description = initialData ? 'ویرایش اطلاعات نشانی.' : 'ثبت نشانی جدید'
-   const toastMessage = initialData ? 'نشانی به‌روزرسانی شد.' : 'نشانی ثبت شد.'
-   const action = initialData ? 'ذخیره تغییرات' : 'ثبت نشانی'
+   const title = initialData ? t('editAddressTitle') : t('createAddressTitle')
+   const description = initialData
+      ? t('editAddressDesc')
+      : t('createAddressDesc')
+   const toastMessage = initialData ? t('addressUpdated') : t('addressCreated')
+   const action = initialData ? commonT('saveChanges') : t('submitAddress')
 
    const form = useForm<AddressFormValues>({
       resolver: zodResolver(formSchema),
@@ -72,7 +77,7 @@ export const AddressForm: React.FC<AddressFormProps> = ({ initialData }) => {
          router.push(`/profile/addresses`)
          toast.success(toastMessage)
       } catch {
-         toast.error('خطایی رخ داد. دوباره تلاش کنید.')
+         toast.error(commonT('genericError'))
       } finally {
          setLoading(false)
       }
@@ -89,9 +94,9 @@ export const AddressForm: React.FC<AddressFormProps> = ({ initialData }) => {
 
          router.refresh()
          router.push(`/addresses`)
-         toast.success('نشانی حذف شد.')
+         toast.success(t('addressDeleted'))
       } catch {
-         toast.error('امکان حذف این نشانی در حال حاضر وجود ندارد.')
+         toast.error(t('addressDeleteFailed'))
       } finally {
          setLoading(false)
          setOpen(false)
@@ -139,11 +144,11 @@ export const AddressForm: React.FC<AddressFormProps> = ({ initialData }) => {
                      name="city"
                      render={({ field }) => (
                         <FormItem>
-                           <FormLabel>شهر</FormLabel>
+                           <FormLabel>{t('colCity')}</FormLabel>
                            <FormControl>
                               <Input
                                  disabled={loading}
-                                 placeholder="تهران"
+                                 placeholder={t('cityPlaceholder')}
                                  {...field}
                               />
                            </FormControl>
@@ -157,11 +162,11 @@ export const AddressForm: React.FC<AddressFormProps> = ({ initialData }) => {
                      name="phone"
                      render={({ field }) => (
                         <FormItem>
-                           <FormLabel>شماره تماس</FormLabel>
+                           <FormLabel>{t('colPhone')}</FormLabel>
                            <FormControl>
                               <Input
                                  disabled={loading}
-                                 placeholder="۰۹۱۲۳۴۵۶۷۸۹"
+                                 placeholder={t('phonePlaceholder')}
                                  {...field}
                               />
                            </FormControl>
@@ -174,11 +179,11 @@ export const AddressForm: React.FC<AddressFormProps> = ({ initialData }) => {
                      name="postalCode"
                      render={({ field }) => (
                         <FormItem>
-                           <FormLabel>کد پستی</FormLabel>
+                           <FormLabel>{t('colPostal')}</FormLabel>
                            <FormControl>
                               <Input
                                  disabled={loading}
-                                 placeholder="۱۲۳۴۵۶۷۸۹۰"
+                                 placeholder={t('postalPlaceholder')}
                                  {...field}
                               />
                            </FormControl>
@@ -192,11 +197,11 @@ export const AddressForm: React.FC<AddressFormProps> = ({ initialData }) => {
                         name="address"
                         render={({ field }) => (
                            <FormItem>
-                              <FormLabel>نشانی دقیق</FormLabel>
+                              <FormLabel>{t('exactAddressLabel')}</FormLabel>
                               <FormControl>
                                  <Textarea
                                     disabled={loading}
-                                    placeholder="خیابان، کوچه، پلاک، واحد"
+                                    placeholder={t('exactAddressPlaceholder')}
                                     {...field}
                                  />
                               </FormControl>

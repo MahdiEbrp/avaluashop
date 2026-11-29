@@ -3,8 +3,10 @@
 import { Button } from '@/components/ui/button'
 import { DataTable } from '@/components/ui/data-table'
 import type { TableFeatures } from '@/lib/table-features'
+import messages from '@/message/fa.json'
 import { type ColumnDef } from '@tanstack/react-table'
 import { CheckCircle2Icon, ChevronLeftIcon, XCircleIcon } from 'lucide-react'
+import { createTranslator } from 'next-intl'
 import Link from 'next/link'
 
 export interface OrderColumn {
@@ -15,32 +17,45 @@ export interface OrderColumn {
    createdAt: string
 }
 
+const profileT = createTranslator({
+   locale: 'fa',
+   messages,
+   namespace: 'profile',
+})
+
 export const columns: ColumnDef<TableFeatures, OrderColumn>[] = [
    {
       accessorKey: 'number',
-      header: 'شماره سفارش',
+      header: profileT('colOrderNumber'),
    },
    {
       accessorKey: 'createdAt',
-      header: 'تاریخ ثبت',
+      header: profileT('colCreatedAt'),
    },
    {
       accessorKey: 'payable',
-      header: 'مبلغ نهایی',
+      header: profileT('colFinalAmount'),
    },
    {
       accessorKey: 'isPaid',
-      header: 'پرداخت',
-      cell: (props) => props.cell.getValue()
-         ? <span className="inline-flex items-center gap-1 text-success"><CheckCircle2Icon className="h-4 w-4" /> تأیید شده</span>
-         : <span className="inline-flex items-center gap-1 text-muted-foreground"><XCircleIcon className="h-4 w-4" /> تأیید نشده</span>,
+      header: profileT('colPayment'),
+      cell: (props) =>
+         props.cell.getValue() ? (
+            <span className="inline-flex items-center gap-1 text-success">
+               <CheckCircle2Icon className="h-4 w-4" /> {profileT('confirmed')}
+            </span>
+         ) : (
+            <span className="inline-flex items-center gap-1 text-muted-foreground">
+               <XCircleIcon className="h-4 w-4" /> {profileT('unconfirmed')}
+            </span>
+         ),
    },
    {
       id: 'actions',
       cell: ({ row }) => (
          <Link href={`/profile/orders/${row.original.id}`}>
             <Button size="sm" variant="outline">
-               مشاهده جزئیات
+               {profileT('viewDetails')}
                <ChevronLeftIcon className="ms-1 h-4 w-4" />
             </Button>
          </Link>

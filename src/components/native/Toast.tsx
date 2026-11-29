@@ -1,7 +1,9 @@
 import { DeleteIcon } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 import { useEffect, useState } from 'react'
 
 export default function Toast({ message }) {
+   const t = useTranslations('common')
    // Visible from the first render; only the dismissal timer writes state.
    const [toastVisibility, setToastVisibility] = useState(true)
 
@@ -27,7 +29,7 @@ export default function Toast({ message }) {
                type="button"
                className="-mx-1.5 -my-1.5 ml-auto inline-flex h-8 w-8 rounded-lg bg-card p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
                data-dismiss-target="#toast-warning"
-               aria-label="بستن"
+               aria-label={t('close')}
                onClick={() => {
                   setToastVisibility(false)
                }}

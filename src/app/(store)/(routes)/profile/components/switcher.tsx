@@ -9,26 +9,28 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useSyncedState } from '@/hooks/use-synced-state'
 import { ChevronsUpDownIcon } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import React from 'react'
 
 export function UserCombobox({ initialValue }) {
+   const t = useTranslations('profile')
    const [value] = useSyncedState<string>(initialValue)
 
    const categories = [
       {
-         title: 'نشانی‌ها',
-         description: 'مشاهده نشانی‌های ثبت‌شده.',
+         title: t('switcherAddresses'),
+         description: t('switcherAddressesDesc'),
          value: '/profile/addresses',
       },
       {
-         title: 'ویرایش پروفایل',
-         description: 'ویرایش اطلاعات حساب کاربری.',
+         title: t('switcherEdit'),
+         description: t('switcherEditDesc'),
          value: '/profile/edit',
       },
       {
-         title: 'سفارش‌ها',
-         description: 'مشاهده سفارش‌های ثبت‌شده.',
+         title: t('switcherOrders'),
+         description: t('switcherOrdersDesc'),
          value: '/profile/orders',
       },
    ]
@@ -48,8 +50,8 @@ export function UserCombobox({ initialValue }) {
             </Button>
          </DropdownMenuTrigger>
          <DropdownMenuContent>
-            {categories.map(({ title, value }) => (
-               <Link href={value} key={title}>
+            {categories.map(({ title, value: href }) => (
+               <Link href={href} key={title}>
                   <DropdownMenuItem>{title}</DropdownMenuItem>
                </Link>
             ))}

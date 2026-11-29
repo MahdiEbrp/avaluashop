@@ -17,6 +17,7 @@ import { Separator } from '@/components/admin/ui/separator'
 import type { Banner } from '@/generated/prisma/client'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trash } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 import { useParams, useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -35,16 +36,18 @@ interface BannerFormProps {
 }
 
 export const BannerForm: React.FC<BannerFormProps> = ({ initialData }) => {
+   const t = useTranslations('adminBanners')
+   const commonT = useTranslations('common')
    const params = useParams()
    const router = useRouter()
 
    const [open, setOpen] = useState(false)
    const [loading, setLoading] = useState(false)
 
-   const title = initialData ? 'ویرایش بنر' : 'ایجاد بنر'
-   const description = initialData ? 'ویرایش اطلاعات بنر.' : 'افزودن بنر جدید'
-   const toastMessage = initialData ? 'بنر به‌روزرسانی شد.' : 'بنر ایجاد شد.'
-   const action = initialData ? 'ذخیره تغییرات' : 'ایجاد بنر'
+   const title = initialData ? t('editTitle') : t('createTitle')
+   const description = initialData ? t('editDesc') : t('createDesc')
+   const toastMessage = initialData ? t('updatedToast') : t('createdToast')
+   const action = initialData ? commonT('saveChanges') : t('createTitle')
 
    const form = useForm<BannerFormValues>({
       resolver: zodResolver(formSchema),
@@ -74,7 +77,7 @@ export const BannerForm: React.FC<BannerFormProps> = ({ initialData }) => {
          router.push(`/admin/banners`)
          toast.success(toastMessage)
       } catch {
-         toast.error('خطایی رخ داد. دوباره تلاش کنید.')
+         toast.error(commonT('genericError'))
       } finally {
          setLoading(false)
       }
@@ -91,11 +94,9 @@ export const BannerForm: React.FC<BannerFormProps> = ({ initialData }) => {
 
          router.refresh()
          router.push(`/admin/banners`)
-         toast.success('بنر حذف شد.')
+         toast.success(t('deletedToast'))
       } catch {
-         toast.error(
-            'ابتدا مطمئن شوید تمام دسته‌بندی‌های متصل به این بنر را حذف کرده‌اید.'
-         )
+         toast.error(t('deleteBlockedToast'))
       } finally {
          setLoading(false)
          setOpen(false)
@@ -142,7 +143,7 @@ export const BannerForm: React.FC<BannerFormProps> = ({ initialData }) => {
                   name="image"
                   render={({ field }) => (
                      <FormItem>
-                        <FormLabel>تصویر پس‌زمینه</FormLabel>
+                        <FormLabel>{t('bgImageLabel')}</FormLabel>
                         <FormControl>
                            <ImageUpload
                               value={field.value ? [field.value] : []}
@@ -165,11 +166,11 @@ export const BannerForm: React.FC<BannerFormProps> = ({ initialData }) => {
                      name="label"
                      render={({ field }) => (
                         <FormItem>
-                           <FormLabel>عنوان بنر</FormLabel>
+                           <FormLabel>{t('colLabel')}</FormLabel>
                            <FormControl>
                               <Input
                                  disabled={loading}
-                                 placeholder="عنوان بنر"
+                                 placeholder={t('colLabel')}
                                  {...field}
                               />
                            </FormControl>

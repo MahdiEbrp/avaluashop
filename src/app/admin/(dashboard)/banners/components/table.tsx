@@ -3,8 +3,10 @@
 import { Button } from '@/components/admin/ui/button'
 import { DataTable } from '@/components/admin/ui/data-table'
 import type { TableFeatures } from '@/lib/table-features'
+import messages from '@/message/fa.json'
 import { type ColumnDef } from '@tanstack/react-table'
 import { EditIcon } from 'lucide-react'
+import { createTranslator } from 'next-intl'
 import Link from 'next/link'
 
 export interface BannersColumn {
@@ -13,14 +15,20 @@ export interface BannersColumn {
    createdAt: string
 }
 
+const bannersT = createTranslator({
+   locale: 'fa',
+   messages,
+   namespace: 'adminBanners',
+})
+
 export const columns: ColumnDef<TableFeatures, BannersColumn>[] = [
    {
       accessorKey: 'label',
-      header: 'عنوان بنر',
+      header: bannersT('colLabel'),
    },
    {
       accessorKey: 'createdAt',
-      header: 'تاریخ ثبت',
+      header: bannersT('colCreatedAt'),
    },
    {
       id: 'actions',

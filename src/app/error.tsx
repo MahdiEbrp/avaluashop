@@ -2,6 +2,7 @@
 
 import { Button } from '@/components/ui/button'
 import { RotateCcwIcon, TriangleAlertIcon } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 
 /**
  * Storefront error boundary.
@@ -14,6 +15,9 @@ export default function StorefrontError({
    error,
    reset,
 }: Readonly<{ error: Error & { digest?: string }; reset: () => void }>) {
+   const t = useTranslations('error')
+   const commonT = useTranslations('common')
+
    return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">
          <TriangleAlertIcon
@@ -21,17 +25,17 @@ export default function StorefrontError({
             aria-hidden
          />
          <h1 className="text-2xl font-semibold tracking-tight">
-            مشکلی در نمایش این صفحه پیش آمد
+            {t('storeTitle')}
          </h1>
          <p className="max-w-md text-sm text-foreground/70">
-            بارگذاری صفحه کامل نشد. هیچ مبلغی کسر نشده و تغییری در سبد خرید شما
-            ایجاد نشده است. دوباره تلاش کنید؛ در صورت تکرار، این کد پیگیری را
-            اعلام کنید:{' '}
-            <span className="font-mono">{error.digest ?? 'نامشخص'}</span>
+            {t('storeDescription')}{' '}
+            <span className="font-mono">
+               {error.digest ?? commonT('unknown')}
+            </span>
          </p>
          <Button onClick={reset} className="flex gap-2">
             <RotateCcwIcon className="h-4" aria-hidden />
-            تلاش دوباره
+            {commonT('retry')}
          </Button>
       </div>
    )

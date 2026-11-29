@@ -5,6 +5,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Loader } from '@/components/ui/loader'
 import { useAuthenticated } from '@/hooks/useAuthentication'
 import { PlusIcon } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
@@ -14,6 +15,7 @@ import type { AddressColumn } from './components/table'
 import { AddressTable } from './components/table'
 
 export default function AddressesPage() {
+   const t = useTranslations('profile')
    const { authenticated } = useAuthenticated()
    const [addresses, setAddresses] = useState(null)
    const pathname = usePathname()
@@ -42,7 +44,7 @@ export default function AddressesPage() {
                <UserCombobox initialValue={pathname} />
                <Link href="/profile/addresses/new">
                   <Button>
-                     <PlusIcon className="me-2 h-4" /> افزودن نشانی جدید
+                     <PlusIcon className="me-2 h-4" /> {t('addNewAddress')}
                   </Button>
                </Link>
             </div>

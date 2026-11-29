@@ -3,8 +3,10 @@
 import { Button } from '@/components/ui/button'
 import { DataTable } from '@/components/ui/data-table'
 import type { TableFeatures } from '@/lib/table-features'
+import messages from '@/message/fa.json'
 import { type ColumnDef } from '@tanstack/react-table'
 import { EditIcon } from 'lucide-react'
+import { createTranslator } from 'next-intl'
 import Link from 'next/link'
 
 export interface AddressColumn {
@@ -15,22 +17,28 @@ export interface AddressColumn {
    postal: string
 }
 
+const profileT = createTranslator({
+   locale: 'fa',
+   messages,
+   namespace: 'profile',
+})
+
 export const columns: ColumnDef<TableFeatures, AddressColumn>[] = [
    {
       accessorKey: 'city',
-      header: 'شهر',
+      header: profileT('colCity'),
    },
    {
       accessorKey: 'address',
-      header: 'نشانی',
+      header: profileT('colAddress'),
    },
    {
       accessorKey: 'phone',
-      header: 'شماره تماس',
+      header: profileT('colPhone'),
    },
    {
       accessorKey: 'postal',
-      header: 'کد پستی',
+      header: profileT('colPostal'),
    },
    {
       id: 'actions',

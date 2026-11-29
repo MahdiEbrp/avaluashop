@@ -1,33 +1,27 @@
 import prisma from '@/lib/prisma'
+import {
+   addYears,
+   eachMonthOfInterval,
+   endOfYear,
+   format,
+   getMonth,
+   startOfYear,
+} from 'date-fns-jalali'
 
 interface GraphData {
    name: string
    total: number
 }
 
-const MONTHS = [
-   'ژانویه',
-   'فوریه',
-   'مارس',
-   'آوریل',
-   'مه',
-   'ژوئن',
-   'ژوئیه',
-   'اوت',
-   'سپتامبر',
-   'اکتبر',
-   'نوامبر',
-   'دسامبر',
-]
-
 export const getGraphRevenue = async (): Promise<GraphData[]> => {
-   const year = new Date().getFullYear()
+   const now = new Date()
+   const yearStart = startOfYear(now)
    const paidOrders = await prisma.order.findMany({
       where: {
          isPaid: true,
          createdAt: {
-            gte: new Date(year, 0, 1),
-            lt: new Date(year + 1, 0, 1),
+            gte: yearStart,
+            lt: startOfYear(addYears(now, 1)),
          },
       },
       select: { createdAt: true, payable: true },
@@ -36,11 +30,14 @@ export const getGraphRevenue = async (): Promise<GraphData[]> => {
    const monthlyRevenue = Array.from({ length: 12 }, () => 0)
 
    for (const order of paidOrders) {
-      monthlyRevenue[order.createdAt.getMonth()] += order.payable
+      monthlyRevenue[getMonth(order.createdAt)] += order.payable
    }
 
-   return MONTHS.map((name, index) => ({
-      name,
+   return eachMonthOfInterval({
+      start: yearStart,
+      end: endOfYear(now),
+   }).map((month, index) => ({
+      name: format(month, 'LLLL'),
       total: monthlyRevenue[index],
    }))
 }

@@ -27,6 +27,7 @@ import type { Brand, Category } from '@/generated/prisma/client'
 import type { ProductWithIncludes } from '@/types/prisma'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trash } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 import { useParams, useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { type Resolver, useForm } from 'react-hook-form'
@@ -59,20 +60,18 @@ export const ProductForm: React.FC<ProductFormProps> = ({
    categories,
    brands,
 }) => {
+   const t = useTranslations('adminProducts')
+   const commonT = useTranslations('common')
    const params = useParams()
    const router = useRouter()
 
    const [open, setOpen] = useState(false)
    const [loading, setLoading] = useState(false)
 
-   const title = initialData ? 'ویرایش محصول' : 'ایجاد محصول'
-   const description = initialData
-      ? 'ویرایش مشخصات محصول.'
-      : 'افزودن محصول جدید به فروشگاه'
-   const toastMessage = initialData
-      ? 'محصول به‌روزرسانی شد.'
-      : 'محصول ایجاد شد.'
-   const action = initialData ? 'ذخیره تغییرات' : 'ایجاد محصول'
+   const title = initialData ? t('editTitle') : t('createTitle')
+   const description = initialData ? t('editDesc') : t('createDesc')
+   const toastMessage = initialData ? t('updatedToast') : t('createdToast')
+   const action = initialData ? commonT('saveChanges') : t('createTitle')
 
    const defaultValues = initialData
       ? {
@@ -126,7 +125,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
          router.push(`/admin/products`)
          toast.success(toastMessage)
       } catch {
-         toast.error('خطایی رخ داد. دوباره تلاش کنید.')
+         toast.error(commonT('genericError'))
       } finally {
          setLoading(false)
       }
@@ -148,13 +147,9 @@ export const ProductForm: React.FC<ProductFormProps> = ({
 
          router.refresh()
          router.push(`/admin/products`)
-         toast.success(
-            result.archived
-               ? 'محصول برای حفظ سوابق سفارش‌ها بایگانی شد.'
-               : 'محصول حذف شد.'
-         )
+         toast.success(result.archived ? t('archivedToast') : t('deletedToast'))
       } catch {
-         toast.error('خطایی رخ داد. دوباره تلاش کنید.')
+         toast.error(commonT('genericError'))
       } finally {
          setLoading(false)
          setOpen(false)
@@ -201,7 +196,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                   name="images"
                   render={({ field }) => (
                      <FormItem>
-                        <FormLabel>تصاویر محصول</FormLabel>
+                        <FormLabel>{t('imagesLabel')}</FormLabel>
                         <FormControl>
                            <ImageUpload
                               value={field.value.map((image) => image)}
@@ -228,11 +223,11 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                      name="title"
                      render={({ field }) => (
                         <FormItem>
-                           <FormLabel>نام محصول</FormLabel>
+                           <FormLabel>{t('nameLabel')}</FormLabel>
                            <FormControl>
                               <Input
                                  disabled={loading}
-                                 placeholder="عنوان محصول"
+                                 placeholder={t('colTitle')}
                                  {...field}
                               />
                            </FormControl>
@@ -245,11 +240,11 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                      name="description"
                      render={({ field }) => (
                         <FormItem>
-                           <FormLabel>توضیحات</FormLabel>
+                           <FormLabel>{t('descriptionLabel')}</FormLabel>
                            <FormControl>
                               <Input
                                  disabled={loading}
-                                 placeholder="توضیحات محصول"
+                                 placeholder={t('descriptionPlaceholder')}
                                  {...field}
                               />
                            </FormControl>
@@ -262,12 +257,12 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                      name="price"
                      render={({ field }) => (
                         <FormItem>
-                           <FormLabel>قیمت (تومان)</FormLabel>
+                           <FormLabel>{t('priceLabel')}</FormLabel>
                            <FormControl>
                               <Input
                                  type="number"
                                  disabled={loading}
-                                 placeholder="۲۵۰۰۰۰"
+                                 placeholder={t('pricePlaceholder')}
                                  {...field}
                               />
                            </FormControl>
@@ -280,12 +275,12 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                      name="discount"
                      render={({ field }) => (
                         <FormItem>
-                           <FormLabel>تخفیف (تومان)</FormLabel>
+                           <FormLabel>{t('discountLabel')}</FormLabel>
                            <FormControl>
                               <Input
                                  type="number"
                                  disabled={loading}
-                                 placeholder="۰"
+                                 placeholder={t('zeroPlaceholder')}
                                  {...field}
                               />
                            </FormControl>
@@ -298,12 +293,12 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                      name="stock"
                      render={({ field }) => (
                         <FormItem>
-                           <FormLabel>موجودی انبار</FormLabel>
+                           <FormLabel>{t('stockLabel')}</FormLabel>
                            <FormControl>
                               <Input
                                  type="number"
                                  disabled={loading}
-                                 placeholder="۱۰"
+                                 placeholder={t('stockPlaceholder')}
                                  {...field}
                               />
                            </FormControl>
@@ -316,7 +311,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                      name="categoryId"
                      render={({ field }) => (
                         <FormItem>
-                           <FormLabel>دسته‌بندی</FormLabel>
+                           <FormLabel>{t('colCategory')}</FormLabel>
                            <Select
                               disabled={loading}
                               onValueChange={field.onChange}
@@ -327,7 +322,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                                  <SelectTrigger>
                                     <SelectValue
                                        defaultValue={field.value}
-                                       placeholder="انتخاب دسته‌بندی"
+                                       placeholder={t('selectCategory')}
                                     />
                                  </SelectTrigger>
                               </FormControl>
@@ -351,7 +346,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                      name="brandId"
                      render={({ field }) => (
                         <FormItem>
-                           <FormLabel>برند</FormLabel>
+                           <FormLabel>{t('brandLabel')}</FormLabel>
                            <Select
                               disabled={loading}
                               onValueChange={field.onChange}
@@ -359,7 +354,9 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                            >
                               <FormControl>
                                  <SelectTrigger>
-                                    <SelectValue placeholder="انتخاب برند" />
+                                    <SelectValue
+                                       placeholder={t('selectBrand')}
+                                    />
                                  </SelectTrigger>
                               </FormControl>
                               <SelectContent>
@@ -386,10 +383,9 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                               />
                            </FormControl>
                            <div className="space-y-1 leading-none">
-                              <FormLabel>محصول ویژه</FormLabel>
+                              <FormLabel>{t('featuredLabel')}</FormLabel>
                               <FormDescription>
-                                 این محصول در بخش منتخب صفحه اصلی نمایش داده
-                                 می‌شود.
+                                 {t('featuredDesc')}
                               </FormDescription>
                            </div>
                         </FormItem>
@@ -407,10 +403,9 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                               />
                            </FormControl>
                            <div className="space-y-1 leading-none">
-                              <FormLabel>قابل فروش در فروشگاه</FormLabel>
+                              <FormLabel>{t('availableLabel')}</FormLabel>
                               <FormDescription>
-                                 این محصول در فروشگاه قابل مشاهده و خرید خواهد
-                                 بود.
+                                 {t('availableDesc')}
                               </FormDescription>
                            </div>
                         </FormItem>

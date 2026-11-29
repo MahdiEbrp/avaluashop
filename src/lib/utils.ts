@@ -1,19 +1,12 @@
+import messages from '@/message/fa.json'
 import { type ClassValue, clsx } from 'clsx'
+import { createTranslator } from 'next-intl'
 import { NextResponse } from 'next/server'
 import { twMerge } from 'tailwind-merge'
 import { ZodError, z } from 'zod'
 
 export function cn(...inputs: ClassValue[]) {
    return twMerge(clsx(inputs))
-}
-
-export function formatDate(input: string | number): string {
-   const date = new Date(input)
-   return date.toLocaleDateString('fa-IR', {
-      month: 'long',
-      day: 'numeric',
-      year: 'numeric',
-   })
 }
 
 export function absoluteUrl(path: string) {
@@ -56,7 +49,15 @@ const persianNumberFormatter = new Intl.NumberFormat('fa-IR', {
    maximumFractionDigits: 0,
 })
 
+const commonT = createTranslator({
+   locale: 'fa',
+   messages,
+   namespace: 'common',
+})
+
 export const formatter = {
    format: (value: number) =>
-      `${persianNumberFormatter.format(Math.round(value))} تومان`,
+      commonT('toman', {
+         amount: persianNumberFormatter.format(Math.round(value)),
+      }),
 }
