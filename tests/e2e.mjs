@@ -13,6 +13,7 @@
  *   npm run test:e2e
  */
 import {
+   annotate,
    check,
    closeDb,
    dbQuery,
@@ -103,7 +104,10 @@ async function main() {
 
    /* Public by design: /api/health answers GET with 200; logout endpoints reject
       CSRF-prone GET with 405 Method Not Allowed; everything else answers 401. */
-   const LOGOUT_GET_API = new Set(['/api/auth/logout', '/api/admin/auth/logout'])
+   const LOGOUT_GET_API = new Set([
+      '/api/auth/logout',
+      '/api/admin/auth/logout',
+   ])
    const PUBLIC_API = new Set(['/api/health'])
 
    for (const path of API_ROUTES) {
@@ -420,10 +424,13 @@ async function main() {
       )
    }
 
-   const brands = (await req('/api/admin/brands', { cookie: adminCookie })).json ?? []
+   const brands =
+      (await req('/api/admin/brands', { cookie: adminCookie })).json ?? []
    if (brands.length) {
       const b = brands[0]
-      const one = await req(`/api/admin/brands/${b.id}`, { cookie: adminCookie })
+      const one = await req(`/api/admin/brands/${b.id}`, {
+         cookie: adminCookie,
+      })
       check(
          'GET /api/admin/brands/[id] returns a brand (not a category)',
          one.status === 200 &&
@@ -453,7 +460,9 @@ async function main() {
       `${created.status} · ${newId?.slice(0, 10)}`
    )
 
-   const readBack = await req(`/api/admin/brands/${newId}`, { cookie: adminCookie })
+   const readBack = await req(`/api/admin/brands/${newId}`, {
+      cookie: adminCookie,
+   })
    check(
       'the new brand reads back',
       readBack.status === 200 && readBack.json?.title === createTitle,
@@ -564,7 +573,9 @@ async function main() {
       ''
    )
 
-   section('13. Logout is a POST JSON endpoint that revokes and clears the session')
+   section(
+      '13. Logout is a POST JSON endpoint that revokes and clears the session'
+   )
 
    const logout = await req('/api/auth/logout', {
       method: 'POST',
@@ -711,16 +722,25 @@ async function main() {
    section('16. Guest cart survives sign-in (and junk in it is dropped)')
 
    const userEmail =
-      (await dbQuery('SELECT email FROM "User" ORDER BY "createdAt" LIMIT 1'))[0]
-         ?.email ?? null
+      (
+         await dbQuery('SELECT email FROM "User" ORDER BY "createdAt" LIMIT 1')
+      )[0]?.email ?? null
 
-   check('a seeded user address is available', Boolean(userEmail), userEmail ?? '')
+   check(
+      'a seeded user address is available',
+      Boolean(userEmail),
+      userEmail ?? ''
+   )
 
    const resend = await req('/api/auth/otp/email/try', {
       method: 'POST',
       body: { email: userEmail },
    })
-   check('a second OTP can be requested', resend.status === 200, `${resend.status}`)
+   check(
+      'a second OTP can be requested',
+      resend.status === 200,
+      `${resend.status}`
+   )
 
    const [{ OTP: freshOtp }] = await dbQuery(
       'SELECT "OTP" FROM "User" WHERE email = $1',
@@ -802,7 +822,8 @@ async function main() {
    })
    check(
       'PATCH /api/admin/banners/[id] renames it',
-      bannerPatch.status === 200 && bannerPatch.json?.label === 'E2E Banner (edited)',
+      bannerPatch.status === 200 &&
+         bannerPatch.json?.label === 'E2E Banner (edited)',
       `${bannerPatch.status}`
    )
 
@@ -943,6 +964,12 @@ main()
    })
    .catch(async (error) => {
       console.error('\ne2e crashed:', error)
+      /* A crash produces no per-check failures, so without this the check run
+         would only say "exit code 1" and name nothing. */
+      annotate(
+         'e2e crashed',
+         `${error?.name ?? 'Error'}: ${error?.message ?? String(error)}`
+      )
       stopServer()
       await closeDb().catch(() => {})
       process.exit(1)
