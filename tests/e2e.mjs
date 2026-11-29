@@ -454,7 +454,7 @@ async function main() {
    const newId = created.json?.id
    check(
       'POST /api/admin/brands creates a brand',
-      created.status === 200 && Boolean(newId),
+      created.status === 201 && Boolean(newId),
       `${created.status} · ${newId?.slice(0, 10)}`
    )
 
@@ -493,8 +493,8 @@ async function main() {
    })
    check(
       'DELETE /api/admin/brands/[id] removes it (was 500 before the fix)',
-      deleted.status === 200 && deleted.json?.id === newId,
-      `${deleted.status}`
+      deleted.status === 200 && deleted.json?.deleted === true,
+      `${deleted.status} · ${JSON.stringify(deleted.json)}`
    )
 
    const listAfterDelete =
@@ -849,15 +849,28 @@ async function main() {
    const [firstOrder] = await dbQuery(
       'SELECT id, status FROM "Order" ORDER BY "createdAt" DESC LIMIT 1'
    )
+   /* `Shipped` means a parcel left the warehouse, so the tracking number is
+      mandatory — and the customer is mailed it. */
    const orderPatch = await req(`/api/admin/orders/${firstOrder.id}`, {
       method: 'PATCH',
       cookie: adminCookie,
       body: { status: 'Shipped' },
    })
    check(
+      'shipping an order without a tracking number → 400',
+      orderPatch.status === 400,
+      `${orderPatch.status} · ${orderPatch.json?.message ?? 'null'}`
+   )
+
+   const shipped = await req(`/api/admin/orders/${firstOrder.id}`, {
+      method: 'PATCH',
+      cookie: adminCookie,
+      body: { status: 'Shipped', shippingTrackingNumber: 'E2E-TRK-1' },
+   })
+   check(
       'PATCH /api/admin/orders/[id] moves the status to Shipped',
-      orderPatch.status === 200 && orderPatch.json?.status === 'Shipped',
-      `${orderPatch.status} · ${orderPatch.json?.status ?? 'null'}`
+      shipped.status === 200 && shipped.json?.status === 'Shipped',
+      `${shipped.status} · ${shipped.json?.status ?? 'null'}`
    )
 
    const orderBadStatus = await req(`/api/admin/orders/${firstOrder.id}`, {
@@ -872,19 +885,30 @@ async function main() {
    )
 
    const [firstPayment] = await dbQuery(
-      'SELECT id FROM "Payment" ORDER BY "createdAt" DESC LIMIT 1'
+      'SELECT id, status FROM "Payment" ORDER BY "createdAt" DESC LIMIT 1'
    )
+   /* Settlement is evidence from the verified gateway callback: an operator
+      must not be able to mark a payment paid, so the route is deliberately a
+      405 rather than a write. */
    const paymentPatch = await req(`/api/admin/payments/${firstPayment.id}`, {
       method: 'PATCH',
       cookie: adminCookie,
       body: { status: 'Paid', isSuccessful: true },
    })
    check(
-      'PATCH /api/admin/payments/[id] settles a payment',
-      paymentPatch.status === 200 &&
-         paymentPatch.json?.status === 'Paid' &&
-         paymentPatch.json?.isSuccessful === true,
-      `${paymentPatch.status} · ${paymentPatch.json?.status ?? 'null'}`
+      'PATCH /api/admin/payments/[id] refuses to rewrite settlement (405)',
+      paymentPatch.status === 405 &&
+         paymentPatch.json?.message === 'PAYMENT_SETTLEMENT_READ_ONLY',
+      `${paymentPatch.status} · ${paymentPatch.json?.message ?? 'null'}`
+   )
+   const paymentAfter = await dbQuery(
+      'SELECT status, "isSuccessful" FROM "Payment" WHERE id = $1',
+      [firstPayment.id]
+   )
+   check(
+      'the refused PATCH left the payment untouched',
+      paymentAfter[0]?.status === firstPayment.status,
+      `${paymentAfter[0]?.status ?? 'gone'}`
    )
 
    /* A throwaway customer: created in SQL, edited and removed over HTTP. */
