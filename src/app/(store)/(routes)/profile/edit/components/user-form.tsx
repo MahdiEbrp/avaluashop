@@ -12,6 +12,7 @@ import {
 import { Input } from '@/components/ui/input'
 import type { UserWithIncludes } from '@/types/prisma'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useTranslations } from 'next-intl'
 import { useParams, useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -31,13 +32,15 @@ interface UserFormProps {
 }
 
 export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
+   const t = useTranslations('profile')
+   const commonT = useTranslations('common')
    const params = useParams()
    const router = useRouter()
 
    const [loading, setLoading] = useState(false)
 
-   const toastMessage = 'اطلاعات کاربری به‌روزرسانی شد.'
-   const action = 'ذخیره تغییرات'
+   const toastMessage = t('userUpdated')
+   const action = commonT('saveChanges')
 
    const defaultValues = initialData
       ? {
@@ -74,7 +77,7 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
          router.push(`/products`)
          toast.success(toastMessage)
       } catch {
-         toast.error('خطایی رخ داد. دوباره تلاش کنید.')
+         toast.error(commonT('genericError'))
       } finally {
          setLoading(false)
       }
@@ -93,11 +96,11 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
                name="name"
                render={({ field }) => (
                   <FormItem>
-                     <FormLabel>نام و نام خانوادگی</FormLabel>
+                     <FormLabel>{t('fullNameLabel')}</FormLabel>
                      <FormControl>
                         <Input
                            disabled={loading}
-                           placeholder="نام کامل"
+                           placeholder={t('fullNamePlaceholder')}
                            {...field}
                         />
                      </FormControl>
@@ -110,11 +113,11 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
                name="email"
                render={({ field }) => (
                   <FormItem>
-                     <FormLabel>ایمیل</FormLabel>
+                     <FormLabel>{t('emailLabel')}</FormLabel>
                      <FormControl>
                         <Input
                            disabled={loading}
-                           placeholder="ایمیل"
+                           placeholder={t('emailLabel')}
                            {...field}
                         />
                      </FormControl>
@@ -127,11 +130,11 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
                name="phone"
                render={({ field }) => (
                   <FormItem>
-                     <FormLabel>شماره موبایل</FormLabel>
+                     <FormLabel>{t('mobileLabel')}</FormLabel>
                      <FormControl>
                         <Input
                            disabled={loading}
-                           placeholder="شماره موبایل"
+                           placeholder={t('mobileLabel')}
                            {...field}
                         />
                      </FormControl>

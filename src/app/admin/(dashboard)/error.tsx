@@ -2,6 +2,7 @@
 
 import { Button } from '@/components/admin/ui/button'
 import { RotateCcwIcon, ShieldAlertIcon } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 
 /**
@@ -12,6 +13,9 @@ export default function AdminError({
    error,
    reset,
 }: Readonly<{ error: Error & { digest?: string }; reset: () => void }>) {
+   const t = useTranslations('error')
+   const commonT = useTranslations('common')
+
    return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">
          <ShieldAlertIcon
@@ -19,19 +23,21 @@ export default function AdminError({
             aria-hidden
          />
          <h1 className="text-2xl font-semibold tracking-tight">
-            خطا در بارگذاری این بخش مدیریت
+            {t('adminTitle')}
          </h1>
          <p className="max-w-md text-sm text-foreground/70">
-            عملیات انجام نشد. کد پیگیری:{' '}
-            <span className="font-mono">{error.digest ?? 'نامشخص'}</span>
+            {t('adminDescription')}{' '}
+            <span className="font-mono">
+               {error.digest ?? commonT('unknown')}
+            </span>
          </p>
          <div className="flex gap-2">
             <Button onClick={reset} className="flex gap-2">
                <RotateCcwIcon className="h-4" aria-hidden />
-               تلاش دوباره
+               {commonT('retry')}
             </Button>
             <Button asChild variant="outline">
-               <Link href="/admin">داشبورد</Link>
+               <Link href="/admin">{t('dashboard')}</Link>
             </Button>
          </div>
       </div>

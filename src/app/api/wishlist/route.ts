@@ -31,7 +31,8 @@ async function readProductId(req: Request): Promise<string | null> {
          typeof body.productId !== 'string' ||
          body.productId.length === 0 ||
          body.productId.length > 64
-      ) return null
+      )
+         return null
       return body.productId
    } catch {
       return null
@@ -71,7 +72,8 @@ export async function POST(req: Request) {
          where: { id: productId },
          select: { id: true },
       })
-      if (!product) return new NextResponse('Product not found', { status: 404 })
+      if (!product)
+         return new NextResponse('Product not found', { status: 404 })
 
       const user = await prisma.user.update({
          where: { id: userId },
@@ -100,7 +102,8 @@ export async function DELETE(req: Request) {
          where: { id: productId },
          select: { id: true },
       })
-      if (!product) return new NextResponse('Product not found', { status: 404 })
+      if (!product)
+         return new NextResponse('Product not found', { status: 404 })
 
       const user = await prisma.user.update({
          where: { id: userId },

@@ -29,6 +29,8 @@ export default defineConfig({
          /* Google Fonts are downloaded at build time; the loader only has to
             yield a css variable name. */
          { find: /^next\/font\/google$/, replacement: stub('next-font-google') },
+         { find: /^next-intl\/server$/, replacement: stub('next-intl-server') },
+         { find: /^next-intl$/, replacement: stub('next-intl') },
          { find: /^next-cloudinary$/, replacement: stub('next-cloudinary') },
          { find: /^@persepolis\/mail$/, replacement: stub('persepolis-mail') },
          { find: /^@persepolis\/sms$/, replacement: stub('persepolis-sms') },

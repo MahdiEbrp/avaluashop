@@ -1,7 +1,6 @@
 import {
    absoluteUrl,
    cn,
-   formatDate,
    formatter,
    getErrorResponse,
    isMacOs,
@@ -22,17 +21,6 @@ describe('cn', () => {
       expect(cn(['p-1', 'm-1'], { hidden: false, block: true })).toBe(
          'p-1 m-1 block'
       )
-   })
-})
-
-describe('formatDate', () => {
-   it('formats an ISO string', () => {
-      expect(formatDate('2024-03-05T00:00:00Z')).toMatch(/۱۴۰۲/)
-      expect(formatDate('2024-03-05T00:00:00Z')).toContain('اسفند')
-   })
-
-   it('formats a timestamp', () => {
-      expect(formatDate(0)).toContain('۱۳۴۸')
    })
 })
 

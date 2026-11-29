@@ -3,8 +3,10 @@
 import { Button } from '@/components/admin/ui/button'
 import { DataTable } from '@/components/admin/ui/data-table'
 import type { TableFeatures } from '@/lib/table-features'
+import messages from '@/message/fa.json'
 import { type ColumnDef } from '@tanstack/react-table'
 import { EditIcon } from 'lucide-react'
+import { createTranslator } from 'next-intl'
 import Link from 'next/link'
 
 export interface CategoryColumn {
@@ -13,14 +15,20 @@ export interface CategoryColumn {
    products: number
 }
 
+const categoriesT = createTranslator({
+   locale: 'fa',
+   messages,
+   namespace: 'adminCategories',
+})
+
 export const columns: ColumnDef<TableFeatures, CategoryColumn>[] = [
    {
       accessorKey: 'title',
-      header: 'عنوان دسته‌بندی',
+      header: categoriesT('colTitle'),
    },
    {
       accessorKey: 'products',
-      header: 'تعداد محصولات',
+      header: categoriesT('colProducts'),
    },
    {
       id: 'actions',

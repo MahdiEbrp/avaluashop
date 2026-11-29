@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { useIsClient } from '@/hooks/use-is-client'
 import { ImagePlus, Trash } from 'lucide-react'
 import { CldUploadWidget } from 'next-cloudinary'
+import { useTranslations } from 'next-intl'
 import Image from 'next/image'
 
 interface ImageUploadProps {
@@ -19,6 +20,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
    onRemove,
    value,
 }) => {
+   const t = useTranslations('common')
    const isMounted = useIsClient()
 
    /* next-cloudinary hands the widget result over as an untyped bag; the only
@@ -58,7 +60,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
                      fill
                      sizes="(min-width: 1000px) 30vw, 50vw"
                      className="object-cover"
-                     alt="تصویر بارگذاری‌شده"
+                     alt={t('uploadedImageAlt')}
                      src={url}
                   />
                </div>
@@ -78,7 +80,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
                      onClick={onClick}
                   >
                      <ImagePlus className="h-4 me-2" />
-                     بارگذاری تصویر
+                     {t('uploadImage')}
                   </Button>
                )
             }}

@@ -1,6 +1,5 @@
-import { unstable_cache } from 'next/cache'
-
 import prisma from '@/lib/prisma'
+import { unstable_cache } from 'next/cache'
 
 /**
  * Catalogue reads that almost every storefront page needs and that almost

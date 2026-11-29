@@ -1,3 +1,4 @@
+import messages from '@/message/fa.json'
 import {
    Body,
    Button,
@@ -13,6 +14,7 @@ import {
    Tailwind,
    Text,
 } from '@react-email/components'
+import { createTranslator } from 'next-intl'
 import * as React from 'react'
 
 interface VercelInviteUserEmailProps {
@@ -25,12 +27,18 @@ const baseUrl = process.env.VERCEL_URL
    ? `https://${process.env.VERCEL_URL}`
    : ''
 
+const emailT = createTranslator({
+   locale: 'fa',
+   messages,
+   namespace: 'emails',
+})
+
 export const VercelInviteUserEmail = ({
    orderNum = '0',
    payable = '0',
-   id = 'آوالونا شاپ',
+   id = emailT('defaultBrandName'),
 }: VercelInviteUserEmailProps) => {
-   const previewText = `سفارش شماره #${orderNum} به مبلغ ${payable} تومان ثبت شد.`
+   const previewText = emailT('orderPreview', { orderNum, payable })
    const orderLink = process.env.NEXT_PUBLIC_URL + `/orders/${id}`
    return (
       <Html lang="fa" dir="rtl">
@@ -44,19 +52,18 @@ export const VercelInviteUserEmail = ({
                         src={`${baseUrl}/static/vercel-logo.png`}
                         width="40"
                         height="37"
-                        alt="آوالونا شاپ"
+                        alt={emailT('defaultBrandName')}
                         className="my-0 mx-auto"
                      />
                   </Section>
                   <Heading className="text-black text-[24px] font-normal text-center p-0 my-[30px] mx-0">
-                     ثبت سفارش جدید
+                     {emailT('orderHeading')}
                   </Heading>
                   <Text className="text-black text-[14px] leading-[24px]">
-                     سلام!
+                     {emailT('orderGreeting')}
                   </Text>
                   <Text className="text-black text-[14px] leading-[24px]">
-                     سفارش شماره #{orderNum} به مبلغ {payable} تومان در فروشگاه
-                     ثبت شد.
+                     {emailT('orderSummary', { orderNum, payable })}
                   </Text>
 
                   <Section className="text-center mt-[32px] mb-[32px] ">
@@ -64,11 +71,11 @@ export const VercelInviteUserEmail = ({
                         className="px-20 py-12 bg-[#000000] rounded text-white text-[12px] font-semibold no-underline text-center"
                         href={orderLink}
                      >
-                        مشاهده سفارش
+                        {emailT('viewOrder')}
                      </Button>
                   </Section>
                   <Text className="text-black text-[14px] leading-[24px]">
-                     یا این نشانی را در مرورگر خود باز کنید:{' '}
+                     {emailT('orCopyLink')}{' '}
                      <Link
                         href={orderLink}
                         className="text-blue-600 no-underline"
@@ -78,9 +85,7 @@ export const VercelInviteUserEmail = ({
                   </Text>
                   <Hr className="border border-solid border-[#eaeaea] my-[26px] mx-0 w-full" />
                   <Text className="text-[#666666] text-[12px] leading-[24px]">
-                     اگر این پیام برای شما آشنا نیست، می‌توانید این ایمیل را
-                     نادیده بگیرید. در صورت نیاز به بررسی امنیت حساب خود، به
-                     همین ایمیل پاسخ دهید.
+                     {emailT('securityNotice')}
                   </Text>
                </Container>
             </Body>

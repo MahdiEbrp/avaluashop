@@ -1,3 +1,6 @@
+import messages from '@/message/fa.json'
+import { createTranslator } from 'next-intl'
+
 export const ORDER_STATUSES = [
    'PendingPayment',
    'Processing',
@@ -13,17 +16,23 @@ export const ORDER_STATUSES = [
 
 export type OrderStatus = (typeof ORDER_STATUSES)[number]
 
+const statusT = createTranslator({
+   locale: 'fa',
+   messages,
+   namespace: 'orderStatus',
+})
+
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
-   PendingPayment: 'در انتظار پرداخت',
-   Processing: 'در حال پردازش',
-   Shipped: 'ارسال شده',
-   Delivered: 'تحویل شده',
-   ReturnProcessing: 'در حال پردازش مرجوعی',
-   ReturnCompleted: 'مرجوعی انجام شده',
-   Cancelled: 'لغو شده',
-   RefundProcessing: 'در حال پردازش بازگشت وجه',
-   RefundCompleted: 'بازگشت وجه انجام شده',
-   Denied: 'رد شده',
+   PendingPayment: statusT('PendingPayment'),
+   Processing: statusT('Processing'),
+   Shipped: statusT('Shipped'),
+   Delivered: statusT('Delivered'),
+   ReturnProcessing: statusT('ReturnProcessing'),
+   ReturnCompleted: statusT('ReturnCompleted'),
+   Cancelled: statusT('Cancelled'),
+   RefundProcessing: statusT('RefundProcessing'),
+   RefundCompleted: statusT('RefundCompleted'),
+   Denied: statusT('Denied'),
 }
 
 /**
@@ -44,6 +53,9 @@ export function getNextOrderStatuses(status: string): OrderStatus[] {
    }
 }
 
-export function canTransitionOrderStatus(current: string, next: OrderStatus): boolean {
+export function canTransitionOrderStatus(
+   current: string,
+   next: OrderStatus
+): boolean {
    return getNextOrderStatuses(current).includes(next)
 }

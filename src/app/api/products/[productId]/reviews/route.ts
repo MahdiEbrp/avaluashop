@@ -1,6 +1,6 @@
 import prisma from '@/lib/prisma'
 import { NextResponse } from 'next/server'
-import { z, ZodError } from 'zod'
+import { ZodError, z } from 'zod'
 
 const reviewSchema = z.object({
    rating: z.number().int().min(1).max(5),
@@ -49,7 +49,11 @@ export async function GET(_req: Request, { params }: RouteContext) {
          count === 0
             ? 0
             : Math.round(
-                 ((reviews as { rating: number }[]).reduce((sum, item) => sum + item.rating, 0) / count) *
+                 ((reviews as { rating: number }[]).reduce(
+                    (sum, item) => sum + item.rating,
+                    0
+                 ) /
+                    count) *
                     100
               ) / 100
 
@@ -144,7 +148,10 @@ export async function POST(req: Request, { params }: RouteContext) {
       return NextResponse.json(review, { status: 201 })
    } catch (error) {
       if (error instanceof ZodError) {
-         return NextResponse.json({ message: 'INVALID_REVIEW' }, { status: 400 })
+         return NextResponse.json(
+            { message: 'INVALID_REVIEW' },
+            { status: 400 }
+         )
       }
       if (isUniqueConstraintError(error)) {
          return NextResponse.json(

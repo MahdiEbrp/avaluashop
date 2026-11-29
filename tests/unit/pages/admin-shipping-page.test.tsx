@@ -416,11 +416,18 @@ describe('admin shipping page — remaining branches', () => {
    })
 
    it('keeps carrier-priced methods out of the edit form', async () => {
-      stubFetch(jsonResponse([carrier]))
+      stubFetch(
+         jsonResponse([
+            carrier,
+            { ...freeAbove, id: 'sm-null-threshold', freeAbove: null },
+         ])
+      )
 
       render(<ShippingPage />)
 
-      expect(await screen.findByRole('button', { name: 'ویرایش' })).toBeDisabled()
+      const editButtons = await screen.findAllByRole('button', { name: 'ویرایش' })
+      expect(editButtons[0]).toBeDisabled()
+      expect(screen.getByText(/رایگان از ۰ تومان/)).toBeInTheDocument()
       expect(screen.getByLabelText('کد یکتا (انگلیسی)')).toHaveValue('')
    })
 })

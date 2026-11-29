@@ -1,4 +1,6 @@
 import { VerifiedAccount } from '@/components/native/icons'
+import { format } from 'date-fns-jalali'
+import { useTranslations } from 'next-intl'
 import Image from 'next/image'
 
 /**
@@ -16,12 +18,14 @@ export default function Tweet({
    public_metrics,
    referenced_tweets,
 }) {
+   const t = useTranslations('mdx')
    const authorUrl = `https://twitter.com/${String(author.username)}`
    const likeUrl = `https://twitter.com/intent/like?tweet_id=${String(id)}`
    const retweetUrl = `https://twitter.com/intent/retweet?tweet_id=${String(id)}`
    const replyUrl = `https://twitter.com/intent/tweet?in_reply_to=${String(id)}`
    const tweetUrl = `https://twitter.com/${String(author.username)}/status/${String(id)}`
    const createdAt = new Date(created_at)
+   const formattedDate = format(createdAt, 'PPp')
 
    const formattedText = text
       .replaceAll(/https:\/\/[\n\S]+/g, '')
@@ -115,10 +119,10 @@ export default function Tweet({
             rel="noreferrer"
          >
             <time
-               title={`زمان انتشار: ${createdAt.toLocaleString('fa-IR')}`}
+               title={t('publishedAt', { date: formattedDate })}
                dateTime={createdAt.toISOString()}
             >
-               {createdAt.toLocaleString('fa-IR')}
+               {formattedDate}
             </time>
          </a>
          <div className="mt-2 flex text-sm text-foreground">

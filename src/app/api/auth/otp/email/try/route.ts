@@ -10,11 +10,15 @@ import {
    tooManyRequests,
 } from '@/lib/rate-limit'
 import { getErrorResponse } from '@/lib/utils'
+import messages from '@/message/fa.json'
 import { sendMail } from '@persepolis/mail'
 import { isEmailValid } from '@persepolis/regex'
 import { render } from '@react-email/render'
+import { createTranslator } from 'next-intl'
 import { NextRequest, NextResponse } from 'next/server'
 import { ZodError } from 'zod'
+
+const apiT = createTranslator({ locale: 'fa', messages, namespace: 'api' })
 
 export async function POST(req: NextRequest) {
    try {
@@ -55,7 +59,7 @@ export async function POST(req: NextRequest) {
       const delivered = await sendMail({
          name: config.name,
          to: address,
-         subject: 'کد تأیید ورود به آوالونا شاپ',
+         subject: apiT('otpSubject'),
          html: await render(Mail({ code: OTP, name: config.name })),
       })
          .then(() => true)

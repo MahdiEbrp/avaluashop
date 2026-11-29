@@ -1,5 +1,9 @@
 import prisma from '@/lib/prisma'
 import { decryptSettingSecret } from '@/lib/settings-crypto'
+import messages from '@/message/fa.json'
+import { createTranslator } from 'next-intl'
+
+const apiT = createTranslator({ locale: 'fa', messages, namespace: 'api' })
 
 /* The canonical identity of the gateway row. Title is unique too, but titles
    are display strings and drift ("TabaPay" vs "Tabapay"); `code` is the stable
@@ -99,7 +103,9 @@ export async function createTabapayPayment(input: {
    const result = await postForm(config.createUrl, config.merchantKey, {
       amount: String(input.amountRial),
       callbackURL: `${config.appUrl}/api/payments/tabapay/callback`,
-      description: `سفارش شماره #${input.orderNumber} آوالونا شاپ`,
+      description: apiT('tabapayOrderDescription', {
+         orderNumber: String(input.orderNumber),
+      }),
       additionalData: JSON.stringify({ orderNumber: input.orderNumber }),
       ...(input.mobile && /^09\d{9}$/.test(input.mobile)
          ? { mobile: input.mobile }

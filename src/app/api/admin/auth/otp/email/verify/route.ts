@@ -1,6 +1,10 @@
 import { digitsOf } from '@/lib/digits'
-import { ADMIN_SESSION_MINUTES, startSession } from '@/lib/session'
-import { OTP_MAX_ATTEMPTS, OTP_PATTERN, isOtpUsable, otpMatches } from '@/lib/otp'
+import {
+   OTP_MAX_ATTEMPTS,
+   OTP_PATTERN,
+   isOtpUsable,
+   otpMatches,
+} from '@/lib/otp'
 import prisma from '@/lib/prisma'
 import {
    AUTH_VERIFY_POLICY,
@@ -10,9 +14,10 @@ import {
    limitKey,
    tooManyRequests,
 } from '@/lib/rate-limit'
+import { ADMIN_SESSION_MINUTES, startSession } from '@/lib/session'
 import { getErrorResponse } from '@/lib/utils'
 import { NextRequest } from 'next/server'
-import { z, ZodError } from 'zod'
+import { ZodError, z } from 'zod'
 
 const verifyBody = z.object({
    email: z.coerce.string().min(3).max(200),
@@ -34,7 +39,8 @@ export async function POST(req: NextRequest) {
          where: { email: { equals: email, mode: 'insensitive' } },
       })
 
-      if (!owner || !isOtpUsable(owner)) return getErrorResponse(401, 'INVALID OTP')
+      if (!owner || !isOtpUsable(owner))
+         return getErrorResponse(401, 'INVALID OTP')
 
       const reserved = await prisma.owner.updateMany({
          where: {
@@ -56,7 +62,10 @@ export async function POST(req: NextRequest) {
 
       await forget(attemptKey)
 
-      return await startSession({ sub: owner.id, role: 'admin' }, ADMIN_SESSION_MINUTES)
+      return await startSession(
+         { sub: owner.id, role: 'admin' },
+         ADMIN_SESSION_MINUTES
+      )
    } catch (error: unknown) {
       if (error instanceof ZodError) {
          return getErrorResponse(400, 'failed validations', error)

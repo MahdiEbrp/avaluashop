@@ -107,7 +107,10 @@ export async function reconcilePendingOrders(
       const staleLocalPayment = order.payments.find(
          (payment) => payment.status === 'Processing'
       )
-      const released = await releasePendingOrder(order.id, staleLocalPayment?.id)
+      const released = await releasePendingOrder(
+         order.id,
+         staleLocalPayment?.id
+      )
       if (released) {
          releasedOrderIds.push(order.id)
       }

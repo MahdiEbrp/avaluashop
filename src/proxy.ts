@@ -51,7 +51,9 @@ export async function proxy(req: NextRequest) {
    /* A public route must never see identity headers from the client, or a
       future handler that trusts `X-USER-ID` could be impersonated. */
    if (isPublic(pathname)) {
-      return NextResponse.next({ request: { headers: withoutIdentityHeaders(req.headers) } })
+      return NextResponse.next({
+         request: { headers: withoutIdentityHeaders(req.headers) },
+      })
    }
 
    const loginPath = isAdminArea ? '/admin/login' : '/login'

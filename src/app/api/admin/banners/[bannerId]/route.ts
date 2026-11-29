@@ -1,9 +1,9 @@
-import { adminId } from '@/lib/require-admin'
 import prisma from '@/lib/prisma'
+import { adminId } from '@/lib/require-admin'
 import { getErrorResponse } from '@/lib/utils'
 import { revalidatePath } from 'next/cache'
 import { NextResponse } from 'next/server'
-import { z, ZodError } from 'zod'
+import { ZodError, z } from 'zod'
 
 const bannerPatch = z
    .object({

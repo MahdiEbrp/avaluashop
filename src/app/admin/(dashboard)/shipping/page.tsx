@@ -1,6 +1,8 @@
 'use client'
 
 import { editableMethodType, parseAllowedCities } from '@/lib/shipping'
+import messages from '@/message/fa.json'
+import { createTranslator, useTranslations } from 'next-intl'
 import { useCallback, useEffect, useState } from 'react'
 
 interface Method {
@@ -32,24 +34,36 @@ interface SubmitEvent {
    preventDefault: () => void
 }
 
+const shippingStaticT = createTranslator({
+   locale: 'fa',
+   messages,
+   namespace: 'adminShipping',
+})
+const commonStaticT = createTranslator({
+   locale: 'fa',
+   messages,
+   namespace: 'common',
+})
+
 /* The API answers with stable codes; the operator reads Persian. */
 const MESSAGES: Record<string, string> = {
-   SHIPPING_METHODS_READ_FAILED: 'دریافت روش‌های ارسال انجام نشد.',
-   SHIPPING_METHOD_SAVE_FAILED: 'ذخیره روش ارسال ناموفق بود.',
-   INVALID_SHIPPING_METHOD: 'اطلاعات روش ارسال معتبر نیست.',
-   SHIPPING_METHOD_CODE_EXISTS: 'این کد قبلاً برای روش دیگری ثبت شده است.',
-   SHIPPING_METHOD_NOT_FOUND: 'این روش ارسال پیدا نشد.',
-   FREE_THRESHOLD_REQUIRED: 'برای این نوع، مبلغ آستانه الزامی است.',
-   FREE_THRESHOLD_NOT_APPLICABLE:
-      'آستانه رایگان‌شدن فقط برای نوع «رایگان بالاتر از مبلغ مشخص» کاربرد دارد.',
+   SHIPPING_METHODS_READ_FAILED: shippingStaticT('errReadFailed'),
+   SHIPPING_METHOD_SAVE_FAILED: shippingStaticT('errSaveFailed'),
+   INVALID_SHIPPING_METHOD: shippingStaticT('errInvalid'),
+   SHIPPING_METHOD_CODE_EXISTS: shippingStaticT('errCodeExists'),
+   SHIPPING_METHOD_NOT_FOUND: shippingStaticT('errNotFound'),
+   FREE_THRESHOLD_REQUIRED: shippingStaticT('errThresholdRequired'),
+   FREE_THRESHOLD_NOT_APPLICABLE: shippingStaticT('errThresholdNotApplicable'),
 }
 
 const messageFor = (code: string, fallback: string) =>
    MESSAGES[code] ?? fallback
 
 function submitLabel(saving: boolean, editingId: string) {
-   if (saving) return 'در حال ذخیره...'
-   return editingId ? 'ذخیره تغییرات' : 'افزودن روش ارسال'
+   if (saving) return shippingStaticT('saving')
+   return editingId
+      ? commonStaticT('saveChanges')
+      : shippingStaticT('addMethod')
 }
 
 const emptyDraft: Draft = {
@@ -67,21 +81,28 @@ const inputClass =
    'w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:border-primary'
 const methodLabel = (type: Method['type']) =>
    ({
-      FlatRate: 'هزینه ثابت',
-      Free: 'ارسال رایگان',
-      FreeAbove: 'رایگان بالاتر از مبلغ مشخص',
-      CarrierCalculated: 'محاسبه توسط شرکت حمل‌ونقل (هنوز متصل نیست)',
+      FlatRate: shippingStaticT('typeFlatRate'),
+      Free: shippingStaticT('typeFree'),
+      FreeAbove: shippingStaticT('typeFreeAbove'),
+      CarrierCalculated: shippingStaticT('typeCarrier'),
    })[type]
 
 function priceLabel(method: Method) {
-   if (method.type === 'Free') return 'رایگان'
+   if (method.type === 'Free') return shippingStaticT('free')
    if (method.type === 'FreeAbove') {
-      return `رایگان از ${method.freeAbove?.toLocaleString('fa-IR')} تومان؛ در غیر این صورت ${method.amount.toLocaleString('fa-IR')} تومان`
+      return shippingStaticT('freeAboveSummary', {
+         threshold: (method.freeAbove ?? 0).toLocaleString('fa-IR'),
+         amount: method.amount.toLocaleString('fa-IR'),
+      })
    }
-   return `${method.amount.toLocaleString('fa-IR')} تومان`
+   return commonStaticT('toman', {
+      amount: method.amount.toLocaleString('fa-IR'),
+   })
 }
 
 export default function ShippingPage() {
+   const t = useTranslations('adminShipping')
+   const commonT = useTranslations('common')
    const [methods, setMethods] = useState<Method[]>([])
    const [draft, setDraft] = useState<Draft>(emptyDraft)
    const [editingId, setEditingId] = useState('')
@@ -105,14 +126,14 @@ export default function ShippingPage() {
          setMessage(
             messageFor(
                error_ instanceof Error ? error_.message : '',
-               'دریافت روش‌های ارسال انجام نشد.'
+               t('errReadFailed')
             )
          )
          setError(true)
       } finally {
          setLoading(false)
       }
-   }, [])
+   }, [t])
 
    useEffect(() => {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- initial data fetch; load() owns its own loading flag
@@ -156,14 +177,14 @@ export default function ShippingPage() {
          const result = await response.json()
          if (!response.ok)
             throw new Error(result.message || 'SHIPPING_METHOD_SAVE_FAILED')
-         setMessage('روش ارسال ذخیره شد.')
+         setMessage(t('savedSuccess'))
          resetForm()
          await load()
       } catch (error_) {
          setMessage(
             messageFor(
                error_ instanceof Error ? error_.message : '',
-               'ذخیره روش ارسال ناموفق بود.'
+               t('errSaveFailed')
             )
          )
          setError(true)
@@ -199,28 +220,23 @@ export default function ShippingPage() {
          if (!response.ok) throw new Error('SHIPPING_METHOD_SAVE_FAILED')
          await load()
       } catch {
-         setMessage('تغییر وضعیت روش ارسال انجام نشد.')
+         setMessage(t('errToggleFailed'))
          setError(true)
       }
    }
 
    async function disable(method: Method) {
-      if (
-         !globalThis.confirm(
-            'این روش ارسال غیرفعال شود؟ سفارش‌های قبلی بدون تغییر می‌مانند.'
-         )
-      )
-         return
+      if (!globalThis.confirm(t('confirmDisable'))) return
       try {
          const response = await fetch(
             `/api/admin/shipping-methods/${method.id}`,
             { method: 'DELETE' }
          )
          if (!response.ok) throw new Error('SHIPPING_METHOD_SAVE_FAILED')
-         setMessage('روش ارسال غیرفعال شد.')
+         setMessage(t('disabledSuccess'))
          await load()
       } catch {
-         setMessage('غیرفعال‌سازی روش ارسال انجام نشد.')
+         setMessage(t('errDisableFailed'))
          setError(true)
       }
    }
@@ -228,11 +244,12 @@ export default function ShippingPage() {
    return (
       <main className="my-6 space-y-6" dir="rtl">
          <header>
-            <p className="text-sm text-muted-foreground">مدیریت فروشگاه</p>
-            <h1 className="mt-1 text-2xl font-bold">روش‌های ارسال</h1>
+            <p className="text-sm text-muted-foreground">
+               {t('storeManagement')}
+            </p>
+            <h1 className="mt-1 text-2xl font-bold">{t('title')}</h1>
             <p className="mt-2 text-sm text-muted-foreground">
-               هزینه ثابت، ارسال رایگان و ارسال رایگان برای سفارش‌های بالاتر از
-               مبلغ تعیین‌شده را مدیریت کنید.
+               {t('subtitle')}
             </p>
          </header>
 
@@ -247,7 +264,7 @@ export default function ShippingPage() {
 
          <section className="rounded-xl border p-5">
             <h2 className="mb-4 text-lg font-semibold">
-               {editingId ? 'ویرایش روش ارسال' : 'افزودن روش ارسال'}
+               {editingId ? t('editMethod') : t('addMethod')}
             </h2>
             <form
                onSubmit={(event) => {
@@ -256,7 +273,7 @@ export default function ShippingPage() {
                className="grid gap-4 sm:grid-cols-2"
             >
                <label className="space-y-1 text-sm">
-                  <span>کد یکتا (انگلیسی)</span>
+                  <span>{t('codeLabel')}</span>
                   <input
                      className={inputClass}
                      required
@@ -268,7 +285,7 @@ export default function ShippingPage() {
                   />
                </label>
                <label className="space-y-1 text-sm">
-                  <span>عنوان نمایشی</span>
+                  <span>{t('displayTitleLabel')}</span>
                   <input
                      className={inputClass}
                      required
@@ -281,7 +298,7 @@ export default function ShippingPage() {
                   />
                </label>
                <label className="space-y-1 text-sm">
-                  <span>نوع روش ارسال</span>
+                  <span>{t('typeLabel')}</span>
                   <select
                      className={inputClass}
                      value={draft.type}
@@ -292,15 +309,13 @@ export default function ShippingPage() {
                         })
                      }}
                   >
-                     <option value="FlatRate">هزینه ثابت</option>
-                     <option value="Free">ارسال رایگان</option>
-                     <option value="FreeAbove">
-                        رایگان بالاتر از مبلغ مشخص
-                     </option>
+                     <option value="FlatRate">{t('typeFlatRate')}</option>
+                     <option value="Free">{t('typeFree')}</option>
+                     <option value="FreeAbove">{t('typeFreeAbove')}</option>
                   </select>
                </label>
                <label className="space-y-1 text-sm">
-                  <span>هزینه ارسال (تومان)</span>
+                  <span>{t('amountLabel')}</span>
                   <input
                      className={inputClass}
                      type="number"
@@ -315,7 +330,7 @@ export default function ShippingPage() {
                </label>
                {draft.type === 'FreeAbove' && (
                   <label className="space-y-1 text-sm">
-                     <span>حداقل مبلغ سفارش برای ارسال رایگان (تومان)</span>
+                     <span>{t('freeAboveLabel')}</span>
                      <input
                         className={inputClass}
                         type="number"
@@ -330,7 +345,7 @@ export default function ShippingPage() {
                   </label>
                )}
                <label className="space-y-1 text-sm">
-                  <span>اولویت نمایش (عدد کمتر زودتر)</span>
+                  <span>{t('sortOrderLabel')}</span>
                   <input
                      className={inputClass}
                      type="number"
@@ -343,9 +358,7 @@ export default function ShippingPage() {
                   />
                </label>
                <label className="space-y-1 text-sm sm:col-span-2">
-                  <span>
-                     شهرهای مجاز (با کاما جدا کنید؛ خالی یعنی همه شهرها)
-                  </span>
+                  <span>{t('allowedCitiesLabel')}</span>
                   <input
                      className={inputClass}
                      value={draft.allowedCities}
@@ -355,11 +368,11 @@ export default function ShippingPage() {
                            allowedCities: event.target.value,
                         })
                      }}
-                     placeholder="تهران، کرج، اصفهان"
+                     placeholder={t('allowedCitiesPlaceholder')}
                   />
                </label>
                <label className="space-y-1 text-sm sm:col-span-2">
-                  <span>توضیحات (اختیاری)</span>
+                  <span>{t('descriptionLabel')}</span>
                   <input
                      className={inputClass}
                      value={draft.description}
@@ -383,7 +396,7 @@ export default function ShippingPage() {
                         onClick={resetForm}
                         className="rounded-lg border px-5 py-2 text-sm"
                      >
-                        انصراف
+                        {commonT('cancel')}
                      </button>
                   )}
                </div>
@@ -392,16 +405,14 @@ export default function ShippingPage() {
 
          <section className="space-y-3">
             <h2 className="text-lg font-semibold">
-               روش‌های ثبت‌شده ({methods.length})
+               {t('registeredHeading', { count: methods.length })}
             </h2>
             {loading && (
-               <p className="text-sm text-muted-foreground">
-                  در حال بارگذاری...
-               </p>
+               <p className="text-sm text-muted-foreground">{t('loading')}</p>
             )}
             {!loading && methods.length === 0 && (
                <p className="rounded-lg border p-5 text-sm text-muted-foreground">
-                  هنوز روش ارسالی ثبت نشده است.
+                  {t('empty')}
                </p>
             )}
             {!loading &&
@@ -415,7 +426,7 @@ export default function ShippingPage() {
                         <div className="flex flex-wrap items-center gap-2">
                            <h3 className="font-semibold">{method.title}</h3>
                            <span className="rounded-full border px-2 py-0.5 text-xs">
-                              {method.isActive ? 'فعال' : 'غیرفعال'}
+                              {method.isActive ? t('active') : t('inactive')}
                            </span>
                         </div>
                         <p className="text-xs text-muted-foreground">
@@ -424,9 +435,14 @@ export default function ShippingPage() {
                         <p className="text-sm">{priceLabel(method)}</p>
                         <p className="text-xs text-muted-foreground">
                            {method.allowedCities.length > 0
-                              ? method.allowedCities.join('، ')
-                              : 'همه شهرها'}{' '}
-                           · {method._count?.orders ?? 0} سفارش مرتبط
+                              ? method.allowedCities.join(
+                                   commonT('listSeparator')
+                                )
+                              : t('allCities')}{' '}
+                           ·{' '}
+                           {t('relatedOrders', {
+                              count: method._count?.orders ?? 0,
+                           })}
                         </p>
                      </div>
                      <div className="flex flex-wrap gap-2">
@@ -438,7 +454,7 @@ export default function ShippingPage() {
                            disabled={method.type === 'CarrierCalculated'}
                            className="rounded-lg border px-3 py-2 text-xs disabled:opacity-40"
                         >
-                           ویرایش
+                           {t('edit')}
                         </button>
                         <button
                            type="button"
@@ -447,7 +463,7 @@ export default function ShippingPage() {
                            }}
                            className="rounded-lg border px-3 py-2 text-xs"
                         >
-                           {method.isActive ? 'غیرفعال‌کردن' : 'فعال‌کردن'}
+                           {method.isActive ? t('deactivate') : t('activate')}
                         </button>
                         <button
                            type="button"
@@ -457,7 +473,7 @@ export default function ShippingPage() {
                            disabled={!method.isActive}
                            className="rounded-lg border px-3 py-2 text-xs disabled:opacity-40"
                         >
-                           حذف / توقف
+                           {t('deleteStop')}
                         </button>
                      </div>
                   </article>
@@ -465,9 +481,7 @@ export default function ShippingPage() {
          </section>
 
          <aside className="rounded-lg border p-4 text-sm leading-7 text-muted-foreground">
-            اتصال زندهٔ API پست، تیپاکس و چاپار هنوز در این مرحله فعال نیست.
-            روش‌های «محاسبه توسط شرکت حمل‌ونقل» تا زمان پیاده‌سازی و آزمون رسمی
-            استعلام کرایه، در مرحله ثبت سفارش قابل انتخاب نخواهند بود.
+            {t('carrierNotice')}
          </aside>
       </main>
    )

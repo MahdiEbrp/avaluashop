@@ -16,6 +16,7 @@ import { Separator } from '@/components/admin/ui/separator'
 import type { Category } from '@/generated/prisma/client'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trash } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 import { useParams, useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -34,20 +35,18 @@ interface CategoryFormProps {
 }
 
 export const CategoryForm: React.FC<CategoryFormProps> = ({ initialData }) => {
+   const t = useTranslations('adminCategories')
+   const commonT = useTranslations('common')
    const params = useParams()
    const router = useRouter()
 
    const [open, setOpen] = useState(false)
    const [loading, setLoading] = useState(false)
 
-   const title = initialData ? 'ویرایش دسته‌بندی' : 'ایجاد دسته‌بندی'
-   const description = initialData
-      ? 'ویرایش اطلاعات دسته‌بندی.'
-      : 'افزودن دسته‌بندی جدید'
-   const toastMessage = initialData
-      ? 'دسته‌بندی به‌روزرسانی شد.'
-      : 'دسته‌بندی ایجاد شد.'
-   const action = initialData ? 'ذخیره تغییرات' : 'ایجاد دسته‌بندی'
+   const title = initialData ? t('editTitle') : t('createTitle')
+   const description = initialData ? t('editDesc') : t('createDesc')
+   const toastMessage = initialData ? t('updatedToast') : t('createdToast')
+   const action = initialData ? commonT('saveChanges') : t('createTitle')
 
    const form = useForm<CategoryFormValues>({
       resolver: zodResolver(formSchema),
@@ -78,7 +77,7 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({ initialData }) => {
          router.push(`/admin/categories`)
          toast.success(toastMessage)
       } catch {
-         toast.error('خطایی رخ داد. دوباره تلاش کنید.')
+         toast.error(commonT('genericError'))
       } finally {
          setLoading(false)
       }
@@ -99,9 +98,9 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({ initialData }) => {
 
          router.refresh()
          router.push(`/admin/categories`)
-         toast.success('دسته‌بندی حذف شد.')
+         toast.success(t('deletedToast'))
       } catch {
-         toast.error('ابتدا مطمئن شوید هیچ محصولی در این دسته‌بندی قرار ندارد.')
+         toast.error(t('deleteBlockedToast'))
       } finally {
          setLoading(false)
          setOpen(false)
@@ -149,11 +148,11 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({ initialData }) => {
                      name="title"
                      render={({ field }) => (
                         <FormItem>
-                           <FormLabel>نام دسته‌بندی</FormLabel>
+                           <FormLabel>{t('nameLabel')}</FormLabel>
                            <FormControl>
                               <Input
                                  disabled={loading}
-                                 placeholder="نام دسته‌بندی"
+                                 placeholder={t('nameLabel')}
                                  {...field}
                               />
                            </FormControl>
@@ -166,11 +165,11 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({ initialData }) => {
                      name="description"
                      render={({ field }) => (
                         <FormItem>
-                           <FormLabel>توضیحات</FormLabel>
+                           <FormLabel>{t('descriptionLabel')}</FormLabel>
                            <FormControl>
                               <Input
                                  disabled={loading}
-                                 placeholder="توضیحات دسته‌بندی"
+                                 placeholder={t('descriptionPlaceholder')}
                                  {...field}
                               />
                            </FormControl>

@@ -6,8 +6,10 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { redirectToPayment } from '@/lib/payments/redirect'
+import messages from '@/message/fa.json'
 import { CartContextProvider, useCartContext } from '@/state/Cart'
 import { UserContextProvider, useUserContext } from '@/state/User'
+import { createTranslator, useTranslations } from 'next-intl'
 import Link from 'next/link'
 import {
    useEffect,
@@ -53,22 +55,30 @@ interface SubmitEvent {
    preventDefault: () => void
 }
 
+const checkoutT = createTranslator({
+   locale: 'fa',
+   messages,
+   namespace: 'checkout',
+})
+const commonStaticT = createTranslator({
+   locale: 'fa',
+   messages,
+   namespace: 'common',
+})
+
 /* The orders route answers in two shapes: plain text for the legacy errors and
    JSON for the shipping ones. Reading only one of them showed raw JSON (or the
    wrong message) to the customer. */
 const ORDER_MESSAGES: Record<string, string> = {
-   'Discount code is invalid or expired': 'کد تخفیف نامعتبر یا منقضی شده است.',
-   'Your cart is empty': 'سبد خرید شما خالی است.',
-   'A valid shipping address is required': 'لطفاً یک نشانی معتبر انتخاب کنید.',
-   'Shipping address not found': 'نشانی انتخاب‌شده پیدا نشد.',
-   SHIPPING_METHOD_REQUIRED: 'لطفاً روش ارسال را انتخاب کنید.',
-   SHIPPING_METHOD_UNAVAILABLE:
-      'روش ارسال انتخاب‌شده برای این نشانی در دسترس نیست. دوباره انتخاب کنید.',
-   SHIPPING_NOT_AVAILABLE_FOR_CITY:
-      'به این نشانی ارسال نداریم. نشانی دیگری انتخاب کنید.',
-   INVALID_ORDER_REQUEST: 'اطلاعات سفارش کامل نیست.',
-   INSUFFICIENT_STOCK:
-      'موجودی یکی از محصولات تغییر کرده است. سبد خرید را بررسی کنید.',
+   'Discount code is invalid or expired': checkoutT('errInvalidDiscount'),
+   'Your cart is empty': checkoutT('errEmptyCart'),
+   'A valid shipping address is required': checkoutT('errAddressRequired'),
+   'Shipping address not found': checkoutT('errAddressNotFound'),
+   SHIPPING_METHOD_REQUIRED: checkoutT('errShippingRequired'),
+   SHIPPING_METHOD_UNAVAILABLE: checkoutT('errShippingUnavailable'),
+   SHIPPING_NOT_AVAILABLE_FOR_CITY: checkoutT('errCityNotSupported'),
+   INVALID_ORDER_REQUEST: checkoutT('errInvalidOrder'),
+   INSUFFICIENT_STOCK: checkoutT('errInsufficientStock'),
 }
 
 async function orderErrorMessage(response: Response) {
@@ -87,14 +97,15 @@ async function orderErrorMessage(response: Response) {
    /* Still map an unexplained 409 to the stock message, but only after the
       known codes have had their chance. */
    if (response.status === 409) {
-      return 'موجودی یکی از محصولات تغییر کرده است. سبد خرید را بررسی کنید.'
+      return checkoutT('errInsufficientStock')
    }
 
-   return code || 'ثبت سفارش انجام نشد.'
+   return code || checkoutT('errOrderSubmitFailed')
 }
 
 const money = new Intl.NumberFormat('fa-IR')
-const toman = (value: number) => `${money.format(Math.round(value))} تومان`
+const toman = (value: number) =>
+   commonStaticT('toman', { amount: money.format(Math.round(value)) })
 
 /* A method the shopper cannot use costs nothing; a free-above method is free
    once the discounted subtotal clears its threshold. */
@@ -123,12 +134,15 @@ function isShippingMethod(value: unknown): value is ShippingMethod {
 function methodNote(method: ShippingMethod) {
    if (!method.available) {
       return method.unavailableReason === 'CITY_NOT_SUPPORTED'
-         ? 'برای شهر انتخاب‌شده ارائه نمی‌شود.'
-         : 'استعلام آنلاین این شرکت هنوز متصل نشده است.'
+         ? checkoutT('noteCityUnsupported')
+         : checkoutT('noteCarrierOffline')
    }
-   if (method.type === 'Free') return 'رایگان'
+   if (method.type === 'Free') return checkoutT('free')
    if (method.type === 'FreeAbove') {
-      return `از ${money.format(method.freeAbove ?? 0)} تومان رایگان؛ در غیر این صورت ${toman(method.amount)}`
+      return checkoutT('noteFreeAbove', {
+         threshold: money.format(method.freeAbove ?? 0),
+         amount: toman(method.amount),
+      })
    }
    return toman(method.amount)
 }
@@ -171,21 +185,19 @@ function paymentNoticeFor(search: string): { error: string; pending: boolean } {
 
    if (paymentResult === 'success') {
       return {
-         error: params.get('orderId')
-            ? ''
-            : 'شناسه سفارش برای بررسی نتیجه پرداخت وجود ندارد.',
+         error: params.get('orderId') ? '' : checkoutT('noticeMissingOrderId'),
          pending: false,
       }
    }
    if (paymentResult === 'failed') {
       return {
-         error: 'پرداخت تأیید نشد. اگر مبلغی از حساب شما کسر شده، وضعیت تراکنش را از پشتیبانی پیگیری کنید.',
+         error: checkoutT('noticePaymentFailed'),
          pending: false,
       }
    }
    if (paymentResult === 'pending') {
       return {
-         error: 'تأیید پرداخت هنوز قطعی نیست. لطفاً از ثبت دوباره سفارش خودداری کنید و وضعیت تراکنش را با پشتیبانی بررسی کنید.',
+         error: checkoutT('noticePaymentPending'),
          pending: true,
       }
    }
@@ -193,18 +205,18 @@ function paymentNoticeFor(search: string): { error: string; pending: boolean } {
 }
 
 function submitLabel(submitting: boolean, paymentPending: boolean) {
-   if (paymentPending) return 'در انتظار بررسی تراکنش'
-   if (submitting) return 'در حال انتقال به درگاه...'
-   return 'پرداخت و ثبت سفارش'
+   if (paymentPending) return checkoutT('submitPending')
+   if (submitting) return checkoutT('submitRedirecting')
+   return checkoutT('submitPay')
 }
 
 function paymentErrorMessage(code: unknown) {
    if (code === 'TABAPAY_AMOUNT_OUT_OF_RANGE')
-      return 'مبلغ سفارش خارج از محدوده مجاز درگاه است.'
+      return checkoutT('errAmountRange')
    if (code === 'TABAPAY_NOT_CONFIGURED') {
-      return 'درگاه پرداخت موقتاً آماده نیست. سفارش لغو شده و می‌توانید بعداً دوباره تلاش کنید.'
+      return checkoutT('errGatewayNotConfigured')
    }
-   return 'اتصال به درگاه پرداخت انجام نشد. اگر سفارش ثبت شده، پیش از تلاش مجدد وضعیت آن را بررسی کنید.'
+   return checkoutT('errGatewayConnectFailed')
 }
 
 export default function CheckoutPage() {
@@ -218,6 +230,7 @@ export default function CheckoutPage() {
 }
 
 function CheckoutContent() {
+   const t = useTranslations('checkout')
    const { user, loading: userLoading } = useUserContext()
    const { cart, loading: cartLoading } = useCartContext()
    const [addresses, setAddresses] = useState<Address[]>([])
@@ -229,7 +242,7 @@ function CheckoutContent() {
    const [storeSettings, setStoreSettings] = useState<StoreSettings>({
       taxEnabled: true,
       taxRate: 0.09,
-      taxLabel: 'مالیات بر ارزش افزوده',
+      taxLabel: t('defaultTaxLabel'),
    })
    const [discountCode, setDiscountCode] = useState('')
    const [loadingAddresses, setLoadingAddresses] = useState(true)
@@ -273,8 +286,7 @@ function CheckoutContent() {
          let cancelled = false
          fetch('/api/orders', { cache: 'no-store' })
             .then(async (response) => {
-               if (!response.ok)
-                  throw new Error('دریافت وضعیت سفارش انجام نشد.')
+               if (!response.ok) throw new Error(t('errFetchOrderStatus'))
                return response.json()
             })
             .then(
@@ -283,13 +295,13 @@ function CheckoutContent() {
                      (order) => order.id === orderId
                   )
                   if (!confirmedOrder?.isPaid) {
-                     throw new Error(
-                        'وضعیت پرداخت این سفارش هنوز در سامانه تأیید نشده است.'
-                     )
+                     throw new Error(t('errOrderNotPaidYet'))
                   }
                   if (!cancelled) {
                      setSuccess(
-                        `پرداخت سفارش شماره ${money.format(confirmedOrder.number)} با موفقیت تأیید شد.`
+                        t('successOrderConfirmed', {
+                           number: money.format(confirmedOrder.number),
+                        })
                      )
                   }
                }
@@ -299,7 +311,7 @@ function CheckoutContent() {
                   setError(
                      error_ instanceof Error
                         ? error_.message
-                        : 'بررسی وضعیت پرداخت انجام نشد.'
+                        : t('errVerifyPayment')
                   )
                }
             })
@@ -308,7 +320,7 @@ function CheckoutContent() {
             cancelled = true
          }
       }
-   }, [])
+   }, [t])
 
    useEffect(() => {
       if (!user) return
@@ -316,7 +328,7 @@ function CheckoutContent() {
       let cancelled = false
       fetch('/api/addresses', { cache: 'no-store' })
          .then(async (response) => {
-            if (!response.ok) throw new Error('دریافت نشانی‌ها انجام نشد.')
+            if (!response.ok) throw new Error(t('errFetchAddresses'))
             return response.json()
          })
          .then((items: Address[]) => {
@@ -329,7 +341,7 @@ function CheckoutContent() {
                setError(
                   error_ instanceof Error
                      ? error_.message
-                     : 'خطا در دریافت نشانی‌ها'
+                     : t('errFetchAddressesFallback')
                )
          })
          .finally(() => {
@@ -339,7 +351,7 @@ function CheckoutContent() {
       return () => {
          cancelled = true
       }
-   }, [user])
+   }, [user, t])
 
    useEffect(() => {
       const address = addresses.find((item) => item.id === selectedAddress)
@@ -362,9 +374,7 @@ function CheckoutContent() {
       ])
          .then(async ([shippingResponse, settingsResponse]) => {
             if (!shippingResponse.ok || !settingsResponse.ok) {
-               throw new Error(
-                  'دریافت هزینه ارسال یا تنظیمات مالیات انجام نشد.'
-               )
+               throw new Error(t('errFetchShippingSettings'))
             }
             const [rawMethods, settings] = await Promise.all([
                shippingResponse.json() as Promise<unknown>,
@@ -394,7 +404,7 @@ function CheckoutContent() {
                taxLabel:
                   typeof settings.taxLabel === 'string'
                      ? settings.taxLabel
-                     : 'مالیات بر ارزش افزوده',
+                     : t('defaultTaxLabel'),
             })
          })
          .catch((error_: unknown) => {
@@ -403,7 +413,7 @@ function CheckoutContent() {
                setError(
                   error_ instanceof Error
                      ? error_.message
-                     : 'دریافت تنظیمات خرید انجام نشد.'
+                     : t('errFetchCheckoutSettings')
                )
             }
          })
@@ -414,7 +424,7 @@ function CheckoutContent() {
       return () => {
          cancelled = true
       }
-   }, [user, addresses, selectedAddress])
+   }, [user, addresses, selectedAddress, t])
 
    const sectionState = shippingSectionState(
       shippingLoading,
@@ -461,8 +471,7 @@ function CheckoutContent() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(form),
          })
-         if (!response.ok)
-            throw new Error('ذخیره نشانی انجام نشد. اطلاعات را بررسی کنید.')
+         if (!response.ok) throw new Error(t('errSaveAddress'))
          const address = (await response.json()) as Address
          setAddresses((current) => [...current, address])
          setSelectedAddress(address.id)
@@ -470,7 +479,9 @@ function CheckoutContent() {
          setForm({ city: '', address: '', phone: '', postalCode: '' })
       } catch (error_: unknown) {
          setError(
-            error_ instanceof Error ? error_.message : 'خطا در ذخیره نشانی'
+            error_ instanceof Error
+               ? error_.message
+               : t('errSaveAddressFallback')
          )
       } finally {
          setSavingAddress(false)
@@ -482,7 +493,7 @@ function CheckoutContent() {
          only protects a programmatic call. */
       /* v8 ignore next 3 */
       if (!selectedAddress) {
-         setError('ابتدا یک نشانی ارسال انتخاب کنید.')
+         setError(t('errSelectAddressFirst'))
          return
       }
 
@@ -513,9 +524,7 @@ function CheckoutContent() {
          const paymentBody = await paymentResponse.json().catch(() => ({}))
          if (paymentResponse.status === 202) {
             setPaymentPending(true)
-            setError(
-               'وضعیت ایجاد تراکنش هنوز مشخص نیست. سفارش و موجودی آن برای بررسی حفظ شده است؛ لطفاً سفارش دیگری ثبت نکنید و وضعیت را از پشتیبانی پیگیری کنید.'
-            )
+            setError(t('errPaymentCreateUncertain'))
             return
          }
          if (!paymentResponse.ok) {
@@ -525,10 +534,12 @@ function CheckoutContent() {
             second time throws and would abort the redirect entirely. */
          const { paymentUrl } = paymentBody
          if (typeof paymentUrl !== 'string')
-            throw new Error('نشانی درگاه نامعتبر است.')
+            throw new Error(t('errInvalidPaymentUrl'))
          redirectToPayment(paymentUrl)
       } catch (error_: unknown) {
-         setError(error_ instanceof Error ? error_.message : 'خطا در ثبت سفارش')
+         setError(
+            error_ instanceof Error ? error_.message : t('errSubmitFallback')
+         )
       } finally {
          setSubmitting(false)
       }
@@ -539,7 +550,7 @@ function CheckoutContent() {
    if (userLoading || cartLoading || addressesLoading) {
       return (
          <div className="container mx-auto p-6 text-center" dir="rtl">
-            در حال بارگذاری اطلاعات خرید...
+            {t('loadingCheckout')}
          </div>
       )
    }
@@ -549,11 +560,9 @@ function CheckoutContent() {
          <div className="container mx-auto max-w-2xl p-6" dir="rtl">
             <Card>
                <CardContent className="space-y-4 p-6 text-center">
-                  <h1 className="text-xl font-bold">
-                     برای ادامه خرید وارد حساب کاربری شوید
-                  </h1>
+                  <h1 className="text-xl font-bold">{t('loginPrompt')}</h1>
                   <Link href="/login">
-                     <Button className="w-full">ورود به حساب کاربری</Button>
+                     <Button className="w-full">{t('loginButton')}</Button>
                   </Link>
                </CardContent>
             </Card>
@@ -567,15 +576,14 @@ function CheckoutContent() {
             <Card>
                <CardContent className="space-y-4 p-6 text-center">
                   <h1 className="text-2xl font-bold text-primary">
-                     پرداخت تأیید شد
+                     {t('paymentConfirmedHeading')}
                   </h1>
                   <p>{success}</p>
                   <p className="text-sm text-muted-foreground">
-                     تراکنش از سمت سرور تأیید شده است. می‌توانید برای مشاهده
-                     فروشگاه بازگردید.
+                     {t('paymentConfirmedDesc')}
                   </p>
                   <Link href="/">
-                     <Button className="w-full">بازگشت به فروشگاه</Button>
+                     <Button className="w-full">{t('backToShop')}</Button>
                   </Link>
                </CardContent>
             </Card>
@@ -588,9 +596,9 @@ function CheckoutContent() {
          <div className="container mx-auto max-w-2xl p-6" dir="rtl">
             <Card>
                <CardContent className="space-y-4 p-6 text-center">
-                  <h1 className="text-xl font-bold">سبد خرید شما خالی است</h1>
+                  <h1 className="text-xl font-bold">{t('emptyCartHeading')}</h1>
                   <Link href="/products">
-                     <Button>مشاهده محصولات</Button>
+                     <Button>{t('browseProducts')}</Button>
                   </Link>
                </CardContent>
             </Card>
@@ -601,11 +609,8 @@ function CheckoutContent() {
    return (
       <div className="container mx-auto max-w-5xl space-y-5 p-4 py-8" dir="rtl">
          <header className="space-y-1">
-            <h1 className="text-2xl font-bold">تکمیل اطلاعات سفارش</h1>
-            <p className="text-sm text-muted-foreground">
-               نشانی تحویل را انتخاب کنید و جزئیات سفارش را پیش از ثبت بررسی
-               کنید.
-            </p>
+            <h1 className="text-2xl font-bold">{t('heading')}</h1>
+            <p className="text-sm text-muted-foreground">{t('subheading')}</p>
          </header>
 
          {visibleError && (
@@ -621,7 +626,7 @@ function CheckoutContent() {
             <div className="space-y-5 md:col-span-2">
                <Card>
                   <CardHeader>
-                     <h2 className="font-bold">نشانی تحویل سفارش</h2>
+                     <h2 className="font-bold">{t('shippingAddressTitle')}</h2>
                   </CardHeader>
                   <CardContent className="space-y-4">
                      {addresses.length > 0 ? (
@@ -650,8 +655,10 @@ function CheckoutContent() {
                                        {address.address}
                                     </span>
                                     <span className="block text-muted-foreground">
-                                       کد پستی: {address.postalCode} ·{' '}
-                                       {address.phone}
+                                       {t('postalAndPhone', {
+                                          postalCode: address.postalCode,
+                                          phone: address.phone,
+                                       })}
                                     </span>
                                  </span>
                               </label>
@@ -659,7 +666,7 @@ function CheckoutContent() {
                         </div>
                      ) : (
                         <p className="text-sm text-muted-foreground">
-                           هنوز نشانی‌ای ثبت نکرده‌اید.
+                           {t('noAddresses')}
                         </p>
                      )}
 
@@ -671,8 +678,8 @@ function CheckoutContent() {
                         }}
                      >
                         {showAddressForm
-                           ? 'بستن فرم نشانی'
-                           : 'افزودن نشانی جدید'}
+                           ? t('closeAddressForm')
+                           : t('addNewAddress')}
                      </Button>
 
                      {showAddressForm && (
@@ -683,7 +690,7 @@ function CheckoutContent() {
                            className="space-y-3 rounded-lg border p-4"
                         >
                            <div className="space-y-1">
-                              <Label htmlFor="city">شهر</Label>
+                              <Label htmlFor="city">{t('cityLabel')}</Label>
                               <Input
                                  id="city"
                                  required
@@ -697,7 +704,9 @@ function CheckoutContent() {
                               />
                            </div>
                            <div className="space-y-1">
-                              <Label htmlFor="address">نشانی کامل</Label>
+                              <Label htmlFor="address">
+                                 {t('fullAddressLabel')}
+                              </Label>
                               <Textarea
                                  id="address"
                                  required
@@ -712,7 +721,9 @@ function CheckoutContent() {
                            </div>
                            <div className="grid gap-3 sm:grid-cols-2">
                               <div className="space-y-1">
-                                 <Label htmlFor="phone">شماره تماس</Label>
+                                 <Label htmlFor="phone">
+                                    {t('phoneLabel')}
+                                 </Label>
                                  <Input
                                     id="phone"
                                     required
@@ -727,7 +738,9 @@ function CheckoutContent() {
                                  />
                               </div>
                               <div className="space-y-1">
-                                 <Label htmlFor="postalCode">کد پستی</Label>
+                                 <Label htmlFor="postalCode">
+                                    {t('postalCodeLabel')}
+                                 </Label>
                                  <Input
                                     id="postalCode"
                                     required
@@ -743,9 +756,7 @@ function CheckoutContent() {
                               </div>
                            </div>
                            <Button type="submit" disabled={savingAddress}>
-                              {savingAddress
-                                 ? 'در حال ذخیره...'
-                                 : 'ذخیره نشانی'}
+                              {savingAddress ? t('saving') : t('saveAddress')}
                            </Button>
                         </form>
                      )}
@@ -754,24 +765,22 @@ function CheckoutContent() {
 
                <Card>
                   <CardHeader>
-                     <h2 className="font-bold">روش ارسال</h2>
+                     <h2 className="font-bold">{t('shippingMethodTitle')}</h2>
                   </CardHeader>
                   <CardContent className="space-y-3">
                      {sectionState === 'loading' && (
                         <p className="text-sm text-muted-foreground">
-                           در حال بررسی روش‌های ارسال...
+                           {t('checkingShipping')}
                         </p>
                      )}
                      {sectionState === 'failed' && (
                         <p role="alert" className="text-sm text-destructive">
-                           روش‌های ارسال در دسترس نیستند. لطفاً صفحه را تازه‌سازی
-                           کنید.
+                           {t('shippingUnavailableAlert')}
                         </p>
                      )}
                      {sectionState === 'none' && (
                         <p className="text-sm text-muted-foreground">
-                           روش ارسالی تعریف نشده است؛ هزینه ارسال فعلاً صفر
-                           محاسبه می‌شود.
+                           {t('noShippingDefined')}
                         </p>
                      )}
                      {sectionState === 'list' &&
@@ -808,7 +817,7 @@ function CheckoutContent() {
                         ))}
                      {sectionState === 'blocked' && (
                         <p className="text-sm text-muted-foreground">
-                           برای شهر این نشانی روش ارسال فعالی وجود ندارد.
+                           {t('noShippingForCity')}
                         </p>
                      )}
                   </CardContent>
@@ -817,7 +826,7 @@ function CheckoutContent() {
 
             <Card className="md:col-span-1">
                <CardHeader>
-                  <h2 className="font-bold">خلاصه سفارش</h2>
+                  <h2 className="font-bold">{t('summaryTitle')}</h2>
                </CardHeader>
                <CardContent className="space-y-4">
                   <div className="space-y-3">
@@ -837,31 +846,32 @@ function CheckoutContent() {
                   </div>
                   <div className="space-y-2 border-t pt-3 text-sm">
                      <div className="space-y-1">
-                        <Label htmlFor="discountCode">کد تخفیف</Label>
+                        <Label htmlFor="discountCode">
+                           {t('discountCodeLabel')}
+                        </Label>
                         <Input
                            id="discountCode"
                            value={discountCode}
                            onChange={(event) => {
                               setDiscountCode(event.target.value)
                            }}
-                           placeholder="در صورت داشتن کد وارد کنید"
+                           placeholder={t('discountCodePlaceholder')}
                            autoComplete="off"
                         />
                         <p className="text-xs text-muted-foreground">
-                           اعتبار کد و مقدار تخفیف هنگام ثبت سفارش در سرور بررسی
-                           می‌شود.
+                           {t('discountCodeHint')}
                         </p>
                      </div>
                      <div className="flex justify-between">
-                        <span>جمع کالاها</span>
+                        <span>{t('itemsSubtotal')}</span>
                         <span>{toman(totals.subtotal)}</span>
                      </div>
                      <div className="flex justify-between">
-                        <span>تخفیف محصولات</span>
+                        <span>{t('productsDiscount')}</span>
                         <span>{toman(totals.productDiscount)}</span>
                      </div>
                      <div className="flex justify-between">
-                        <span>هزینه ارسال</span>
+                        <span>{t('shippingCost')}</span>
                         <span>{toman(totals.shipping)}</span>
                      </div>
                      <div className="flex justify-between">
@@ -869,12 +879,11 @@ function CheckoutContent() {
                         <span>{toman(totals.tax)}</span>
                      </div>
                      <div className="flex justify-between font-bold">
-                        <span>مبلغ نهایی تقریبی</span>
+                        <span>{t('approxTotal')}</span>
                         <span>{toman(totals.payable)}</span>
                      </div>
                      <p className="text-xs text-muted-foreground">
-                        مبلغ نهایی، تخفیف کد و هزینه ارسال دوباره در سرور
-                        اعتبارسنجی و محاسبه می‌شوند.
+                        {t('serverRevalidationHint')}
                      </p>
                   </div>
                   <Button
@@ -894,8 +903,7 @@ function CheckoutContent() {
                      {submitLabel(submitting, paymentPending)}
                   </Button>
                   <p className="text-xs text-muted-foreground">
-                     پس از پرداخت، نتیجه تراکنش از طریق استعلام امن سرور بررسی
-                     می‌شود.
+                     {t('postPaymentHint')}
                   </p>
                </CardContent>
             </Card>

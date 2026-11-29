@@ -7,6 +7,7 @@ import {
 import { Card, CardContent, CardFooter } from '@/components/admin/ui/card'
 import { Heading } from '@/components/admin/ui/heading'
 import prisma from '@/lib/prisma'
+import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 
 import { OrderForm } from './components/order-form'
@@ -18,7 +19,10 @@ const ProductPage = async ({
 }: {
    params: Promise<{ orderId: string }>
 }) => {
-   const { orderId } = await params
+   const [{ orderId }, t] = await Promise.all([
+      params,
+      getTranslations('adminOrders'),
+   ])
 
    const order = await prisma.order.findUnique({
       where: {
@@ -62,29 +66,29 @@ const ProductPage = async ({
                      <AccordionTrigger>
                         <div className="block">
                            <h2 className="text-lg font-bold tracking-wider text-start">
-                              اطلاعات مشتری
+                              {t('customerInfoTitle')}
                            </h2>
                            <p className="text-sm font-light text-foreground/70">
-                              مشخصات ثبت‌کننده سفارش.
+                              {t('customerInfoDesc')}
                            </p>
                         </div>
                      </AccordionTrigger>
                      <AccordionContent>
                         <div className="block space-y-4">
                            <div className="grid w-full items-center">
-                              <h3>نام و نام خانوادگی</h3>
+                              <h3>{t('fullName')}</h3>
                               <p className="text-muted-foreground">
                                  {order?.user?.name}
                               </p>
                            </div>
                            <div className="grid w-full items-center">
-                              <h3>ایمیل</h3>
+                              <h3>{t('email')}</h3>
                               <p className="text-muted-foreground">
                                  {order?.user?.email}
                               </p>
                            </div>
                            <div className="grid w-full items-center">
-                              <h3>شماره تماس</h3>
+                              <h3>{t('phone')}</h3>
                               <p className="text-muted-foreground">
                                  {order?.user?.phone}
                               </p>
@@ -99,7 +103,7 @@ const ProductPage = async ({
                   href={`/admin/users/${order?.user?.id}`}
                   className="text-sm underline text-muted-foreground transition-colors hover:text-primary"
                >
-                  مشاهده پروفایل این مشتری
+                  {t('viewCustomerProfile')}
                </Link>
             </CardFooter>
          </Card>
@@ -115,10 +119,10 @@ const ProductPage = async ({
                      <AccordionTrigger>
                         <div className="block">
                            <h2 className="text-lg font-bold tracking-wider text-start">
-                              مدیریت وضعیت سفارش
+                              {t('manageStatusTitle')}
                            </h2>
                            <p className="text-sm font-light text-foreground/70">
-                              به‌روزرسانی وضعیت ارسال و کد رهگیری.
+                              {t('manageStatusDesc')}
                            </p>
                         </div>
                      </AccordionTrigger>
@@ -137,8 +141,8 @@ const ProductPage = async ({
          <div className="flex-1 pt-6 pb-12">
             <div className="flex items-center justify-between">
                <Heading
-                  title="جزئیات سفارش"
-                  description="اطلاعات مشتری و مدیریت وضعیت ارسال سفارش."
+                  title={t('detailTitle')}
+                  description={t('detailDesc')}
                />
             </div>
             {UserCard()}

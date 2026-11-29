@@ -1,6 +1,7 @@
 import { Heading } from '@/components/admin/ui/heading'
 import { Separator } from '@/components/admin/ui/separator'
 import prisma from '@/lib/prisma'
+import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 
 import { UserColumn, UsersTable } from './components/table'
@@ -15,6 +16,10 @@ export default async function UsersPage({
    searchParams?: Promise<{ page?: string }>
 } = {}) {
    const params = (await searchParams) ?? {}
+   const [t, commonT] = await Promise.all([
+      getTranslations('adminUsers'),
+      getTranslations('common'),
+   ])
    const requestedPage = Number.parseInt(params.page ?? '1', 10)
    const page = Number.isFinite(requestedPage) ? Math.max(1, requestedPage) : 1
 
@@ -35,6 +40,7 @@ export default async function UsersPage({
    ])
 
    const totalPages = Math.max(1, Math.ceil(totalUsers / PAGE_SIZE))
+   const nf = new Intl.NumberFormat('fa-IR')
    const formattedUsers: UserColumn[] = users.map((user) => ({
       id: user.id,
       name: user.name ?? '—',
@@ -46,23 +52,48 @@ export default async function UsersPage({
    return (
       <div className="my-6 block space-y-4">
          <Heading
-            title={`مشتریان (${new Intl.NumberFormat('fa-IR').format(totalUsers)})`}
-            description="مدیریت اطلاعات و سابقه سفارش مشتریان"
+            title={t('pageTitle', { count: nf.format(totalUsers) })}
+            description={t('pageDescription')}
          />
          <Separator />
          <UsersTable data={formattedUsers} />
          <div className="flex items-center justify-between text-sm">
-            <span>صفحه {new Intl.NumberFormat('fa-IR').format(page)} از {new Intl.NumberFormat('fa-IR').format(totalPages)}</span>
+            <span>
+               {t('pageOf', {
+                  page: nf.format(page),
+                  totalPages: nf.format(totalPages),
+               })}
+            </span>
             <div className="flex gap-2">
                {page > 1 ? (
-                  <Link className="rounded-md border px-3 py-2" href={`/admin/users?page=${page - 1}`}>قبلی</Link>
+                  <Link
+                     className="rounded-md border px-3 py-2"
+                     href={`/admin/users?page=${page - 1}`}
+                  >
+                     {commonT('previous')}
+                  </Link>
                ) : (
-                  <span aria-disabled="true" className="rounded-md border px-3 py-2 text-muted-foreground">قبلی</span>
+                  <span
+                     aria-disabled="true"
+                     className="rounded-md border px-3 py-2 text-muted-foreground"
+                  >
+                     {commonT('previous')}
+                  </span>
                )}
                {page < totalPages ? (
-                  <Link className="rounded-md border px-3 py-2" href={`/admin/users?page=${page + 1}`}>بعدی</Link>
+                  <Link
+                     className="rounded-md border px-3 py-2"
+                     href={`/admin/users?page=${page + 1}`}
+                  >
+                     {commonT('next')}
+                  </Link>
                ) : (
-                  <span aria-disabled="true" className="rounded-md border px-3 py-2 text-muted-foreground">بعدی</span>
+                  <span
+                     aria-disabled="true"
+                     className="rounded-md border px-3 py-2 text-muted-foreground"
+                  >
+                     {commonT('next')}
+                  </span>
                )}
             </div>
          </div>

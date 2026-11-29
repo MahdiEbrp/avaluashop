@@ -16,6 +16,7 @@ import { Separator } from '@/components/admin/ui/separator'
 import type { Brand } from '@/generated/prisma/client'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trash } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 import { useParams, useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -38,16 +39,18 @@ interface BrandFormProps {
 }
 
 export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
+   const t = useTranslations('adminBrands')
+   const commonT = useTranslations('common')
    const params = useParams()
    const router = useRouter()
 
    const [open, setOpen] = useState(false)
    const [loading, setLoading] = useState(false)
 
-   const title = initialData ? 'ویرایش برند' : 'ایجاد برند'
-   const description = initialData ? 'ویرایش اطلاعات برند.' : 'افزودن برند جدید'
-   const toastMessage = initialData ? 'برند به‌روزرسانی شد.' : 'برند ایجاد شد.'
-   const action = initialData ? 'ذخیره تغییرات' : 'ایجاد برند'
+   const title = initialData ? t('editTitle') : t('createTitle')
+   const description = initialData ? t('editDesc') : t('createDesc')
+   const toastMessage = initialData ? t('updatedToast') : t('createdToast')
+   const action = initialData ? commonT('saveChanges') : t('createTitle')
 
    const form = useForm<BrandFormValues>({
       resolver: zodResolver(formSchema),
@@ -79,7 +82,7 @@ export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
          router.push(`/admin/brands`)
          toast.success(toastMessage)
       } catch {
-         toast.error('خطایی رخ داد. دوباره تلاش کنید.')
+         toast.error(commonT('genericError'))
       } finally {
          setLoading(false)
       }
@@ -100,9 +103,9 @@ export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
 
          router.refresh()
          router.push(`/admin/brands`)
-         toast.success('برند حذف شد.')
+         toast.success(t('deletedToast'))
       } catch {
-         toast.error('ابتدا مطمئن شوید هیچ محصولی از این برند استفاده نمی‌کند.')
+         toast.error(t('deleteBlockedToast'))
       } finally {
          setLoading(false)
          setOpen(false)
@@ -150,11 +153,11 @@ export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
                      name="title"
                      render={({ field }) => (
                         <FormItem>
-                           <FormLabel>عنوان برند</FormLabel>
+                           <FormLabel>{t('titleLabel')}</FormLabel>
                            <FormControl>
                               <Input
                                  disabled={loading}
-                                 placeholder="نام برند"
+                                 placeholder={t('colTitle')}
                                  {...field}
                               />
                            </FormControl>
@@ -167,11 +170,11 @@ export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
                      name="description"
                      render={({ field }) => (
                         <FormItem>
-                           <FormLabel>توضیحات</FormLabel>
+                           <FormLabel>{t('descriptionLabel')}</FormLabel>
                            <FormControl>
                               <Input
                                  disabled={loading}
-                                 placeholder="توضیحات برند"
+                                 placeholder={t('descriptionPlaceholder')}
                                  {...field}
                               />
                            </FormControl>
@@ -184,7 +187,7 @@ export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
                      name="logo"
                      render={({ field }) => (
                         <FormItem>
-                           <FormLabel>نشانی لوگو</FormLabel>
+                           <FormLabel>{t('logoLabel')}</FormLabel>
                            <FormControl>
                               <Input
                                  disabled={loading}

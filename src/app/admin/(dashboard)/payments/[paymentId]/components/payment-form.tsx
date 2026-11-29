@@ -14,6 +14,7 @@ import {
 import { Input } from '@/components/admin/ui/input'
 import type { OrderWithIncludes } from '@/types/prisma'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useTranslations } from 'next-intl'
 import { useParams, useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { type Resolver, useForm } from 'react-hook-form'
@@ -36,13 +37,15 @@ interface PaymentFormProps {
 }
 
 export const PaymentForm: React.FC<PaymentFormProps> = ({ initialData }) => {
+   const t = useTranslations('adminPayments')
+   const commonT = useTranslations('common')
    const params = useParams()
    const router = useRouter()
 
    const [loading, setLoading] = useState(false)
 
-   const toastMessage = 'اطلاعات پرداخت به‌روزرسانی شد.'
-   const action = 'ذخیره تغییرات'
+   const toastMessage = t('updatedToast')
+   const action = commonT('saveChanges')
 
    const defaultValues = initialData
       ? {
@@ -92,9 +95,7 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({ initialData }) => {
          toast.success(toastMessage)
       } catch (error) {
          toast.error(
-            error instanceof Error
-               ? error.message
-               : 'خطایی رخ داد. دوباره تلاش کنید.'
+            error instanceof Error ? error.message : commonT('genericError')
          )
       } finally {
          setLoading(false)
@@ -115,12 +116,12 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({ initialData }) => {
                   name="shipping"
                   render={({ field }) => (
                      <FormItem>
-                        <FormLabel>هزینه ارسال</FormLabel>
+                        <FormLabel>{t('shippingLabel')}</FormLabel>
                         <FormControl>
                            <Input
                               type="number"
                               disabled={loading}
-                              placeholder="۵۰۰۰۰"
+                              placeholder={t('shippingPlaceholder')}
                               {...field}
                            />
                         </FormControl>
@@ -133,12 +134,12 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({ initialData }) => {
                   name="payable"
                   render={({ field }) => (
                      <FormItem>
-                        <FormLabel>مبلغ قابل پرداخت</FormLabel>
+                        <FormLabel>{t('payableLabel')}</FormLabel>
                         <FormControl>
                            <Input
                               type="number"
                               disabled={loading}
-                              placeholder="۲۵۰۰۰۰"
+                              placeholder={t('payablePlaceholder')}
                               {...field}
                            />
                         </FormControl>
@@ -151,12 +152,12 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({ initialData }) => {
                   name="discount"
                   render={({ field }) => (
                      <FormItem>
-                        <FormLabel>تخفیف</FormLabel>
+                        <FormLabel>{t('discountLabel')}</FormLabel>
                         <FormControl>
                            <Input
                               type="number"
                               disabled={loading}
-                              placeholder="۰"
+                              placeholder={t('zeroPlaceholder')}
                               {...field}
                            />
                         </FormControl>
@@ -176,10 +177,8 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({ initialData }) => {
                            />
                         </FormControl>
                         <div className="space-y-1 leading-none">
-                           <FormLabel>پرداخت‌شده</FormLabel>
-                           <FormDescription>
-                              وضعیت پرداخت این سفارش تأیید شده است.
-                           </FormDescription>
+                           <FormLabel>{t('paidLabel')}</FormLabel>
+                           <FormDescription>{t('paidDesc')}</FormDescription>
                         </div>
                      </FormItem>
                   )}
@@ -196,9 +195,9 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({ initialData }) => {
                            />
                         </FormControl>
                         <div className="space-y-1 leading-none">
-                           <FormLabel>تکمیل‌شده</FormLabel>
+                           <FormLabel>{t('completedLabel')}</FormLabel>
                            <FormDescription>
-                              فرایند این سفارش تکمیل شده است.
+                              {t('completedDesc')}
                            </FormDescription>
                         </div>
                      </FormItem>

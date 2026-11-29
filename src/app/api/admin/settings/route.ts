@@ -1,9 +1,16 @@
-import { adminId } from '@/lib/require-admin'
-import prisma from '@/lib/prisma'
-import { decryptSettingSecret, encryptSettingSecret } from '@/lib/settings-crypto'
 import { TABAPAY_PROVIDER_CODE, providerSettings } from '@/lib/payments/tabapay'
+import prisma from '@/lib/prisma'
+import { adminId } from '@/lib/require-admin'
+import {
+   decryptSettingSecret,
+   encryptSettingSecret,
+} from '@/lib/settings-crypto'
+import messages from '@/message/fa.json'
+import { createTranslator } from 'next-intl'
 import { NextResponse } from 'next/server'
-import { z, ZodError } from 'zod'
+import { ZodError, z } from 'zod'
+
+const apiT = createTranslator({ locale: 'fa', messages, namespace: 'api' })
 
 /* An abandoned checkout leaves its payment row in `Processing` forever, so the
    guard only looks at recent rows: without a window, one abandoned payment
@@ -97,12 +104,17 @@ export async function GET(req: Request) {
                made simply saving the page silently disable the gateway. */
             isActive: provider?.isActive ?? false,
             sandbox: providerSettings(provider?.settings).sandbox !== false,
-            credentialsConfigured: credentialsReadable(provider?.credentialsEncrypted),
+            credentialsConfigured: credentialsReadable(
+               provider?.credentialsEncrypted
+            ),
          },
       })
    } catch (error) {
       console.error('[ADMIN_SETTINGS_GET]', error)
-      return NextResponse.json({ message: 'SETTINGS_READ_FAILED' }, { status: 500 })
+      return NextResponse.json(
+         { message: 'SETTINGS_READ_FAILED' },
+         { status: 500 }
+      )
    }
 }
 
@@ -123,11 +135,14 @@ export async function PUT(req: Request) {
 
       const credentialsEncrypted = input.merchantKey
          ? encryptSettingSecret(input.merchantKey)
-         : existing?.credentialsEncrypted ?? null
+         : (existing?.credentialsEncrypted ?? null)
 
       if (input.gatewayActive && !credentialsReadable(credentialsEncrypted)) {
          return NextResponse.json(
-            { message: 'GATEWAY_CREDENTIALS_REQUIRED_OR_ENCRYPTION_KEY_INVALID' },
+            {
+               message:
+                  'GATEWAY_CREDENTIALS_REQUIRED_OR_ENCRYPTION_KEY_INVALID',
+            },
             { status: 400 }
          )
       }
@@ -142,7 +157,9 @@ export async function PUT(req: Request) {
                where: {
                   providerId: existing.id,
                   status: 'Processing',
-                  createdAt: { gte: new Date(Date.now() - PENDING_PAYMENT_WINDOW_MS) },
+                  createdAt: {
+                     gte: new Date(Date.now() - PENDING_PAYMENT_WINDOW_MS),
+                  },
                },
             })
 
@@ -175,15 +192,18 @@ export async function PUT(req: Request) {
          }
 
          const saved = existing
-            ? await tx.paymentProvider.update({ where: { id: existing.id }, data })
+            ? await tx.paymentProvider.update({
+                 where: { id: existing.id },
+                 data,
+              })
             : await tx.paymentProvider.create({
-               data: {
-                  ...data,
-                  title: 'TabaPay',
-                  description: 'درگاه پرداخت تاباپی',
-                  websiteUrl: 'https://tabapay.ir',
-               },
-            })
+                 data: {
+                    ...data,
+                    title: 'TabaPay',
+                    description: apiT('tabapayProviderDescription'),
+                    websiteUrl: 'https://tabapay.ir',
+                 },
+              })
 
          return [store, saved] as const
       })
@@ -196,18 +216,36 @@ export async function PUT(req: Request) {
    } catch (error) {
       /* A malformed body is a client error, not a server fault. */
       if (error instanceof SyntaxError) {
-         return NextResponse.json({ message: 'INVALID_SETTINGS' }, { status: 400 })
+         return NextResponse.json(
+            { message: 'INVALID_SETTINGS' },
+            { status: 400 }
+         )
       }
       if (error instanceof ZodError) {
-         return NextResponse.json({ message: 'INVALID_SETTINGS', issues: error.issues }, { status: 400 })
+         return NextResponse.json(
+            { message: 'INVALID_SETTINGS', issues: error.issues },
+            { status: 400 }
+         )
       }
       if (error instanceof PendingPaymentsError) {
-         return NextResponse.json({ message: 'GATEWAY_HAS_PENDING_TRANSACTIONS' }, { status: 409 })
+         return NextResponse.json(
+            { message: 'GATEWAY_HAS_PENDING_TRANSACTIONS' },
+            { status: 409 }
+         )
       }
-      if (error instanceof Error && error.message.includes('APP_SETTINGS_ENCRYPTION_KEY')) {
-         return NextResponse.json({ message: 'APP_SETTINGS_ENCRYPTION_KEY_REQUIRED' }, { status: 503 })
+      if (
+         error instanceof Error &&
+         error.message.includes('APP_SETTINGS_ENCRYPTION_KEY')
+      ) {
+         return NextResponse.json(
+            { message: 'APP_SETTINGS_ENCRYPTION_KEY_REQUIRED' },
+            { status: 503 }
+         )
       }
       console.error('[ADMIN_SETTINGS_PUT]', error)
-      return NextResponse.json({ message: 'SETTINGS_SAVE_FAILED' }, { status: 500 })
+      return NextResponse.json(
+         { message: 'SETTINGS_SAVE_FAILED' },
+         { status: 500 }
+      )
    }
 }

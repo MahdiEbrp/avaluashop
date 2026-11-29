@@ -9,7 +9,9 @@ export async function GET(req: Request) {
          where: { isActive: true },
          orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
          include: {
-            carrier: { select: { id: true, code: true, title: true, isActive: true } },
+            carrier: {
+               select: { id: true, code: true, title: true, isActive: true },
+            },
          },
       })
 
@@ -42,6 +44,9 @@ export async function GET(req: Request) {
       })
    } catch (error) {
       console.error('[SHIPPING_METHODS_GET]', error)
-      return NextResponse.json({ message: 'SHIPPING_METHODS_READ_FAILED' }, { status: 500 })
+      return NextResponse.json(
+         { message: 'SHIPPING_METHODS_READ_FAILED' },
+         { status: 500 }
+      )
    }
 }

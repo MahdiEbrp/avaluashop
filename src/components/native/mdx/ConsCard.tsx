@@ -1,9 +1,12 @@
 import { CheckSquareIcon } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 
 export default function ConsCard({ title, cons }) {
+   const t = useTranslations('mdx')
+
    return (
       <div className="my-6 w-full rounded-xl border border-destructive/30 bg-destructive/10 p-6">
-         <span>{`مواردی که شاید ${String(title)} مناسب شما نباشد:`}</span>
+         <span>{t('consHeading', { title: String(title) })}</span>
          <div className="mt-4">
             {cons.map((con) => (
                <div

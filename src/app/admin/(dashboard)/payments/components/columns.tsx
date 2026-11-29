@@ -2,8 +2,10 @@
 
 import { Button } from '@/components/admin/ui/button'
 import type { TableFeatures } from '@/lib/table-features'
+import messages from '@/message/fa.json'
 import { type ColumnDef } from '@tanstack/react-table'
 import { CheckIcon, EditIcon, XIcon } from 'lucide-react'
+import { createTranslator } from 'next-intl'
 import Link from 'next/link'
 
 export interface PaymentColumn {
@@ -15,22 +17,28 @@ export interface PaymentColumn {
    createdAt: string
 }
 
+const paymentsT = createTranslator({
+   locale: 'fa',
+   messages,
+   namespace: 'adminPayments',
+})
+
 export const columns: ColumnDef<TableFeatures, PaymentColumn>[] = [
    {
       accessorKey: 'number',
-      header: 'شماره پرداخت',
+      header: paymentsT('colNumber'),
    },
    {
       accessorKey: 'date',
-      header: 'تاریخ ثبت',
+      header: paymentsT('colDate'),
    },
    {
       accessorKey: 'payable',
-      header: 'مبلغ',
+      header: paymentsT('colAmount'),
    },
    {
       accessorKey: 'isSuccessful',
-      header: 'موفق',
+      header: paymentsT('colSuccessful'),
       cell: (props) => {
          return props.cell.getValue() ? <CheckIcon /> : <XIcon />
       },

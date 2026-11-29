@@ -7,20 +7,12 @@ import { toLatinDigits } from '@/lib/digits'
 import { cn } from '@/lib/utils'
 import { isEmailValid } from '@persepolis/regex'
 import { Loader } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 import * as React from 'react'
 
 type UserAuthFormProps = React.HTMLAttributes<HTMLDivElement>
 
 const OTP_LENGTH = 6
-
-const MESSAGES = {
-   tooMany:
-      'تعداد تلاش‌ها بیش از حد مجاز است. چند دقیقه دیگر دوباره تلاش کنید.',
-   requestFailed:
-      'ارسال کد انجام نشد. نشانی ایمیل را بررسی کرده و دوباره تلاش کنید.',
-   invalidCode: 'کد واردشده نادرست یا منقضی شده است.',
-   network: 'ارتباط با سرور برقرار نشد. اتصال اینترنت خود را بررسی کنید.',
-} as const
 
 /* Admin login is email-only. The storefront form is not reused here: it posts
    to the customer endpoints and would create a customer record for an admin. */
@@ -28,6 +20,7 @@ export function UserAuthForm({
    className,
    ...props
 }: Readonly<UserAuthFormProps>) {
+   const t = useTranslations('adminAuth')
    const [step, setStep] = React.useState<'email' | 'otp'>('email')
    const [email, setEmail] = React.useState('')
    const [otp, setOtp] = React.useState('')
@@ -48,16 +41,14 @@ export function UserAuthForm({
 
          if (!response.ok) {
             setError(
-               response.status === 429
-                  ? MESSAGES.tooMany
-                  : MESSAGES.requestFailed
+               response.status === 429 ? t('tooMany') : t('requestFailed')
             )
             return
          }
 
          setStep('otp')
       } catch {
-         setError(MESSAGES.network)
+         setError(t('network'))
       } finally {
          setIsLoading(false)
       }
@@ -82,11 +73,9 @@ export function UserAuthForm({
             return
          }
 
-         setError(
-            response.status === 429 ? MESSAGES.tooMany : MESSAGES.invalidCode
-         )
+         setError(response.status === 429 ? t('tooMany') : t('invalidCode'))
       } catch {
-         setError(MESSAGES.network)
+         setError(t('network'))
       } finally {
          setIsLoading(false)
       }
@@ -113,7 +102,7 @@ export function UserAuthForm({
                      className="text-sm font-light text-foreground/60"
                      htmlFor="email"
                   >
-                     ایمیل
+                     {t('email')}
                   </Label>
                   <Input
                      id="email"
@@ -138,7 +127,7 @@ export function UserAuthForm({
                   disabled={isLoading || !isEmailValid(email)}
                >
                   {isLoading && <Loader className="me-2 h-4 animate-spin" />}
-                  دریافت کد ورود
+                  {t('requestCode')}
                </Button>
             </form>
          ) : (
@@ -154,7 +143,7 @@ export function UserAuthForm({
                      className="text-sm font-light text-foreground/60"
                      htmlFor="otp"
                   >
-                     کد تأیید یک‌بارمصرف
+                     {t('otpLabel')}
                   </Label>
                   <Input
                      id="otp"
@@ -182,14 +171,14 @@ export function UserAuthForm({
                   disabled={isLoading || otp.length !== OTP_LENGTH}
                >
                   {isLoading && <Loader className="me-2 h-4 animate-spin" />}
-                  تأیید و ورود
+                  {t('verifyAndLogin')}
                </Button>
                <button
                   type="button"
                   className="text-sm text-muted-foreground underline underline-offset-4"
                   onClick={useAnotherEmail}
                >
-                  استفاده از ایمیل دیگر
+                  {t('useAnotherEmail')}
                </button>
             </form>
          )}

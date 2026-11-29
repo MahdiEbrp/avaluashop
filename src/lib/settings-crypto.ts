@@ -11,7 +11,9 @@ function getEncryptionKey() {
       : Buffer.from(raw, 'base64')
 
    if (key.length !== 32) {
-      throw new Error('APP_SETTINGS_ENCRYPTION_KEY must encode exactly 32 bytes')
+      throw new Error(
+         'APP_SETTINGS_ENCRYPTION_KEY must encode exactly 32 bytes'
+      )
    }
 
    return key
@@ -23,7 +25,10 @@ export function encryptSettingSecret(value: string) {
 
    const iv = randomBytes(12)
    const cipher = createCipheriv(ALGORITHM, getEncryptionKey(), iv)
-   const ciphertext = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()])
+   const ciphertext = Buffer.concat([
+      cipher.update(value, 'utf8'),
+      cipher.final(),
+   ])
 
    return [
       'v1',
@@ -40,7 +45,11 @@ export function decryptSettingSecret(value: string) {
       throw new Error('INVALID_ENCRYPTED_SETTING')
    }
 
-   const decipher = createDecipheriv(ALGORITHM, getEncryptionKey(), Buffer.from(iv, 'base64'))
+   const decipher = createDecipheriv(
+      ALGORITHM,
+      getEncryptionKey(),
+      Buffer.from(iv, 'base64')
+   )
    decipher.setAuthTag(Buffer.from(tag, 'base64'))
 
    return Buffer.concat([

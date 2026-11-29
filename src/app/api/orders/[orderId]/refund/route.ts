@@ -1,12 +1,8 @@
 import prisma from '@/lib/prisma'
 import { NextResponse } from 'next/server'
-import { z, ZodError } from 'zod'
+import { ZodError, z } from 'zod'
 
-const ELIGIBLE_REFUND_STATUSES = new Set([
-   'Processing',
-   'Shipped',
-   'Delivered',
-])
+const ELIGIBLE_REFUND_STATUSES = new Set(['Processing', 'Shipped', 'Delivered'])
 
 const refundRequestSchema = z.object({
    reason: z.string().trim().min(5).max(500),
@@ -32,7 +28,10 @@ export async function POST(req: Request, { params }: RouteContext) {
 
    const { orderId } = await params
    if (!orderId) {
-      return NextResponse.json({ message: 'ORDER_ID_REQUIRED' }, { status: 400 })
+      return NextResponse.json(
+         { message: 'ORDER_ID_REQUIRED' },
+         { status: 400 }
+      )
    }
 
    try {
@@ -53,7 +52,10 @@ export async function POST(req: Request, { params }: RouteContext) {
       })
 
       if (!order) {
-         return NextResponse.json({ message: 'ORDER_NOT_FOUND' }, { status: 404 })
+         return NextResponse.json(
+            { message: 'ORDER_NOT_FOUND' },
+            { status: 404 }
+         )
       }
 
       if (

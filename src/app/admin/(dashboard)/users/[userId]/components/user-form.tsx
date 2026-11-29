@@ -14,6 +14,7 @@ import {
 import { Input } from '@/components/admin/ui/input'
 import type { UserWithIncludes } from '@/types/prisma'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useTranslations } from 'next-intl'
 import { useParams, useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -34,13 +35,15 @@ interface UserFormProps {
 }
 
 export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
+   const t = useTranslations('adminUsers')
+   const commonT = useTranslations('common')
    const params = useParams()
    const router = useRouter()
 
    const [loading, setLoading] = useState(false)
 
-   const toastMessage = 'اطلاعات مشتری به‌روزرسانی شد.'
-   const action = 'ذخیره تغییرات'
+   const toastMessage = t('updatedToast')
+   const action = commonT('saveChanges')
 
    const defaultValues = initialData
       ? {
@@ -86,9 +89,7 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
          toast.success(toastMessage)
       } catch (error) {
          toast.error(
-            error instanceof Error
-               ? error.message
-               : 'خطایی رخ داد. دوباره تلاش کنید.'
+            error instanceof Error ? error.message : commonT('genericError')
          )
       } finally {
          setLoading(false)
@@ -108,11 +109,11 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
                name="name"
                render={({ field }) => (
                   <FormItem>
-                     <FormLabel>نام و نام خانوادگی</FormLabel>
+                     <FormLabel>{t('fullNameLabel')}</FormLabel>
                      <FormControl>
                         <Input
                            disabled={loading}
-                           placeholder="نام کامل"
+                           placeholder={t('fullNamePlaceholder')}
                            {...field}
                         />
                      </FormControl>
@@ -125,11 +126,11 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
                name="email"
                render={({ field }) => (
                   <FormItem>
-                     <FormLabel>ایمیل</FormLabel>
+                     <FormLabel>{t('colEmail')}</FormLabel>
                      <FormControl>
                         <Input
                            disabled={loading}
-                           placeholder="ایمیل"
+                           placeholder={t('colEmail')}
                            {...field}
                         />
                      </FormControl>
@@ -142,11 +143,11 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
                name="phone"
                render={({ field }) => (
                   <FormItem>
-                     <FormLabel>شماره تماس</FormLabel>
+                     <FormLabel>{t('colPhone')}</FormLabel>
                      <FormControl>
                         <Input
                            disabled={loading}
-                           placeholder="شماره تماس"
+                           placeholder={t('colPhone')}
                            {...field}
                         />
                      </FormControl>
@@ -166,11 +167,8 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
                         />
                      </FormControl>
                      <div className="space-y-1 leading-none">
-                        <FormLabel>مسدود کردن کاربر</FormLabel>
-                        <FormDescription>
-                           در صورت فعال بودن، این کاربر امکان ثبت دیدگاه یا
-                           سفارش جدید را نخواهد داشت.
-                        </FormDescription>
+                        <FormLabel>{t('banLabel')}</FormLabel>
+                        <FormDescription>{t('banDesc')}</FormDescription>
                      </div>
                   </FormItem>
                )}

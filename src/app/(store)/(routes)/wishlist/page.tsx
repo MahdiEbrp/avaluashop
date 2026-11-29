@@ -6,10 +6,12 @@ import { Button } from '@/components/ui/button'
 import { useAuthenticated } from '@/hooks/useAuthentication'
 import type { ProductWithIncludes } from '@/types/prisma'
 import { HeartIcon } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
 export default function WishlistPage() {
+   const t = useTranslations('wishlist')
    const { authenticated } = useAuthenticated()
    const [products, setProducts] = useState<ProductWithIncludes[]>([])
    const [loading, setLoading] = useState(true)
@@ -40,11 +42,9 @@ export default function WishlistPage() {
          return (
             <div className="rounded-2xl border border-border bg-card px-6 py-12 text-center">
                <HeartIcon className="mx-auto h-8 w-8 text-primary" />
-               <p className="mt-3 font-semibold">
-                  برای دیدن علاقه‌مندی‌ها وارد حساب خود شوید.
-               </p>
+               <p className="mt-3 font-semibold">{t('loginPrompt')}</p>
                <Button asChild className="mt-5">
-                  <Link href="/login">ورود به حساب</Link>
+                  <Link href="/login">{t('loginButton')}</Link>
                </Button>
             </div>
          )
@@ -55,7 +55,7 @@ export default function WishlistPage() {
                role="status"
                className="rounded-2xl border border-border bg-card px-6 py-12 text-center text-sm text-muted-foreground"
             >
-               در حال دریافت علاقه‌مندی‌ها...
+               {t('loading')}
             </div>
          )
       }
@@ -65,12 +65,12 @@ export default function WishlistPage() {
       return (
          <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center">
             <HeartIcon className="mx-auto h-8 w-8 text-primary" />
-            <p className="mt-3 font-semibold">هنوز محصولی ذخیره نکرده‌اید.</p>
+            <p className="mt-3 font-semibold">{t('emptyTitle')}</p>
             <p className="mt-2 text-sm text-muted-foreground">
-               در صفحه هر محصول می‌توانید آن را به علاقه‌مندی‌ها اضافه کنید.
+               {t('emptyDescription')}
             </p>
             <Button asChild className="mt-5">
-               <Link href="/products">گشت‌وگذار در فروشگاه</Link>
+               <Link href="/products">{t('exploreShop')}</Link>
             </Button>
          </div>
       )
@@ -78,10 +78,7 @@ export default function WishlistPage() {
 
    return (
       <div dir="rtl" className="pb-8">
-         <Heading
-            title="علاقه‌مندی‌های من"
-            description="محصولاتی که برای بررسی یا خرید بعدی ذخیره کرده‌اید."
-         />
+         <Heading title={t('title')} description={t('description')} />
          {renderWishlistBody()}
       </div>
    )

@@ -1,12 +1,13 @@
 'use client'
 
 import { CommandMenu } from '@/components/composites/command'
+import { MainNav } from '@/components/native/nav/desktop'
 import { MobileNav } from '@/components/native/nav/mobile'
 import { UserNav } from '@/components/native/nav/user'
-import { MainNav } from '@/components/native/nav/desktop'
 import { Button } from '@/components/ui/button'
 import { useAuthenticated } from '@/hooks/useAuthentication'
 import { LogInIcon, ShoppingBasketIcon } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 
 export default function Header() {
@@ -28,22 +29,26 @@ export default function Header() {
 }
 
 export function CartNav() {
+   const t = useTranslations('storeNav')
+
    return (
       <Link href="/cart">
          <Button size="tile" variant="brand">
             <ShoppingBasketIcon className="h-4" />
-            <span className="sr-only">سبد خرید</span>
+            <span className="sr-only">{t('cart')}</span>
          </Button>
       </Link>
    )
 }
 
 function LoginDialog() {
+   const t = useTranslations('storeNav')
+
    return (
       <Link href="/login">
          <Button size="wide" className="flex">
             <LogInIcon className="h-4" />
-            <span>ورود / ثبت‌نام</span>
+            <span>{t('loginRegister')}</span>
          </Button>
       </Link>
    )

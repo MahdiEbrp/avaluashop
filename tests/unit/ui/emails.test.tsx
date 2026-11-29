@@ -47,7 +47,7 @@ describe('order notification owner email', () => {
    it('defaults every prop', () => {
       const html = renderToString(<OrderEmail />)
 
-      expect(html).toContain('0<!-- --> تومان')
+      expect(html).toContain('0 تومان')
    })
 })
 

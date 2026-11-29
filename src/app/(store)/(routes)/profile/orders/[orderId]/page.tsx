@@ -5,12 +5,14 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Loader } from '@/components/ui/loader'
 import { useAuthenticated } from '@/hooks/useAuthentication'
 import { ORDER_STATUS_LABELS, type OrderStatus } from '@/lib/order-status'
+import { format } from 'date-fns-jalali'
 import {
    CheckCircle2Icon,
    CircleIcon,
    PackageCheckIcon,
    TruckIcon,
 } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { use, useEffect, useState } from 'react'
 
@@ -38,19 +40,36 @@ interface OrderTrackingView {
 }
 
 const money = new Intl.NumberFormat('fa-IR')
-const toman = (value: number) => `${money.format(Math.round(value))} تومان`
-
-const fulfilmentSteps = [
-   { status: 'Processing', label: 'در حال آماده‌سازی', icon: PackageCheckIcon },
-   { status: 'Shipped', label: 'تحویل به شرکت ارسال', icon: TruckIcon },
-   { status: 'Delivered', label: 'تحویل سفارش', icon: CheckCircle2Icon },
-]
 
 const ProductPage = ({ params }: { params: Promise<{ orderId: string }> }) => {
+   const t = useTranslations('profile')
+   const commonT = useTranslations('common')
+   const wishlistT = useTranslations('wishlist')
    const { orderId } = use(params)
    const { authenticated } = useAuthenticated()
    const [order, setOrder] = useState<OrderTrackingView | null>(null)
    const [loading, setLoading] = useState(true)
+
+   const toman = (value: number) =>
+      commonT('toman', { amount: money.format(Math.round(value)) })
+
+   const fulfilmentSteps = [
+      {
+         status: 'Processing',
+         label: t('stepPreparing'),
+         icon: PackageCheckIcon,
+      },
+      {
+         status: 'Shipped',
+         label: t('stepHandedToCarrier'),
+         icon: TruckIcon,
+      },
+      {
+         status: 'Delivered',
+         label: t('stepDelivered'),
+         icon: CheckCircle2Icon,
+      },
+   ]
 
    useEffect(() => {
       async function getOrder() {
@@ -84,11 +103,9 @@ const ProductPage = ({ params }: { params: Promise<{ orderId: string }> }) => {
          return (
             <Card>
                <CardContent className="py-10 text-center">
-                  <p className="font-semibold">
-                     برای مشاهده جزئیات سفارش وارد حساب خود شوید.
-                  </p>
+                  <p className="font-semibold">{t('loginForOrder')}</p>
                   <Button asChild className="mt-4">
-                     <Link href="/login">ورود به حساب</Link>
+                     <Link href="/login">{wishlistT('loginButton')}</Link>
                   </Button>
                </CardContent>
             </Card>
@@ -109,41 +126,46 @@ const ProductPage = ({ params }: { params: Promise<{ orderId: string }> }) => {
                <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
                   <div>
                      <h1 className="text-lg font-bold">
-                        شماره سفارش: {order.id}
+                        {t('orderNumberHeading', { id: order.id })}
                      </h1>
                      {order.createdAt ? (
                         <p className="mt-1 text-xs text-muted-foreground">
-                           ثبت‌شده در{' '}
-                           {new Intl.DateTimeFormat('fa-IR', {
-                              dateStyle: 'medium',
-                           }).format(new Date(order.createdAt))}
+                           {t('placedOn', {
+                              date: format(new Date(order.createdAt), 'PP'),
+                           })}
                         </p>
                      ) : null}
                   </div>
                   <span className="rounded-full bg-primary/10 px-3 py-1.5 text-sm font-semibold text-primary">
-                     وضعیت سفارش:{' '}
-                     {ORDER_STATUS_LABELS[order.status as OrderStatus] ??
-                        order.status}
+                     {t('orderStatusBadge', {
+                        status:
+                           ORDER_STATUS_LABELS[order.status as OrderStatus] ??
+                           order.status,
+                     })}
                   </span>
                </CardHeader>
                <CardContent>
                   <div className="grid gap-3 border-t pt-4 text-sm sm:grid-cols-2">
                      <div className="flex justify-between gap-3">
                         <span className="text-muted-foreground">
-                           وضعیت پرداخت
+                           {t('paymentStatus')}
                         </span>
                         <strong>
                            {order.isPaid
-                              ? 'پرداخت تأیید شده'
-                              : 'پرداخت تأیید نشده'}
+                              ? t('paymentConfirmed')
+                              : t('paymentUnconfirmed')}
                         </strong>
                      </div>
                      <div className="flex justify-between gap-3">
-                        <span className="text-muted-foreground">مبلغ نهایی</span>
+                        <span className="text-muted-foreground">
+                           {t('colFinalAmount')}
+                        </span>
                         <strong>{toman(order.payable ?? 0)}</strong>
                      </div>
                      <div className="flex justify-between gap-3">
-                        <span className="text-muted-foreground">هزینه ارسال</span>
+                        <span className="text-muted-foreground">
+                           {t('shippingCostLabel')}
+                        </span>
                         <span>{toman(order.shipping ?? 0)}</span>
                      </div>
                   </div>
@@ -153,7 +175,9 @@ const ProductPage = ({ params }: { params: Promise<{ orderId: string }> }) => {
             {currentStep === -1 ? null : (
                <Card>
                   <CardHeader>
-                     <h2 className="font-bold">مراحل آماده‌سازی و ارسال</h2>
+                     <h2 className="font-bold">
+                        {t('fulfilmentStepsHeading')}
+                     </h2>
                   </CardHeader>
                   <CardContent>
                      <ol className="grid gap-4 sm:grid-cols-3">
@@ -190,14 +214,24 @@ const ProductPage = ({ params }: { params: Promise<{ orderId: string }> }) => {
 
             <Card>
                <CardHeader>
-                  <h2 className="font-bold">اطلاعات ارسال</h2>
+                  <h2 className="font-bold">{t('shippingInfoHeading')}</h2>
                </CardHeader>
                <CardContent>
                   <div className="space-y-3 text-sm">
-                     <div>روش ارسال: {order.shippingMethodName ?? '—'}</div>
-                     <div>شرکت حمل‌ونقل: {order.shippingCarrierName ?? '—'}</div>
+                     <div>
+                        {t('shippingMethodLine', {
+                           method: order.shippingMethodName ?? '—',
+                        })}
+                     </div>
+                     <div>
+                        {t('shippingCarrierLine', {
+                           carrier: order.shippingCarrierName ?? '—',
+                        })}
+                     </div>
                      <div className="rounded-xl border border-border bg-muted/40 p-4">
-                        <span className="font-semibold">کد رهگیری مرسوله</span>
+                        <span className="font-semibold">
+                           {t('trackingCodeLabel')}
+                        </span>
                         {order.shippingTrackingNumber ? (
                            <p
                               dir="ltr"
@@ -207,7 +241,7 @@ const ProductPage = ({ params }: { params: Promise<{ orderId: string }> }) => {
                            </p>
                         ) : (
                            <p className="mt-2 text-xs leading-6 text-muted-foreground">
-                              کد رهگیری هنوز ثبت نشده است.
+                              {t('trackingNotRegistered')}
                            </p>
                         )}
                      </div>
@@ -217,7 +251,7 @@ const ProductPage = ({ params }: { params: Promise<{ orderId: string }> }) => {
 
             <Card>
                <CardHeader>
-                  <h2 className="font-bold">اقلام سفارش</h2>
+                  <h2 className="font-bold">{t('orderItemsHeading')}</h2>
                </CardHeader>
                <CardContent className="space-y-3">
                   {items.map((item, index) => (
@@ -250,7 +284,7 @@ const ProductPage = ({ params }: { params: Promise<{ orderId: string }> }) => {
                href="/profile/orders"
                className="text-sm text-primary hover:underline"
             >
-               بازگشت به سفارش‌ها
+               {t('backToOrders')}
             </Link>
          </div>
          {renderOrderBody()}

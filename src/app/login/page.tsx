@@ -1,15 +1,25 @@
 import config from '@/config/site'
+import messages from '@/message/fa.json'
 import { Metadata } from 'next'
+import { createTranslator, useTranslations } from 'next-intl'
 import Link from 'next/link'
 
 import { UserAuthForm } from './components/user-auth-form'
 
+const authMetaT = createTranslator({
+   locale: 'fa',
+   messages,
+   namespace: 'auth',
+})
+
 export const metadata: Metadata = {
-   title: 'ورود به حساب کاربری',
-   description: 'ورود یا ثبت‌نام در فروشگاه آوالونا شاپ.',
+   title: authMetaT('metaTitle'),
+   description: authMetaT('metaDescription'),
 }
 
 export default function AuthenticationPage() {
+   const t = useTranslations('auth')
+
    return (
       <div className="container relative h-screen flex-col items-center justify-center md:grid lg:max-w-none lg:grid-cols-2 lg:px-0">
          <div className="relative hidden bg-brand-ink h-full flex-col bg-muted p-10 border-e lg:flex">
@@ -36,23 +46,22 @@ export default function AuthenticationPage() {
             <div className="mx-auto flex w-full flex-col justify-center space-y-6 sm:w-87.5">
                <div className="flex flex-col space-y-2 text-center">
                   <h1 className="text-2xl font-semibold tracking-tight">
-                     ورود یا ثبت‌نام
+                     {t('heading')}
                   </h1>
                   <p className="text-sm text-muted-foreground">
-                     ایمیل یا شماره موبایل خود را برای ساخت حساب یا ورود وارد
-                     کنید.
+                     {t('subheading')}
                   </p>
                </div>
                <UserAuthForm />
                <p className="px-8 text-center text-sm text-muted-foreground">
-                  با ادامه این فرایند، شما با{' '}
+                  {t('privacyPrefix')}{' '}
                   <Link
                      href="/privacy"
                      className="underline underline-offset-4 hover:text-primary"
                   >
-                     سیاست حریم خصوصی
+                     {t('privacyLink')}
                   </Link>{' '}
-                  موافقت می‌کنید.
+                  {t('privacySuffix')}
                </p>
             </div>
          </div>

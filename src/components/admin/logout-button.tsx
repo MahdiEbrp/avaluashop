@@ -2,6 +2,7 @@
 
 import { Button } from '@/components/admin/ui/button'
 import { LogOutIcon } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 
 async function logOut() {
    try {
@@ -16,11 +17,13 @@ async function logOut() {
 }
 
 export function LogoutButton() {
+   const t = useTranslations('adminNav')
+
    return (
       <Button
          variant="outline"
          size="icon"
-         aria-label="خروج از پنل مدیریت"
+         aria-label={t('logoutAria')}
          onClick={() => void logOut()}
       >
          <LogOutIcon className="h-4" />

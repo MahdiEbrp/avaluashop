@@ -15,15 +15,18 @@ import {
    DropdownMenuTrigger,
 } from '@/components/admin/ui/dropdown-menu'
 import { CreditCard, LogOut, PlusCircle, User } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 
 export function UserNav() {
+   const t = useTranslations('adminNav')
+
    return (
       <DropdownMenu>
          <DropdownMenuTrigger asChild>
             <Button variant="ghost" className="relative h-8 w-8 rounded-full">
                <Avatar className="h-8 w-8">
-                  <AvatarImage src="/avatars/01.png" alt="مدیر فروشگاه" />
-                  <AvatarFallback>مد</AvatarFallback>
+                  <AvatarImage src="/avatars/01.png" alt={t('storeManager')} />
+                  <AvatarFallback>{t('managerInitials')}</AvatarFallback>
                </Avatar>
             </Button>
          </DropdownMenuTrigger>
@@ -31,7 +34,7 @@ export function UserNav() {
             <DropdownMenuLabel className="font-normal">
                <div className="flex flex-col space-y-1">
                   <p className="text-sm font-medium leading-none">
-                     مدیر فروشگاه
+                     {t('storeManager')}
                   </p>
                   <p className="text-xs leading-none text-muted-foreground">
                      admin@avaluashop.com
@@ -42,23 +45,23 @@ export function UserNav() {
             <DropdownMenuGroup>
                <DropdownMenuItem>
                   <User className="me-2 h-4" />
-                  <span>پروفایل</span>
+                  <span>{t('profile')}</span>
                   <DropdownMenuShortcut>⇧⌘P</DropdownMenuShortcut>
                </DropdownMenuItem>
                <DropdownMenuItem>
                   <CreditCard className="me-2 h-4" />
-                  <span>امور مالی</span>
+                  <span>{t('billing')}</span>
                   <DropdownMenuShortcut>⌘B</DropdownMenuShortcut>
                </DropdownMenuItem>
                <DropdownMenuItem>
                   <PlusCircle className="me-2 h-4" />
-                  <span>تیم جدید</span>
+                  <span>{t('newTeam')}</span>
                </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem>
                <LogOut className="me-2 h-4" />
-               <span>خروج</span>
+               <span>{t('logout')}</span>
                <DropdownMenuShortcut>⇧⌘Q</DropdownMenuShortcut>
             </DropdownMenuItem>
          </DropdownMenuContent>

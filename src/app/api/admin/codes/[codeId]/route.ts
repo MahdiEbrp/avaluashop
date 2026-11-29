@@ -1,7 +1,11 @@
-import { adminId } from '@/lib/require-admin'
 import prisma from '@/lib/prisma'
+import { adminId } from '@/lib/require-admin'
+import messages from '@/message/fa.json'
+import { createTranslator } from 'next-intl'
 import { NextResponse } from 'next/server'
-import { z, ZodError } from 'zod'
+import { ZodError, z } from 'zod'
+
+const apiT = createTranslator({ locale: 'fa', messages, namespace: 'api' })
 
 interface RouteContext {
    params: Promise<{ codeId: string }>
@@ -22,9 +26,12 @@ const patchSchema = z
          .transform((value) => new Date(value))
          .optional(),
    })
-   .refine((value) => Object.values(value).some((entry) => entry !== undefined), {
-      message: 'حداقل یک فیلد برای ویرایش لازم است',
-   })
+   .refine(
+      (value) => Object.values(value).some((entry) => entry !== undefined),
+      {
+         message: apiT('discountCodeMinField'),
+      }
+   )
 
 function authorized(req: Request) {
    return Boolean(adminId(req))

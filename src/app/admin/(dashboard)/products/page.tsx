@@ -4,6 +4,7 @@ import { Separator } from '@/components/admin/ui/separator'
 import prisma from '@/lib/prisma'
 import { formatter } from '@/lib/utils'
 import { Plus } from 'lucide-react'
+import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 
 import { ProductColumn, ProductsTable } from './components/table'
@@ -11,20 +12,23 @@ import { ProductColumn, ProductsTable } from './components/table'
 export const dynamic = 'force-dynamic'
 
 export default async function ProductsPage() {
-   const products = await prisma.product.findMany({
-      select: {
-         id: true,
-         title: true,
-         price: true,
-         discount: true,
-         stock: true,
-         isAvailable: true,
-         categories: { select: { title: true } },
-         brand: { select: { title: true } },
-         _count: { select: { orders: true } },
-      },
-      orderBy: { createdAt: 'desc' },
-   })
+   const [t, products] = await Promise.all([
+      getTranslations('adminProducts'),
+      prisma.product.findMany({
+         select: {
+            id: true,
+            title: true,
+            price: true,
+            discount: true,
+            stock: true,
+            isAvailable: true,
+            categories: { select: { title: true } },
+            brand: { select: { title: true } },
+            _count: { select: { orders: true } },
+         },
+         orderBy: { createdAt: 'desc' },
+      }),
+   ])
 
    const formattedProducts: ProductColumn[] = products.map((product) => ({
       id: product.id,
@@ -41,12 +45,14 @@ export default async function ProductsPage() {
       <div className="block space-y-4 my-6">
          <div className="flex items-center justify-between">
             <Heading
-               title={`محصولات (${new Intl.NumberFormat('fa-IR').format(products.length)})`}
-               description="مدیریت محصولات فروشگاه"
+               title={t('pageTitle', {
+                  count: new Intl.NumberFormat('fa-IR').format(products.length),
+               })}
+               description={t('pageDescription')}
             />
             <Link href="/admin/products/new">
                <Button>
-                  <Plus className="me-2 h-4" /> افزودن محصول جدید
+                  <Plus className="me-2 h-4" /> {t('addNew')}
                </Button>
             </Link>
          </div>

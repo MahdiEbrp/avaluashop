@@ -7,6 +7,8 @@ import {
 import { Card, CardContent } from '@/components/admin/ui/card'
 import { Heading } from '@/components/admin/ui/heading'
 import prisma from '@/lib/prisma'
+import { format } from 'date-fns-jalali'
+import { getTranslations } from 'next-intl/server'
 
 import type { OrderColumn } from '../../orders/components/table'
 import { OrderTable } from '../../orders/components/table'
@@ -19,7 +21,12 @@ const UserPage = async ({
 }: {
    params: Promise<{ userId: string }>
 }) => {
-   const { userId } = await params
+   const [{ userId }, t, ordersT, commonT] = await Promise.all([
+      params,
+      getTranslations('adminUsers'),
+      getTranslations('adminOrders'),
+      getTranslations('common'),
+   ])
 
    const user = await prisma.user.findUnique({
       where: {
@@ -40,17 +47,26 @@ const UserPage = async ({
       },
    })
 
+   const nf = new Intl.NumberFormat('fa-IR')
+
    function OrdersCard() {
       const { orders } = user
 
-      const formattedOrders: OrderColumn[] = orders.map((order) => ({
-         id: order.id,
-         number: `سفارش #${new Intl.NumberFormat('fa-IR').format(order.number)}`,
-         date: order.createdAt.toLocaleDateString('fa-IR'),
-         payable: `${new Intl.NumberFormat('fa-IR').format(Math.round(order.payable))} تومان`,
-         isPaid: order.isPaid,
-         createdAt: order.createdAt.toLocaleDateString('fa-IR'),
-      }))
+      const formattedOrders: OrderColumn[] = orders.map((order) => {
+         const formattedDate = format(order.createdAt, 'P')
+         return {
+            id: order.id,
+            number: ordersT('orderNumberItem', {
+               number: nf.format(order.number),
+            }),
+            date: formattedDate,
+            payable: commonT('toman', {
+               amount: nf.format(Math.round(order.payable)),
+            }),
+            isPaid: order.isPaid,
+            createdAt: formattedDate,
+         }
+      })
 
       return (
          <Card className="my-4 p-2">
@@ -60,10 +76,10 @@ const UserPage = async ({
                      <AccordionTrigger>
                         <div className="block">
                            <h2 className="text-lg font-bold tracking-wider text-start">
-                              سوابق سفارش‌ها
+                              {t('ordersHistoryTitle')}
                            </h2>
                            <p className="text-sm font-light text-foreground/70 text-start">
-                              فهرست سفارش‌های ثبت‌شده توسط این مشتری.
+                              {t('ordersHistoryDesc')}
                            </p>
                         </div>
                      </AccordionTrigger>
@@ -86,10 +102,10 @@ const UserPage = async ({
                      <AccordionTrigger>
                         <div className="block">
                            <h2 className="text-lg font-bold tracking-wider text-start">
-                              مشخصات مشتری
+                              {t('customerProfileTitle')}
                            </h2>
                            <p className="text-sm font-light text-foreground/70">
-                              ویرایش اطلاعات حساب و وضعیت دسترسی مشتری.
+                              {t('customerProfileDesc')}
                            </p>
                         </div>
                      </AccordionTrigger>
@@ -108,8 +124,8 @@ const UserPage = async ({
          <div className="flex-1 pt-6 pb-12">
             <div className="flex items-center justify-between">
                <Heading
-                  title="پرونده مشتری"
-                  description="اطلاعات حساب و سوابق سفارش‌های مشتری."
+                  title={t('detailTitle')}
+                  description={t('detailDesc')}
                />
             </div>
             {UserCard()}

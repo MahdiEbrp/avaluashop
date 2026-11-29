@@ -3,6 +3,8 @@
 import { Card, CardContent } from '@/components/ui/card'
 import { Loader } from '@/components/ui/loader'
 import { useAuthenticated } from '@/hooks/useAuthentication'
+import { format } from 'date-fns-jalali'
+import { useTranslations } from 'next-intl'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
@@ -19,9 +21,10 @@ interface OrderListItem {
 }
 
 const money = new Intl.NumberFormat('fa-IR')
-const toman = (value: number) => `${money.format(Math.round(value))} تومان`
 
 export default function UserPage() {
+   const t = useTranslations('profile')
+   const commonT = useTranslations('common')
    const { authenticated } = useAuthenticated()
    const [orders, setOrders] = useState<OrderColumn[] | null>(null)
    const pathname = usePathname()
@@ -37,10 +40,10 @@ export default function UserPage() {
             const formatted: OrderColumn[] = result.map((order) => ({
                id: order.id,
                number: `#${money.format(order.number)}`,
-               createdAt: new Intl.DateTimeFormat('fa-IR', {
-                  dateStyle: 'medium',
-               }).format(new Date(order.createdAt)),
-               payable: toman(order.payable),
+               createdAt: format(new Date(order.createdAt), 'PP'),
+               payable: commonT('toman', {
+                  amount: money.format(Math.round(order.payable)),
+               }),
                isPaid: order.isPaid,
             }))
             setOrders(formatted)
@@ -50,7 +53,7 @@ export default function UserPage() {
       }
 
       if (authenticated) void getOrders()
-   }, [authenticated])
+   }, [authenticated, commonT])
 
    function renderOrdersContent() {
       const resolvedOrders = authenticated ? orders : []
@@ -67,9 +70,9 @@ export default function UserPage() {
          return (
             <Card className="my-4">
                <CardContent className="py-10 text-center">
-                  <p className="font-semibold">هنوز سفارشی ثبت نکرده‌اید.</p>
+                  <p className="font-semibold">{t('noOrdersTitle')}</p>
                   <p className="mt-2 text-sm text-muted-foreground">
-                     پس از ثبت سفارش، وضعیت و جزئیات آن را از این بخش دنبال کنید.
+                     {t('noOrdersDesc')}
                   </p>
                </CardContent>
             </Card>

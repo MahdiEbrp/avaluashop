@@ -1,34 +1,28 @@
 import Carousel from '@/components/native/Carousel'
 import prisma from '@/lib/prisma'
-import { notFound } from 'next/navigation'
+import messages from '@/message/fa.json'
 import { ChevronLeftIcon } from 'lucide-react'
 import type { Metadata } from 'next'
+import { useTranslations } from 'next-intl'
+import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
+import { notFound } from 'next/navigation'
 
 import { DataSection } from './components/data'
 
 export const dynamic = 'force-dynamic'
 
-const WOMENS_ACCESSORY_CATEGORIES = [
-   'اکسسوری زنانه',
-   'اکسسوری دخترانه',
-   'زیورآلات',
-   'بدلیجات',
-   'کیف زنانه',
-   'کیف دستی',
-   'کیف دوشی',
-   'عینک آفتابی زنانه',
-   'شال و روسری',
-   'اکسسوری مو',
-   'ساعت زنانه',
-]
+const WOMENS_ACCESSORY_CATEGORIES = Object.values(messages.catalogCategories)
 
 interface Props {
    params: Promise<{ productId: string }>
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-   const { productId } = await params
+   const [{ productId }, t] = await Promise.all([
+      params,
+      getTranslations('productDetail'),
+   ])
    const product = await prisma.product.findFirst({
       where: {
          id: productId,
@@ -42,7 +36,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       },
    })
 
-   if (!product) return { title: 'محصول پیدا نشد' }
+   if (!product) return { title: t('notFoundTitle') }
 
    return {
       title: product.title,
@@ -86,20 +80,39 @@ export default async function Product({
    )
 }
 
-const Breadcrumbs = ({ product }) => (
-   <nav className="flex text-muted-foreground" aria-label="مسیر صفحه">
-      <ol className="inline-flex flex-wrap items-center gap-2">
-         <li>
-            <Link href="/" className="text-sm font-medium transition-colors hover:text-primary">خانه</Link>
-         </li>
-         <li className="flex items-center gap-2">
-            <ChevronLeftIcon className="h-4 w-4" />
-            <Link className="text-sm font-medium transition-colors hover:text-primary" href="/products">فروشگاه</Link>
-         </li>
-         <li aria-current="page" className="flex items-center gap-2">
-            <ChevronLeftIcon className="h-4 w-4" />
-            <span className="max-w-[60vw] truncate text-sm font-medium text-foreground">{product.title}</span>
-         </li>
-      </ol>
-   </nav>
-)
+const Breadcrumbs = ({ product }) => {
+   const t = useTranslations('productDetail')
+
+   return (
+      <nav
+         className="flex text-muted-foreground"
+         aria-label={t('breadcrumbAria')}
+      >
+         <ol className="inline-flex flex-wrap items-center gap-2">
+            <li>
+               <Link
+                  href="/"
+                  className="text-sm font-medium transition-colors hover:text-primary"
+               >
+                  {t('home')}
+               </Link>
+            </li>
+            <li className="flex items-center gap-2">
+               <ChevronLeftIcon className="h-4 w-4" />
+               <Link
+                  className="text-sm font-medium transition-colors hover:text-primary"
+                  href="/products"
+               >
+                  {t('shop')}
+               </Link>
+            </li>
+            <li aria-current="page" className="flex items-center gap-2">
+               <ChevronLeftIcon className="h-4 w-4" />
+               <span className="max-w-[60vw] truncate text-sm font-medium text-foreground">
+                  {product.title}
+               </span>
+            </li>
+         </ol>
+      </nav>
+   )
+}

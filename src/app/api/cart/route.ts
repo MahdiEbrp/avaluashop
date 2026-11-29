@@ -1,7 +1,7 @@
 import prisma from '@/lib/prisma'
 import { getErrorResponse } from '@/lib/utils'
 import { NextResponse } from 'next/server'
-import { z, ZodError } from 'zod'
+import { ZodError, z } from 'zod'
 
 /**
  * The cart is keyed off `X-USER-ID`, which `proxy.ts` derives from the signed

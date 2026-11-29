@@ -1,4 +1,7 @@
 /** @type {import('next').NextConfig} */
+const createNextIntlPlugin = require('next-intl/plugin')
+
+const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts')
 
 /**
  * Content-Security-Policy.
@@ -46,7 +49,7 @@ const securityHeaders = [
    { key: 'X-DNS-Prefetch-Control', value: 'on' },
 ]
 
-module.exports = {
+module.exports = withNextIntl({
    // Do not advertise the framework version to scanners.
    poweredByHeader: false,
    // Traces only the files the server needs, so the runtime image stays small.
@@ -71,6 +74,7 @@ module.exports = {
       optimizePackageImports: [
          'lucide-react',
          'date-fns',
+         'date-fns-jalali',
          'recharts',
          'embla-carousel-react',
          '@radix-ui/react-icons',
@@ -88,4 +92,4 @@ module.exports = {
          },
       ]
    },
-}
+})

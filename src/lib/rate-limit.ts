@@ -30,7 +30,10 @@ export interface LimitStore {
 }
 
 export const AUTH_SEND_POLICY: LimitPolicy = { limit: 6, windowMs: 10 * 60_000 }
-export const AUTH_VERIFY_POLICY: LimitPolicy = { limit: 5, windowMs: 10 * 60_000 }
+export const AUTH_VERIFY_POLICY: LimitPolicy = {
+   limit: 5,
+   windowMs: 10 * 60_000,
+}
 
 const MAX_TRACKED_KEYS = 5000
 
@@ -58,7 +61,10 @@ export function createMemoryStore(now: () => number = Date.now): LimitStore {
 
          existing.count += 1
 
-         return Promise.resolve({ count: existing.count, ttlMs: existing.resetAt - current })
+         return Promise.resolve({
+            count: existing.count,
+            ttlMs: existing.resetAt - current,
+         })
       },
       clear(key) {
          windows.delete(key)
@@ -108,7 +114,10 @@ function store(): LimitStore {
 }
 
 /** Records one attempt against `key` and reports whether it may proceed. */
-export async function consume(key: string, policy: LimitPolicy): Promise<LimitVerdict> {
+export async function consume(
+   key: string,
+   policy: LimitPolicy
+): Promise<LimitVerdict> {
    const { count, ttlMs } = await store().hit(key, policy.windowMs)
 
    if (count > policy.limit) {
@@ -119,7 +128,11 @@ export async function consume(key: string, policy: LimitPolicy): Promise<LimitVe
       }
    }
 
-   return { allowed: true, remaining: policy.limit - count, retryAfterSeconds: 0 }
+   return {
+      allowed: true,
+      remaining: policy.limit - count,
+      retryAfterSeconds: 0,
+   }
 }
 
 /** Clears a bucket after the protected action succeeded. */
@@ -142,7 +155,11 @@ export function clientIp(req: Request): string {
    return req.headers.get('x-real-ip') ?? 'unknown'
 }
 
-export function limitKey(scope: string, ip: string, identifier: string): string {
+export function limitKey(
+   scope: string,
+   ip: string,
+   identifier: string
+): string {
    return `rl:${scope}:${ip}:${identifier.toLowerCase()}`
 }
 

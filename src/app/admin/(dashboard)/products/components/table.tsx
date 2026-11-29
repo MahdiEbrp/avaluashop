@@ -3,8 +3,10 @@
 import { Button } from '@/components/admin/ui/button'
 import { DataTable } from '@/components/admin/ui/data-table'
 import type { TableFeatures } from '@/lib/table-features'
+import messages from '@/message/fa.json'
 import { type ColumnDef } from '@tanstack/react-table'
 import { CheckIcon, EditIcon, XIcon } from 'lucide-react'
+import { createTranslator } from 'next-intl'
 import Link from 'next/link'
 
 interface ProductsTableProps {
@@ -26,34 +28,40 @@ export interface ProductColumn {
    isAvailable: boolean
 }
 
+const productsT = createTranslator({
+   locale: 'fa',
+   messages,
+   namespace: 'adminProducts',
+})
+
 export const columns: ColumnDef<TableFeatures, ProductColumn>[] = [
    {
       accessorKey: 'title',
-      header: 'عنوان محصول',
+      header: productsT('colTitle'),
    },
    {
       accessorKey: 'price',
-      header: 'قیمت',
+      header: productsT('colPrice'),
    },
    {
       accessorKey: 'discount',
-      header: 'تخفیف',
+      header: productsT('colDiscount'),
    },
    {
       accessorKey: 'category',
-      header: 'دسته‌بندی',
+      header: productsT('colCategory'),
    },
    {
       accessorKey: 'stock',
-      header: 'موجودی',
+      header: productsT('colStock'),
    },
    {
       accessorKey: 'sales',
-      header: 'تعداد فروش',
+      header: productsT('colSales'),
    },
    {
       accessorKey: 'isAvailable',
-      header: 'وضعیت موجودی',
+      header: productsT('colAvailability'),
       cell: (props) => (props.cell.getValue() ? <CheckIcon /> : <XIcon />),
    },
    {

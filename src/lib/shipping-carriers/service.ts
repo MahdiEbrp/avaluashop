@@ -1,7 +1,8 @@
 import type { OrderStatus } from '@/lib/order-status'
+
 import {
-   shippingCarrierRegistry,
    type ShippingCarrierRegistry,
+   shippingCarrierRegistry,
 } from './registry'
 import {
    CarrierAdapterError,

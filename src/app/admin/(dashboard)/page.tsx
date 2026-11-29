@@ -11,64 +11,71 @@ import {
 } from '@/components/admin/ui/card'
 import { Heading } from '@/components/admin/ui/heading'
 import { Separator } from '@/components/admin/ui/separator'
+import { formatter } from '@/lib/utils'
 import { CreditCard, DollarSign, Package } from 'lucide-react'
-
-const formatToman = (value: number) =>
-   `${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 0 }).format(Math.round(value))} تومان`
+import { getTranslations } from 'next-intl/server'
 
 export const dynamic = 'force-dynamic'
 
 export default async function DashboardPage() {
-   const totalRevenue = await getTotalRevenue()
-   const graphRevenue = await getGraphRevenue()
-   const salesCount = await getSalesCount()
-   const stockCount = await getStockCount()
+   const [t, totalRevenue, graphRevenue, salesCount, stockCount] =
+      await Promise.all([
+         getTranslations('adminDashboard'),
+         getTotalRevenue(),
+         getGraphRevenue(),
+         getSalesCount(),
+         getStockCount(),
+      ])
 
    return (
       <div className="flex-col">
          <div className="flex-1 space-y-4 pt-4">
-            <Heading title="داشبورد فروشگاه" description="خلاصه عملکرد فروشگاه آوالونا" />
+            <Heading title={t('title')} description={t('description')} />
             <Separator />
             <div className="grid gap-4 grid-cols-3">
                <Card>
                   <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                      <CardTitle className="text-sm font-medium">
-                        درآمد کل سفارش‌های پرداخت‌شده
+                        {t('totalRevenue')}
                      </CardTitle>
                      <DollarSign className="h-4 text-muted-foreground" />
                   </CardHeader>
                   <CardContent>
                      <div className="text-2xl font-bold">
-                        {formatToman(totalRevenue)}
+                        {formatter.format(Math.round(totalRevenue))}
                      </div>
                   </CardContent>
                </Card>
                <Card>
                   <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                      <CardTitle className="text-sm font-medium">
-                        تعداد سفارش‌های پرداخت‌شده
+                        {t('paidOrdersCount')}
                      </CardTitle>
                      <CreditCard className="h-4 text-muted-foreground" />
                   </CardHeader>
                   <CardContent>
-                     <div className="text-2xl font-bold">{new Intl.NumberFormat('fa-IR').format(salesCount)}</div>
+                     <div className="text-2xl font-bold">
+                        {new Intl.NumberFormat('fa-IR').format(salesCount)}
+                     </div>
                   </CardContent>
                </Card>
                <Card>
                   <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                      <CardTitle className="text-sm font-medium">
-                        محصولات دارای موجودی
+                        {t('inStockProducts')}
                      </CardTitle>
                      <Package className="h-4 text-muted-foreground" />
                   </CardHeader>
                   <CardContent>
-                     <div className="text-2xl font-bold">{new Intl.NumberFormat('fa-IR').format(stockCount)}</div>
+                     <div className="text-2xl font-bold">
+                        {new Intl.NumberFormat('fa-IR').format(stockCount)}
+                     </div>
                   </CardContent>
                </Card>
             </div>
             <Card className="col-span-4">
                <CardHeader>
-                  <CardTitle>فروش ماهانه در سال جاری</CardTitle>
+                  <CardTitle>{t('monthlySales')}</CardTitle>
                </CardHeader>
                <CardContent className="pl-2">
                   <Overview data={graphRevenue} />

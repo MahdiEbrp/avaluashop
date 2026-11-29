@@ -1,3 +1,4 @@
+import messages from '@/message/fa.json'
 import {
    Body,
    Container,
@@ -9,6 +10,8 @@ import {
    Tailwind,
    Text,
 } from '@react-email/components'
+import { getYear } from 'date-fns-jalali'
+import { createTranslator } from 'next-intl'
 import React from 'react'
 
 interface VercelInviteUserEmailProps {
@@ -16,11 +19,17 @@ interface VercelInviteUserEmailProps {
    code?: string
 }
 
+const emailT = createTranslator({
+   locale: 'fa',
+   messages,
+   namespace: 'emails',
+})
+
 export default function Verification({
-   name = 'آوالونا شاپ',
+   name = emailT('defaultBrandName'),
    code = ``,
 }: Readonly<VercelInviteUserEmailProps>) {
-   const previewText = `کد تأیید ورود به حساب کاربری`
+   const previewText = emailT('verifyPreview')
 
    return (
       <Html lang="fa" dir="rtl">
@@ -30,21 +39,17 @@ export default function Verification({
             <Body className="my-auto mx-auto w-full max-w-lg">
                <Container className="border border-solid border-neutral-500/25 rounded mx-auto p-6">
                   <Heading className="mt-0">{name}</Heading>
-                  <Text>
-                     برای اطمینان از تعلق این نشانی ایمیل به حساب کاربری شما، کد
-                     زیر ارسال شده است.
-                  </Text>
+                  <Text>{emailT('verifyIntro')}</Text>
                   <div className="w-3/4 bg-neutral-500/5 border border-solid border-neutral-400/25 rounded-lg px-6">
                      <pre className="text-base">{code}</pre>
                   </div>
-                  <Text>
-                     کد تأیید شما در بالا درج شده است. آن را در پنجره باز مرورگر
-                     خود وارد کنید تا وارد حساب شوید. اگر شما درخواست ورود ثبت
-                     نکرده‌اید، این ایمیل را نادیده بگیرید.
-                  </Text>
+                  <Text>{emailT('verifyOutro')}</Text>
                   <Hr className="border border-solid border-neutral-500/25 my-4 mx-0 w-full" />
                   <Text className="text-xs text-center mx-auto text-muted-foreground/75">
-                     © {new Date().getFullYear()} {name}. تمامی حقوق محفوظ است.
+                     {emailT('copyright', {
+                        year: String(getYear(new Date())),
+                        name,
+                     })}
                   </Text>
                </Container>
             </Body>

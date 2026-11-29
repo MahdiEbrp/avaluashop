@@ -21,8 +21,7 @@ const buttonVariants = cva(
             /** Chrome-free icon toggle, e.g. the mobile nav trigger. */
             bare: 'text-base hover:bg-transparent focus-visible:bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0',
             /** Outline button in the brand colour, e.g. the cart trigger. */
-            brand:
-               'border border-primary/30 bg-transparent text-primary shadow-sm hover:bg-accent',
+            brand: 'border border-primary/30 bg-transparent text-primary shadow-sm hover:bg-accent',
             /** Outline-shaped command-palette trigger. */
             search:
                'border border-input bg-transparent shadow-sm justify-start text-sm font-light text-muted-foreground hover:bg-accent hover:text-accent-foreground',

@@ -1,38 +1,26 @@
+import { useTranslations } from 'next-intl'
+
 const PrivacyPolicy = () => {
+   const t = useTranslations('privacy')
+
    return (
       <div className="p-6 bg-muted-foreground/5 rounded-md">
          <div className="container mx-auto p-4">
-            <h1 className="text-3xl font-semibold mb-4">سیاست حریم خصوصی</h1>
+            <h1 className="text-3xl font-semibold mb-4">{t('title')}</h1>
 
-            <p className="mb-4">
-               این شرایط نحوه جمع‌آوری، استفاده و حفاظت از اطلاعات شخصی شما را
-               هنگام استفاده از وب‌سایت فروشگاه آوالونا شاپ توضیح می‌دهد.
-            </p>
+            <p className="mb-4">{t('intro')}</p>
 
-            <h2 className="text-xl font-semibold mb-2">
-               ۱. اطلاعاتی که جمع‌آوری می‌کنیم
-            </h2>
-            <p className="mb-4">
-               هنگام ثبت سفارش در وب‌سایت، ممکن است اطلاعات شخصی مانند نام،
-               نشانی ایمیل، شماره تماس و نشانی پستی شما را برای ارسال سفارش
-               دریافت کنیم.
-            </p>
+            <h2 className="text-xl font-semibold mb-2">{t('section1Title')}</h2>
+            <p className="mb-4">{t('section1Body')}</p>
 
-            <h2 className="text-xl font-semibold mb-2">
-               ۲. نحوه استفاده از اطلاعات شما
-            </h2>
-            <p className="mb-4">
-               اطلاعات شخصی شما صرفاً برای پردازش و ارسال سفارش‌ها، ارائه
-               پشتیبانی به مشتریان و اطلاع‌رسانی درباره وضعیت سفارش‌ها استفاده
-               می‌شود.
-            </p>
+            <h2 className="text-xl font-semibold mb-2">{t('section2Title')}</h2>
+            <p className="mb-4">{t('section2Body')}</p>
 
-            <h2 className="text-xl font-semibold mb-2">تماس با ما</h2>
+            <h2 className="text-xl font-semibold mb-2">{t('contactTitle')}</h2>
             <p className="mb-4">
-               در صورت داشتن هرگونه پرسش درباره سیاست حریم خصوصی، لطفاً از طریق
-               نشانی{' '}
-               <a href="mailto:hello@avaluashop.com">hello@avaluashop.com</a> با
-               ما در ارتباط باشید.
+               {t('contactPrefix')}{' '}
+               <a href="mailto:hello@avaluashop.com">hello@avaluashop.com</a>{' '}
+               {t('contactSuffix')}
             </p>
          </div>
       </div>

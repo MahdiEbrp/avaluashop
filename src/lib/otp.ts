@@ -36,7 +36,11 @@ export function hashOtp(identifier: string, code: string): string {
       .digest('hex')
 }
 
-export function otpMatches(storedHash: string, identifier: string, code: string): boolean {
+export function otpMatches(
+   storedHash: string,
+   identifier: string,
+   code: string
+): boolean {
    const expected = Buffer.from(storedHash, 'hex')
    const actual = Buffer.from(hashOtp(identifier, code), 'hex')
 
@@ -53,7 +57,10 @@ export function otpFields(identifier: string, code: string, now = Date.now()) {
 }
 
 /** A code issued less than the cooldown ago. Expiry is issue time + TTL. */
-export function isOtpCoolingDown(expiresAt: Date | null, now = Date.now()): boolean {
+export function isOtpCoolingDown(
+   expiresAt: Date | null,
+   now = Date.now()
+): boolean {
    if (!expiresAt) return false
 
    return expiresAt.getTime() - OTP_TTL_MS + OTP_RESEND_COOLDOWN_MS > now
