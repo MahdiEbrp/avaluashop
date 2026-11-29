@@ -7,6 +7,7 @@ import {
 } from '@/lib/payments/tabapay'
 import { encryptSettingSecret } from '@/lib/settings-crypto'
 import { prismaMock, resetPrismaMock } from '../support/db'
+import { requestInit } from '../support/http'
 
 vi.mock('@/lib/prisma', () => import('../support/db').then((m) => m.prismaModule()))
 
@@ -120,19 +121,44 @@ describe('Tabapay adapter configuration', () => {
       expect(fetchMock).not.toHaveBeenCalled()
    })
 
-   it('refuses to run without an application URL', async () => {
-      /* All three fallbacks have to be clear before the config gives up. */
+   it('falls back to the canonical deployment URL when no env origin is set', async () => {
+      /* `resolveSiteUrl` always produces an origin, so a missing APP_URL no
+         longer aborts the payment: the callback URL uses the documented
+         fallback instead of `undefined/api/...`. */
+      const saved = {
+         appUrl: process.env.APP_URL,
+         publicAppUrl: process.env.NEXT_PUBLIC_APP_URL,
+         publicUrl: process.env.NEXT_PUBLIC_URL,
+      }
       delete process.env.APP_URL
       delete process.env.NEXT_PUBLIC_APP_URL
       delete process.env.NEXT_PUBLIC_URL
 
-      await expect(
-         createTabapayPayment({ amountRial: 250_000, orderNumber: 1 })
-      ).rejects.toThrow('APP_URL_NOT_CONFIGURED')
+      const fetchMock = vi.fn(() =>
+         gatewayResponse({
+            status: 'success',
+            responseCode: 1,
+            token: 'tok',
+            url: 'https://api.tabapay.ir/pay/tok',
+         })
+      )
+      vi.stubGlobal('fetch', fetchMock)
+
+      await createTabapayPayment({ amountRial: 250_000, orderNumber: 1 })
+
+      const form = requestInit(fetchMock).body as FormData
+      expect(form.get('callbackURL')).toBe(
+         'https://avaluashop.vercel.app/api/payments/tabapay/callback'
+      )
+
+      process.env.APP_URL = saved.appUrl
+      process.env.NEXT_PUBLIC_APP_URL = saved.publicAppUrl
+      process.env.NEXT_PUBLIC_URL = saved.publicUrl
    })
 
    it('falls back to the public URL variables and strips a trailing slash', async () => {
       delete process.env.APP_URL
+      delete process.env.NEXT_PUBLIC_URL
       process.env.NEXT_PUBLIC_APP_URL = 'https://avaluashop.vercel.app/'
       const fetchMock = vi.fn((_url: string, _init?: RequestInit) =>
          gatewayResponse({
@@ -146,7 +172,7 @@ describe('Tabapay adapter configuration', () => {
 
       await createTabapayPayment({ amountRial: 250_000, orderNumber: 1 })
 
-      const form = fetchMock.mock.calls[0][1]?.body as FormData
+      const form = requestInit(fetchMock).body as FormData
       expect(form.get('callbackURL')).toBe(
          'https://avaluashop.vercel.app/api/payments/tabapay/callback'
       )
@@ -230,6 +256,8 @@ describe('Tabapay adapter', () => {
       )
       const form = init?.body as FormData
       expect(form.get('amount')).toBe('250000')
+      /* The callback is built from the resolved canonical origin, which here
+         is `APP_URL` set in `beforeEach`. */
       expect(form.get('callbackURL')).toBe(
          'https://avaluashop.vercel.app/api/payments/tabapay/callback'
       )
@@ -249,7 +277,7 @@ describe('Tabapay adapter', () => {
 
       await createTabapayPayment({ amountRial: 250_000, orderNumber: 1, mobile: '+1 555 0100' })
 
-      const form = fetchMock.mock.calls[0][1]?.body as FormData
+      const form = requestInit(fetchMock).body as FormData
       expect(form.get('mobile')).toBeNull()
    })
 

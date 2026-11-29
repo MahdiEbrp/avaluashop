@@ -1,3 +1,4 @@
+import { absoluteUrl } from '@/lib/site-url'
 import messages from '@/message/fa.json'
 import {
    Body,
@@ -39,7 +40,9 @@ export const VercelInviteUserEmail = ({
    id = emailT('defaultBrandName'),
 }: VercelInviteUserEmailProps) => {
    const previewText = emailT('orderPreview', { orderNum, payable })
-   const orderLink = process.env.NEXT_PUBLIC_URL + `/orders/${id}`
+   /* Absolute, canonical link: `process.env.NEXT_PUBLIC_URL + ...` produced
+      `undefined/orders/1` whenever the variable was unset. */
+   const orderLink = absoluteUrl(`/profile/orders/${id}`)
    return (
       <Html lang="fa" dir="rtl">
          <Head />

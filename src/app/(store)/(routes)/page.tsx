@@ -1,7 +1,6 @@
 import { ProductGrid } from '@/components/native/Product'
 import { Heading } from '@/components/native/heading'
 import prisma from '@/lib/prisma'
-import messages from '@/message/fa.json'
 import { ArrowLeftIcon, SparklesIcon } from 'lucide-react'
 import { getTranslations } from 'next-intl/server'
 import Image from 'next/image'
@@ -9,27 +8,20 @@ import Link from 'next/link'
 
 export const revalidate = 60
 
-const WOMENS_ACCESSORY_CATEGORIES = Object.values(messages.catalogCategories)
-
 export default async function Index() {
    const [t, products, categories, banners] = await Promise.all([
       getTranslations('home'),
       prisma.product.findMany({
-         where: {
-            isAvailable: true,
-            categories: {
-               some: { title: { in: WOMENS_ACCESSORY_CATEGORIES } },
-            },
-         },
+         /* Every published product, whatever category the admin filed it
+            under; the old allow-list hid everything outside women's
+            accessories. */
+         where: { isAvailable: true },
          include: { brand: true, categories: true },
          orderBy: [{ isFeatured: 'desc' }, { createdAt: 'desc' }],
          take: 8,
       }),
       prisma.category.findMany({
-         where: {
-            title: { in: WOMENS_ACCESSORY_CATEGORIES },
-            products: { some: { isAvailable: true } },
-         },
+         where: { products: { some: { isAvailable: true } } },
          select: {
             id: true,
             title: true,
@@ -39,11 +31,7 @@ export default async function Index() {
          take: 8,
       }),
       prisma.banner.findMany({
-         where: {
-            categories: {
-               some: { title: { in: WOMENS_ACCESSORY_CATEGORIES } },
-            },
-         },
+         where: { categories: { some: {} } },
          select: {
             id: true,
             label: true,

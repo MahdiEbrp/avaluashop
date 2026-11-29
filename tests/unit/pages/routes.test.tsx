@@ -58,9 +58,16 @@ describe('root layout', () => {
       expect(container.querySelector('p')).toHaveTextContent('child')
    })
 
-   it('declares the site metadata', () => {
+   it('declares the site metadata from the canonical origin', () => {
       expect(metadata.title.default).toContain('آوالونا شاپ')
-      expect(metadata.metadataBase.toString()).toContain('avaluashop')
+      /* `metadataBase` is resolved from `NEXT_PUBLIC_URL` (the test origin),
+         not a hard-coded deployment hostname. */
+      expect(metadata.metadataBase.toString()).toBe(
+         `${process.env.NEXT_PUBLIC_URL}/`
+      )
+      expect(metadata.authors).toEqual([
+         { name: expect.any(String), url: process.env.NEXT_PUBLIC_URL },
+      ])
    })
 })
 
@@ -385,8 +392,15 @@ describe('error boundaries and 404', () => {
 })
 
 describe('metadata routes', () => {
-   it('robots allows everything', () => {
-      expect(robots()).toEqual({ rules: { userAgent: '*', allow: '/' } })
+   it('robots allows the storefront, hides private areas and points at the sitemap', () => {
+      expect(robots()).toEqual({
+         rules: {
+            userAgent: '*',
+            allow: '/',
+            disallow: ['/admin', '/api', '/profile', '/checkout', '/cart'],
+         },
+         sitemap: `${process.env.NEXT_PUBLIC_URL}/sitemap.xml`,
+      })
    })
 
    it('sitemap lists static, product and blog URLs', async () => {
@@ -399,10 +413,16 @@ describe('metadata routes', () => {
 
       const entries = await sitemap()
 
+      /* Absolute URLs for every entry, including the policy pages that the
+         footer and the checkout now link to. */
       expect(entries.map((entry) => entry.url)).toEqual([
-         process.env.NEXT_PUBLIC_URL,
+         `${process.env.NEXT_PUBLIC_URL}/`,
          `${process.env.NEXT_PUBLIC_URL}/products`,
          `${process.env.NEXT_PUBLIC_URL}/blog`,
+         `${process.env.NEXT_PUBLIC_URL}/terms`,
+         `${process.env.NEXT_PUBLIC_URL}/shipping`,
+         `${process.env.NEXT_PUBLIC_URL}/returns`,
+         `${process.env.NEXT_PUBLIC_URL}/contact`,
          `${process.env.NEXT_PUBLIC_URL}/products/p1`,
          `${process.env.NEXT_PUBLIC_URL}/blog/post`,
       ])

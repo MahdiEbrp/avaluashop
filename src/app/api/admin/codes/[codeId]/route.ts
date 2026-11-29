@@ -1,5 +1,6 @@
 import prisma from '@/lib/prisma'
 import { adminId } from '@/lib/require-admin'
+import { MAX_TOMAN } from '@/lib/money'
 import messages from '@/message/fa.json'
 import { createTranslator } from 'next-intl'
 import { NextResponse } from 'next/server'
@@ -16,7 +17,7 @@ const patchSchema = z
       description: z.string().trim().max(240).nullable().optional(),
       percent: z.number().int().min(1).max(100).optional(),
       stock: z.number().int().min(0).max(1_000_000).optional(),
-      maxDiscountAmount: z.number().positive().optional(),
+      maxDiscountAmount: z.number().int().positive().max(MAX_TOMAN).optional(),
       startDate: z.iso
          .datetime()
          .transform((value) => new Date(value))

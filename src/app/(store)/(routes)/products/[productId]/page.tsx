@@ -1,6 +1,5 @@
 import Carousel from '@/components/native/Carousel'
 import prisma from '@/lib/prisma'
-import messages from '@/message/fa.json'
 import { ChevronLeftIcon } from 'lucide-react'
 import type { Metadata } from 'next'
 import { useTranslations } from 'next-intl'
@@ -9,10 +8,9 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
 import { DataSection } from './components/data'
+import { ProductReviews } from './components/reviews'
 
 export const dynamic = 'force-dynamic'
-
-const WOMENS_ACCESSORY_CATEGORIES = Object.values(messages.catalogCategories)
 
 interface Props {
    params: Promise<{ productId: string }>
@@ -23,11 +21,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       params,
       getTranslations('productDetail'),
    ])
+   /* Any published product is reachable by id; the category allow-list used to
+      make a valid product 404 in the storefront while the admin panel showed it
+      as live. */
    const product = await prisma.product.findFirst({
-      where: {
-         id: productId,
-         categories: { some: { title: { in: WOMENS_ACCESSORY_CATEGORIES } } },
-      },
+      where: { id: productId },
       select: {
          title: true,
          description: true,
@@ -58,10 +56,7 @@ export default async function Product({
 }>) {
    const { productId } = await params
    const product = await prisma.product.findFirst({
-      where: {
-         id: productId,
-         categories: { some: { title: { in: WOMENS_ACCESSORY_CATEGORIES } } },
-      },
+      where: { id: productId },
       include: { brand: true, categories: true },
    })
 
@@ -76,6 +71,7 @@ export default async function Product({
             </div>
             <DataSection product={product} />
          </div>
+         <ProductReviews productId={product.id} />
       </div>
    )
 }

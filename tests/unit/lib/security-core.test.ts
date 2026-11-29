@@ -1,5 +1,3 @@
-import { NextRequest } from 'next/server'
-
 import {
    ALLOWED_IMAGE_FORMATS,
    UPLOAD_FOLDER,
@@ -32,6 +30,7 @@ import { slugify } from '@/lib/slugify'
 import { sendTransactionalSMS } from '@/lib/sms'
 import { rejectBannedUser } from '@/lib/user-guard'
 import { isEmailValid, isIranianPhoneNumberValid } from '@/lib/validators'
+import { NextRequest } from 'next/server'
 
 import { prismaMock } from '../support/db'
 
@@ -39,7 +38,9 @@ vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
 )
 
-const sendMailSpy = vi.hoisted(() => vi.fn().mockResolvedValue({ messageId: 'm1' }))
+const sendMailSpy = vi.hoisted(() =>
+   vi.fn().mockResolvedValue({ messageId: 'm1' })
+)
 const createTransportSpy = vi.hoisted(() =>
    vi.fn(() => ({ sendMail: sendMailSpy }))
 )
@@ -224,7 +225,12 @@ describe('mail & sms first-party transports', () => {
       vi.stubEnv('MAIL_SMTP_PASS', '')
 
       await expect(
-         sendMail({ name: 'Shop', to: 'a@b.co', subject: 'Hi', html: '<p>Hi</p>' })
+         sendMail({
+            name: 'Shop',
+            to: 'a@b.co',
+            subject: 'Hi',
+            html: '<p>Hi</p>',
+         })
       ).rejects.toThrow('MAIL_SMTP_CREDENTIALS_NOT_CONFIGURED')
 
       vi.stubEnv('MAIL_SMTP_USER', 'mailer@shop.ir')
@@ -299,7 +305,9 @@ describe('mail & sms first-party transports', () => {
 
       vi.stubGlobal(
          'fetch',
-         vi.fn().mockResolvedValueOnce(Response.json({ status: 1, messageId: 99 }))
+         vi
+            .fn()
+            .mockResolvedValueOnce(Response.json({ status: 1, messageId: 99 }))
       )
       await expect(
          sendTransactionalSMS({
@@ -490,6 +498,38 @@ describe('session-store, session cookies, and user-guard', () => {
          })
       ).resolves.toBe(true)
       freshSessionStore.resetSessionStoreForTests()
+   })
+
+   it('shares revocation across two module instances in one process', async () => {
+      /* `proxy.ts` is bundled separately from the route handlers, so this module
+         is evaluated twice in production. A module-level store made a logout
+         write to a map the proxy never read, and the "revoked" token kept
+         working for the rest of its lifetime. */
+      vi.resetModules()
+      const routeBundle = await import('@/lib/session-store')
+      /* A second evaluation of the module, exactly as a second bundle sees it. */
+      vi.resetModules()
+      const proxyBundle = await import('@/lib/session-store')
+
+      await routeBundle.revokeTokenJti('shared-jti', 9_999_999_999)
+
+      await expect(
+         proxyBundle.isSessionRevoked({
+            sub: 'u1',
+            role: 'user',
+            jti: 'shared-jti',
+         })
+      ).resolves.toBe(true)
+
+      /* A reset in one bundle is visible in the other, so tests stay isolated. */
+      proxyBundle.resetSessionStoreForTests()
+      await expect(
+         routeBundle.isSessionRevoked({
+            sub: 'u1',
+            role: 'user',
+            jti: 'shared-jti',
+         })
+      ).resolves.toBe(false)
    })
 
    it('tracks subject revocation and single-use refresh reuse detection', async () => {

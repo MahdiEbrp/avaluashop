@@ -14,6 +14,10 @@ export default function Footer() {
          links: [
             { title: t('faq'), href: '/faq' },
             { title: t('terms'), href: '/terms' },
+            /* Delivery, returns and contact are linked on every page: Iranian
+               e-commerce rules require them to be reachable before checkout. */
+            { title: t('shippingPolicy'), href: '/shipping' },
+            { title: t('returnsPolicy'), href: '/returns' },
             { title: t('privacy'), href: '/privacy' },
          ],
       },

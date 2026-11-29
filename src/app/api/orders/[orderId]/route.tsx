@@ -33,6 +33,15 @@ export async function GET(
             shippingTrackingNumber: true,
             shippingCarrierName: true,
             shippingMethodName: true,
+            /* Enough for the customer to see that a refund was requested and
+               where it stands; the admin audit note is never exposed. */
+            refund: {
+               select: {
+                  id: true,
+                  amount: true,
+                  createdAt: true,
+               },
+            },
             orderItems: {
                select: {
                   count: true,

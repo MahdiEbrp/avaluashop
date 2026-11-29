@@ -2,30 +2,63 @@ import {
    completePendingOrder,
    releasePendingOrder,
 } from '@/lib/payments/order-lifecycle'
+import { isTomanAmount, tomanToRial } from '@/lib/money'
+import { notifyOrderPaid } from '@/lib/notifications'
 import { verifyTabapayPayment } from '@/lib/payments/tabapay'
 import prisma from '@/lib/prisma'
-import messages from '@/message/fa.json'
-import { createTranslator } from 'next-intl'
+import { resolveSiteUrl } from '@/lib/site-url'
 import { NextResponse } from 'next/server'
-
-const apiT = createTranslator({ locale: 'fa', messages, namespace: 'api' })
 
 function checkoutRedirect(
    result: 'success' | 'failed' | 'pending',
    orderId?: string
 ) {
-   const appUrl =
-      process.env.APP_URL ||
-      process.env.NEXT_PUBLIC_APP_URL ||
-      process.env.NEXT_PUBLIC_URL
-
-   if (!appUrl) {
-      return new NextResponse(apiT('paymentPending'), { status: 503 })
-   }
-
-   const redirectUrl = new URL(`/checkout?payment=${result}`, appUrl)
+   const redirectUrl = new URL(
+      `/checkout?payment=${result}`,
+      resolveSiteUrl()
+   )
    if (orderId) redirectUrl.searchParams.set('orderId', orderId)
    return NextResponse.redirect(redirectUrl, { status: 303 })
+}
+
+/**
+ * Persian confirmation for a paid order.
+ *
+ * The address row carries the mobile to text; the account email is used only
+ * when it exists and was verified. A phone-only account simply has no email,
+ * which is a normal state, not an error.
+ */
+async function notifyPaidOrder(orderId: string) {
+   try {
+      const order = await prisma.order.findUnique({
+         where: { id: orderId },
+         select: {
+            number: true,
+            payable: true,
+            userId: true,
+            address: { select: { phone: true } },
+            user: { select: { email: true, isEmailVerified: true } },
+         },
+      })
+      if (!order) return
+
+      await notifyOrderPaid({
+         mobile: order.address?.phone,
+         email: order.user.email,
+         emailVerified: order.user.isEmailVerified,
+         orderNumber: order.number,
+         payable: order.payable,
+         context: {
+            orderId,
+            orderNumber: order.number,
+            userId: order.userId,
+         },
+      })
+   } catch (error) {
+      /* A lookup failure must not turn a captured payment into an error page:
+         the redirect to the success state is what the customer needs to see. */
+      console.error('[TABAPAY_NOTIFY]', error)
+   }
 }
 
 export async function GET(request: Request) {
@@ -52,7 +85,13 @@ export async function GET(request: Request) {
          return checkoutRedirect('failed', payment.orderId)
       }
 
-      const amountRial = Math.round(payment.payable * 10)
+      /* An unrepresentable amount cannot be verified against the gateway, and
+         guessing would risk confirming the wrong payment. Treat it like any
+         other unknown provider outcome. */
+      if (!isTomanAmount(payment.payable)) {
+         return checkoutRedirect('pending', payment.orderId)
+      }
+      const amountRial = tomanToRial(payment.payable)
       const verified = await verifyTabapayPayment({ token, amountRial })
 
       if (!verified) {
@@ -60,7 +99,16 @@ export async function GET(request: Request) {
          return checkoutRedirect('failed', payment.orderId)
       }
 
-      await completePendingOrder(payment.orderId, payment.id)
+      const settled = await completePendingOrder(payment.orderId, payment.id)
+
+      /* Only the request that actually moved the order out of
+         `PendingPayment` sends the confirmation: a provider retry would
+         otherwise notify the customer twice. A notification failure is logged
+         but must not turn a captured payment into an error page. */
+      if (settled) {
+         await notifyPaidOrder(payment.orderId)
+      }
+
       return checkoutRedirect('success', payment.orderId)
    } catch (error) {
       console.error('[TABAPAY_CALLBACK]', error)

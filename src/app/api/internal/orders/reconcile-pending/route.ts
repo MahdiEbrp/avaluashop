@@ -63,11 +63,31 @@ async function reconcile(req: Request) {
       }
    }
 
+   const startedAt = Date.now()
+
    try {
       const result = await reconcilePendingOrders({
          expiryMinutes: body.expiryMinutes,
          limit: body.limit,
       })
+
+      /* One structured line per run, always — not only on failure. An operator
+         watching the log can see the sweep is alive, and the run that finds
+         stuck orders is the only place those ids are ever surfaced. */
+      console.info(
+         JSON.stringify({
+            event: 'reconcile_completed',
+            severity:
+               result.manualReconciliationOrderIds.length > 0
+                  ? 'warning'
+                  : 'info',
+            durationMs: Date.now() - startedAt,
+            scannedCount: result.scannedCount,
+            releasedCount: result.releasedOrderIds.length,
+            manualReconciliationOrderIds: result.manualReconciliationOrderIds,
+         })
+      )
+
       return NextResponse.json(result, {
          status: 200,
          headers: { 'Cache-Control': 'no-store' },
@@ -82,7 +102,17 @@ async function reconcile(req: Request) {
             { status: 400, headers: { 'Cache-Control': 'no-store' } }
          )
       }
-      console.error('[RECONCILE_PENDING_ORDERS_POST]', error)
+      /* The scheduled workflow fails on a 5xx, which is what turns this into a
+         GitHub Actions notification; the JSON line carries the reason. */
+      console.error(
+         JSON.stringify({
+            event: 'reconcile_failed',
+            severity: 'error',
+            durationMs: Date.now() - startedAt,
+            errorCode:
+               error instanceof Error ? error.message : 'UNKNOWN_ERROR',
+         })
+      )
       return NextResponse.json(
          { message: 'INTERNAL_ERROR' },
          { status: 500, headers: { 'Cache-Control': 'no-store' } }

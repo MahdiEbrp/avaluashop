@@ -20,6 +20,15 @@ import { call, get, json, prismaMock, silenceConsole, ADMIN } from './helpers'
 vi.mock('@/lib/prisma', () => import('../support/db').then((m) => m.prismaModule()))
 vi.mock('next/cache', () => import('../support/cache'))
 
+/* The shipping email goes through `sendMail`; these tests assert on it, so the
+   transport is a spy and never touches SMTP. */
+const sendMail = vi.fn((_input: unknown) =>
+   Promise.resolve({ delivered: true })
+)
+vi.mock('@/lib/mail', () => ({
+   sendMail: (input: unknown) => sendMail(input),
+}))
+
 beforeEach(() => { silenceConsole(); })
 
 describe('admin products', () => {
@@ -421,6 +430,12 @@ describe('admin orders', () => {
             isPaid: true,
             shippingTrackingNumber: null,
          })
+         /* The notification lookup, then the response body. */
+         .mockResolvedValueOnce({
+            number: 42,
+            shippingTrackingNumber: 'TRK-1',
+            user: { email: 'sara@example.com' },
+         })
          .mockResolvedValueOnce({ id: 'o1', status: 'Shipped', shippingTrackingNumber: 'TRK-1' })
       prismaMock.order.updateMany.mockResolvedValue({ count: 1 })
 
@@ -439,6 +454,79 @@ describe('admin orders', () => {
          },
          data: { status: 'Shipped', shippingTrackingNumber: 'TRK-1' },
       })
+      /* The customer learns the parcel is on its way, with the tracking code. */
+      expect(sendMail).toHaveBeenCalledTimes(1)
+      expect(sendMail).toHaveBeenCalledWith(
+         expect.objectContaining({
+            to: 'sara@example.com',
+            html: expect.stringContaining('TRK-1'),
+         })
+      )
+   })
+
+   it('PATCH still reports success when the shipping email fails', async () => {
+      prismaMock.order.findUnique
+         .mockResolvedValueOnce({
+            id: 'o1',
+            status: 'Processing',
+            isPaid: true,
+            shippingTrackingNumber: null,
+         })
+         .mockResolvedValueOnce({
+            number: 42,
+            shippingTrackingNumber: 'TRK-1',
+            user: { email: 'sara@example.com' },
+         })
+         .mockResolvedValueOnce({ id: 'o1', status: 'Shipped' })
+      prismaMock.order.updateMany.mockResolvedValue({ count: 1 })
+      sendMail.mockRejectedValueOnce(new Error('MAIL_SMTP_TIMEOUT'))
+
+      const response = await orderPATCH(
+         json({ status: 'Shipped', shippingTrackingNumber: 'TRK-1' }, ADMIN),
+         call({ orderId: 'o1' })
+      )
+
+      /* The fulfilment is committed; a mail outage is logged, not surfaced. */
+      expect(response.status).toBe(200)
+   })
+
+   it('PATCH skips the shipping email when the order row has vanished', async () => {
+      prismaMock.order.findUnique
+         .mockResolvedValueOnce({
+            id: 'o1',
+            status: 'Processing',
+            isPaid: true,
+            shippingTrackingNumber: null,
+         })
+         .mockResolvedValueOnce(null)
+      prismaMock.order.updateMany.mockResolvedValue({ count: 1 })
+
+      const response = await orderPATCH(
+         json({ status: 'Shipped', shippingTrackingNumber: 'TRK-1' }, ADMIN),
+         call({ orderId: 'o1' })
+      )
+
+      expect(response.status).toBe(200)
+      expect(sendMail).not.toHaveBeenCalled()
+   })
+
+   it('PATCH survives a failing notification lookup', async () => {
+      prismaMock.order.findUnique
+         .mockResolvedValueOnce({
+            id: 'o1',
+            status: 'Processing',
+            isPaid: true,
+            shippingTrackingNumber: null,
+         })
+         .mockRejectedValueOnce(new Error('db down'))
+      prismaMock.order.updateMany.mockResolvedValue({ count: 1 })
+
+      const response = await orderPATCH(
+         json({ status: 'Shipped', shippingTrackingNumber: 'TRK-1' }, ADMIN),
+         call({ orderId: 'o1' })
+      )
+
+      expect(response.status).toBe(200)
    })
 
    it('PATCH refuses to mark an order paid directly', async () => {

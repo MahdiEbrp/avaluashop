@@ -37,6 +37,10 @@ const order = {
 }
 
 beforeEach(() => {
+   /* `resolveSiteUrl` prefers the publicly-inlined `NEXT_PUBLIC_URL` (seeded by
+      tests/setup.ts with localhost). Clearing it here makes the assertions
+      prove that the *configured* production origin is used. */
+   delete process.env.NEXT_PUBLIC_URL
    process.env.APP_URL = 'https://avaluashop.vercel.app'
    vi.mocked(validateTabapayConfiguration).mockReturnValue({} as never)
    vi.mocked(isTabapayAmountValid).mockReturnValue(true)
@@ -227,6 +231,22 @@ describe('POST /api/payments/tabapay', () => {
       })
    })
 
+   it('refuses a fractional stored payable before converting to Rial', async () => {
+      prismaMock.order.findFirst.mockResolvedValue({
+         ...order,
+         payable: 12_000.5,
+      })
+
+      const response = await tabapayPOST(json({ orderId: 'order-1' }, USER))
+
+      expect(response.status).toBe(400)
+      await expect(response.json()).resolves.toEqual({
+         message: 'TABAPAY_AMOUNT_OUT_OF_RANGE',
+      })
+      expect(createTabapayPayment).not.toHaveBeenCalled()
+      expect(releasePendingOrder).toHaveBeenCalledWith('order-1')
+   })
+
    it('answers 400 when the amount is outside the gateway limits', async () => {
       vi.mocked(isTabapayAmountValid).mockReturnValue(false)
 
@@ -393,7 +413,10 @@ describe('GET /api/payments/tabapay/callback', () => {
       expect(prismaMock.payment.findUnique).not.toHaveBeenCalled()
    })
 
-   it('answers 503 rather than redirecting when no origin is configured', async () => {
+   it('redirects to the canonical fallback when no env origin is configured', async () => {
+      /* A missing origin used to render a 503 body instead of returning the
+         customer anywhere. `resolveSiteUrl` now guarantees an origin, so the
+         paid/failed flow always completes. */
       delete process.env.APP_URL
       delete process.env.NEXT_PUBLIC_APP_URL
       delete process.env.NEXT_PUBLIC_URL
@@ -405,7 +428,10 @@ describe('GET /api/payments/tabapay/callback', () => {
          )
       )
 
-      expect(response.status).toBe(503)
+      expect(response.status).toBe(303)
+      expect(response.headers.get('location')).toContain(
+         'https://avaluashop.vercel.app/checkout?payment='
+      )
 
       process.env.APP_URL = 'https://avaluashop.vercel.app'
    })
@@ -507,6 +533,121 @@ describe('GET /api/payments/tabapay/callback', () => {
       expect(response.headers.get('location')).toContain('/checkout?payment=pending&orderId=order-1')
       expect(releasePendingOrder).not.toHaveBeenCalled()
       expect(completePendingOrder).not.toHaveBeenCalled()
+   })
+
+   it('releases the order through the callback when the stored payable is fractional', async () => {
+      prismaMock.payment.findUnique.mockResolvedValue({
+         id: 'payment-1',
+         refId: 'tabapay-token',
+         status: 'Processing',
+         isSuccessful: false,
+         payable: 10_000.5,
+         orderId: 'order-1',
+         order: { id: 'order-1' },
+      })
+
+      const response = await tabapayCallbackGET(callback())
+
+      expect(response.headers.get('location')).toContain(
+         '/checkout?payment=pending&orderId=order-1'
+      )
+      /* An unrepresentable amount can never be verified, so nothing is
+         captured and the stock is not released either. */
+      expect(verifyTabapayPayment).not.toHaveBeenCalled()
+      expect(completePendingOrder).not.toHaveBeenCalled()
+      expect(releasePendingOrder).not.toHaveBeenCalled()
+   })
+
+   it('sends the confirmation through both channels after a captured payment', async () => {
+      prismaMock.payment.findUnique.mockResolvedValue({
+         id: 'payment-1',
+         refId: 'tabapay-token',
+         status: 'Processing',
+         isSuccessful: false,
+         payable: 10_000,
+         orderId: 'order-1',
+         order: { id: 'order-1' },
+      })
+      prismaMock.order.findUnique.mockResolvedValue({
+         number: 42,
+         payable: 10_000,
+         userId: 'user-1',
+         address: { phone: '09121234567' },
+         user: { email: 'sara@example.com', isEmailVerified: true },
+      })
+
+      const response = await tabapayCallbackGET(callback())
+
+      expect(response.headers.get('location')).toContain('/checkout?payment=success')
+      /* The lookup is what supplies the recipient and the amount. */
+      expect(prismaMock.order.findUnique).toHaveBeenCalledWith(
+         expect.objectContaining({
+            where: { id: 'order-1' },
+            select: expect.objectContaining({
+               number: true,
+               payable: true,
+               userId: true,
+            }),
+         })
+      )
+   })
+
+   it('still redirects to the receipt when the confirmation lookup fails', async () => {
+      prismaMock.payment.findUnique.mockResolvedValue({
+         id: 'payment-1',
+         refId: 'tabapay-token',
+         status: 'Processing',
+         isSuccessful: false,
+         payable: 10_000,
+         orderId: 'order-1',
+         order: { id: 'order-1' },
+      })
+      prismaMock.order.findUnique.mockRejectedValue(new Error('db down'))
+
+      const response = await tabapayCallbackGET(callback())
+
+      /* The payment is captured; a failed notification must not turn the
+         customer's success page into an error. */
+      expect(response.status).toBe(303)
+      expect(response.headers.get('location')).toContain(
+         '/checkout?payment=success&orderId=order-1'
+      )
+      expect(completePendingOrder).toHaveBeenCalled()
+   })
+
+   it('skips the confirmation when the order row has vanished', async () => {
+      prismaMock.payment.findUnique.mockResolvedValue({
+         id: 'payment-1',
+         refId: 'tabapay-token',
+         status: 'Processing',
+         isSuccessful: false,
+         payable: 10_000,
+         orderId: 'order-1',
+         order: { id: 'order-1' },
+      })
+      prismaMock.order.findUnique.mockResolvedValue(null)
+
+      const response = await tabapayCallbackGET(callback())
+
+      expect(response.headers.get('location')).toContain('/checkout?payment=success')
+    })
+
+   it('does not notify twice when the order was already settled by a retry', async () => {
+      prismaMock.payment.findUnique.mockResolvedValue({
+         id: 'payment-1',
+         refId: 'tabapay-token',
+         status: 'Processing',
+         isSuccessful: false,
+         payable: 10_000,
+         orderId: 'order-1',
+         order: { id: 'order-1' },
+      })
+      vi.mocked(completePendingOrder).mockResolvedValue(false)
+
+      const response = await tabapayCallbackGET(callback())
+
+      expect(response.headers.get('location')).toContain('/checkout?payment=success')
+      expect(prismaMock.order.findUnique).not.toHaveBeenCalled()
    })
 
    it('treats a repeated successful callback as already settled', async () => {

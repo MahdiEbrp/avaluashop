@@ -13,8 +13,10 @@
  *   npm run test:e2e
  */
 import {
+   annotate,
    check,
    closeDb,
+   currentOtp,
    dbQuery,
    req,
    section,
@@ -103,7 +105,10 @@ async function main() {
 
    /* Public by design: /api/health answers GET with 200; logout endpoints reject
       CSRF-prone GET with 405 Method Not Allowed; everything else answers 401. */
-   const LOGOUT_GET_API = new Set(['/api/auth/logout', '/api/admin/auth/logout'])
+   const LOGOUT_GET_API = new Set([
+      '/api/auth/logout',
+      '/api/admin/auth/logout',
+   ])
    const PUBLIC_API = new Set(['/api/health'])
 
    for (const path of API_ROUTES) {
@@ -149,18 +154,18 @@ async function main() {
       `${otpTry.status} · delivered=${otpTry.json?.delivered}`
    )
 
-   const [issued] = await dbQuery('SELECT "OTP" FROM "User" WHERE email = $1', [
-      user.email,
-   ])
+   /* The code is never persisted in plaintext, so it is recovered by hashing
+      candidates with the same pepper the server uses. */
+   const issued = await currentOtp('User', user.email)
    check(
-      'an OTP was persisted for that address',
-      /^\d{4,8}$/.test(String(issued?.OTP)),
-      `${String(issued?.OTP).length} digits`
+      'a 6-digit OTP was persisted (hashed) for that address',
+      /^\d{6}$/.test(String(issued)),
+      issued ? `${issued.length} digits` : 'no usable hash'
    )
 
    const verify = await req('/api/auth/otp/email/verify', {
       method: 'POST',
-      body: { email: user.email, OTP: issued.OTP },
+      body: { email: user.email, OTP: issued },
    })
    const sessionCookie = verify.setCookie
       .find((c) => c.startsWith('token='))
@@ -232,13 +237,10 @@ async function main() {
       `${adminTry.status}`
    )
 
-   const [issuedAdmin] = await dbQuery(
-      'SELECT "OTP" FROM "Owner" WHERE email = $1',
-      [owner.email]
-   )
+   const issuedAdmin = await currentOtp('Owner', owner.email)
    const adminVerify = await req('/api/admin/auth/otp/email/verify', {
       method: 'POST',
-      body: { email: owner.email, OTP: issuedAdmin.OTP },
+      body: { email: owner.email, OTP: issuedAdmin },
    })
    const adminSession = adminVerify.setCookie
       .find((c) => c.startsWith('admin-token='))
@@ -420,10 +422,13 @@ async function main() {
       )
    }
 
-   const brands = (await req('/api/admin/brands', { cookie: adminCookie })).json ?? []
+   const brands =
+      (await req('/api/admin/brands', { cookie: adminCookie })).json ?? []
    if (brands.length) {
       const b = brands[0]
-      const one = await req(`/api/admin/brands/${b.id}`, { cookie: adminCookie })
+      const one = await req(`/api/admin/brands/${b.id}`, {
+         cookie: adminCookie,
+      })
       check(
          'GET /api/admin/brands/[id] returns a brand (not a category)',
          one.status === 200 &&
@@ -449,11 +454,13 @@ async function main() {
    const newId = created.json?.id
    check(
       'POST /api/admin/brands creates a brand',
-      created.status === 200 && Boolean(newId),
+      created.status === 201 && Boolean(newId),
       `${created.status} · ${newId?.slice(0, 10)}`
    )
 
-   const readBack = await req(`/api/admin/brands/${newId}`, { cookie: adminCookie })
+   const readBack = await req(`/api/admin/brands/${newId}`, {
+      cookie: adminCookie,
+   })
    check(
       'the new brand reads back',
       readBack.status === 200 && readBack.json?.title === createTitle,
@@ -486,8 +493,8 @@ async function main() {
    })
    check(
       'DELETE /api/admin/brands/[id] removes it (was 500 before the fix)',
-      deleted.status === 200 && deleted.json?.id === newId,
-      `${deleted.status}`
+      deleted.status === 200 && deleted.json?.deleted === true,
+      `${deleted.status} · ${JSON.stringify(deleted.json)}`
    )
 
    const listAfterDelete =
@@ -564,7 +571,9 @@ async function main() {
       ''
    )
 
-   section('13. Logout is a POST JSON endpoint that revokes and clears the session')
+   section(
+      '13. Logout is a POST JSON endpoint that revokes and clears the session'
+   )
 
    const logout = await req('/api/auth/logout', {
       method: 'POST',
@@ -711,21 +720,27 @@ async function main() {
    section('16. Guest cart survives sign-in (and junk in it is dropped)')
 
    const userEmail =
-      (await dbQuery('SELECT email FROM "User" ORDER BY "createdAt" LIMIT 1'))[0]
-         ?.email ?? null
+      (
+         await dbQuery('SELECT email FROM "User" ORDER BY "createdAt" LIMIT 1')
+      )[0]?.email ?? null
 
-   check('a seeded user address is available', Boolean(userEmail), userEmail ?? '')
+   check(
+      'a seeded user address is available',
+      Boolean(userEmail),
+      userEmail ?? ''
+   )
 
    const resend = await req('/api/auth/otp/email/try', {
       method: 'POST',
       body: { email: userEmail },
    })
-   check('a second OTP can be requested', resend.status === 200, `${resend.status}`)
-
-   const [{ OTP: freshOtp }] = await dbQuery(
-      'SELECT "OTP" FROM "User" WHERE email = $1',
-      [userEmail]
+   check(
+      'a second OTP can be requested',
+      resend.status === 200,
+      `${resend.status}`
    )
+
+   const freshOtp = await currentOtp('User', userEmail)
 
    /* The payload a browser sends: two lines for the same product, one line for
       a product that does not exist, one line whose count is garbage. */
@@ -802,7 +817,8 @@ async function main() {
    })
    check(
       'PATCH /api/admin/banners/[id] renames it',
-      bannerPatch.status === 200 && bannerPatch.json?.label === 'E2E Banner (edited)',
+      bannerPatch.status === 200 &&
+         bannerPatch.json?.label === 'E2E Banner (edited)',
       `${bannerPatch.status}`
    )
 
@@ -833,15 +849,28 @@ async function main() {
    const [firstOrder] = await dbQuery(
       'SELECT id, status FROM "Order" ORDER BY "createdAt" DESC LIMIT 1'
    )
+   /* `Shipped` means a parcel left the warehouse, so the tracking number is
+      mandatory — and the customer is mailed it. */
    const orderPatch = await req(`/api/admin/orders/${firstOrder.id}`, {
       method: 'PATCH',
       cookie: adminCookie,
       body: { status: 'Shipped' },
    })
    check(
+      'shipping an order without a tracking number → 400',
+      orderPatch.status === 400,
+      `${orderPatch.status} · ${orderPatch.json?.message ?? 'null'}`
+   )
+
+   const shipped = await req(`/api/admin/orders/${firstOrder.id}`, {
+      method: 'PATCH',
+      cookie: adminCookie,
+      body: { status: 'Shipped', shippingTrackingNumber: 'E2E-TRK-1' },
+   })
+   check(
       'PATCH /api/admin/orders/[id] moves the status to Shipped',
-      orderPatch.status === 200 && orderPatch.json?.status === 'Shipped',
-      `${orderPatch.status} · ${orderPatch.json?.status ?? 'null'}`
+      shipped.status === 200 && shipped.json?.status === 'Shipped',
+      `${shipped.status} · ${shipped.json?.status ?? 'null'}`
    )
 
    const orderBadStatus = await req(`/api/admin/orders/${firstOrder.id}`, {
@@ -856,19 +885,30 @@ async function main() {
    )
 
    const [firstPayment] = await dbQuery(
-      'SELECT id FROM "Payment" ORDER BY "createdAt" DESC LIMIT 1'
+      'SELECT id, status FROM "Payment" ORDER BY "createdAt" DESC LIMIT 1'
    )
+   /* Settlement is evidence from the verified gateway callback: an operator
+      must not be able to mark a payment paid, so the route is deliberately a
+      405 rather than a write. */
    const paymentPatch = await req(`/api/admin/payments/${firstPayment.id}`, {
       method: 'PATCH',
       cookie: adminCookie,
       body: { status: 'Paid', isSuccessful: true },
    })
    check(
-      'PATCH /api/admin/payments/[id] settles a payment',
-      paymentPatch.status === 200 &&
-         paymentPatch.json?.status === 'Paid' &&
-         paymentPatch.json?.isSuccessful === true,
-      `${paymentPatch.status} · ${paymentPatch.json?.status ?? 'null'}`
+      'PATCH /api/admin/payments/[id] refuses to rewrite settlement (405)',
+      paymentPatch.status === 405 &&
+         paymentPatch.json?.message === 'PAYMENT_SETTLEMENT_READ_ONLY',
+      `${paymentPatch.status} · ${paymentPatch.json?.message ?? 'null'}`
+   )
+   const paymentAfter = await dbQuery(
+      'SELECT status, "isSuccessful" FROM "Payment" WHERE id = $1',
+      [firstPayment.id]
+   )
+   check(
+      'the refused PATCH left the payment untouched',
+      paymentAfter[0]?.status === firstPayment.status,
+      `${paymentAfter[0]?.status ?? 'gone'}`
    )
 
    /* A throwaway customer: created in SQL, edited and removed over HTTP. */
@@ -943,6 +983,12 @@ main()
    })
    .catch(async (error) => {
       console.error('\ne2e crashed:', error)
+      /* A crash produces no per-check failures, so without this the check run
+         would only say "exit code 1" and name nothing. */
+      annotate(
+         'e2e crashed',
+         `${error?.name ?? 'Error'}: ${error?.message ?? String(error)}`
+      )
       stopServer()
       await closeDb().catch(() => {})
       process.exit(1)

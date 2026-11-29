@@ -15,15 +15,15 @@ workspaces, no `-w` flags, and no per-package `node_modules`. Do not introduce a
 
 ## Stack
 
-| Concern    | Choice                                                        |
-| ---------- | ------------------------------------------------------------- |
-| Framework  | Next.js 16.4.6 (App Router, RSC, Turbopack)                    |
-| UI runtime | React 19.3.1                                                   |
-| Language   | TypeScript 6                                                   |
+| Concern    | Choice                                                          |
+| ---------- | --------------------------------------------------------------- |
+| Framework  | Next.js 16.4.6 (App Router, RSC, Turbopack)                     |
+| UI runtime | React 19.3.1                                                    |
+| Language   | TypeScript 6                                                    |
 | Styling    | Tailwind CSS 4 via `@tailwindcss/postcss`, shadcn/ui (new-york) |
-| Data       | Prisma 7 + `@prisma/adapter-pg` + PostgreSQL                   |
+| Data       | Prisma 7 + `@prisma/adapter-pg` + PostgreSQL                    |
 | Auth       | `jose` JWT in an httpOnly cookie, enforced in `src/proxy.ts`    |
-| Validation | `zod`                                                          |
+| Validation | `zod`                                                           |
 
 Node `>=20` is required (`engines` in `package.json`).
 
@@ -36,6 +36,10 @@ npm run build          # next build
 npm run lint           # eslint . --max-warnings 0   <- warnings fail the build
 npm run typecheck      # tsc --noEmit
 npm run format         # prettier over src/**/*.{ts,tsx,md,json}
+
+npm run test:unit            # Vitest unit + component tests (hermetic, no DB)
+npm run test:unit:coverage   # same, gated at 100% lines/branches/functions/statements
+npm run typecheck:tests      # tsc over the tests project
 
 npm test               # e2e then stress
 npm run test:e2e       # node tests/e2e.mjs
@@ -54,10 +58,44 @@ The database is managed **only** with `db:push`; there is intentionally no `pris
 folder. Do not run `prisma migrate dev`/`deploy` and do not commit a migration — the schema in
 `prisma/schema.prisma` is the single source of truth and `db:push` reconciles the database to it.
 
+Because `db:push` can emit destructive DDL, it is **never** run against production as part of a
+deploy. Follow `docs/release-runbook.md`: stage the schema change, diff it, back up, push during a
+maintenance window, verify, and keep the documented restore path ready.
+
 Always finish with `npm run lint && npm run typecheck`. Both are cheap and gated in CI;
 `lint` treats every warning as an error.
 
-The test suites expect a **running server and a seeded database**; they are not unit tests.
+The e2e and stress suites expect a **running server and a seeded database**; they are not unit
+tests. `test:unit` does not: Prisma, `next/headers`, `next/navigation`, `next-intl` and the font
+loader are replaced by doubles under `tests/stubs` and `tests/unit/support`.
+
+Coverage is a hard gate: `npm run test:unit:coverage` fails below 100% on any metric. When you add a
+branch, either test it or — only if it is provably unreachable — annotate it with a `v8 ignore`
+comment plus a sentence explaining why. Never lower the thresholds.
+
+## Configuration the app refuses to boot without
+
+| Variable                      | Why                                                                  |
+| ----------------------------- | -------------------------------------------------------------------- |
+| `DATABASE_URL`                | DML-only runtime role (SELECT/INSERT/UPDATE/DELETE, never SUPERUSER) |
+| `DIRECT_DATABASE_URL`         | Separate schema-owner role, used only by `db:push`                   |
+| `JWT_SECRET_KEY`              | 32+ chars; signs session cookies                                     |
+| `OTP_PEPPER`                  | 32+ chars; keys the HMAC of login codes — without it sign-in fails   |
+| `APP_SETTINGS_ENCRYPTION_KEY` | Decrypts gateway credentials stored in the database                  |
+| `CRON_SECRET`                 | 16+ chars; bearer token for `/api/internal/*`                        |
+| `NEXT_PUBLIC_URL`             | Canonical origin for metadata, sitemap, emails and payment callbacks |
+
+Optional but production-relevant: `UPSTASH_REDIS_REST_URL`/`_TOKEN` (shared rate limiting and session
+revocation; set `REQUIRE_REDIS_RATE_LIMIT=true` to fail boot instead of degrading), `SMS_API_KEY`
+(sms.ir) and `MAIL_SMTP_*`. `src/lib/site-url.ts` is the single source of truth for absolute URLs:
+`NEXT_PUBLIC_URL` wins, then `APP_URL`, then `NEXT_PUBLIC_APP_URL`, then the deployment fallback.
+
+## Scheduling
+
+`.github/workflows/reconcile.yml` is the **only** production scheduler for the pending-payment
+sweep (every 15 minutes, authenticated with `CRON_SECRET`). Do not add a `vercel.json` cron for the
+same path: two schedulers would double the sweep rate and make alerting ambiguous. Keep
+`vercel.json` free of `crons` and update the workflow instead.
 
 ## Layout
 
@@ -113,12 +151,12 @@ These are enforced, not preferences:
 - **Prettier** (`.prettierrc`): 3-space indent, **no semicolons**, single quotes,
   `trailingComma: es5`, Tailwind classes auto-sorted.
 - **ESLint flat config** (`eslint.config.mjs`) with `--max-warnings 0`. Notable enforced rules:
-  - `@shadcn/lint` design-system rules: `no-raw-colors`, `no-inline-styles`,
-    `no-unknown-classes`, `require-static-classes`, `no-arbitrary-values`, and
-    `no-restyle` (only layout/spacing may be overridden).
-  - Use design tokens and `cn()` from `@/lib/utils`; never hardcode colors or inline styles.
-  - `react-hooks/*` rules are errors: no `set-state-in-effect`, no impure renders,
-    no components created during render.
+   - `@shadcn/lint` design-system rules: `no-raw-colors`, `no-inline-styles`,
+     `no-unknown-classes`, `require-static-classes`, `no-arbitrary-values`, and
+     `no-restyle` (only layout/spacing may be overridden).
+   - Use design tokens and `cn()` from `@/lib/utils`; never hardcode colors or inline styles.
+   - `react-hooks/*` rules are errors: no `set-state-in-effect`, no impure renders,
+     no components created during render.
 - **Server vs client.** Server components are the default; `'use client'` only where
   interactivity or hooks are required. Data mutations go through `src/actions/` server
   actions or route handlers under `src/app/api/`, not ad-hoc fetch calls in components.

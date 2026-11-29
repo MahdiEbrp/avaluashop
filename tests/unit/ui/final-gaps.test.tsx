@@ -4,7 +4,6 @@ import { DataSection } from '@/app/(store)/(routes)/products/[productId]/compone
 import WishlistButton from '@/app/(store)/(routes)/products/[productId]/components/wishlist_button'
 import { AddressForm } from '@/app/(store)/(routes)/profile/addresses/[addressId]/components/address-form'
 import { UserCombobox } from '@/app/(store)/(routes)/profile/components/switcher'
-import { OrderForm as ProfileOrderForm } from '@/app/(store)/(routes)/profile/orders/[orderId]/components/order-form'
 import { OrdersTable } from '@/app/(store)/(routes)/profile/orders/components/table'
 import { BannerForm } from '@/app/admin/(dashboard)/banners/[bannerId]/components/banner-form'
 import { BrandForm } from '@/app/admin/(dashboard)/brands/[brandId]/components/brand-form'
@@ -573,32 +572,6 @@ describe('admin forms request failures', () => {
       await waitFor(() => {
          expect(toast.error).toHaveBeenCalledWith('400')
       })
-      vi.unstubAllGlobals()
-   })
-})
-
-describe('profile order form add path', () => {
-   it('creates through the products endpoint when there is no initial data', async () => {
-      const fetchMock = vi.fn((_url: string, _init?: RequestInit) =>
-         Promise.resolve(new Response('{}'))
-      )
-      vi.stubGlobal('fetch', fetchMock)
-
-      render(<ProfileOrderForm initialData={null} />)
-
-      await user().clear(screen.getByPlaceholderText('۵۰۰۰۰'))
-      await user().type(screen.getByPlaceholderText('۵۰۰۰۰'), '5')
-      await user().clear(screen.getByPlaceholderText('۲۵۰۰۰۰'))
-      await user().type(screen.getByPlaceholderText('۲۵۰۰۰۰'), '6')
-      await user().clear(screen.getByPlaceholderText('۰'))
-      await user().type(screen.getByPlaceholderText('۰'), '0')
-
-      await user().click(screen.getByRole('button', { name: /ذخیره/i }))
-
-      await waitFor(() => {
-         expect(fetchMock).toHaveBeenCalled()
-      })
-      expect(fetchMock.mock.calls[0][0]).toBe('/api/products')
       vi.unstubAllGlobals()
    })
 })

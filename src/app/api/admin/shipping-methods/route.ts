@@ -1,5 +1,6 @@
 import prisma from '@/lib/prisma'
 import { adminId } from '@/lib/require-admin'
+import { MAX_TOMAN } from '@/lib/money'
 import messages from '@/message/fa.json'
 import { createTranslator } from 'next-intl'
 import { NextResponse } from 'next/server'
@@ -25,8 +26,8 @@ const methodSchema = z
       title: z.string().trim().min(2).max(100),
       description: z.string().trim().max(500).optional().nullable(),
       type: z.enum(['FlatRate', 'Free', 'FreeAbove']),
-      amount: z.number().min(0).max(100_000_000),
-      freeAbove: z.number().min(0).max(1_000_000_000).nullable().optional(),
+      amount: z.number().int().min(0).max(MAX_TOMAN),
+      freeAbove: z.number().int().min(0).max(MAX_TOMAN).nullable().optional(),
       isActive: z.boolean().default(true),
       sortOrder: z.number().int().min(0).max(10_000).default(0),
       allowedCities: z
@@ -86,6 +87,10 @@ export async function POST(req: Request) {
             { status: 400 }
          )
       }
+
+      /* The schema only accepts hand-priced types on purpose: no Iranian
+         carrier adapter is registered yet, so a carrier-calculated row could
+         never be quoted and would block checkout. */
 
       const method = await prisma.shippingMethod.create({
          data: {

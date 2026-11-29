@@ -1,4 +1,8 @@
 name: reconcile-pending-orders
+
+# The only scheduler for pending-order reconciliation. `vercel.json` no longer
+# declares a cron: two schedulers meant two sweeps over the same rows, which
+# raced on the same advisory-free UPDATE and made the audit log ambiguous.
 on:
   schedule:
     - cron: '*/15 * * * *'
@@ -6,10 +10,47 @@ on:
 
 permissions: {}
 
+concurrency:
+  # A slow run must never overlap the next one: reconciliation releases stock.
+  group: reconcile-pending-orders
+  cancel-in-progress: false
+
 jobs:
   run:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - run: |
-          curl -fsS -X POST "${{ secrets.APP_URL }}/api/internal/orders/reconcile-pending" \
-            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}"
+      - name: Trigger reconciliation
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${APP_URL}" ] || [ -z "${CRON_SECRET}" ]; then
+            echo "::error::APP_URL or CRON_SECRET repository secret is missing"
+            exit 1
+          fi
+
+          response_file="$(mktemp)"
+          status="$(curl -sS -o "${response_file}" -w '%{http_code}' \
+            -X POST "${APP_URL%/}/api/internal/orders/reconcile-pending" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H 'Content-Type: application/json' \
+            --max-time 60)"
+          body="$(cat "${response_file}")"
+
+          echo "HTTP ${status}"
+          echo "${body}"
+
+          if [ "${status}" != "200" ]; then
+            echo "::error::reconciliation failed with HTTP ${status}"
+            exit 1
+          fi
+
+          # Orders with a real gateway token in flight cannot be released
+          # automatically. They need a human, so the run is flagged even though
+          # the sweep itself succeeded.
+          if echo "${body}" | grep -q '"manualReconciliationOrderIds":\[[^]]'; then
+            echo "::warning::orders need manual reconciliation: ${body}"
+          fi

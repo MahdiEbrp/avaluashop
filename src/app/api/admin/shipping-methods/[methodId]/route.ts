@@ -1,5 +1,6 @@
 import prisma from '@/lib/prisma'
 import { adminId } from '@/lib/require-admin'
+import { MAX_TOMAN } from '@/lib/money'
 import messages from '@/message/fa.json'
 import { createTranslator } from 'next-intl'
 import { NextResponse } from 'next/server'
@@ -26,8 +27,8 @@ const patchSchema = z
       title: z.string().trim().min(2).max(100).optional(),
       description: z.string().trim().max(500).nullable().optional(),
       type: z.enum(['FlatRate', 'Free', 'FreeAbove']).optional(),
-      amount: z.number().min(0).max(100_000_000).optional(),
-      freeAbove: z.number().min(0).max(1_000_000_000).nullable().optional(),
+      amount: z.number().int().min(0).max(MAX_TOMAN).optional(),
+      freeAbove: z.number().int().min(0).max(MAX_TOMAN).nullable().optional(),
       isActive: z.boolean().optional(),
       sortOrder: z.number().int().min(0).max(10_000).optional(),
       allowedCities: z

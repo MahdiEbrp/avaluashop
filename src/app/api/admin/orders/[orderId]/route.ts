@@ -1,3 +1,4 @@
+import { notifyOrderShipped } from '@/lib/notifications'
 import { ORDER_STATUSES, canTransitionOrderStatus } from '@/lib/order-status'
 import prisma from '@/lib/prisma'
 import { adminId } from '@/lib/require-admin'
@@ -91,6 +92,37 @@ function validateOrderFulfilmentPatch(
    return null
 }
 
+/**
+ * Tell the customer their parcel is on its way.
+ *
+ * The email is a courtesy, not part of the state change: the transition is
+ * already committed by the time this runs, and a mail failure must never turn a
+ * successful fulfilment into an error the operator has to retry (the status is
+ * no longer `Processing`, so a retry would be rejected for the wrong reason).
+ */
+async function sendShippingNotification(orderId: string) {
+   try {
+      const order = await prisma.order.findUnique({
+         where: { id: orderId },
+         select: {
+            number: true,
+            shippingTrackingNumber: true,
+            user: { select: { email: true } },
+         },
+      })
+      if (!order) return
+
+      await notifyOrderShipped({
+         email: order.user.email,
+         orderNumber: order.number,
+         trackingNumber: order.shippingTrackingNumber,
+         context: { orderId, orderNumber: order.number },
+      })
+   } catch (error) {
+      console.error('[ADMIN_ORDER_SHIPPED_NOTIFY]', error)
+   }
+}
+
 export async function PATCH(req: Request, { params }: RouteContext) {
    if (!adminId(req)) return unauthorized()
 
@@ -132,6 +164,10 @@ export async function PATCH(req: Request, { params }: RouteContext) {
          if (updated.count !== 1) {
             return getErrorResponse(409, 'ORDER STATE CONFLICT')
          }
+
+         /* Only the transition *into* `Shipped` mails the customer; a later
+            correction of the tracking number must not send a second copy. */
+         if (data.status === 'Shipped') await sendShippingNotification(orderId)
 
          const order = await prisma.order.findUnique({ where: { id: orderId } })
          return NextResponse.json(order)

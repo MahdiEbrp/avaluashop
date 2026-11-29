@@ -1,7 +1,7 @@
 import { ProductGrid } from '@/components/native/Product'
 import { Heading } from '@/components/native/heading'
 import prisma from '@/lib/prisma'
-import messages from '@/message/fa.json'
+import { normalizeSearchInput, searchVariants } from '@/lib/search'
 import { SearchIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { getTranslations } from 'next-intl/server'
@@ -16,7 +16,6 @@ import {
 export const dynamic = 'force-dynamic'
 
 const PAGE_SIZE = 12
-const WOMENS_ACCESSORY_CATEGORIES = Object.values(messages.catalogCategories)
 
 type ProductsSearchParams = Record<string, string | string[] | undefined>
 
@@ -43,27 +42,35 @@ function pageHref(page: number, filters: Record<string, string | undefined>) {
    return `/products?${params.toString()}`
 }
 
+/**
+ * The catalogue now lists **every** category an administrator creates.
+ *
+ * It used to be pinned to a fixed list of women's-accessory categories from the
+ * message file, so a new category never appeared in the shop and a product in it
+ * was invisible even though the admin panel showed it as published.
+ *
+ * Search terms are expanded into the spellings Persian keyboards produce (see
+ * `src/lib/search.ts`), then matched against title, description, brand and
+ * keywords.
+ */
 function buildProductsWhere(
    isAvailable: string | undefined,
    category: string | undefined,
    query: string | undefined
 ) {
+   const variants = query ? searchVariants(query) : []
+
    return {
       isAvailable: isAvailable === 'true' ? true : undefined,
-      categories: {
-         some: {
-            title: category
-               ? { equals: category, in: WOMENS_ACCESSORY_CATEGORIES }
-               : { in: WOMENS_ACCESSORY_CATEGORIES },
-         },
-      },
-      ...(query
-         ? {
-              OR: [
-                 { title: { contains: query, mode: 'insensitive' as const } },
+      ...(category ? { categories: { some: { title: category } } } : {}),
+      ...(variants.length === 0
+         ? {}
+         : {
+              OR: variants.flatMap((variant) => [
+                 { title: { contains: variant, mode: 'insensitive' as const } },
                  {
                     description: {
-                       contains: query,
+                       contains: variant,
                        mode: 'insensitive' as const,
                     },
                  },
@@ -71,16 +78,15 @@ function buildProductsWhere(
                     brand: {
                        is: {
                           title: {
-                             contains: query,
+                             contains: variant,
                              mode: 'insensitive' as const,
                           },
                        },
                     },
                  },
-                 { keywords: { has: query } },
-              ],
-           }
-         : {}),
+                 { keywords: { has: variant } },
+              ]),
+           }),
    }
 }
 
@@ -152,7 +158,10 @@ export default async function Products({
    const sort = toFilterValue(params.sort)
    const isAvailable = toFilterValue(params.isAvailable)
    const category = toFilterValue(params.category)
-   const query = toFilterValue(params.q)?.trim().slice(0, 80)
+   const rawQuery = toFilterValue(params.q)
+   const query = rawQuery
+      ? normalizeSearchInput(rawQuery).slice(0, 80)
+      : undefined
    const requestedPage = toPage(params.page)
 
    let orderBy:
@@ -167,7 +176,6 @@ export default async function Products({
 
    const [categories, totalProducts] = await Promise.all([
       prisma.category.findMany({
-         where: { title: { in: WOMENS_ACCESSORY_CATEGORIES } },
          select: { id: true, title: true },
          orderBy: { title: 'asc' },
       }),

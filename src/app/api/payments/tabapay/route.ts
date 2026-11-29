@@ -1,4 +1,5 @@
 import type { Prisma } from '@/generated/prisma/client'
+import { isTomanAmount, tomanToRial } from '@/lib/money'
 import { releasePendingOrder } from '@/lib/payments/order-lifecycle'
 import {
    TABAPAY_PROVIDER_CODE,
@@ -70,7 +71,10 @@ async function reservePayment(
          return { kind: 'initializing' }
       }
 
-      const amountRial = Math.round(order.payable * 10)
+      /* A fractional payable means pre-migration data or a bad write; it must
+         never reach the gateway, which only accepts whole Rial. */
+      if (!isTomanAmount(order.payable)) return { kind: 'amount-invalid' }
+      const amountRial = tomanToRial(order.payable)
       if (!isTabapayAmountValid(amountRial)) return { kind: 'amount-invalid' }
 
       try {

@@ -1,6 +1,7 @@
 import { PrismaPg } from '@prisma/adapter-pg'
 import { addMilliseconds, differenceInMilliseconds, subYears } from 'date-fns'
 
+import { assertToman } from '../src/lib/money'
 import { PrismaClient } from '../src/generated/prisma/client'
 import seedMessages from '../src/message/seed.json'
 
@@ -13,17 +14,9 @@ function nextRandom(): number {
    return seed / 2_147_483_648
 }
 
-function getRandomFloat(min: number, max: number, precision: number): number {
-   if (min >= max || precision < 0) {
-      throw new Error(
-         'Invalid input: min should be less than max and precision should be non-negative.'
-      )
-   }
-
-   const range = max - min
-   const randomValue = nextRandom() * range + min
-
-   return Number.parseFloat(randomValue.toFixed(precision))
+/** Demo order amounts: whole Toman, from 20,000 to 100,000. */
+function getRandomToman(min: number, max: number): number {
+   return assertToman(getRandomIntInRange(min, max))
 }
 
 function getRandomIntInRange(min: number, max: number) {
@@ -205,9 +198,11 @@ async function main() {
                rangeStart,
                nextRandom() * differenceInMilliseconds(now, rangeStart)
             ),
-            payable: getRandomFloat(20, 100, 2),
-            discount: getRandomFloat(20, 100, 2),
-            shipping: getRandomFloat(20, 100, 2),
+            /* Monetary columns are integer Toman; seeding fractions would now
+               fail the insert instead of rounding silently. */
+            payable: getRandomToman(20_000, 100_000),
+            discount: getRandomToman(20_000, 100_000),
+            shipping: getRandomToman(20_000, 100_000),
             status: 'Processing',
             user: { connect: { id: user.id } },
             isPaid: true,
@@ -215,8 +210,8 @@ async function main() {
                create: {
                   status: 'Processing',
                   isSuccessful: true,
-                  payable: getRandomFloat(20, 100, 2),
-                  refId: getRandomFloat(1, 200, 2).toString(),
+                  payable: getRandomToman(20_000, 100_000),
+                  refId: String(getRandomIntInRange(1000, 200_000)),
                   user: {
                      connect: { id: user.id },
                   },

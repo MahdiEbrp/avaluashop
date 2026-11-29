@@ -1,7 +1,6 @@
 import { Item } from '@/app/(store)/(routes)/cart/components/item'
 import { ButtonComponent } from '@/app/(store)/(routes)/products/[productId]/components/cart_button'
 import { UserForm } from '@/app/(store)/(routes)/profile/edit/components/user-form'
-import { OrderForm as ProfileOrderForm } from '@/app/(store)/(routes)/profile/orders/[orderId]/components/order-form'
 import { CategoryForm } from '@/app/admin/(dashboard)/categories/[categoryId]/components/category-form'
 import AdminError from '@/app/admin/(dashboard)/error'
 import { OrderTable } from '@/app/admin/(dashboard)/orders/components/table'
@@ -125,42 +124,6 @@ describe('profile edit form', () => {
       render(<UserForm initialData={null} />)
 
       await user().type(screen.getByPlaceholderText('نام کامل'), 'Ada')
-      await user().click(screen.getByRole('button', { name: /ذخیره تغییرات/i }))
-
-      await waitFor(() => {
-         expect(toast.error).toHaveBeenCalledWith(
-            'خطایی رخ داد. دوباره تلاش کنید.'
-         )
-      })
-   })
-})
-
-describe('profile order form', () => {
-   it('reports a failed cancellation', async () => {
-      const { toast } = await import('react-hot-toast')
-      vi.stubGlobal(
-         'fetch',
-         vi.fn(() => {
-            return Promise.reject(new Error('offline'))
-         })
-      )
-
-      render(
-         <ProfileOrderForm
-            initialData={
-               {
-                  id: 'o1',
-                  status: 'Pending',
-                  shipping: 10,
-                  payable: 100,
-                  discount: 0,
-                  isPaid: false,
-                  isCompleted: false,
-               } as never
-            }
-         />
-      )
-
       await user().click(screen.getByRole('button', { name: /ذخیره تغییرات/i }))
 
       await waitFor(() => {

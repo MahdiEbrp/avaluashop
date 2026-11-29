@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma'
+import { resolveSiteUrl } from '@/lib/site-url'
 import { decryptSettingSecret } from '@/lib/settings-crypto'
 import messages from '@/message/fa.json'
 import { createTranslator } from 'next-intl'
@@ -42,18 +43,14 @@ async function getConfig(requireActive = true) {
 
    const merchantKey = decryptSettingSecret(provider.credentialsEncrypted)
    const sandbox = providerSettings(provider.settings).sandbox !== false
-   const appUrl =
-      process.env.APP_URL ||
-      process.env.NEXT_PUBLIC_APP_URL ||
-      process.env.NEXT_PUBLIC_URL
-   if (!appUrl) throw new Error('APP_URL_NOT_CONFIGURED')
-
-   const base = appUrl.replace(/\/$/, '')
+   /* Shared resolver, so the callback URL matches the canonical origin used by
+      metadata and the sitemap even when only one of the env names is set. */
+   const appUrl = resolveSiteUrl()
    const api = 'https://api.tabapay.ir/v1'
 
    return {
       merchantKey,
-      appUrl: base,
+      appUrl,
       createUrl: sandbox ? `${api}/sandbox/create` : `${api}/create`,
       verifyUrl: sandbox ? `${api}/sandbox/verify` : `${api}/verify`,
    }

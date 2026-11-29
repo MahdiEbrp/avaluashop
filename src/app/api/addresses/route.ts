@@ -1,16 +1,12 @@
+import {
+   type AddressInput,
+   addressFieldIssues,
+   addressInputSchema,
+   MAX_ADDRESSES_PER_USER,
+} from '@/lib/address'
 import prisma from '@/lib/prisma'
 import { rejectBannedUser } from '@/lib/user-guard'
 import { NextResponse } from 'next/server'
-import { ZodError, z } from 'zod'
-
-const MAX_ADDRESSES_PER_USER = 20
-
-const addressSchema = z.object({
-   city: z.string().trim().min(1).max(80),
-   address: z.string().trim().min(1).max(500),
-   phone: z.string().trim().min(3).max(32),
-   postalCode: z.string().trim().min(3).max(20),
-})
 
 export async function GET(req: Request) {
    try {
@@ -33,6 +29,35 @@ export async function GET(req: Request) {
    }
 }
 
+/**
+ * Parse + normalize a request body. A rejection is returned as a ready
+ * `NextResponse` (same pattern as the checkout route), so the handler has one
+ * branch and the field errors reach the client unchanged.
+ */
+async function readAddressInput(
+   req: Request
+): Promise<AddressInput | NextResponse> {
+   let body: unknown
+   try {
+      body = await req.json()
+   } catch {
+      return NextResponse.json({ message: 'INVALID_ADDRESS' }, { status: 400 })
+   }
+
+   const parsed = addressInputSchema.safeParse(body)
+   if (!parsed.success) {
+      return NextResponse.json(
+         {
+            message: 'INVALID_ADDRESS',
+            fields: addressFieldIssues(parsed.error.issues),
+         },
+         { status: 400 }
+      )
+   }
+
+   return parsed.data
+}
+
 export async function POST(req: Request) {
    try {
       const userId = req.headers.get('X-USER-ID')
@@ -44,9 +69,9 @@ export async function POST(req: Request) {
       const banned = await rejectBannedUser(userId)
       if (banned) return banned
 
-      const { address, city, phone, postalCode } = addressSchema.parse(
-         await req.json()
-      )
+      const parsed = await readAddressInput(req)
+      if (parsed instanceof NextResponse) return parsed
+      const { address, city, phone, postalCode } = parsed
 
       const count = await prisma.address.count({ where: { userId } })
       if (count >= MAX_ADDRESSES_PER_USER) {
@@ -72,12 +97,9 @@ export async function POST(req: Request) {
 
       return NextResponse.json(object)
    } catch (error) {
-      if (error instanceof SyntaxError || error instanceof ZodError) {
-         return NextResponse.json(
-            { message: 'INVALID_ADDRESS' },
-            { status: 400 }
-         )
-      }
+      /* The body is parsed and validated by `readAddressInput` before this
+         point, so a `SyntaxError`/`ZodError` here can only come from Prisma —
+         treating it as a client error would hide a real database fault. */
       console.error('[ADDRESS_POST]', error)
       return new NextResponse('Internal error', { status: 500 })
    }

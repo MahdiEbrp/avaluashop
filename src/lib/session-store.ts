@@ -17,11 +17,36 @@ export interface SessionStateBackend {
 
 const MAX_MEMORY_ENTRIES = 10_000
 
-export function createMemorySessionBackend(
-   now: () => number = Date.now
-): SessionStateBackend {
-   const entries = new Map<string, { value: string; expiresAt: number }>()
+type MemoryEntries = Map<string, { value: string; expiresAt: number }>
 
+/**
+ * The process-wide map used when Redis is not configured.
+ *
+ * `proxy.ts` is bundled separately from the route handlers, so a module-level
+ * `Map` exists twice: revoking a token in `/api/auth/logout` wrote to a copy the
+ * proxy never read, and a logged-out JWT kept working. Both bundles live in the
+ * same Node.js process, so the state is anchored to `globalThis` instead. That
+ * is still per-process — a real multi-instance deployment needs Redis.
+ */
+const MEMORY_STORE_KEY = Symbol.for('avaluashop.session.memoryEntries')
+
+function sharedMemoryEntries(): MemoryEntries {
+   const holder = globalThis as unknown as Record<
+      symbol,
+      MemoryEntries | undefined
+   >
+   holder[MEMORY_STORE_KEY] ??= new Map()
+   return holder[MEMORY_STORE_KEY]
+}
+
+/**
+ * @param entries storage to use. Defaults to a private map, which is what an
+ * isolated unit test wants; the live backend passes the shared one.
+ */
+export function createMemorySessionBackend(
+   now: () => number = Date.now,
+   entries: MemoryEntries = new Map()
+): SessionStateBackend {
    function readLive(key: string, current: number): string | null {
       const existing = entries.get(key)
       if (!existing) return null
@@ -109,7 +134,7 @@ function backend(): SessionStateBackend {
    activeBackend =
       url && token
          ? createRedisSessionBackend(new Redis({ url, token }))
-         : createMemorySessionBackend()
+         : createMemorySessionBackend(Date.now, sharedMemoryEntries())
 
    return activeBackend
 }
@@ -208,4 +233,5 @@ export async function consumeRefreshToken(
 /** Resets cached backend state between isolated unit tests. */
 export function resetSessionStoreForTests(): void {
    activeBackend = undefined
+   sharedMemoryEntries().clear()
 }

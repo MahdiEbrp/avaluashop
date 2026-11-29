@@ -68,11 +68,27 @@ export function Receipt() {
             <p className="mt-3 text-xs leading-6 text-muted-foreground">
                {t('checkoutNotice')}
             </p>
+            {/* Checkout requires an account (order history, refunds and saved
+                addresses all hang off it). Saying so here — and not only after
+                the shopper commits to paying — avoids a dead end. */}
+            {authenticated ? null : (
+               <p
+                  role="note"
+                  className="mt-2 rounded-lg border border-border bg-muted/60 p-3 text-xs leading-6"
+               >
+                  {t('loginRequiredNotice')}
+               </p>
+            )}
          </CardContent>
          <Separator />
          <CardFooter className="p-4">
             <Link
-               href={authenticated ? '/checkout' : '/login'}
+               /* Return the shopper straight to checkout after signing in. */
+               href={
+                  authenticated
+                     ? '/checkout'
+                     : '/login?next=%2Fcheckout'
+               }
                className="w-full"
             >
                <Button disabled={loading || !hasItems} className="w-full">

@@ -24,6 +24,7 @@ import {
 } from '@/components/admin/ui/select'
 import { Separator } from '@/components/admin/ui/separator'
 import type { Brand, Category } from '@/generated/prisma/client'
+import { MAX_TOMAN } from '@/lib/money'
 import type { ProductWithIncludes } from '@/types/prisma'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trash } from 'lucide-react'
@@ -38,8 +39,10 @@ const formSchema = z.object({
    title: z.string().min(1),
    description: z.string().max(10_000).nullable().optional(),
    images: z.string().array(),
-   price: z.coerce.number().min(1),
-   discount: z.coerce.number().min(0),
+   /* Prices are stored as whole Toman, so a fractional entry is rejected here
+      instead of being silently truncated by the integer column. */
+   price: z.coerce.number().int().min(1).max(MAX_TOMAN),
+   discount: z.coerce.number().int().min(0).max(MAX_TOMAN),
    stock: z.coerce.number().min(0),
    categoryId: z.string().min(1),
    brandId: z.string().min(1),
@@ -78,8 +81,8 @@ export const ProductForm: React.FC<ProductFormProps> = ({
            ...initialData,
            categoryId: initialData.categories[0]?.id ?? '',
            brandId: initialData.brandId,
-           price: Number.parseFloat(initialData.price.toFixed(2)),
-           discount: Number.parseFloat(initialData.discount.toFixed(2)),
+           price: initialData.price,
+           discount: initialData.discount,
         }
       : {
            title: '---',

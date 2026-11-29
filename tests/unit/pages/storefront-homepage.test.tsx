@@ -29,9 +29,11 @@ describe('storefront homepage discovery', () => {
             take: 8,
          })
       )
+      /* Banners are no longer limited to a hard-coded accessory allow-list:
+         every banner tied to a live category is eligible. */
       expect(prismaMock.banner.findMany).toHaveBeenCalledWith(
          expect.objectContaining({
-            where: { categories: { some: { title: { in: expect.any(Array) } } } },
+            where: { categories: { some: {} } },
             take: 3,
          })
       )

@@ -15,7 +15,7 @@ import OrdersPage from '@/app/admin/(dashboard)/orders/page'
 import PaymentsPage from '@/app/admin/(dashboard)/payments/page'
 import ProductsPage from '@/app/admin/(dashboard)/products/page'
 import UsersPage from '@/app/admin/(dashboard)/users/page'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { setCookie } from '../support/cookies'
@@ -350,15 +350,13 @@ describe('admin form upload and delete wiring', () => {
    it('address form cancels a delete', async () => {
       render(
          <AddressForm
-            initialData={
-               {
-                  id: 'ad1',
-                  city: 'T',
-                  address: 'A',
-                  phone: '1',
-                  postalCode: '2',
-               } as never
-            }
+            initialData={{
+               id: 'ad1',
+               city: 'T',
+               address: 'A',
+               phone: '1',
+               postalCode: '2',
+            }}
          />
       )
 
@@ -411,7 +409,182 @@ describe('admin users table without rows', () => {
 })
 
 describe('profile order detail loader', () => {
-   it('logs a network failure for the detail fetch', async () => {
+   it('asks a guest to sign in instead of calling the API', async () => {
+      const fetchMock = vi.fn()
+      vi.stubGlobal('fetch', fetchMock)
+
+      const { default: ProfileOrderPage } =
+         await import('@/app/(store)/(routes)/profile/orders/[orderId]/page')
+      await act(() => {
+         render(<ProfileOrderPage params={Promise.resolve({ orderId: 'o1' })} />)
+         return Promise.resolve()
+      })
+
+      expect(
+         await screen.findByText('برای مشاهده جزئیات سفارش وارد حساب خود شوید.')
+      ).toBeInTheDocument()
+      expect(fetchMock).not.toHaveBeenCalled()
+      vi.unstubAllGlobals()
+   })
+
+   it('explains an expired session', async () => {
+      signIn()
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => Promise.resolve(new Response('', { status: 401 })))
+      )
+
+      const { default: ProfileOrderPage } =
+         await import('@/app/(store)/(routes)/profile/orders/[orderId]/page')
+      await act(() => {
+         render(<ProfileOrderPage params={Promise.resolve({ orderId: 'o1' })} />)
+         return Promise.resolve()
+      })
+
+      expect(
+         await screen.findByText('برای دیدن این سفارش دوباره وارد شوید.')
+      ).toBeInTheDocument()
+      vi.unstubAllGlobals()
+   })
+
+   it('does not report a foreign or missing order as a server error', async () => {
+      signIn()
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => Promise.resolve(new Response('', { status: 404 })))
+      )
+
+      const { default: ProfileOrderPage } =
+         await import('@/app/(store)/(routes)/profile/orders/[orderId]/page')
+      await act(() => {
+         render(<ProfileOrderPage params={Promise.resolve({ orderId: 'o1' })} />)
+         return Promise.resolve()
+      })
+
+      expect(
+         await screen.findByText('این سفارش پیدا نشد.')
+      ).toBeInTheDocument()
+      expect(
+         screen.queryByRole('button', { name: 'تلاش دوباره' })
+      ).not.toBeInTheDocument()
+      vi.unstubAllGlobals()
+   })
+
+   it('reports any other server failure as retryable', async () => {
+      signIn()
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => Promise.resolve(new Response('', { status: 500 })))
+      )
+
+      const { default: ProfileOrderPage } =
+         await import('@/app/(store)/(routes)/profile/orders/[orderId]/page')
+      await act(() => {
+         render(<ProfileOrderPage params={Promise.resolve({ orderId: 'o1' })} />)
+         return Promise.resolve()
+      })
+
+      expect(
+         await screen.findByText('دریافت اطلاعات سفارش انجام نشد.')
+      ).toBeInTheDocument()
+      vi.unstubAllGlobals()
+   })
+
+   it('retries from the error state and from a refund change', async () => {
+      signIn()
+      const order = {
+         id: 'o1',
+         number: 42,
+         status: 'Delivered',
+         isPaid: true,
+         payable: 250_000,
+         shipping: 20_000,
+         createdAt: '2024-05-01T10:00:00.000Z',
+         shippingTrackingNumber: null,
+         shippingCarrierName: null,
+         shippingMethodName: null,
+         refund: null,
+         orderItems: [],
+      }
+      const fetchMock = vi
+         .fn()
+         .mockResolvedValueOnce(new Response('', { status: 500 }))
+         .mockResolvedValue(Response.json(order))
+      vi.stubGlobal('fetch', fetchMock)
+
+      const { default: ProfileOrderPage } =
+         await import('@/app/(store)/(routes)/profile/orders/[orderId]/page')
+      await act(() => {
+         render(<ProfileOrderPage params={Promise.resolve({ orderId: 'o1' })} />)
+         return Promise.resolve()
+      })
+
+      /* The retry action re-issues the same request and lands on the order. */
+      await userEvent.click(
+         await screen.findByRole('button', { name: 'تلاش دوباره' })
+      )
+
+      await waitFor(() => {
+         /* A Latin-digit order number keeps its shape through `format`. */
+         expect(screen.getByRole('heading', { level: 1 }).textContent).toContain(
+            'شماره سفارش'
+         )
+      })
+      const callsAfterRetry = fetchMock.mock.calls.length
+      expect(callsAfterRetry).toBeGreaterThanOrEqual(2)
+
+      /* A refund request that changes the order reloads the detail too. */
+      fireEvent.change(screen.getByLabelText('دلیل درخواست'), {
+         target: { value: 'اندازه نامناسب بود' },
+      })
+      await userEvent.click(
+         screen.getByRole('button', { name: 'ثبت درخواست بازگشت وجه' })
+      )
+
+      await waitFor(() => {
+         expect(fetchMock.mock.calls.length).toBeGreaterThan(callsAfterRetry)
+      })
+      vi.unstubAllGlobals()
+   })
+
+   it('hides the refund panel for an unpaid order', async () => {
+      signIn()
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() =>
+            Promise.resolve(
+               Response.json({
+                  id: 'o1',
+                  number: 42,
+                  status: 'Processing',
+                  isPaid: false,
+                  payable: 250_000,
+                  shippingMethodName: null,
+                  shippingCarrierName: null,
+                  shippingTrackingNumber: null,
+                  orderItems: [],
+               })
+            )
+         )
+      )
+
+      const { default: ProfileOrderPage } =
+         await import('@/app/(store)/(routes)/profile/orders/[orderId]/page')
+      await act(() => {
+         render(<ProfileOrderPage params={Promise.resolve({ orderId: 'o1' })} />)
+         return Promise.resolve()
+      })
+
+      await waitFor(() => {
+         expect(
+            screen.getByRole('heading', { level: 1 }).textContent
+         ).toContain('شماره سفارش')
+      })
+      expect(screen.queryByText('درخواست بازگشت وجه')).not.toBeInTheDocument()
+      vi.unstubAllGlobals()
+   })
+
+   it('shows a retryable error state when the detail fetch fails', async () => {
       signIn()
       vi.stubGlobal(
          'fetch',
@@ -419,9 +592,6 @@ describe('profile order detail loader', () => {
             return Promise.reject(new Error('offline'))
          })
       )
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {
-         /* noop */
-      })
 
       const { default: ProfileOrderPage } =
          await import('@/app/(store)/(routes)/profile/orders/[orderId]/page')
@@ -432,11 +602,15 @@ describe('profile order detail loader', () => {
          return Promise.resolve()
       })
 
-      await waitFor(() => {
-         expect(errorSpy).toHaveBeenCalled()
-      })
+      /* A transport failure is reported to the customer with a retry action,
+         not swallowed into a console line. */
+      expect(
+         await screen.findByText('دریافت اطلاعات سفارش انجام نشد.')
+      ).toBeInTheDocument()
+      expect(
+         screen.getByRole('button', { name: 'تلاش دوباره' })
+      ).toBeInTheDocument()
       vi.unstubAllGlobals()
-      errorSpy.mockRestore()
    })
 })
 

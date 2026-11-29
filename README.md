@@ -26,7 +26,7 @@ one build, one deployment.
 ├── src/proxy.ts             one auth proxy covering both areas
 ├── prisma/                  schema + seed (shared by both areas)
 ├── scripts/dev-db.sh        disposable local PostgreSQL
-└── tests/                   e2e + stress suites
+└── tests/                   e2e + stress suites, plus Vitest unit tests
 ```
 
 Storefront and admin share **one Prisma schema**, one `src/lib/prisma.ts`, one set of auth helpers
@@ -253,14 +253,23 @@ Enabling it was not cosmetic. It found genuine breakage:
 
 ## 🧪 Tests
 
-Two suites, both real: they boot the production build (`next start`) against a live PostgreSQL and
-talk to it over HTTP.
+Three suites. The unit suite is fast and hermetic; the other two are real: they boot the production
+build (`next start`) against a live PostgreSQL and talk to it over HTTP.
 
 ```bash
-npm run test:e2e      # 79 assertions
-npm run test:stress   # 9 assertions, ~55s
-npm test              # both
+npm run test:unit            # Vitest, 1,534 tests across 81 files
+npm run test:unit:coverage   # the same, gated at 100% on every metric
+npm run test:e2e             # 79 assertions
+npm run test:stress          # 9 assertions, ~55s
+npm test                     # e2e then stress
 ```
+
+**`test:unit`** runs two Vitest projects (node for `tests/unit/**/*.test.ts`, jsdom for
+`tests/unit/**/*.test.tsx`) with `tests/setup.ts` pinning a deterministic environment. Prisma,
+`next/headers`, `next/navigation`, `next-intl` and the font loader are replaced by doubles in
+`tests/stubs` and `tests/unit/support`, so no database or network is needed. `test:unit:coverage`
+enforces **100% lines, branches, functions and statements** over `src/**`; `v8 ignore` comments are
+reserved for provably unreachable guards and each one says why.
 
 `DATABASE_URL` and a seeded database are required (`npm run db:push && npm run db:seed`). The suites
 default to `postgresql://shop:shop@127.0.0.1:5432/avaluashop`; override with the `DATABASE_URL`
@@ -295,5 +304,7 @@ peak 228 req/s** (authenticated JSON), 400/400 on the spike, 228 MB → 396 MB R
 - Database-backed routes render dynamically (`export const dynamic = 'force-dynamic'`), so new
   products and orders appear immediately and `next build` does not require a live database.
 - `middleware.ts` has been migrated to Next 16's `proxy.ts`.
+- Schema releases follow `docs/release-runbook.md` (diff → backup → apply → verify → rollback);
+  launch-time environment checks live in `docs/staging-signoff.md`.
 - Any `NODE_ENV=production next build` production build is what the test suites run against.
 - MIT licensed — see [LICENSE.md](./LICENSE.md). Original work © Sesto-Dev.

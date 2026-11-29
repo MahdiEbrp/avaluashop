@@ -261,10 +261,15 @@ describe('PATCH /api/admin/orders/[orderId]/refund', () => {
    })
 
    it('completes or denies a refund request with an audit note and handles conflicts/errors', async () => {
+      /* The decision now also notifies the customer, so the order lookup
+         returns the recipient and the order number. */
       prismaMock.order.findUnique.mockResolvedValue({
          id: 'o1',
+         number: 42,
          status: 'RefundProcessing',
          isPaid: true,
+         userId: 'user-1',
+         user: { email: 'ada@example.com' },
          refund: { id: 'r1', amount: 200, reason: 'درخواست مشتری' },
       })
       prismaMock.order.updateMany.mockResolvedValueOnce({ count: 1 })

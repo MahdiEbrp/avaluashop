@@ -95,10 +95,13 @@ describe('calculateOrderTotals', () => {
       expect(result.payable).toBe(240)
    })
 
-   it('treats a non-finite shipping fee as zero', () => {
+   it('treats a non-finite shipping fee as zero and rounds tax to whole Toman', () => {
       const result = calculateOrderTotals(items, null, { enabled: true, rate: 0.09 }, Number.NaN)
       expect(result.shipping).toBe(0)
-      expect(result.payable).toBe(261.6)
+      /* 240 + 9% (21.6) — the fraction is rounded once, at the tax line, so
+         the stored integer parts still sum to the stored total. */
+      expect(result.tax).toBe(22)
+      expect(result.payable).toBe(262)
    })
 
    it('clamps invalid negative shipping and tax rates', () => {

@@ -1,5 +1,5 @@
 import prisma from '@/lib/prisma'
-import { quoteShipping } from '@/lib/shipping'
+import { canOfferCarrierRate, quoteShipping } from '@/lib/shipping'
 import { NextResponse } from 'next/server'
 
 export async function GET(req: Request) {
@@ -17,7 +17,14 @@ export async function GET(req: Request) {
 
       const result = methods.map((method) => {
          const quote = quoteShipping(method, city, 0)
+         /* Stated explicitly so the checkout can explain *why* a carrier method
+            is disabled instead of silently omitting the option. */
+         const carrierRateAvailable = canOfferCarrierRate({
+            carrierIsActive: method.carrier?.isActive ?? false,
+            carrierConfigured: Boolean(method.carrierId),
+         })
          return {
+            carrierRateAvailable,
             id: method.id,
             code: method.code,
             title: method.title,

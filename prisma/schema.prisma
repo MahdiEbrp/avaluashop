@@ -114,9 +114,10 @@ model Product {
   keywords    String[]
   metadata    Json?
 
-  price    Float @default(100)
-  discount Float @default(0)
-  stock    Int   @default(0)
+  /// Monetary columns are exact integer Toman (`IRT`). See `src/lib/money.ts`.
+  price    Int @default(100)
+  discount Int @default(0)
+  stock    Int @default(0)
 
   isPhysical  Boolean @default(true)
   isAvailable Boolean @default(false)
@@ -177,11 +178,12 @@ model Order {
   number         Int             @unique @default(autoincrement())
   status         OrderStatusEnum
 
-  total    Float @default(100)
-  shipping Float @default(100)
-  payable  Float @default(100)
-  tax      Float @default(100)
-  discount Float @default(0)
+  /// All amounts are exact integer Toman; the gateway converts to Rial.
+  total    Int @default(100)
+  shipping Int @default(100)
+  payable  Int @default(100)
+  tax      Int @default(100)
+  discount Int @default(0)
 
   isPaid      Boolean @default(false)
   isCompleted Boolean @default(false)
@@ -198,6 +200,7 @@ model Order {
   shippingMethodName     String?
   shippingCarrierName    String?
   shippingTrackingNumber String?
+  /// Fractional tax rate (0.09 = 9%) applied when the order was placed.
   taxRateSnapshot        Float?
 
   discountCode   DiscountCode? @relation(fields: [discountCodeId], references: [id])
@@ -225,8 +228,9 @@ model OrderItem {
   product   Product @relation(fields: [productId], references: [id])
   productId String
   count     Int
-  price     Float
-  discount  Float
+  /// Captured at checkout time, so a later price edit cannot rewrite history.
+  price     Int
+  discount  Int
 
   @@unique([orderId, productId], name: "UniqueOrderItem")
 }
@@ -281,7 +285,8 @@ model DiscountCode {
   stock             Int      @default(1)
   description       String?
   percent           Int
-  maxDiscountAmount Float    @default(1)
+  /// Cap on the coupon discount, in Toman.
+  maxDiscountAmount Int      @default(1)
   startDate         DateTime
   endDate           DateTime
 
@@ -292,7 +297,8 @@ model DiscountCode {
 
 model Refund {
   id     String @id @default(cuid())
-  amount Float
+  /// Requested refund, in Toman, never above the order's payable.
+  amount Int
   reason String
 
   order   Order  @relation(fields: [orderId], references: [id])
@@ -313,10 +319,11 @@ model Payment {
   paymentUrl String?
   cardPan    String?
   cardHash   String?
-  fee        Float?
+  /// Gateway fee, in Toman, when the provider reports one.
+  fee        Int?
 
   isSuccessful Boolean @default(false)
-  payable      Float
+  payable      Int
 
   provider   PaymentProvider @relation(fields: [providerId], references: [id])
   providerId String
@@ -372,6 +379,7 @@ model StoreSetting {
   /// Singleton settings row; use id="default".
   id         String   @id @default("default")
   taxEnabled Boolean  @default(true)
+  /// Fraction, not a percentage: 0.09 is 9%.
   taxRate    Float    @default(0.09)
   taxLabel   String   @default("مالیات بر ارزش افزوده")
   currency   String   @default("IRT")
@@ -384,8 +392,10 @@ model ShippingMethod {
   title         String
   description   String?
   type          ShippingMethodType @default(FlatRate)
-  amount        Float              @default(0)
-  freeAbove     Float?
+  /// Hand-priced shipping cost, in Toman (manual/flat-rate only).
+  amount        Int                @default(0)
+  /// Order subtotal (Toman) above which this method is free.
+  freeAbove     Int?
   isActive      Boolean            @default(true)
   sortOrder     Int                @default(0)
   allowedCities String[]           @default([])

@@ -390,15 +390,17 @@ describe('POST /api/orders', () => {
       expect(response.status).toBe(201)
       await expect(response.json()).resolves.toEqual({ id: 'o1', number: 42 })
 
-      /* total 250, discount 10, tax 9% of 240 = 21.6, payable 261.6 */
+      /* Integer Toman: total 250, discount 10, tax 9% of 240 = 21.6 → 22
+         (rounded once), payable = 240 + 22 + 0. The stored line items always
+         add up to the stored total. */
       expect(prismaMock.order.create).toHaveBeenCalledWith({
          data: expect.objectContaining({
             status: 'PendingPayment',
             total: 250,
             discount: 10,
-            tax: 21.6,
+            tax: 22,
             taxRateSnapshot: 0.09,
-            payable: 261.6,
+            payable: 262,
             shipping: 0,
          }),
       })
@@ -646,9 +648,10 @@ describe('POST /api/orders', () => {
       expect(prismaMock.order.create).toHaveBeenCalledWith({
          data: expect.objectContaining({
             discountCodeId: 'd1',
+            /* 250 − 30 (product + coupon) = 220; 9% of 220 = 19.8 → 20. */
             discount: 30,
-            tax: 19.8,
-            payable: 239.8,
+            tax: 20,
+            payable: 240,
          }),
       })
    })
@@ -708,8 +711,8 @@ describe('POST /api/orders', () => {
          data: expect.objectContaining({
             discountCodeId: 'd1',
             discount: 10,
-            tax: 21.6,
-            payable: 261.6,
+            tax: 22,
+            payable: 262,
          }),
       })
    })

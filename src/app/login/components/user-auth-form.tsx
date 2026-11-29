@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { getLocalCart, writeLocalCart } from '@/lib/cart'
 import { toLatinDigits } from '@/lib/digits'
+import { safeNextPath } from '@/lib/site-url'
 import { cn, isVariableValid } from '@/lib/utils'
 import { isEmailValid, isIranianPhoneNumberValid } from '@/lib/validators'
 import { Loader, MailIcon, SmartphoneIcon } from 'lucide-react'
@@ -261,6 +262,8 @@ function VerifyComponents({
    const t = useTranslations('auth')
    const searchParams = useSearchParams()
    const method = searchParams.get('method')
+   /* `next` is attacker-controllable (it arrives in a URL), hence the guard. */
+   const nextParam = searchParams.get('next')
 
    async function onVerifyOTP() {
       try {
@@ -287,8 +290,11 @@ function VerifyComponents({
 
          if (response.ok) {
             writeLocalCart({ items: [] })
+            /* Return the shopper to where they were sent from (the cart sends
+               them here with `next=/checkout`), never to an off-site URL. */
+            const next = safeNextPath(nextParam)
             globalThis.location.assign(
-               new URL('/', globalThis.location.origin).toString()
+               new URL(next, globalThis.location.origin).toString()
             )
          }
       } catch (error) {

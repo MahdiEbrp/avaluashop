@@ -1,5 +1,6 @@
 import { CATALOG_TAG } from '@/lib/catalog'
 import { mediaUrlSchema } from '@/lib/cloudinary'
+import { MAX_TOMAN } from '@/lib/money'
 import prisma from '@/lib/prisma'
 import { adminId } from '@/lib/require-admin'
 import { revalidateTag } from 'next/cache'
@@ -12,8 +13,10 @@ const productSchema = z
       description: z.string().max(10_000).optional().nullable(),
       images: z.array(mediaUrlSchema).max(20),
       keywords: z.array(z.string().trim().min(1).max(60)).max(30).optional(),
-      price: z.number().positive(),
-      discount: z.number().min(0),
+      /* Whole Toman: the column is `Int`, so a fractional price would either
+         be rejected by PostgreSQL or silently rounded. */
+      price: z.number().int().positive().max(MAX_TOMAN),
+      discount: z.number().int().min(0).max(MAX_TOMAN),
       stock: z.number().int().min(0).max(1_000_000),
       categoryId: z.string().min(1),
       brandId: z.string().min(1),
