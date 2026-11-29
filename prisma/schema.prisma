@@ -3,6 +3,12 @@ generator client {
   output   = "../src/generated/prisma"
 }
 
+// Security architecture note:
+// Runtime application traffic (`DATABASE_URL`) MUST connect as a least-privilege
+// DML-only PostgreSQL role (`SELECT, INSERT, UPDATE, DELETE` on public tables and
+// `USAGE, SELECT` on sequences — never `SUPERUSER`, `CREATEDB`, or `CREATEROLE`).
+// Schema DDL (`prisma migrate` / `prisma db push`) MUST run under a separate
+// migration-only owner role (`DIRECT_DATABASE_URL`). See `scripts/dev-db.sh`.
 datasource db {
   provider = "postgresql"
 }

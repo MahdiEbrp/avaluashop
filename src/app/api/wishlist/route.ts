@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma'
+import { rejectBannedUser } from '@/lib/user-guard'
 import { NextResponse } from 'next/server'
 
 const wishlistSelect = {
@@ -65,6 +66,9 @@ export async function POST(req: Request) {
    if (!userId) return unauthorized()
 
    try {
+      const banned = await rejectBannedUser(userId)
+      if (banned) return banned
+
       const productId = await readProductId(req)
       if (!productId) return invalidProductId()
 
@@ -95,6 +99,9 @@ export async function DELETE(req: Request) {
    if (!userId) return unauthorized()
 
    try {
+      const banned = await rejectBannedUser(userId)
+      if (banned) return banned
+
       const productId = await readProductId(req)
       if (!productId) return invalidProductId()
 

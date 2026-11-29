@@ -6,51 +6,97 @@ import { SignJWT, jwtVerify } from 'jose'
  * `Owner` id are both cuids), so the role travels inside the signed token.
  */
 export type SessionRole = 'user' | 'admin'
+export type TokenType = 'access' | 'refresh'
 
 export interface SessionPayload {
    sub: string
    role: SessionRole
+   type?: TokenType
+}
+
+export interface VerifiedSessionClaims {
+   sub: string
+   role?: SessionRole
+   type?: TokenType
+   jti?: string
+   iat?: number
+   exp?: number
+   iss?: string
+   aud?: string | string[]
 }
 
 export const JWT_ALGORITHM = 'HS256'
 export const JWT_ISSUER = 'avaluashop'
+export const JWT_AUDIENCE = 'avaluashop'
 export const JWT_MIN_SECRET_LENGTH = 32
 
-/** Fails closed: a missing or short secret must never sign or accept a token. */
-export function jwtSecret(): Uint8Array {
-   const value = process.env.JWT_SECRET_KEY
-
-   if (!value || value.length < JWT_MIN_SECRET_LENGTH) {
+function encodeSecret(raw: string | undefined, envName: string): Uint8Array {
+   if (!raw || raw.length < JWT_MIN_SECRET_LENGTH) {
       throw new Error(
-         `JWT_SECRET_KEY must be set to at least ${JWT_MIN_SECRET_LENGTH} characters`
+         `${envName} must be set to at least ${JWT_MIN_SECRET_LENGTH} characters`
       )
    }
 
-   return new TextEncoder().encode(value)
+   return Uint8Array.from(new TextEncoder().encode(raw))
+}
+
+/** Fails closed: a missing or short secret must never sign or accept a token. */
+export function jwtSecret(): Uint8Array {
+   return encodeSecret(process.env.JWT_SECRET_KEY, 'JWT_SECRET_KEY')
+}
+
+/**
+ * Returns the active signing secret and, when configured for zero-downtime key
+ * rotation, the previous secret (`JWT_SECRET_KEY_PREVIOUS`).
+ */
+export function jwtVerificationSecrets(): Uint8Array[] {
+   const primary = jwtSecret()
+   const previousRaw = process.env.JWT_SECRET_KEY_PREVIOUS
+   if (!previousRaw) return [primary]
+
+   return [
+      primary,
+      encodeSecret(previousRaw, 'JWT_SECRET_KEY_PREVIOUS'),
+   ]
 }
 
 export const signJWT = async (
    payload: SessionPayload,
-   options: { exp: string }
+   options: { exp: string; jti?: string }
 ) =>
-   await new SignJWT({ role: payload.role })
-      .setProtectedHeader({ alg: JWT_ALGORITHM })
+   await new SignJWT({
+      role: payload.role,
+      type: payload.type ?? 'access',
+   })
+      .setProtectedHeader({ alg: JWT_ALGORITHM, kid: 'current' })
       .setIssuer(JWT_ISSUER)
+      .setAudience(JWT_AUDIENCE)
+      .setJti(options.jti ?? crypto.randomUUID())
       .setExpirationTime(options.exp)
       .setIssuedAt()
       .setSubject(payload.sub)
       .sign(jwtSecret())
 
-export const verifyJWT = async <T>(token: string): Promise<T> => {
-   try {
-      const { payload } = await jwtVerify(token, jwtSecret(), {
-         algorithms: [JWT_ALGORITHM],
-         issuer: JWT_ISSUER,
-      })
+export const verifyJWT = async <T = VerifiedSessionClaims>(
+   token: string
+): Promise<T> => {
+   const secrets = jwtVerificationSecrets()
+   let lastError: unknown
 
-      return payload as T
-   } catch (error) {
-      console.error({ error })
-      throw error
+   for (const secret of secrets) {
+      try {
+         const { payload } = await jwtVerify(token, secret, {
+            algorithms: [JWT_ALGORITHM],
+            issuer: JWT_ISSUER,
+            audience: JWT_AUDIENCE,
+         })
+
+         return payload as T
+      } catch (error) {
+         lastError = error
+      }
    }
+
+   console.error({ error: lastError })
+   throw lastError
 }

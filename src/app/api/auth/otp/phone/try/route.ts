@@ -2,41 +2,69 @@ import { digitsOf } from '@/lib/digits'
 import { generateOtp, isOtpCoolingDown, otpFields } from '@/lib/otp'
 import prisma from '@/lib/prisma'
 import {
+   AUTH_IP_POLICY,
    AUTH_SEND_POLICY,
+   AUTH_TARGET_DAILY_POLICY,
+   SMS_GLOBAL_HOURLY_POLICY,
    clientIp,
-   consume,
+   consumeAll,
    limitKey,
    tooManyRequests,
 } from '@/lib/rate-limit'
+import { sendTransactionalSMS } from '@/lib/sms'
 import { getErrorResponse } from '@/lib/utils'
-import { isIranianPhoneNumberValid } from '@persepolis/regex'
-import { sendTransactionalSMS } from '@persepolis/sms'
+import { isIranianPhoneNumberValid } from '@/lib/validators'
 import { NextRequest, NextResponse } from 'next/server'
-import { ZodError } from 'zod'
+import { ZodError, z } from 'zod'
+
+const tryPhoneSchema = z.object({
+   phone: z.preprocess((val) => digitsOf(val), z.string().min(1).max(32)),
+})
 
 export async function POST(req: NextRequest) {
    try {
-      const { phone: rawPhone } = await req.json()
-      const phone = digitsOf(rawPhone)
-      const number = phone.toLowerCase()
-
-      const verdict = await consume(
-         limitKey('otp-send-phone', clientIp(req), number),
-         AUTH_SEND_POLICY
-      )
-
-      if (!verdict.allowed) return tooManyRequests(verdict.retryAfterSeconds)
-
-      if (!isIranianPhoneNumberValid(phone))
+      const parsed = tryPhoneSchema.safeParse(await req.json())
+      if (!parsed.success || !isIranianPhoneNumberValid(parsed.data.phone)) {
          return getErrorResponse(400, 'Incorrect phone')
+      }
+
+      const phone = parsed.data.phone
+      const number = phone.toLowerCase()
+      const ip = clientIp(req)
+
+      const verdict = await consumeAll([
+         {
+            key: limitKey('otp-send-ip', ip, 'phone'),
+            policy: AUTH_IP_POLICY,
+         },
+         {
+            key: limitKey('otp-send-phone', ip, number),
+            policy: AUTH_SEND_POLICY,
+         },
+         {
+            key: limitKey('otp-daily-phone', 'global', number),
+            policy: AUTH_TARGET_DAILY_POLICY,
+         },
+         {
+            key: limitKey('sms-budget', 'global', 'transactional'),
+            policy: SMS_GLOBAL_HOURLY_POLICY,
+         },
+      ])
+
+      if (!verdict.allowed) {
+         return tooManyRequests(verdict.retryAfterSeconds)
+      }
 
       const existing = await prisma.user.findUnique({
          where: { phone: number },
-         select: { otpExpiresAt: true },
+         select: { otpExpiresAt: true, isBanned: true },
       })
 
-      if (isOtpCoolingDown(existing?.otpExpiresAt ?? null)) {
-         return tooManyRequests(60)
+      if (existing?.isBanned || isOtpCoolingDown(existing?.otpExpiresAt ?? null)) {
+         return NextResponse.json(
+            { status: 'success', phone },
+            { status: 200 }
+         )
       }
 
       const OTP = generateOtp()
@@ -48,23 +76,15 @@ export async function POST(req: NextRequest) {
          create: { phone: number, ...fields },
       })
 
-      /* The SMS carries the code that was just stored. Sending a constant here
-         would make every stored code unusable from the phone. */
-      const delivered = await sendTransactionalSMS({
+      await sendTransactionalSMS({
          Mobile: phone,
          TemplateId: 100_000,
          Parameters: [{ name: 'Code', value: OTP }],
+      }).catch((error: unknown) => {
+         console.error('[OTP_SMS_DELIVERY]', error)
       })
-         .then(() => true)
-         .catch((error) => {
-            console.error('[OTP_SMS_DELIVERY]', error)
-            return false
-         })
 
-      return NextResponse.json(
-         { status: 'success', phone, delivered },
-         { status: 200 }
-      )
+      return NextResponse.json({ status: 'success', phone }, { status: 200 })
    } catch (error) {
       if (error instanceof ZodError) {
          return getErrorResponse(400, 'failed validations', error)

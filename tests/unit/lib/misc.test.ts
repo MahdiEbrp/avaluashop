@@ -86,22 +86,33 @@ const load = async () => {
 }
 
 describe('google oauth', () => {
-   it('builds a consent URL with both scopes and the configured client id', async () => {
+   it('builds a consent URL with scopes, state parameter, and configured client id', async () => {
       process.env.NEXT_PUBLIC_GOOGLE_OAUTH_ID = 'client-123'
-      const { getGoogleURL } = await load()
+      process.env.NEXT_PUBLIC_GOOGLE_OAUTH_REDIRECT_URL = 'http://localhost:3000/cb'
+      const { getGoogleURL, generateOAuthState } = await load()
 
-      const url = new URL(getGoogleURL())
+      const explicitState = generateOAuthState()
+      expect(explicitState.length).toBeGreaterThanOrEqual(40)
 
+      const url = new URL(getGoogleURL(explicitState))
       expect(url.origin + url.pathname).toBe('https://accounts.google.com/o/oauth2/v2/auth')
       expect(url.searchParams.get('client_id')).toBe('client-123')
+      expect(url.searchParams.get('redirect_uri')).toBe('http://localhost:3000/cb')
+      expect(url.searchParams.get('state')).toBe(explicitState)
       expect(url.searchParams.get('response_type')).toBe('code')
       expect(url.searchParams.get('access_type')).toBe('offline')
       expect(url.searchParams.get('prompt')).toBe('consent')
       expect(url.searchParams.get('scope')).toContain('userinfo.email')
       expect(url.searchParams.get('scope')).toContain('userinfo.profile')
+
+      const autoStateUrl = new URL(getGoogleURL())
+      expect(autoStateUrl.searchParams.get('state')).toBeTruthy()
    })
 
-   it('posts the exchange and returns the token payload', async () => {
+   it('posts the exchange in the request body and returns the token payload', async () => {
+      delete process.env.NEXT_PUBLIC_GOOGLE_OAUTH_ID
+      delete process.env.NEXT_PUBLIC_GOOGLE_OAUTH_REDIRECT_URL
+      delete process.env.GOOGLE_OAUTH_SECRET
       const { getGoogleTokens } = await load()
       const fetchMock = vi.fn().mockResolvedValue(
          Response.json({ access_token: 'at', id_token: 'it' }, {
@@ -116,12 +127,16 @@ describe('google oauth', () => {
       })
 
       const [url, init] = fetchMock.mock.calls[0]
-      expect(String(url)).toContain('grant_type=authorization_code')
-      expect(String(url)).toContain('code=the-code')
+      expect(String(url)).toBe('https://oauth2.googleapis.com/token')
+      expect(String(init.body)).toContain('grant_type=authorization_code')
+      expect(String(init.body)).toContain('code=the-code')
       expect(init).toMatchObject({ method: 'POST' })
    })
 
    it('rethrows transport failures with the original message', async () => {
+      process.env.NEXT_PUBLIC_GOOGLE_OAUTH_ID = 'cid'
+      process.env.NEXT_PUBLIC_GOOGLE_OAUTH_REDIRECT_URL = 'http://localhost:3000/cb'
+      process.env.GOOGLE_OAUTH_SECRET = 'sec'
       const { getGoogleTokens } = await load()
       vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('socket hang up')))
 
@@ -135,7 +150,7 @@ describe('google oauth', () => {
       await expect(getGoogleTokens({ code: 'x' })).rejects.toThrow('Unknown error')
    })
 
-   it('fetches the profile with the bearer token', async () => {
+   it('fetches the profile with the bearer access token in Authorization header', async () => {
       const { getGoogleUser } = await load()
       const fetchMock = vi.fn().mockResolvedValue(
          Response.json({ email: 'a@b.co' }, {
@@ -149,8 +164,8 @@ describe('google oauth', () => {
       ).resolves.toEqual({ email: 'a@b.co' })
 
       const [url, init] = fetchMock.mock.calls[0]
-      expect(String(url)).toContain('access_token=ac')
-      expect(init.headers.Authorization).toBe('Bearer id')
+      expect(String(url)).toBe('https://www.googleapis.com/oauth2/v2/userinfo?alt=json')
+      expect(init.headers.Authorization).toBe('Bearer ac')
    })
 
    it('logs and rethrows profile failures', async () => {

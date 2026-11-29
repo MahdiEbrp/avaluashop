@@ -18,7 +18,16 @@ export async function GET(req: Request, { params }: RouteContext) {
       const payment = await prisma.payment.findUnique({
          where: { id: paymentId },
          include: {
-            provider: true,
+            provider: {
+               select: {
+                  id: true,
+                  code: true,
+                  title: true,
+                  description: true,
+                  websiteUrl: true,
+                  isActive: true,
+               },
+            },
             order: { select: { id: true, number: true, status: true } },
             user: { select: { id: true, name: true, email: true } },
          },

@@ -2,6 +2,11 @@
 
 import { Button } from '@/components/admin/ui/button'
 import { useIsClient } from '@/hooks/use-is-client'
+import {
+   ALLOWED_IMAGE_FORMATS,
+   MAX_UPLOAD_FILE_BYTES,
+   isSafeMediaUrl,
+} from '@/lib/cloudinary-url'
 import { ImagePlus, Trash } from 'lucide-react'
 import { CldUploadWidget } from 'next-cloudinary'
 import { useTranslations } from 'next-intl'
@@ -14,6 +19,13 @@ interface ImageUploadProps {
    value: string[]
 }
 
+const WIDGET_OPTIONS = {
+   sources: ['local'] as ('local')[],
+   resourceType: 'image' as const,
+   clientAllowedFormats: [...ALLOWED_IMAGE_FORMATS],
+   maxFileSize: MAX_UPLOAD_FILE_BYTES,
+}
+
 const ImageUpload: React.FC<ImageUploadProps> = ({
    disabled,
    onChange,
@@ -23,13 +35,14 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
    const t = useTranslations('common')
    const isMounted = useIsClient()
 
-   /* next-cloudinary hands the widget result over as an untyped bag; the only
-      field this form needs is the uploaded URL. */
+   /* next-cloudinary hands the widget result over as an untyped bag; only
+      validated Cloudinary HTTPS raster URLs are accepted into form state. */
    const onUpload = (result: unknown) => {
-      const info = (result as { info?: { secure_url?: string } } | undefined)
-         ?.info
+      const secureUrl = (
+         result as { info?: { secure_url?: string } } | undefined
+      )?.info?.secure_url
 
-      if (info?.secure_url) onChange(info.secure_url)
+      if (secureUrl && isSafeMediaUrl(secureUrl)) onChange(secureUrl)
    }
 
    if (!isMounted) {
@@ -66,7 +79,11 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
                </div>
             ))}
          </div>
-         <CldUploadWidget onSuccess={onUpload} uploadPreset="t4drjppf">
+         <CldUploadWidget
+            onSuccess={onUpload}
+            signatureEndpoint="/api/admin/uploads/sign"
+            options={WIDGET_OPTIONS}
+         >
             {({ open }) => {
                const onClick = () => {
                   open()

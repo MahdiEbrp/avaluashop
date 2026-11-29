@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label'
 import { getLocalCart, writeLocalCart } from '@/lib/cart'
 import { toLatinDigits } from '@/lib/digits'
 import { cn, isVariableValid } from '@/lib/utils'
-import { isEmailValid, isIranianPhoneNumberValid } from '@persepolis/regex'
+import { isEmailValid, isIranianPhoneNumberValid } from '@/lib/validators'
 import { Loader, MailIcon, SmartphoneIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
@@ -136,6 +136,7 @@ function TryComponents({
 
          const response = await fetch('/api/auth/otp/email/try', {
             method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ email }),
             cache: 'no-store',
          })
@@ -156,6 +157,7 @@ function TryComponents({
 
          const response = await fetch('/api/auth/otp/phone/try', {
             method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ phone }),
             cache: 'no-store',
          })
@@ -270,6 +272,7 @@ function VerifyComponents({
                : '/api/auth/otp/email/verify',
             {
                method: 'POST',
+               headers: { 'Content-Type': 'application/json' },
                body: JSON.stringify({
                   email,
                   phone,

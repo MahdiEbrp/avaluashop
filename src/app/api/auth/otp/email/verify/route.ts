@@ -8,9 +8,10 @@ import {
 } from '@/lib/otp'
 import prisma from '@/lib/prisma'
 import {
+   AUTH_VERIFY_IP_POLICY,
    AUTH_VERIFY_POLICY,
    clientIp,
-   consume,
+   consumeAll,
    forget,
    limitKey,
    tooManyRequests,
@@ -27,21 +28,37 @@ const verifyBody = z.object({
    cart: z.unknown().optional(),
 })
 
+const CHALLENGE_SELECT = {
+   id: true,
+   otpHash: true,
+   otpExpiresAt: true,
+   otpAttempts: true,
+   isBanned: true,
+} as const
+
 export async function POST(req: NextRequest) {
    try {
       /* The body is attacker-controlled: validate before it touches a query. */
       const { email, OTP, cart } = verifyBody.parse(await req.json())
       const address = email.toLowerCase()
+      const ip = clientIp(req)
 
-      const attemptKey = limitKey('otp-verify-email', clientIp(req), address)
-      const verdict = await consume(attemptKey, AUTH_VERIFY_POLICY)
+      const attemptKey = limitKey('otp-verify-email', ip, address)
+      const verdict = await consumeAll([
+         { key: limitKey('otp-verify-ip', ip, 'email'), policy: AUTH_VERIFY_IP_POLICY },
+         { key: attemptKey, policy: AUTH_VERIFY_POLICY },
+      ])
 
       if (!verdict.allowed) return tooManyRequests(verdict.retryAfterSeconds)
 
-      const user = await prisma.user.findUnique({ where: { email: address } })
+      const user = await prisma.user.findUnique({
+         where: { email: address },
+         select: CHALLENGE_SELECT,
+      })
 
-      if (!user || !isOtpUsable(user))
+      if (!user || user.isBanned || !isOtpUsable(user)) {
          return getErrorResponse(401, 'INVALID OTP')
+      }
 
       /* Reserve the attempt before comparing, in one conditional write. Parallel
          guesses then cannot all read the counter before any of them increments it. */

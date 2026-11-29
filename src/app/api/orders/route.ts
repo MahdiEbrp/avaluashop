@@ -1,10 +1,18 @@
 import type { Prisma } from '@/generated/prisma/client'
 import prisma from '@/lib/prisma'
 import {
+   CHECKOUT_POLICY,
+   clientIp,
+   consume,
+   limitKey,
+   tooManyRequests,
+} from '@/lib/rate-limit'
+import {
    calculateDiscountedSubtotal,
    calculateOrderTotals,
    quoteShipping,
 } from '@/lib/shipping'
+import { rejectBannedUser } from '@/lib/user-guard'
 import { NextResponse } from 'next/server'
 
 type Tx = Prisma.TransactionClient
@@ -402,6 +410,17 @@ function orderErrorResponse(error: unknown): NextResponse {
    return new NextResponse('Internal error', { status: 500 })
 }
 
+function parseIdempotencyKey(body: {
+   idempotencyKey?: unknown
+}): { valid: true; key: string | null } | { valid: false } {
+   if (typeof body.idempotencyKey !== 'string') {
+      return { valid: true, key: null }
+   }
+   return IDEMPOTENCY_KEY_PATTERN.test(body.idempotencyKey)
+      ? { valid: true, key: body.idempotencyKey }
+      : { valid: false }
+}
+
 export async function POST(req: Request) {
    let requestUserId: string | null = null
    let requestKey: string | null = null
@@ -410,17 +429,21 @@ export async function POST(req: Request) {
       requestUserId = userId
       if (!userId) return new NextResponse('Unauthorized', { status: 401 })
 
+      const verdict = await consume(
+         limitKey('orders-post', clientIp(req), userId),
+         CHECKOUT_POLICY
+      )
+      if (!verdict.allowed) return tooManyRequests(verdict.retryAfterSeconds)
+
+      const banned = await rejectBannedUser(userId)
+      if (banned) return banned
+
       const body = await readOrderBody(req)
       if (!body) return invalidOrderRequest()
 
-      const idempotencyKey =
-         typeof body.idempotencyKey === 'string' ? body.idempotencyKey : null
-      if (
-         idempotencyKey !== null &&
-         !IDEMPOTENCY_KEY_PATTERN.test(idempotencyKey)
-      ) {
-         return invalidOrderRequest()
-      }
+      const parsedKey = parseIdempotencyKey(body)
+      if (!parsedKey.valid) return invalidOrderRequest()
+      const idempotencyKey = parsedKey.key
       requestKey = idempotencyKey
 
       // A retry with the same key returns its original order before reserving

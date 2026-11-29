@@ -1,3 +1,4 @@
+import { mediaUrlSchema } from '@/lib/cloudinary'
 import prisma from '@/lib/prisma'
 import { adminId } from '@/lib/require-admin'
 import { getErrorResponse } from '@/lib/utils'
@@ -8,7 +9,7 @@ import { ZodError, z } from 'zod'
 const bannerPatch = z
    .object({
       label: z.string().min(1).max(120),
-      image: z.string().min(1).max(2048),
+      image: mediaUrlSchema,
    })
    .partial()
    .refine((value) => Object.keys(value).length > 0, {

@@ -8,9 +8,10 @@ import {
 } from '@/lib/otp'
 import prisma from '@/lib/prisma'
 import {
+   AUTH_VERIFY_IP_POLICY,
    AUTH_VERIFY_POLICY,
    clientIp,
-   consume,
+   consumeAll,
    forget,
    limitKey,
    tooManyRequests,
@@ -27,20 +28,36 @@ const verifyBody = z.object({
    cart: z.unknown().optional(),
 })
 
+const CHALLENGE_SELECT = {
+   id: true,
+   otpHash: true,
+   otpExpiresAt: true,
+   otpAttempts: true,
+   isBanned: true,
+} as const
+
 export async function POST(req: NextRequest) {
    try {
       const { phone, OTP, cart } = verifyBody.parse(await req.json())
       const number = phone.toLowerCase()
+      const ip = clientIp(req)
 
-      const attemptKey = limitKey('otp-verify-phone', clientIp(req), number)
-      const verdict = await consume(attemptKey, AUTH_VERIFY_POLICY)
+      const attemptKey = limitKey('otp-verify-phone', ip, number)
+      const verdict = await consumeAll([
+         { key: limitKey('otp-verify-ip', ip, 'phone'), policy: AUTH_VERIFY_IP_POLICY },
+         { key: attemptKey, policy: AUTH_VERIFY_POLICY },
+      ])
 
       if (!verdict.allowed) return tooManyRequests(verdict.retryAfterSeconds)
 
-      const user = await prisma.user.findUnique({ where: { phone: number } })
+      const user = await prisma.user.findUnique({
+         where: { phone: number },
+         select: CHALLENGE_SELECT,
+      })
 
-      if (!user || !isOtpUsable(user))
+      if (!user || user.isBanned || !isOtpUsable(user)) {
          return getErrorResponse(401, 'INVALID OTP')
+      }
 
       const reserved = await prisma.user.updateMany({
          where: {

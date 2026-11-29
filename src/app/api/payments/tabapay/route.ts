@@ -7,6 +7,14 @@ import {
    validateTabapayConfiguration,
 } from '@/lib/payments/tabapay'
 import prisma from '@/lib/prisma'
+import {
+   CHECKOUT_POLICY,
+   clientIp,
+   consume,
+   limitKey,
+   tooManyRequests,
+} from '@/lib/rate-limit'
+import { rejectBannedUser } from '@/lib/user-guard'
 import { NextResponse } from 'next/server'
 
 type OrderWithAddress = Prisma.OrderGetPayload<{ include: { address: true } }>
@@ -186,6 +194,15 @@ export async function POST(req: Request) {
       if (!userId) {
          return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
       }
+
+      const verdict = await consume(
+         limitKey('tabapay-post', clientIp(req), userId),
+         CHECKOUT_POLICY
+      )
+      if (!verdict.allowed) return tooManyRequests(verdict.retryAfterSeconds)
+
+      const banned = await rejectBannedUser(userId)
+      if (banned) return banned
 
       const body = await req.json()
       orderId = typeof body.orderId === 'string' ? body.orderId : undefined

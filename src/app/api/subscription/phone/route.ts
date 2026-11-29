@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma'
+import { rejectBannedUser } from '@/lib/user-guard'
 import { NextResponse } from 'next/server'
 
 export async function POST(req: Request) {
@@ -9,11 +10,18 @@ export async function POST(req: Request) {
          return new NextResponse('Unauthorized', { status: 401 })
       }
 
+      const banned = await rejectBannedUser(userId)
+      if (banned) return banned
+
       const user = await prisma.user.update({
          where: {
             id: userId,
          },
          data: {
+            isPhoneSubscribed: true,
+         },
+         select: {
+            phone: true,
             isPhoneSubscribed: true,
          },
       })
@@ -36,12 +44,19 @@ export async function DELETE(req: Request) {
          return new NextResponse('Unauthorized', { status: 401 })
       }
 
+      const banned = await rejectBannedUser(userId)
+      if (banned) return banned
+
       const user = await prisma.user.update({
          where: {
             id: userId,
          },
          data: {
             isPhoneSubscribed: false,
+         },
+         select: {
+            phone: true,
+            isPhoneSubscribed: true,
          },
       })
 

@@ -1,8 +1,11 @@
-import { noop } from './unit/support/noop'
+import { resetRateLimitForTests } from '@/lib/rate-limit'
+import { resetSessionStoreForTests } from '@/lib/session-store'
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
+
 import { resetPrismaMock } from './unit/support/db'
+import { noop } from './unit/support/noop'
 
 /* Deterministic environment for every test file. */
 process.env.JWT_SECRET_KEY ??= 'test-secret-key-that-is-at-least-32-chars-long'
@@ -15,6 +18,8 @@ afterEach(() => {
       values, so a stub left behind by one test silently changed the outcome of
       the next one. */
    resetPrismaMock()
+   resetRateLimitForTests()
+   resetSessionStoreForTests()
    cleanup()
    globalThis.localStorage?.clear()
    globalThis.sessionStorage?.clear()
@@ -76,6 +81,13 @@ if (!globalThis.IntersectionObserver) {
 /* Radix emits these during pointer interactions. */
 if (!globalThis.DOMRect) {
    globalThis.DOMRect = {
-      fromRect: () => ({ top: 0, left: 0, bottom: 0, right: 0, width: 0, height: 0 }),
+      fromRect: () => ({
+         top: 0,
+         left: 0,
+         bottom: 0,
+         right: 0,
+         width: 0,
+         height: 0,
+      }),
    } as unknown as typeof DOMRect
 }

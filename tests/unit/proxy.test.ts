@@ -1,33 +1,50 @@
-const statusOf = async (pending: Promise<Response>) => {
-   const response = await pending
-
-   return response.status
-}
 import { NextRequest } from 'next/server'
 
-import { signJWT } from '@/lib/jwt'
+import { JWT_AUDIENCE, JWT_ISSUER, signJWT } from '@/lib/jwt'
+import { revokeTokenJti } from '@/lib/session-store'
 import { proxy } from '@/proxy'
 
-const tokenFor = (sub: string, role: 'user' | 'admin') => signJWT({ sub, role }, { exp: '5m' })
+const statusOf = async (pending: Promise<Response>) => {
+   const response = await pending
+   return response.status
+}
 
-const request = (path: string, init: { cookie?: string; authorization?: string } = {}) => {
-   const headers = new Headers()
+const tokenFor = (sub: string, role: 'user' | 'admin') =>
+   signJWT({ sub, role }, { exp: '5m' })
+
+const request = (
+   path: string,
+   init: {
+      cookie?: string
+      authorization?: string
+      method?: string
+      headers?: Record<string, string>
+      body?: string
+   } = {}
+) => {
+   const headers = new Headers(init.headers)
 
    if (init.cookie) headers.set('cookie', init.cookie)
    if (init.authorization) headers.set('authorization', init.authorization)
 
-   return new NextRequest(`http://localhost:3000${path}`, { headers })
+   return new NextRequest(`http://localhost:3000${path}`, {
+      method: init.method ?? 'GET',
+      headers,
+      body: init.body,
+   })
 }
 
-const redirectTarget = (response: Response) => new URL(response.headers.get('location')).pathname
+const redirectTarget = (response: Response) =>
+   new URL(response.headers.get('location') ?? 'http://localhost').pathname
 
-describe('proxy — public routes', () => {
+describe('proxy — public routes & CSRF guard', () => {
    it.each([
       '/admin/login',
       '/api/auth/otp/email/try',
       '/api/auth/logout',
       '/api/admin/auth/otp/email/verify',
       '/api/admin/auth/logout',
+      '/api/payments/tabapay/callback',
       '/api/health',
    ])('lets %s through without a token', async (path) => {
       const response = await proxy(request(path))
@@ -40,6 +57,59 @@ describe('proxy — public routes', () => {
       const response = await proxy(request('/api/health'))
 
       expect(response.headers.get('x-middleware-next')).toBe('1')
+   })
+
+   it('blocks cross-site or non-JSON mutating API requests via CSRF guard', async () => {
+      const crossSite = await proxy(
+         request('/api/auth/logout', {
+            method: 'POST',
+            headers: {
+               origin: 'https://evil.example',
+               'content-type': 'application/json',
+            },
+            body: '{}',
+         })
+      )
+      expect(crossSite.status).toBe(403)
+
+      const formPost = await proxy(
+         request('/api/auth/otp/email/verify', {
+            method: 'POST',
+            headers: {
+               origin: 'http://localhost:3000',
+               'content-type': 'application/x-www-form-urlencoded',
+            },
+            body: 'email=a@b.co&otp=123456',
+         })
+      )
+      expect(formPost.status).toBe(415)
+   })
+
+   it('exempts /api/internal/* from browser CSRF checks so cron jobs can POST without JSON body', async () => {
+      const cronRes = await proxy(
+         request('/api/internal/orders/reconcile-pending', {
+            method: 'POST',
+            authorization: 'Bearer cron-secret',
+         })
+      )
+      expect(cronRes.status).toBe(200)
+   })
+
+   it('rate-limits /api/health floods per client IP', async () => {
+      for (let i = 0; i < 60; i += 1) {
+         const ok = await proxy(
+            request('/api/health', {
+               headers: { 'x-real-ip': '198.51.100.88' },
+            })
+         )
+         expect(ok.status).toBe(200)
+      }
+      const blocked = await proxy(
+         request('/api/health', {
+            headers: { 'x-real-ip': '198.51.100.88' },
+         })
+      )
+      expect(blocked.status).toBe(429)
    })
 })
 
@@ -59,11 +129,18 @@ describe('proxy — anonymous visitors', () => {
 
    it('answers the storefront API with a 401 JSON body', async () => {
       const response = await proxy(request('/api/cart'))
-      const body = (await response.json()) as { message: string; status: string }
+      const body = (await response.json()) as {
+         message: string
+         status: string
+      }
 
       expect(response.status).toBe(401)
       expect(response.headers.get('content-type')).toBe('application/json')
-      expect(body).toEqual({ status: 'fail', message: 'INVALID TOKEN', errors: null })
+      expect(body).toEqual({
+         status: 'fail',
+         message: 'INVALID TOKEN',
+         errors: null,
+      })
    })
 
    it('answers the admin API with a 401 JSON body', async () => {
@@ -73,33 +150,45 @@ describe('proxy — anonymous visitors', () => {
    })
 })
 
-describe('proxy — storefront session', () => {
+describe('proxy — storefront session & rate limits', () => {
    it('forwards the user id to the route handler', async () => {
       const token = await tokenFor('user-1', 'user')
-      const response = await proxy(request('/api/cart', { cookie: `token=${token}` }))
+      const response = await proxy(
+         request('/api/cart', { cookie: `token=${token}` })
+      )
 
       expect(response.status).toBe(200)
       expect(response.headers.get('x-middleware-next')).toBe('1')
-      expect(response.headers.get('x-middleware-request-x-user-id')).toBe('user-1')
+      expect(response.headers.get('x-middleware-request-x-user-id')).toBe(
+         'user-1'
+      )
    })
 
    it('accepts a bearer token as well as a cookie', async () => {
       const token = await tokenFor('user-2', 'user')
-      const response = await proxy(request('/profile/edit', { authorization: `Bearer ${token}` }))
+      const response = await proxy(
+         request('/profile/edit', { authorization: `Bearer ${token}` })
+      )
 
-      expect(response.headers.get('x-middleware-request-x-user-id')).toBe('user-2')
+      expect(response.headers.get('x-middleware-request-x-user-id')).toBe(
+         'user-2'
+      )
    })
 
    it('refuses the admin panel for a storefront session', async () => {
       const token = await tokenFor('user-1', 'user')
-      const response = await proxy(request('/admin/users', { cookie: `token=${token}` }))
+      const response = await proxy(
+         request('/admin/users', { cookie: `token=${token}` })
+      )
 
       expect(redirectTarget(response)).toBe('/admin/login')
    })
 
    it('refuses the admin API for a storefront session with a JSON 401', async () => {
       const token = await tokenFor('user-1', 'user')
-      const response = await proxy(request('/api/admin/users', { cookie: `token=${token}` }))
+      const response = await proxy(
+         request('/api/admin/users', { cookie: `token=${token}` })
+      )
       const body = (await response.json()) as { message: string }
 
       expect(response.status).toBe(401)
@@ -108,33 +197,93 @@ describe('proxy — storefront session', () => {
 
    it('does not clear a valid storefront token it merely refused for admin', async () => {
       const token = await tokenFor('user-1', 'user')
-      const response = await proxy(request('/admin', { cookie: `token=${token}` }))
+      const response = await proxy(
+         request('/admin', { cookie: `token=${token}` })
+      )
 
       expect(response.headers.get('set-cookie') ?? '').not.toContain('token=;')
    })
+
+   it('enforces checkout and general storefront mutation rate limits', async () => {
+      const token = await tokenFor('user-rl', 'user')
+      const mutInit = {
+         method: 'POST',
+         cookie: `token=${token}`,
+         headers: {
+            origin: 'http://localhost:3000',
+            'content-type': 'application/json',
+         },
+         body: '{}',
+      }
+
+      for (let i = 0; i < 10; i += 1) {
+         const ok = await proxy(request('/api/orders', mutInit))
+         expect(ok.status).toBe(200)
+      }
+      const blockedCheckout = await proxy(request('/api/orders', mutInit))
+      expect(blockedCheckout.status).toBe(429)
+
+      for (let i = 0; i < 40; i += 1) {
+         const ok = await proxy(request('/api/cart', mutInit))
+         expect(ok.status).toBe(200)
+      }
+      const blockedCart = await proxy(request('/api/cart', mutInit))
+      expect(blockedCart.status).toBe(429)
+   })
 })
 
-describe('proxy — admin session', () => {
-   it('lets an admin into the dashboard', async () => {
-      const token = await tokenFor('owner-1', 'admin')
-      const response = await proxy(request('/admin/products', { cookie: `token=${token}` }))
+describe('proxy — admin session & admin-token cookie isolation', () => {
+   it('prefers admin-token on /admin routes even when a storefront token cookie is also present', async () => {
+      const userToken = await tokenFor('user-1', 'user')
+      const adminToken = await tokenFor('owner-1', 'admin')
+      const response = await proxy(
+         request('/admin/products', {
+            cookie: `token=${userToken}; admin-token=${adminToken}`,
+         })
+      )
 
-      expect(response.headers.get('x-middleware-request-x-user-id')).toBe('owner-1')
+      expect(response.headers.get('x-middleware-request-x-user-id')).toBe(
+         'owner-1'
+      )
+      expect(response.headers.get('x-middleware-request-x-user-role')).toBe(
+         'admin'
+      )
    })
 
-   it('lets an admin call the admin API', async () => {
+   it('lets an admin call the admin API and rate-limits admin write floods', async () => {
       const token = await tokenFor('owner-1', 'admin')
-      const response = await proxy(request('/api/admin/products', { cookie: `token=${token}` }))
-
+      const response = await proxy(
+         request('/api/admin/products', { cookie: `admin-token=${token}` })
+      )
       expect(response.headers.get('x-middleware-next')).toBe('1')
+
+      const mutInit = {
+         method: 'POST',
+         cookie: `admin-token=${token}`,
+         headers: {
+            origin: 'http://localhost:3000',
+            'content-type': 'application/json',
+         },
+         body: '{}',
+      }
+      for (let i = 0; i < 60; i += 1) {
+         const ok = await proxy(request('/api/admin/products', mutInit))
+         expect(ok.status).toBe(200)
+      }
+      const blockedAdmin = await proxy(request('/api/admin/products', mutInit))
+      expect(blockedAdmin.status).toBe(429)
    })
 })
 
-describe('proxy — broken sessions', () => {
+describe('proxy — broken, refresh, and revoked sessions', () => {
    it('clears the cookies and redirects a page when the token does not verify', async () => {
-      vi.spyOn(console, 'error').mockImplementation(() => {/* noop */ })
+      vi.spyOn(console, 'error').mockImplementation(() => {
+         /* noop */
+      })
 
-      const response = await proxy(request('/profile/edit', { cookie: 'token=garbage' }))
+      const response = await proxy(
+         request('/profile/edit', { cookie: 'token=garbage' })
+      )
 
       expect(redirectTarget(response)).toBe('/login')
       const setCookie = response.headers.getSetCookie().join(';')
@@ -142,52 +291,104 @@ describe('proxy — broken sessions', () => {
       expect(setCookie).toContain('logged-in=')
    })
 
-   it('clears cookies and redirects to the admin login for admin pages', async () => {
-      vi.spyOn(console, 'error').mockImplementation(() => {/* noop */ })
+   it('clears admin cookies and redirects to /admin/login for broken admin sessions', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {
+         /* noop */
+      })
 
-      const response = await proxy(request('/admin/orders', { cookie: 'token=garbage' }))
+      const response = await proxy(
+         request('/admin/orders', { cookie: 'admin-token=garbage' })
+      )
 
       expect(redirectTarget(response)).toBe('/admin/login')
+      const setCookie = response.headers.getSetCookie().join(';')
+      expect(setCookie).toContain('admin-token=')
    })
 
    it('answers the API with a JSON 401 for a broken token', async () => {
-      vi.spyOn(console, 'error').mockImplementation(() => {/* noop */ })
+      vi.spyOn(console, 'error').mockImplementation(() => {
+         /* noop */
+      })
 
-      const response = await proxy(request('/api/orders', { cookie: 'token=garbage' }))
+      const response = await proxy(
+         request('/api/orders', { cookie: 'token=garbage' })
+      )
       const body = (await response.json()) as { message: string }
 
       expect(response.status).toBe(401)
       expect(body.message).toBe('UNAUTHORIZED')
    })
 
-   it('rejects a token that verifies but carries no subject', async () => {
-      vi.spyOn(console, 'error').mockImplementation(() => {/* noop */ })
+   it('rejects a refresh token presented as an access token', async () => {
+      const refresh = await signJWT(
+         { sub: 'user-1', role: 'user', type: 'refresh' },
+         { exp: '7d' }
+      )
+      const apiRes = await proxy(
+         request('/api/cart', { cookie: `token=${refresh}` })
+      )
+      expect(apiRes.status).toBe(401)
 
+      const pageRes = await proxy(
+         request('/profile/orders', { cookie: `token=${refresh}` })
+      )
+      expect(redirectTarget(pageRes)).toBe('/login')
+   })
+
+   it('rejects a revoked session token immediately', async () => {
+      const token = await signJWT(
+         { sub: 'user-revoked', role: 'user' },
+         { exp: '5m', jti: 'revoked-jti' }
+      )
+      await revokeTokenJti('revoked-jti', Math.floor(Date.now() / 1000) + 300)
+
+      const apiRes = await proxy(
+         request('/api/cart', { cookie: `token=${token}` })
+      )
+      expect(apiRes.status).toBe(401)
+
+      const pageRes = await proxy(
+         request('/profile/orders', { cookie: `token=${token}` })
+      )
+      expect(redirectTarget(pageRes)).toBe('/login')
+   })
+
+   it('rejects a token that verifies but carries no subject on both API and page routes', async () => {
       const { SignJWT } = await import('jose')
-      const anonymous = await new SignJWT({ role: 'user' })
+      const subjectless = await new SignJWT({ role: 'user' })
          .setProtectedHeader({ alg: 'HS256' })
+         .setIssuer(JWT_ISSUER)
+         .setAudience(JWT_AUDIENCE)
+         .setExpirationTime('5m')
          .sign(new TextEncoder().encode(process.env.JWT_SECRET_KEY))
 
-      const response = await proxy(request('/api/cart', { cookie: `token=${anonymous}` }))
+      const apiRes = await proxy(
+         request('/api/cart', { cookie: `token=${subjectless}` })
+      )
+      expect(apiRes.status).toBe(401)
 
-      expect(response.status).toBe(401)
+      const pageRes = await proxy(
+         request('/profile/edit', { cookie: `token=${subjectless}` })
+      )
+      expect(redirectTarget(pageRes)).toBe('/login')
    })
 })
 
-describe('proxy — matcher', () => {
+describe('proxy — matcher & identity headers', () => {
    it('covers the three protected trees', async () => {
       const { config } = await import('@/proxy')
 
-      expect(config.matcher).toEqual(['/profile/:path*', '/admin/:path*', '/api/:path*'])
+      expect(config.matcher).toEqual([
+         '/profile/:path*',
+         '/admin/:path*',
+         '/api/:path*',
+      ])
    })
-})
 
-const withHeaders = (path: string, headers: Record<string, string>) =>
-   new NextRequest(`http://localhost:3000${path}`, { headers })
-
-describe('proxy — identity headers', () => {
    it('lets the cron route through on its own bearer check', async () => {
-      const response = await proxy(request('/api/internal/orders/reconcile-pending'))
+      const response = await proxy(
+         request('/api/internal/orders/reconcile-pending')
+      )
 
       expect(response.status).toBe(200)
       expect(response.headers.get('x-middleware-next')).toBe('1')
@@ -203,65 +404,91 @@ describe('proxy — identity headers', () => {
 
    it('strips client-supplied identity headers on public routes', async () => {
       const response = await proxy(
-         withHeaders('/api/internal/orders/reconcile-pending', {
-            'x-user-id': 'attacker',
-            'x-user-role': 'admin',
+         request('/api/internal/orders/reconcile-pending', {
+            headers: {
+               'x-user-id': 'attacker',
+               'x-user-role': 'admin',
+            },
          })
       )
 
       expect(response.headers.get('x-middleware-request-x-user-id')).toBeNull()
-      expect(response.headers.get('x-middleware-request-x-user-role')).toBeNull()
+      expect(
+         response.headers.get('x-middleware-request-x-user-role')
+      ).toBeNull()
    })
 
    it('stamps the verified role on a storefront session and overwrites a forged one', async () => {
       const token = await tokenFor('user-7', 'user')
       const response = await proxy(
-         withHeaders('/api/cart', {
+         request('/api/cart', {
             cookie: `token=${token}`,
-            'x-user-id': 'someone-else',
-            'x-user-role': 'admin',
+            headers: {
+               'x-user-id': 'someone-else',
+               'x-user-role': 'admin',
+            },
          })
       )
 
-      expect(response.headers.get('x-middleware-request-x-user-id')).toBe('user-7')
-      expect(response.headers.get('x-middleware-request-x-user-role')).toBe('user')
+      expect(response.headers.get('x-middleware-request-x-user-id')).toBe(
+         'user-7'
+      )
+      expect(response.headers.get('x-middleware-request-x-user-role')).toBe(
+         'user'
+      )
    })
 
    it('stamps the admin role for an admin session', async () => {
       const token = await tokenFor('owner-9', 'admin')
-      const response = await proxy(request('/api/admin/products', { cookie: `token=${token}` }))
+      const response = await proxy(
+         request('/api/admin/products', { cookie: `token=${token}` })
+      )
 
-      expect(response.headers.get('x-middleware-request-x-user-role')).toBe('admin')
+      expect(response.headers.get('x-middleware-request-x-user-role')).toBe(
+         'admin'
+      )
    })
 
    it('defaults the role to user when a verified token carries none', async () => {
       const { SignJWT } = await import('jose')
-      const { JWT_ISSUER } = await import('@/lib/jwt')
       const roleless = await new SignJWT({})
          .setProtectedHeader({ alg: 'HS256' })
          .setIssuer(JWT_ISSUER)
+         .setAudience(JWT_AUDIENCE)
          .setSubject('user-10')
          .setExpirationTime('5m')
          .sign(new TextEncoder().encode(process.env.JWT_SECRET_KEY))
 
-      const response = await proxy(request('/api/cart', { cookie: `token=${roleless}` }))
+      const response = await proxy(
+         request('/api/cart', { cookie: `token=${roleless}` })
+      )
 
-      expect(response.headers.get('x-middleware-request-x-user-role')).toBe('user')
+      expect(response.headers.get('x-middleware-request-x-user-role')).toBe(
+         'user'
+      )
    })
-})
 
-describe('proxy — subject guard', () => {
-   it('answers 401 for a verified token that names no subject', async () => {
-      const { SignJWT } = await import('jose')
-      const { JWT_ISSUER } = await import('@/lib/jwt')
-      const subjectless = await new SignJWT({ role: 'user' })
-         .setProtectedHeader({ alg: 'HS256' })
-         .setIssuer(JWT_ISSUER)
-         .setExpirationTime('5m')
-         .sign(new TextEncoder().encode(process.env.JWT_SECRET_KEY))
+   it('treats DELETE /api/subscription/email as public unsubscribe while requiring auth on POST', async () => {
+      const delRes = await proxy(
+         request('/api/subscription/email', {
+            method: 'DELETE',
+            headers: {
+               origin: 'http://localhost:3000',
+               'content-type': 'application/json',
+            },
+         })
+      )
+      expect(delRes.headers.get('x-middleware-next')).toBe('1')
 
-      const response = await proxy(request('/api/cart', { cookie: `token=${subjectless}` }))
-
-      expect(response.status).toBe(401)
-    })
+      const postRes = await proxy(
+         request('/api/subscription/email', {
+            method: 'POST',
+            headers: {
+               origin: 'http://localhost:3000',
+               'content-type': 'application/json',
+            },
+         })
+      )
+      expect(postRes.status).toBe(401)
+   })
 })

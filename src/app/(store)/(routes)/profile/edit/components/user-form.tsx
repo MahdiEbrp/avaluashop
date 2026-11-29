@@ -13,14 +13,14 @@ import { Input } from '@/components/ui/input'
 import type { UserWithIncludes } from '@/types/prisma'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useTranslations } from 'next-intl'
-import { useParams, useRouter } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'react-hot-toast'
 import * as z from 'zod'
 
 const formSchema = z.object({
-   name: z.string().min(1),
+   name: z.string().trim().min(1).max(120),
    email: z.string().min(1),
    phone: z.string().min(1),
 })
@@ -34,7 +34,6 @@ interface UserFormProps {
 export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
    const t = useTranslations('profile')
    const commonT = useTranslations('common')
-   const params = useParams()
    const router = useRouter()
 
    const [loading, setLoading] = useState(false)
@@ -61,20 +60,18 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
       try {
          setLoading(true)
 
-         await (initialData
-            ? fetch(`/api/products/${String(params.productId)}`, {
-                 method: 'PATCH',
-                 body: JSON.stringify({ data }),
-                 cache: 'no-store',
-              })
-            : fetch(`/api/products`, {
-                 method: 'POST',
-                 body: JSON.stringify({ data }),
-                 cache: 'no-store',
-              }))
+         const response = await fetch('/api/profile', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: data.name }),
+            cache: 'no-store',
+         })
+
+         if (!response.ok) {
+            throw new Error('PROFILE_UPDATE_FAILED')
+         }
 
          router.refresh()
-         router.push(`/products`)
          toast.success(toastMessage)
       } catch {
          toast.error(commonT('genericError'))
@@ -116,7 +113,7 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
                      <FormLabel>{t('emailLabel')}</FormLabel>
                      <FormControl>
                         <Input
-                           disabled={loading}
+                           disabled
                            placeholder={t('emailLabel')}
                            {...field}
                         />
@@ -133,7 +130,7 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
                      <FormLabel>{t('mobileLabel')}</FormLabel>
                      <FormControl>
                         <Input
-                           disabled={loading}
+                           disabled
                            placeholder={t('mobileLabel')}
                            {...field}
                         />

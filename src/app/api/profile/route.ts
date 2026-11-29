@@ -1,5 +1,18 @@
 import prisma from '@/lib/prisma'
+import {
+   USER_WRITE_POLICY,
+   clientIp,
+   consume,
+   limitKey,
+   tooManyRequests,
+} from '@/lib/rate-limit'
+import { rejectBannedUser } from '@/lib/user-guard'
 import { NextResponse } from 'next/server'
+import { ZodError, z } from 'zod'
+
+const profilePatchSchema = z.object({
+   name: z.string().trim().min(1).max(120),
+})
 
 export async function GET(req: Request) {
    try {
@@ -27,8 +40,6 @@ export async function GET(req: Request) {
       })
 
       if (!user) {
-         // Either the session points at a user that no longer exists, or the
-         // email has not been verified yet. Both are client states, not faults.
          return NextResponse.json(
             {
                status: 'fail',
@@ -36,6 +47,13 @@ export async function GET(req: Request) {
                detail: 'The account is missing or its email is unverified.',
             },
             { status: 403 }
+         )
+      }
+
+      if (user.isBanned) {
+         return NextResponse.json(
+            { status: 'fail', message: 'ACCOUNT_BANNED' },
+            { status: 403, headers: { 'Cache-Control': 'no-store' } }
          )
       }
 
@@ -50,6 +68,44 @@ export async function GET(req: Request) {
       })
    } catch (error) {
       console.error('[PROFILE_GET]', error)
+      return new NextResponse('Internal error', { status: 500 })
+   }
+}
+
+export async function PATCH(req: Request) {
+   const userId = req.headers.get('X-USER-ID')
+   if (!userId) {
+      return new NextResponse('Unauthorized', { status: 401 })
+   }
+
+   const verdict = await consume(
+      limitKey('profile-patch', clientIp(req), userId),
+      USER_WRITE_POLICY
+   )
+   if (!verdict.allowed) return tooManyRequests(verdict.retryAfterSeconds)
+
+   try {
+      const banned = await rejectBannedUser(userId)
+      if (banned) return banned
+
+      const { name } = profilePatchSchema.parse(await req.json())
+      const updated = await prisma.user.update({
+         where: { id: userId },
+         data: { name },
+         select: { name: true, email: true, phone: true },
+      })
+
+      return NextResponse.json(updated, {
+         headers: { 'Cache-Control': 'private, no-store' },
+      })
+   } catch (error) {
+      if (error instanceof SyntaxError || error instanceof ZodError) {
+         return NextResponse.json(
+            { message: 'INVALID_PROFILE_UPDATE' },
+            { status: 400 }
+         )
+      }
+      console.error('[PROFILE_PATCH]', error)
       return new NextResponse('Internal error', { status: 500 })
    }
 }

@@ -81,10 +81,14 @@ export async function req(path, options = {}) {
    } = options
    const started = performance.now()
 
+   const isMutating = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(
+      method.toUpperCase()
+   )
    const res = await fetch(BASE + path, {
       method,
       redirect,
       headers: {
+         ...(isMutating ? { origin: BASE } : {}),
          ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
          ...(cookie ? { cookie } : {}),
          ...headers,
@@ -118,8 +122,11 @@ export async function req(path, options = {}) {
 /** Mint an app session JWT the same way `lib/jwt.ts` does. */
 export async function mintToken(sub, role = 'user') {
    const { SignJWT } = await import('jose')
-   return new SignJWT({ role })
-      .setProtectedHeader({ alg: 'HS256' })
+   return new SignJWT({ role, type: 'access' })
+      .setProtectedHeader({ alg: 'HS256', kid: 'current' })
+      .setIssuer('avaluashop')
+      .setAudience('avaluashop')
+      .setJti(crypto.randomUUID())
       .setSubject(sub)
       .setIssuedAt()
       .setExpirationTime('60m')

@@ -1,4 +1,5 @@
 import { CATALOG_TAG } from '@/lib/catalog'
+import { mediaUrlSchema } from '@/lib/cloudinary'
 import prisma from '@/lib/prisma'
 import { adminId } from '@/lib/require-admin'
 import { revalidateTag } from 'next/cache'
@@ -13,7 +14,7 @@ const productPatchSchema = z
    .object({
       title: z.string().trim().min(1).max(200).optional(),
       description: z.string().max(10_000).nullable().optional(),
-      images: z.array(z.string().min(1).max(2048)).max(20).optional(),
+      images: z.array(mediaUrlSchema).max(20).optional(),
       keywords: z.array(z.string().trim().min(1).max(60)).max(30).optional(),
       price: z.number().positive().optional(),
       discount: z.number().min(0).optional(),

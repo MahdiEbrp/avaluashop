@@ -1,5 +1,12 @@
 import type { Prisma } from '@/generated/prisma/client'
 
+interface UserSensitiveOmit {
+   otpHash: true
+   otpExpiresAt: true
+   otpAttempts: true
+   emailUnsubscribeToken: true
+}
+
 export type CartItemWithProduct = Prisma.CartItemGetPayload<{
    include: {
       product: {
@@ -19,6 +26,7 @@ export type ProductWithIncludes = Prisma.ProductGetPayload<{
 }>
 
 export type UserWithIncludes = Prisma.UserGetPayload<{
+   omit: UserSensitiveOmit
    include: {
       addresses: true
       orders: {
@@ -38,6 +46,7 @@ export type OrderWithIncludes = Prisma.OrderGetPayload<{
       address: true
       discountCode: true
       user: {
+         omit: UserSensitiveOmit
          include: {
             addresses: true
             payments: true
@@ -46,7 +55,11 @@ export type OrderWithIncludes = Prisma.OrderGetPayload<{
       }
       payments: {
          include: {
-            provider: true
+            provider: {
+               omit: {
+                  credentialsEncrypted: true
+               }
+            }
          }
       }
       orderItems: {

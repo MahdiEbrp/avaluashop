@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma'
+import { rejectBannedUser } from '@/lib/user-guard'
 import { getErrorResponse } from '@/lib/utils'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
@@ -60,6 +61,9 @@ export async function POST(req: Request) {
    if (!userId) return unauthorized()
 
    try {
+      const banned = await rejectBannedUser(userId)
+      if (banned) return banned
+
       const { productId, count } = cartLine.parse(await req.json())
 
       if (count < 1) {

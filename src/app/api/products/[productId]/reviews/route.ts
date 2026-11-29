@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma'
+import { rejectBannedUser } from '@/lib/user-guard'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
 
@@ -82,6 +83,9 @@ export async function POST(req: Request, { params }: RouteContext) {
    }
 
    try {
+      const banned = await rejectBannedUser(userId)
+      if (banned) return banned
+
       const data = reviewSchema.parse(await req.json())
 
       const product = await prisma.product.findUnique({
@@ -179,6 +183,9 @@ export async function DELETE(req: Request, { params }: RouteContext) {
    }
 
    try {
+      const banned = await rejectBannedUser(userId)
+      if (banned) return banned
+
       const deleted = await prisma.productReview.deleteMany({
          where: { productId, userId },
       })

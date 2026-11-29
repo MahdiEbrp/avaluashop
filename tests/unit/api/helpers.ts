@@ -22,6 +22,11 @@ export const call = <T extends Record<string, string>>(params: T) => ({
 
 export const bodyOf = async (response: Response) => (await response.json()) as never
 
+export const statusOf = async (pending: Promise<Response>) => {
+   const response = await pending
+   return response.status
+}
+
 
 
 /** Silence the route handlers' error logging; failures are asserted on status. */

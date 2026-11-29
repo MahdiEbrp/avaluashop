@@ -17,13 +17,18 @@ import LoginPage from '@/app/login/page'
 import NotFound from '@/app/not-found'
 import robots from '@/app/robots'
 import sitemap from '@/app/sitemap'
+import { signJWT } from '@/lib/jwt'
+import { revokeTokenJti } from '@/lib/session-store'
 import { render, screen } from '@testing-library/react'
 
 import { prismaMock } from '../support/db'
+import { setCookies, setHeaders } from '../support/headers'
+import { NotFoundError, RedirectError } from '../support/navigation'
 
 vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
 )
+vi.mock('next/headers', () => import('../support/headers'))
 /* The real Next router only exists inside a request; the double resolves to
    the shared router spy so client navigation is assertable. */
 vi.mock('next/navigation', async (importOriginal) => {
@@ -142,6 +147,31 @@ describe('blog', () => {
       expect(screen.getByText('# body')).toBeInTheDocument()
       expect(screen.getByText('Other')).toBeInTheDocument()
    })
+
+   it('renders empty content fallback and calls notFound when slug does not exist', async () => {
+      prismaMock.blog.findUnique.mockResolvedValueOnce({
+         slug: 'empty',
+         title: 'Empty',
+         image: '/p.png',
+         content: null,
+         author: null,
+      })
+      prismaMock.blog.findMany.mockResolvedValueOnce([
+         {
+            slug: 'rec',
+            title: 'Rec',
+            image: '/o.png',
+            author: null,
+         },
+      ])
+      render(await BlogPostPage({ params: Promise.resolve({ slug: 'empty' }) }))
+      expect(screen.getByRole('heading', { name: 'Empty' })).toBeInTheDocument()
+
+      prismaMock.blog.findUnique.mockResolvedValueOnce(null)
+      await expect(
+         BlogPostPage({ params: Promise.resolve({ slug: 'missing' }) })
+      ).rejects.toThrow(NotFoundError)
+   })
 })
 
 describe('static storefront pages', () => {
@@ -198,15 +228,82 @@ describe('static storefront pages', () => {
 })
 
 describe('dashboard shell', () => {
-   it('renders the admin navbar and children', () => {
+   afterEach(() => {
+      setHeaders({})
+      setCookies({})
+   })
+
+   it('renders the admin navbar and children when verified by proxy headers or admin-token cookie', async () => {
+      setHeaders({ 'x-user-role': 'admin', 'x-user-id': 'owner-1' })
+
       render(
-         <AdminDashboardLayout>
-            <p>admin child</p>
-         </AdminDashboardLayout>
+         await AdminDashboardLayout({
+            children: <p>admin child</p>,
+         })
       )
 
       expect(screen.getByText('پنل مدیریت')).toBeInTheDocument()
       expect(screen.getByText('admin child')).toBeInTheDocument()
+
+      setHeaders({})
+      const adminToken = await signJWT(
+         { sub: 'owner-2', role: 'admin' },
+         { exp: '5m' }
+      )
+      setCookies({ 'admin-token': adminToken })
+      render(
+         await AdminDashboardLayout({
+            children: <p>cookie admin child</p>,
+         })
+      )
+      expect(screen.getByText('cookie admin child')).toBeInTheDocument()
+   })
+
+   it('redirects anonymous, non-admin, broken, refresh, or revoked sessions to /admin/login', async () => {
+      setHeaders({})
+      setCookies({})
+      await expect(
+         AdminDashboardLayout({ children: <p>blocked</p> })
+      ).rejects.toThrow(RedirectError)
+
+      const userToken = await signJWT(
+         { sub: 'u1', role: 'user' },
+         { exp: '5m' }
+      )
+      setCookies({ token: userToken })
+      await expect(
+         AdminDashboardLayout({ children: <p>blocked</p> })
+      ).rejects.toThrow(RedirectError)
+
+      const refreshAdmin = await signJWT(
+         { sub: 'a1', role: 'admin', type: 'refresh' },
+         { exp: '5m' }
+      )
+      setCookies({ 'admin-token': refreshAdmin })
+      await expect(
+         AdminDashboardLayout({ children: <p>blocked</p> })
+      ).rejects.toThrow(RedirectError)
+
+      const revokedAdmin = await signJWT(
+         { sub: 'a1', role: 'admin' },
+         { exp: '5m', jti: 'revoked-layout-jti' }
+      )
+      await revokeTokenJti(
+         'revoked-layout-jti',
+         Math.floor(Date.now() / 1000) + 300
+      )
+      setCookies({ 'admin-token': revokedAdmin })
+      await expect(
+         AdminDashboardLayout({ children: <p>blocked</p> })
+      ).rejects.toThrow(RedirectError)
+
+      vi.spyOn(console, 'error').mockImplementation(() => {
+         /* noop */
+      })
+      setCookies({ 'admin-token': 'malformed-jwt' })
+      await expect(
+         AdminDashboardLayout({ children: <p>blocked</p> })
+      ).rejects.toThrow(RedirectError)
    })
 
    it('dashboard aggregates are formatted', async () => {
