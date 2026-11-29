@@ -97,6 +97,12 @@ sweep (every 15 minutes, authenticated with `CRON_SECRET`). Do not add a `vercel
 same path: two schedulers would double the sweep rate and make alerting ambiguous. Keep
 `vercel.json` free of `crons` and update the workflow instead.
 
+The workflow runs on GitHub, so it reads **GitHub repository secrets**, not Vercel environment
+variables: `CRON_SECRET` and `APP_URL` must exist in _both_ stores, with the same value, or the sweep
+is silently unarmed (`APP_URL` empty → curl exits 3; mismatched secret → the app answers 401). Set
+them per `docs/release-runbook.md` §5 and confirm a run came back `HTTP 200` with a
+`reconcile_completed` line.
+
 ## Layout
 
 ```

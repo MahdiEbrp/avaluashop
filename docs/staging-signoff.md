@@ -63,6 +63,11 @@ Run this against staging, with production values only after the sandbox pass is 
 - [ ] Exactly **one** scheduler owns the pending-payment sweep: the GitHub Actions workflow
       `.github/workflows/reconcile.yml` every 15 minutes, authenticated with `CRON_SECRET`.
       `vercel.json` must contain no `crons` entry for that path.
+- [ ] `CRON_SECRET` and `APP_URL` are set as **GitHub repository secrets** as well as Vercel
+      environment variables, with identical values (`gh secret list` shows both names). A secret that
+      exists only in Vercel leaves the sweep unarmed — see `docs/release-runbook.md` §5.
+- [ ] A manual run of the workflow answers `HTTP 200` with a `reconcile_completed` line, proving the
+      two secrets match and the route is reachable.
 - [ ] A failed run notifies a human (Actions failure notification, or a monitor on the workflow).
 - [ ] A run that reports `manualReconciliationOrderIds` raises a warning a human actually sees; the
       workflow annotates the run, but the alert has to reach someone.
