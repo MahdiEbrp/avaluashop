@@ -53,6 +53,32 @@ export function check(name, condition, detail = '') {
    return false
 }
 
+/**
+ * Emit one GitHub Actions annotation per failure.
+ *
+ * The suite's stdout is only readable if you can download the job log, which is
+ * not always possible (and never from a phone). A `::error` line is surfaced on
+ * the check run itself, so the name of the failed assertion — and the values it
+ * actually saw — is visible from the pull request.
+ */
+function annotateFailures() {
+   if (!process.env.GITHUB_ACTIONS) return
+
+   for (const f of results.failures) {
+      const message = `${f.name}${f.detail ? ` — ${f.detail}` : ''}`
+      /* eslint-disable-next-line no-console -- annotations are stdout commands */
+      console.log(`::error title=e2e check failed::${escapeCommand(message)}`)
+   }
+}
+
+/** `::` commands use percent-encoding for the characters that would break them. */
+function escapeCommand(value) {
+   return String(value)
+      .replaceAll('%', '%25')
+      .replaceAll('\r', '%0D')
+      .replaceAll('\n', '%0A')
+}
+
 export function summary() {
    const total = results.pass + results.fail
    console.log(
@@ -64,6 +90,7 @@ export function summary() {
       for (const f of results.failures)
          console.log(`  ${RED}✗${OFF} ${f.name} ${f.detail}`)
    }
+   annotateFailures()
    return results.fail === 0
 }
 
