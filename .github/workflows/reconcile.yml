@@ -4,53 +4,80 @@ name: reconcile-pending-orders
 # declares a cron: two schedulers meant two sweeps over the same rows, which
 # raced on the same advisory-free UPDATE and made the audit log ambiguous.
 on:
-  schedule:
-    - cron: '*/15 * * * *'
-  workflow_dispatch:
+   schedule:
+      - cron: '*/15 * * * *'
+   workflow_dispatch:
 
 permissions: {}
 
 concurrency:
-  # A slow run must never overlap the next one: reconciliation releases stock.
-  group: reconcile-pending-orders
-  cancel-in-progress: false
+   # A slow run must never overlap the next one: reconciliation releases stock.
+   group: reconcile-pending-orders
+   cancel-in-progress: false
 
 jobs:
-  run:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Trigger reconciliation
-        env:
-          APP_URL: ${{ secrets.APP_URL }}
-          CRON_SECRET: ${{ secrets.CRON_SECRET }}
-        run: |
-          set -euo pipefail
+   run:
+      runs-on: ubuntu-latest
+      timeout-minutes: 5
+      steps:
+         - name: Trigger reconciliation
+           env:
+              APP_URL: ${{ secrets.APP_URL }}
+              CRON_SECRET: ${{ secrets.CRON_SECRET }}
+           run: |
+              set -euo pipefail
 
-          if [ -z "${APP_URL}" ] || [ -z "${CRON_SECRET}" ]; then
-            echo "::error::APP_URL or CRON_SECRET repository secret is missing"
-            exit 1
-          fi
+              # GitHub Actions can only read GitHub repository secrets. The app's
+              # Vercel environment variables are a *different* store: an operator who
+              # sets CRON_SECRET there and assumes the sweep is armed is wrong, and
+              # the failure used to look like a network problem (`curl` exit 3).
+              missing=""
+              [ -z "${APP_URL}" ] && missing="${missing} APP_URL"
+              [ -z "${CRON_SECRET}" ] && missing="${missing} CRON_SECRET"
+              if [ -n "${missing}" ]; then
+                echo "::error title=Scheduler not configured::missing GitHub repository secret(s):${missing}. Set them with 'gh secret set <NAME>' — Vercel environment variables do NOT apply to GitHub Actions. See docs/release-runbook.md §5."
+                exit 1
+              fi
 
-          response_file="$(mktemp)"
-          status="$(curl -sS -o "${response_file}" -w '%{http_code}' \
-            -X POST "${APP_URL%/}/api/internal/orders/reconcile-pending" \
-            -H "Authorization: Bearer ${CRON_SECRET}" \
-            -H 'Content-Type: application/json' \
-            --max-time 60)"
-          body="$(cat "${response_file}")"
+              # A secret that is set but malformed fails the same silent way.
+              case "${APP_URL}" in
+                https://*) ;;
+                *)
+                  echo "::error title=Scheduler misconfigured::APP_URL must be an absolute https URL, got '${APP_URL}'. See docs/release-runbook.md §5."
+                  exit 1
+                  ;;
+              esac
 
-          echo "HTTP ${status}"
-          echo "${body}"
+              if [ "${#CRON_SECRET}" -lt 16 ]; then
+                echo "::error title=Scheduler misconfigured::CRON_SECRET is shorter than 16 characters; /api/internal/* rejects it with 503. See docs/release-runbook.md §5."
+                exit 1
+              fi
 
-          if [ "${status}" != "200" ]; then
-            echo "::error::reconciliation failed with HTTP ${status}"
-            exit 1
-          fi
+              response_file="$(mktemp)"
+              status="$(curl -sS -o "${response_file}" -w '%{http_code}' \
+                -X POST "${APP_URL%/}/api/internal/orders/reconcile-pending" \
+                -H "Authorization: Bearer ${CRON_SECRET}" \
+                -H 'Content-Type: application/json' \
+                --max-time 60)"
+              body="$(cat "${response_file}")"
 
-          # Orders with a real gateway token in flight cannot be released
-          # automatically. They need a human, so the run is flagged even though
-          # the sweep itself succeeded.
-          if echo "${body}" | grep -q '"manualReconciliationOrderIds":\[[^]]'; then
-            echo "::warning::orders need manual reconciliation: ${body}"
-          fi
+              echo "HTTP ${status}"
+              echo "${body}"
+
+              if [ "${status}" != "200" ]; then
+                case "${status}" in
+                  401) hint="CRON_SECRET here does not match the one the deployment holds" ;;
+                  503) hint="the deployment has no CRON_SECRET at all (CRON_SECRET_NOT_CONFIGURED)" ;;
+                  000) hint="the request never reached the app — check APP_URL and that the deployment is up" ;;
+                  *) hint="see the response body above" ;;
+                esac
+                echo "::error title=Reconciliation failed::HTTP ${status} from ${APP_URL%/}/api/internal/orders/reconcile-pending — ${hint}. See docs/release-runbook.md §5."
+                exit 1
+              fi
+
+              # Orders with a real gateway token in flight cannot be released
+              # automatically. They need a human, so the run is flagged even though
+              # the sweep itself succeeded.
+              if echo "${body}" | grep -q '"manualReconciliationOrderIds":\[[^]]'; then
+                echo "::warning title=Manual reconciliation needed::orders with a real gateway token in flight were left reserved: ${body}"
+              fi
