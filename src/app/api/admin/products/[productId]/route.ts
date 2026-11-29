@@ -1,5 +1,6 @@
 import { CATALOG_TAG } from '@/lib/catalog'
 import { mediaUrlSchema } from '@/lib/cloudinary'
+import { MAX_TOMAN } from '@/lib/money'
 import prisma from '@/lib/prisma'
 import { adminId } from '@/lib/require-admin'
 import { revalidateTag } from 'next/cache'
@@ -16,8 +17,8 @@ const productPatchSchema = z
       description: z.string().max(10_000).nullable().optional(),
       images: z.array(mediaUrlSchema).max(20).optional(),
       keywords: z.array(z.string().trim().min(1).max(60)).max(30).optional(),
-      price: z.number().positive().optional(),
-      discount: z.number().min(0).optional(),
+      price: z.number().int().positive().max(MAX_TOMAN).optional(),
+      discount: z.number().int().min(0).max(MAX_TOMAN).optional(),
       stock: z.number().int().min(0).max(1_000_000).optional(),
       categoryId: z.string().min(1).optional(),
       brandId: z.string().min(1).optional(),

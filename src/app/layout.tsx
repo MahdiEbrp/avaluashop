@@ -1,3 +1,4 @@
+import config from '@/config/site'
 import messages from '@/message/fa.json'
 import { ModalProvider } from '@/providers/modal-provider'
 import { ThemeProvider } from '@/providers/theme-provider'
@@ -28,10 +29,10 @@ export const metadata = {
       siteT('kwWomenBags'),
       siteT('kwHairAccessories'),
    ],
-   authors: [{ name: siteT('name'), url: 'https://avaluashop.vercel.app' }],
+   authors: [{ name: siteT('name'), url: config.url }],
    creator: siteT('name'),
    publisher: siteT('name'),
-   metadataBase: new URL('https://avaluashop.vercel.app'),
+   metadataBase: new URL(config.url),
 }
 
 export default function RootLayout({

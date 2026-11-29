@@ -1,3 +1,5 @@
+import { roundToman } from '@/lib/money'
+
 export type ShippingMethodType =
    'FlatRate' | 'Free' | 'FreeAbove' | 'CarrierCalculated'
 
@@ -85,6 +87,25 @@ export function parseAllowedCities(value: string) {
    ]
 }
 
+/**
+ * Whether the admin may offer live carrier pricing.
+ *
+ * No Iranian carrier adapter is registered yet (`shippingCarrierRegistry` is
+ * empty), so a `CarrierCalculated` method can never produce a price: checkout
+ * would show it as unavailable and the customer could not finish the order.
+ * Until a real adapter exists, such a row is only allowed when the carrier row
+ * itself is known, active and configured. The check is shared by the admin API
+ * and the storefront quote so the two cannot disagree.
+ */
+export function canOfferCarrierRate(input: {
+   carrierIsActive: boolean
+   carrierConfigured: boolean
+}): boolean {
+   /* A carrier row is offered only when it is both active and configured:
+      either half missing would quote a rate the shop cannot honour. */
+   return input.carrierIsActive && input.carrierConfigured
+}
+
 export function quoteShipping(
    method: ShippingMethodQuoteInput,
    city: string,
@@ -116,10 +137,9 @@ export function quoteShipping(
       return { available: true, amount: 0 }
    }
 
-   const amount = Number.isFinite(method.amount)
-      ? Math.max(0, method.amount)
-      : 0
-   return { available: true, amount: Number(amount.toFixed(2)) }
+   /* `amount` is stored as integer Toman; anything else in the column is
+      legacy data or a bad write, and charging it would be a billing bug. */
+   return { available: true, amount: roundToman(method.amount) }
 }
 
 export function calculateDiscountedSubtotal(
@@ -140,15 +160,19 @@ export function calculateDiscountedSubtotal(
    const couponDiscount = coupon
       ? Math.min(
            afterProductDiscount,
-           Math.max(0, afterProductDiscount * (percent / 100)),
-           Math.max(0, coupon.maxDiscountAmount)
+           roundToman(afterProductDiscount * (percent / 100)),
+           roundToman(coupon.maxDiscountAmount)
         )
       : 0
 
+   /* Every returned figure is whole Toman: the order rows store `Int`, and a
+      fraction here would either fail the insert or round silently. */
    return {
-      total,
-      discount: productDiscount + couponDiscount,
-      subtotalAfterDiscount: Math.max(0, afterProductDiscount - couponDiscount),
+      total: roundToman(total),
+      discount: roundToman(productDiscount + couponDiscount),
+      subtotalAfterDiscount: roundToman(
+         Math.max(0, afterProductDiscount - couponDiscount)
+      ),
    }
 }
 
@@ -164,16 +188,18 @@ export function calculateOrderTotals(
       subtotalAfterDiscount: taxable,
    } = calculateDiscountedSubtotal(items, coupon)
    const taxRate = tax.enabled ? Math.min(1, Math.max(0, tax.rate)) : 0
-   const taxAmount = taxable * taxRate
-   const safeShipping = Number.isFinite(shipping) ? Math.max(0, shipping) : 0
+   const taxAmount = roundToman(taxable * taxRate)
+   const safeShipping = roundToman(shipping)
+   /* Payable is the sum of the rounded parts, so the stored line items always
+      add up to the stored total exactly. */
    const payable = taxable + taxAmount + safeShipping
 
    return {
-      total: Number(total.toFixed(2)),
-      discount: Number(discount.toFixed(2)),
-      tax: Number(taxAmount.toFixed(2)),
-      shipping: Number(safeShipping.toFixed(2)),
-      payable: Number(payable.toFixed(2)),
+      total,
+      discount,
+      tax: taxAmount,
+      shipping: safeShipping,
+      payable: roundToman(payable),
       taxRateSnapshot: taxRate,
    }
 }

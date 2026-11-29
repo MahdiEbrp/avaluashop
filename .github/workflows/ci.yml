@@ -13,6 +13,13 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+
 jobs:
   quality:
     runs-on: ubuntu-latest
@@ -47,3 +54,65 @@ jobs:
 
       - name: Unit tests with 100% coverage
         run: npm run test:unit:coverage
+
+  # The unit suite runs against hand-written Prisma doubles, so it cannot catch
+  # a schema that no longer matches the queries or a page that only fails when
+  # it really talks to PostgreSQL. This job builds the app against a live
+  # database and then drives the running server over HTTP.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: quality
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: shop
+          POSTGRES_PASSWORD: shop
+          POSTGRES_DB: avaluashop
+        ports:
+          - 5432:5432
+        # Without a health check the first `db push` races the server start.
+        options: >-
+          --health-cmd "pg_isready -U shop -d avaluashop"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      DATABASE_URL: postgresql://shop:shop@127.0.0.1:5432/avaluashop?schema=public
+      DIRECT_DATABASE_URL: postgresql://shop:shop@127.0.0.1:5432/avaluashop?schema=public
+      NEXT_PUBLIC_URL: http://127.0.0.1:3100
+      APP_URL: http://127.0.0.1:3100
+      JWT_SECRET_KEY: ci-only-json-web-token-secret-at-least-32-characters
+      OTP_PEPPER: ci-only-otp-pepper-at-least-32-characters-long
+      CRON_SECRET: ci-only-cron-secret-at-least-16-characters
+      TEST_PORT: '3100'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # `prisma db push` is the schema workflow for this repository: there is no
+      # migration folder and the schema file is the single source of truth.
+      - name: Apply schema
+        run: npm run db:push
+
+      - name: Seed demo data
+        run: npm run db:seed
+
+      - name: Build for production
+        run: npm run build
+
+      - name: End-to-end suite
+        run: npm run test:e2e

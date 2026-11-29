@@ -25,13 +25,17 @@ describe('cn', () => {
 })
 
 describe('absoluteUrl', () => {
-   it('prefixes the configured app url', () => {
-      const previous = process.env.NEXT_PUBLIC_APP_URL
-      process.env.NEXT_PUBLIC_APP_URL = 'https://shop.example'
+   /* `absoluteUrl` now delegates to `resolveSiteUrl`, which prefers the
+      publicly-inlined `NEXT_PUBLIC_URL`. `tests/setup.ts` seeds that with
+      http://localhost:3000, so a bare call uses it. */
+   it('prefixes the resolved site url', () => {
+      expect(absoluteUrl('/cart')).toBe('http://localhost:3000/cart')
+   })
 
-      expect(absoluteUrl('/cart')).toBe('https://shop.example/cart')
-
-      process.env.NEXT_PUBLIC_APP_URL = previous
+   it('accepts an explicit base for callers that already know the origin', () => {
+      expect(absoluteUrl('cart', 'https://shop.example')).toBe(
+         'https://shop.example/cart'
+      )
    })
 })
 

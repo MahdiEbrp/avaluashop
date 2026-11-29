@@ -54,6 +54,7 @@ const MESSAGES: Record<string, string> = {
    SHIPPING_METHOD_NOT_FOUND: shippingStaticT('errNotFound'),
    FREE_THRESHOLD_REQUIRED: shippingStaticT('errThresholdRequired'),
    FREE_THRESHOLD_NOT_APPLICABLE: shippingStaticT('errThresholdNotApplicable'),
+   CARRIER_RATE_UNAVAILABLE: shippingStaticT('errCarrierUnavailable'),
 }
 
 const messageFor = (code: string, fallback: string) =>
@@ -252,6 +253,16 @@ export default function ShippingPage() {
                {t('subtitle')}
             </p>
          </header>
+
+         {/* Live carrier pricing is not connected: the operator must know that
+             every method here is a hand-entered rate, or they will wait for a
+             quote the shop cannot produce. */}
+         <p
+            role="note"
+            className="rounded-lg border border-chart-5/60 bg-secondary/40 p-3 text-sm leading-7 text-secondary-foreground dark:border-chart-5/40 dark:bg-brand-ink/30 dark:text-secondary"
+         >
+            {t('manualOnlyNotice')}
+         </p>
 
          {message && (
             <p

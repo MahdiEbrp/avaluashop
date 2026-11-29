@@ -99,3 +99,29 @@ export function jsonBody(body: BodyInit | null | undefined): Record<string, unkn
 
    return JSON.parse(body) as Record<string, unknown>
 }
+
+/**
+ * JSON body of the first captured fetch request.
+ *
+ * `vi.fn()` infers an empty parameter tuple when its implementation ignores the
+ * arguments, so `mock.calls[0][1]` trips the type checker even though the body
+ * is there at runtime. Routing the access through one typed helper keeps the
+ * assertions readable and the test files fully typed.
+ */
+export function requestInit(
+   mock: { mock: { calls: unknown[][] } },
+   index = 0
+): RequestInit {
+   const init = mock.mock.calls[index]?.[1]
+
+   return typeof init === 'object' && init !== null ? init : {}
+}
+
+/** Same, for the JSON requests: parses the captured body. */
+export function requestBody(mock: {
+   mock: { calls: unknown[][] }
+}): Record<string, unknown> {
+   const body = requestInit(mock).body
+
+   return jsonBody(typeof body === 'string' ? body : undefined)
+}

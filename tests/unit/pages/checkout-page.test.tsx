@@ -225,10 +225,15 @@ describe('checkout — address selection', () => {
       await screen.findByText('هنوز نشانی‌ای ثبت نکرده‌اید.')
 
       await user().click(screen.getByRole('button', { name: 'افزودن نشانی جدید' }))
+      /* The form validates Iranian formats before calling the API, so a
+         well-formed address is needed to reach the rejected-save branch. */
       await user().type(screen.getByLabelText('شهر'), 'تهران')
-      await user().type(screen.getByLabelText('نشانی کامل'), 'x')
-      await user().type(screen.getByLabelText('شماره تماس'), '0912')
-      await user().type(screen.getByLabelText('کد پستی'), '12')
+      await user().type(
+         screen.getByLabelText('نشانی کامل'),
+         'خیابان ولیعصر، پلاک ۱۲'
+      )
+      await user().type(screen.getByLabelText('شماره تماس'), '09121234567')
+      await user().type(screen.getByLabelText('کد پستی'), '1234567890')
       await user().click(screen.getByRole('button', { name: 'ذخیره نشانی' }))
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -885,6 +890,109 @@ describe('checkout — defensive branches', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent('خطا در دریافت نشانی‌ها')
    })
 
+   it('rejects a malformed phone or postal code before calling the API', async () => {
+      const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
+         if (init?.method === 'POST') return Promise.resolve(jsonResponse({}))
+         return Promise.resolve(jsonResponse([]))
+      })
+      vi.stubGlobal('fetch', fetchMock)
+
+      render(<CheckoutPage />)
+      await screen.findByText('هنوز نشانی‌ای ثبت نکرده‌اید.')
+
+      await user().click(screen.getByRole('button', { name: 'افزودن نشانی جدید' }))
+      fireEvent.change(screen.getByLabelText('شهر'), { target: { value: 'تهران' } })
+      fireEvent.change(screen.getByLabelText('نشانی کامل'), {
+         target: { value: 'خیابان ولیعصر، پلاک ۱۲' },
+      })
+      fireEvent.change(screen.getByLabelText('شماره تماس'), { target: { value: '0912' } })
+      fireEvent.change(screen.getByLabelText('کد پستی'), { target: { value: '12' } })
+      fireEvent.submit(screen.getByRole('button', { name: 'ذخیره نشانی' }).closest('form'))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+         'شماره موبایل معتبر نیست؛ باید با ۰۹ شروع شود و ۱۱ رقم باشد.'
+      )
+      expect(
+         fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')
+      ).toBe(false)
+   })
+
+   it('rejects a malformed postal code with its own message', async () => {
+      const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
+         if (init?.method === 'POST') return Promise.resolve(jsonResponse({}))
+         return Promise.resolve(jsonResponse([]))
+      })
+      vi.stubGlobal('fetch', fetchMock)
+
+      render(<CheckoutPage />)
+      await screen.findByText('هنوز نشانی‌ای ثبت نکرده‌اید.')
+
+      await user().click(screen.getByRole('button', { name: 'افزودن نشانی جدید' }))
+      fireEvent.change(screen.getByLabelText('شهر'), { target: { value: 'تهران' } })
+      fireEvent.change(screen.getByLabelText('نشانی کامل'), {
+         target: { value: 'خیابان ولیعصر، پلاک ۱۲' },
+      })
+      fireEvent.change(screen.getByLabelText('شماره تماس'), {
+         target: { value: '09121234567' },
+      })
+      fireEvent.change(screen.getByLabelText('کد پستی'), { target: { value: '12' } })
+      fireEvent.submit(screen.getByRole('button', { name: 'ذخیره نشانی' }).closest('form'))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+         'کد پستی باید دقیقاً ۱۰ رقم باشد.'
+      )
+      expect(
+         fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')
+      ).toBe(false)
+   })
+
+   it('accepts Persian digits and a +98 prefix for the phone and postal code', async () => {
+      const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
+         if (init?.method === 'POST') {
+            return Promise.resolve(
+               jsonResponse({
+                  id: 'ad-new',
+                  city: 'تهران',
+                  address: 'خیابان ولیعصر، پلاک ۱۲',
+                  phone: '09121234567',
+                  postalCode: '1234567890',
+               })
+            )
+         }
+         return Promise.resolve(jsonResponse([]))
+      })
+      vi.stubGlobal('fetch', fetchMock)
+
+      render(<CheckoutPage />)
+      await screen.findByText('هنوز نشانی‌ای ثبت نکرده‌اید.')
+
+      await user().click(screen.getByRole('button', { name: 'افزودن نشانی جدید' }))
+      fireEvent.change(screen.getByLabelText('شهر'), { target: { value: 'تهران' } })
+      fireEvent.change(screen.getByLabelText('نشانی کامل'), {
+         target: { value: 'خیابان ولیعصر، پلاک ۱۲' },
+      })
+      fireEvent.change(screen.getByLabelText('شماره تماس'), {
+         target: { value: '+98 ۹۱۲ ۱۲۳ ۴۵۶۷' },
+      })
+      fireEvent.change(screen.getByLabelText('کد پستی'), {
+         target: { value: '۱۲۳۴۵۶۷۸۹۰' },
+      })
+      fireEvent.submit(screen.getByRole('button', { name: 'ذخیره نشانی' }).closest('form'))
+
+      await waitFor(() => {
+         expect(
+            fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')
+         ).toBe(true)
+      })
+      const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')
+      const body = post?.[1]?.body
+      expect(typeof body).toBe('string')
+      expect(JSON.parse(body as string)).toMatchObject({
+         phone: '09121234567',
+         postalCode: '1234567890',
+      })
+   })
+
    it('ignores a non-Error rejection while saving an address', async () => {
       vi.stubGlobal(
          'fetch',
@@ -899,9 +1007,15 @@ describe('checkout — defensive branches', () => {
 
       await user().click(screen.getByRole('button', { name: 'افزودن نشانی جدید' }))
       fireEvent.change(screen.getByLabelText('شهر'), { target: { value: 'تهران' } })
-      fireEvent.change(screen.getByLabelText('نشانی کامل'), { target: { value: 'x' } })
-      fireEvent.change(screen.getByLabelText('شماره تماس'), { target: { value: '0912' } })
-      fireEvent.change(screen.getByLabelText('کد پستی'), { target: { value: '12' } })
+      fireEvent.change(screen.getByLabelText('نشانی کامل'), {
+         target: { value: 'خیابان ولیعصر، پلاک ۱۲' },
+      })
+      fireEvent.change(screen.getByLabelText('شماره تماس'), {
+         target: { value: '09121234567' },
+      })
+      fireEvent.change(screen.getByLabelText('کد پستی'), {
+         target: { value: '1234567890' },
+      })
       fireEvent.submit(screen.getByRole('button', { name: 'ذخیره نشانی' }).closest('form'))
 
       expect(await screen.findByRole('alert')).toHaveTextContent('خطا در ذخیره نشانی')

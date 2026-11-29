@@ -11,6 +11,7 @@ import {
    limitKey,
    tooManyRequests,
 } from '@/lib/rate-limit'
+import { deliverNotification } from '@/lib/notifications'
 import { sendTransactionalSMS } from '@/lib/sms'
 import { getErrorResponse } from '@/lib/utils'
 import { isIranianPhoneNumberValid } from '@/lib/validators'
@@ -76,12 +77,17 @@ export async function POST(req: NextRequest) {
          create: { phone: number, ...fields },
       })
 
-      await sendTransactionalSMS({
-         Mobile: phone,
-         TemplateId: 100_000,
-         Parameters: [{ name: 'Code', value: OTP }],
-      }).catch((error: unknown) => {
-         console.error('[OTP_SMS_DELIVERY]', error)
+      await deliverNotification({
+         channel: 'sms',
+         template: 'otp',
+         recipient: phone,
+         context: { userId: number },
+         send: () =>
+            sendTransactionalSMS({
+               Mobile: phone,
+               TemplateId: 100_000,
+               Parameters: [{ name: 'Code', value: OTP }],
+            }),
       })
 
       return NextResponse.json({ status: 'success', phone }, { status: 200 })

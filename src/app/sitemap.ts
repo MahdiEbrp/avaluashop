@@ -1,24 +1,34 @@
 import prisma from '@/lib/prisma'
+import { absoluteUrl } from '@/lib/site-url'
 
 export const dynamic = 'force-dynamic'
 
-const URL = process.env.NEXT_PUBLIC_URL
-
+/* Every entry is absolute. `process.env.NEXT_PUBLIC_URL` used to be read here
+   directly and was undefined in production, so the whole sitemap advertised
+   `undefined/products/…`. */
 export default async function sitemap() {
    const productRows = await prisma.product.findMany()
    const products = productRows.map(({ id, updatedAt }) => ({
-      url: `${URL}/products/${id}`,
+      url: absoluteUrl(`/products/${id}`),
       lastModified: updatedAt,
    }))
 
    const blogRows = await prisma.blog.findMany()
    const blogs = blogRows.map(({ slug, updatedAt }) => ({
-      url: `${URL}/blog/${slug}`,
+      url: absoluteUrl(`/blog/${slug}`),
       lastModified: updatedAt,
    }))
 
-   const routes = ['', '/products', '/blog'].map((route) => ({
-      url: `${URL}${route}`,
+   const routes = [
+      '',
+      '/products',
+      '/blog',
+      '/terms',
+      '/shipping',
+      '/returns',
+      '/contact',
+   ].map((route) => ({
+      url: absoluteUrl(route || '/'),
       lastModified: new Date().toISOString(),
    }))
 

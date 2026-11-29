@@ -9,9 +9,9 @@ export function cn(...inputs: ClassValue[]) {
    return twMerge(clsx(inputs))
 }
 
-export function absoluteUrl(path: string) {
-   return `${process.env.NEXT_PUBLIC_APP_URL}${path}`
-}
+/* Re-exported so callers keep one import for URL helpers. The canonical
+   resolution (and its fallback) lives in `src/lib/site-url.ts`. */
+export { absoluteUrl } from '@/lib/site-url'
 
 export function isVariableValid(variable) {
    return variable !== null && variable !== undefined

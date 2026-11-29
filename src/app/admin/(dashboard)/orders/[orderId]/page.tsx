@@ -11,6 +11,7 @@ import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 
 import { OrderForm } from './components/order-form'
+import { RefundPanel } from './components/refund-panel'
 
 export const dynamic = 'force-dynamic'
 
@@ -110,6 +111,32 @@ const ProductPage = async ({
       )
    }
 
+   function RefundCard() {
+      /* Only rendered when a refund exists: the API refuses to create one from
+         here, and an empty panel would suggest otherwise. `order` is narrowed
+         by `renderOrder` above, so only the refund check is real. */
+      /* v8 ignore next */
+      if (!order?.refund) return null
+
+      return (
+         <Card className="my-4 p-2">
+            <CardContent>
+               <RefundPanel
+                  orderId={order.id}
+                  orderStatus={order.status}
+                  refund={{
+                     id: order.refund.id,
+                     amount: order.refund.amount,
+                     reason: order.refund.reason,
+                     createdAt: order.refund.createdAt.toISOString(),
+                     updatedAt: order.refund.updatedAt.toISOString(),
+                  }}
+               />
+            </CardContent>
+         </Card>
+      )
+   }
+
    function EditOrderCard() {
       return (
          <Card className="my-4 p-2">
@@ -146,6 +173,7 @@ const ProductPage = async ({
                />
             </div>
             {UserCard()}
+            {RefundCard()}
             {EditOrderCard()}
          </div>
       </div>

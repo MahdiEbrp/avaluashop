@@ -1,3 +1,4 @@
+import { notifyRefundDecision } from '@/lib/notifications'
 import prisma from '@/lib/prisma'
 import { adminId } from '@/lib/require-admin'
 import { getErrorResponse } from '@/lib/utils'
@@ -31,8 +32,11 @@ export async function PATCH(req: Request, { params }: RouteContext) {
          where: { id: orderId },
          select: {
             id: true,
+            number: true,
             status: true,
             isPaid: true,
+            userId: true,
+            user: { select: { email: true } },
             refund: {
                select: {
                   id: true,
@@ -82,6 +86,20 @@ export async function PATCH(req: Request, { params }: RouteContext) {
                updatedAt: true,
             },
          })
+      })
+
+      /* The customer is told in writing. Deliberately after the commit and
+         non-blocking: a mail outage must not undo an operator's decision. */
+      await notifyRefundDecision({
+         email: existing.user.email,
+         orderNumber: existing.number,
+         amount: updatedRefund.amount,
+         approved: decision.action === 'complete',
+         context: {
+            orderId,
+            orderNumber: existing.number,
+            userId: existing.userId,
+         },
       })
 
       return NextResponse.json({

@@ -5,6 +5,12 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import {
+   normalizeIranianMobile,
+   normalizeIranianPostalCode,
+   normalizePersianText,
+} from '@/lib/address'
+import { roundToman } from '@/lib/money'
 import { redirectToPayment } from '@/lib/payments/redirect'
 import messages from '@/message/fa.json'
 import { CartContextProvider, useCartContext } from '@/state/Cart'
@@ -448,20 +454,41 @@ function CheckoutContent() {
          (item) => item.id === selectedShippingMethod
       )
       const shipping = shippingFee(method, afterDiscount)
+      /* The same integer-Toman rounding the server applies, so the estimate on
+         screen cannot differ from the amount the order is charged by a Toman. */
       const tax = storeSettings.taxEnabled
-         ? afterDiscount * storeSettings.taxRate
+         ? roundToman(afterDiscount * storeSettings.taxRate)
          : 0
       return {
          subtotal,
          productDiscount,
-         shipping,
+         shipping: roundToman(shipping),
          tax,
-         payable: afterDiscount + tax + shipping,
+         payable: roundToman(afterDiscount + tax + shipping),
       }
    }, [cart, shippingMethods, selectedShippingMethod, storeSettings])
 
    async function saveAddress(event: SubmitEvent) {
       event.preventDefault()
+
+      /* Persian digits and a +98 prefix are accepted on screen and normalized
+         here; the server repeats the check because a body is never trusted. */
+      const payload = {
+         city: normalizePersianText(form.city),
+         address: normalizePersianText(form.address),
+         phone: normalizeIranianMobile(form.phone),
+         postalCode: normalizeIranianPostalCode(form.postalCode),
+      }
+
+      if (payload.phone === '' || payload.postalCode === '') {
+         setError(
+            payload.phone === ''
+               ? t('errInvalidMobile')
+               : t('errInvalidPostalCode')
+         )
+         return
+      }
+
       setSavingAddress(true)
       setError('')
 
@@ -469,7 +496,7 @@ function CheckoutContent() {
          const response = await fetch('/api/addresses', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(form),
+            body: JSON.stringify(payload),
          })
          if (!response.ok) throw new Error(t('errSaveAddress'))
          const address = (await response.json()) as Address
@@ -904,6 +931,36 @@ function CheckoutContent() {
                   </Button>
                   <p className="text-xs text-muted-foreground">
                      {t('postPaymentHint')}
+                  </p>
+                  {/* The customer must be able to read the delivery and return
+                      terms before paying, not only after an email arrives. */}
+                  <p className="text-xs leading-6 text-muted-foreground">
+                     {t.rich('policyAgreement', {
+                        terms: (chunks) => (
+                           <Link
+                              className="text-primary hover:underline"
+                              href="/terms"
+                           >
+                              {chunks}
+                           </Link>
+                        ),
+                        returns: (chunks) => (
+                           <Link
+                              className="text-primary hover:underline"
+                              href="/returns"
+                           >
+                              {chunks}
+                           </Link>
+                        ),
+                        shipping: (chunks) => (
+                           <Link
+                              className="text-primary hover:underline"
+                              href="/shipping"
+                           >
+                              {chunks}
+                           </Link>
+                        ),
+                     })}
                   </p>
                </CardContent>
             </Card>

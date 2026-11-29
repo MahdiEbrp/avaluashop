@@ -37,3 +37,24 @@ export function useLocale() {
 export function useMessages() {
    return messages
 }
+
+/**
+ * `useFormatter` doubles.
+ *
+ * The real hook formats through `Intl` with the active locale. The tests only
+ * assert that a value reached the screen, so `number`/`dateTime` use plain
+ * `Intl` formatting and every other helper falls back to `String`.
+ */
+export function useFormatter() {
+   return {
+      number: (value: number, options?: Intl.NumberFormatOptions) =>
+         new Intl.NumberFormat('fa-IR', options).format(value),
+      dateTime: (value: Date, options?: Intl.DateTimeFormatOptions) =>
+         new Intl.DateTimeFormat('fa-IR', options).format(value),
+      dateTimeRange: (from: Date, to: Date) =>
+         `${new Intl.DateTimeFormat('fa-IR').format(from)} – ${new Intl.DateTimeFormat('fa-IR').format(to)}`,
+      relativeTime: (value: number, unit: Intl.RelativeTimeFormatUnit) =>
+         new Intl.RelativeTimeFormat('fa-IR').format(value, unit),
+      list: (items: string[]) => new Intl.ListFormat('fa-IR').format(items),
+   }
+}

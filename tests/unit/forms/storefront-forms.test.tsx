@@ -1,6 +1,5 @@
 import { AddressForm } from '@/app/(store)/(routes)/profile/addresses/[addressId]/components/address-form'
 import { UserForm } from '@/app/(store)/(routes)/profile/edit/components/user-form'
-import { OrderForm } from '@/app/(store)/(routes)/profile/orders/[orderId]/components/order-form'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
@@ -165,7 +164,7 @@ describe('profile AddressForm', () => {
       await user().type(screen.getByPlaceholderText('۱۲۳۴۵۶۷۸۹۰'), '1234567890')
       await user().type(
          screen.getByPlaceholderText('خیابان، کوچه، پلاک، واحد'),
-         'Main St'
+         'خیابان ولیعصر، پلاک ۱۲'
       )
 
       await user().click(screen.getByRole('button', { name: 'ثبت نشانی' }))
@@ -173,6 +172,10 @@ describe('profile AddressForm', () => {
       await waitFor(() => {
          expect(fetchMock).toHaveBeenCalled()
       })
+      expect(fetchMock).toHaveBeenCalledWith(
+         '/api/addresses',
+         expect.objectContaining({ method: 'POST' })
+      )
       expect(routerMock.push).toHaveBeenCalledWith('/profile/addresses')
       expect(toast.success).toHaveBeenCalledWith('نشانی ثبت شد.')
    })
@@ -184,15 +187,13 @@ describe('profile AddressForm', () => {
 
       render(
          <AddressForm
-            initialData={
-               {
-                  id: 'ad1',
-                  city: 'Tehran',
-                  address: 'Main St',
-                  phone: '0912',
-                  postalCode: '1234',
-               } as never
-            }
+            initialData={{
+               id: 'ad1',
+               city: 'تهران',
+               address: 'خیابان ولیعصر، پلاک ۱۲',
+               phone: '09121234567',
+               postalCode: '1234567890',
+            }}
          />
       )
 
@@ -202,6 +203,11 @@ describe('profile AddressForm', () => {
       await waitFor(() => {
          expect(toast.success).toHaveBeenCalledWith('نشانی به‌روزرسانی شد.')
       })
+      /* An edit is a PATCH on the singular resource, not another POST. */
+      expect(fetchMock).toHaveBeenCalledWith(
+         '/api/addresses/ad1',
+         expect.objectContaining({ method: 'PATCH' })
+      )
 
       /* The delete affordance is the icon-only destructive button. */
       const trash = screen
@@ -218,11 +224,11 @@ describe('profile AddressForm', () => {
 
       await waitFor(() => {
          expect(fetchMock).toHaveBeenCalledWith(
-            '/api/address/ad1',
+            '/api/addresses/ad1',
             expect.objectContaining({ method: 'DELETE' })
          )
       })
-      expect(routerMock.push).toHaveBeenCalledWith('/addresses')
+      expect(routerMock.push).toHaveBeenCalledWith('/profile/addresses')
    })
 
    it('reports a failed delete', async () => {
@@ -236,15 +242,13 @@ describe('profile AddressForm', () => {
 
       render(
          <AddressForm
-            initialData={
-               {
-                  id: 'ad1',
-                  city: 'T',
-                  address: 'A',
-                  phone: '1',
-                  postalCode: '2',
-               } as never
-            }
+            initialData={{
+               id: 'ad1',
+               city: 'T',
+               address: 'A',
+               phone: '1',
+               postalCode: '2',
+            }}
          />
       )
 
@@ -265,53 +269,76 @@ describe('profile AddressForm', () => {
          )
       })
    })
-})
 
-describe('profile OrderForm', () => {
-   it('renders the order fields and submits the patch', async () => {
-      const fetchMock = vi.fn(() => Promise.resolve(new Response('{}')))
-      vi.stubGlobal('fetch', fetchMock)
+   it('reports a refused delete with the address-specific message', async () => {
+      /* `DELETE` answers 404 for an address the caller no longer owns; the
+         dialog must stay closed with an explanation, not a success toast. */
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => Promise.resolve(new Response('', { status: 404 })))
+      )
       const { toast } = await import('react-hot-toast')
 
       render(
-         <OrderForm
-            initialData={
-               {
-                  status: 'Processing',
-                  shipping: 10,
-                  payable: 100,
-                  discount: 0,
-                  isPaid: false,
-                  isCompleted: false,
-               } as never
-            }
+         <AddressForm
+            initialData={{
+               id: 'ad1',
+               city: 'T',
+               address: 'A',
+               phone: '1',
+               postalCode: '2',
+            }}
          />
       )
 
-      await user().click(screen.getByRole('button', { name: /ذخیره/i }))
+      const trash = screen
+         .getAllByRole('button')
+         .find((button) => button.className.includes('destructive'))
+      await user().click(trash)
+      await user().click(
+         await screen.findByRole('button', { name: 'تأیید و ادامه' })
+      )
 
       await waitFor(() => {
-         expect(fetchMock).toHaveBeenCalled()
+         expect(toast.error).toHaveBeenCalledWith(
+            'امکان حذف این نشانی در حال حاضر وجود ندارد.'
+         )
       })
-      expect(routerMock.push).toHaveBeenCalled()
-      expect(toast.success).toHaveBeenCalled()
+      expect(routerMock.push).not.toHaveBeenCalledWith('/profile/addresses')
    })
 
-   it('starts from zeroed defaults without an order', () => {
-      render(<OrderForm initialData={null} />)
+   it('reports a rejected save and does not navigate away', async () => {
+      vi.stubGlobal(
+         'fetch',
+         vi.fn((_url: string, init?: RequestInit) =>
+            Promise.resolve(
+               new Response('', {
+                  status: init?.method === 'PATCH' ? 400 : 200,
+               })
+            )
+         )
+      )
+      const { toast } = await import('react-hot-toast')
 
-      expect(screen.getAllByRole('spinbutton').length).toBeGreaterThanOrEqual(3)
-   })
+      render(
+         <AddressForm
+            initialData={{
+               id: 'ad1',
+               city: 'تهران',
+               address: 'خیابان ولیعصر، پلاک ۱۲',
+               phone: '09121234567',
+               postalCode: '1234567890',
+            }}
+         />
+      )
 
-   it('toggles the checkboxes', async () => {
-      render(<OrderForm initialData={null} />)
+      await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
 
-      const checkboxes = screen.getAllByRole('checkbox')
-      await act(() => {
-         fireEvent.click(checkboxes[0])
-         return Promise.resolve()
+      await waitFor(() => {
+         expect(toast.error).toHaveBeenCalledWith(
+            expect.stringContaining('خطا')
+         )
       })
-
-      expect(checkboxes[0]).toHaveAttribute('data-state', 'checked')
+      expect(routerMock.push).not.toHaveBeenCalled()
    })
 })

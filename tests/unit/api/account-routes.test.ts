@@ -1,4 +1,8 @@
-import { GET as addressGET } from '@/app/api/addresses/[addressId]/route'
+import {
+   DELETE as addressDELETE,
+   GET as addressGET,
+   PATCH as addressPATCH,
+} from '@/app/api/addresses/[addressId]/route'
 import {
    GET as addressesGET,
    POST as addressesPOST,
@@ -34,6 +38,14 @@ import {
 vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
 )
+
+/* `json()` always builds a POST; the address edit route is a PATCH. */
+const patchJson = (body: unknown, headers: Record<string, string> = {}) =>
+   new Request('http://localhost/api/addresses/ad1', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+   })
 
 beforeEach(() => {
    silenceConsole()
@@ -150,6 +162,15 @@ describe('GET & PATCH /api/profile', () => {
 })
 
 describe('/api/addresses', () => {
+   /* A complete, valid Iranian address: the API normalizes and validates every
+      field, so a partial fixture is a 400 by design. */
+   const VALID = {
+      city: 'تهران',
+      address: 'خیابان ولیعصر، کوچه دوم، پلاک ۱۲',
+      phone: '09121234567',
+      postalCode: '1234567890',
+   }
+
    it('GET rejects an anonymous caller', async () => {
       const addressesGETResult = await addressesGET(get())
       expect(addressesGETResult.status).toBe(401)
@@ -174,45 +195,63 @@ describe('/api/addresses', () => {
       expect(addressesGETResult2.status).toBe(500)
    })
 
-   it('POST rejects an anonymous or banned caller, invalid payload, and >20 addresses', async () => {
+   it('POST rejects an anonymous or banned caller and an invalid payload', async () => {
       await expect(statusOf(addressesPOST(json({})))).resolves.toBe(401)
 
       prismaMock.user.findUnique.mockResolvedValueOnce({ isBanned: true })
       await expect(
-         statusOf(
-            addressesPOST(
-               json(
-                  {
-                     address: 'Main St',
-                     city: 'Tehran',
-                     phone: '0912',
-                     postalCode: '12345',
-                  },
-                  USER
-               )
-            )
-         )
+         statusOf(addressesPOST(json(VALID, USER)))
       ).resolves.toBe(403)
 
       prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
       await expect(statusOf(addressesPOST(json({}, USER)))).resolves.toBe(400)
-
-      prismaMock.address.count.mockResolvedValueOnce(20)
-      const capped = await addressesPOST(
-         json(
-            {
-               address: 'Main St',
-               city: 'Tehran',
-               phone: '0912',
-               postalCode: '12345',
-            },
-            USER
-         )
-      )
-      expect(capped.status).toBe(409)
    })
 
-   it('POST creates an address for the caller', async () => {
+   it('POST reports the Persian field that failed validation', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
+
+      const response = await addressesPOST(
+         json({ ...VALID, phone: '12345', postalCode: '12' }, USER)
+      )
+
+      expect(response.status).toBe(400)
+      const body = (await response.json()) as {
+         message: string
+         fields: { field: string; message: string }[]
+      }
+      expect(body.message).toBe('INVALID_ADDRESS')
+      expect(body.fields.map((field) => field.field)).toEqual(
+         expect.arrayContaining(['phone', 'postalCode'])
+      )
+   })
+
+   it('POST rejects a body that is not JSON', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
+
+      const response = await addressesPOST(
+         new Request('http://localhost/api/addresses', {
+            method: 'POST',
+            headers: { 'X-USER-ID': 'user-1', 'content-type': 'application/json' },
+            body: 'not-json',
+         })
+      )
+
+      expect(response.status).toBe(400)
+   })
+
+   it('POST enforces the per-user address cap', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
+      prismaMock.address.count.mockResolvedValueOnce(20)
+
+      const capped = await addressesPOST(json(VALID, USER))
+
+      expect(capped.status).toBe(409)
+      await expect(capped.json()).resolves.toEqual({
+         message: 'ADDRESS_LIMIT_REACHED',
+      })
+   })
+
+   it('POST normalizes Persian digits and a +98 prefix before storing', async () => {
       prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
       prismaMock.address.count.mockResolvedValue(0)
       prismaMock.address.create.mockResolvedValue({ id: 'ad9' })
@@ -220,10 +259,10 @@ describe('/api/addresses', () => {
       const response = await addressesPOST(
          json(
             {
-               address: 'Main St',
-               city: 'Tehran',
-               phone: '0912',
-               postalCode: '12345',
+               city: '  تهران  ',
+               address: '  خیابان ولیعصر، کوچه دوم، پلاک ۱۲  ',
+               phone: '+98 ۹۱۲ ۱۲۳ ۴۵۶۷',
+               postalCode: '۱۲۳۴۵۶۷۸۹۰',
             },
             USER
          )
@@ -234,10 +273,10 @@ describe('/api/addresses', () => {
       expect(prismaMock.address.create).toHaveBeenCalledWith({
          data: {
             user: { connect: { id: 'user-1' } },
-            city: 'Tehran',
-            address: 'Main St',
-            phone: '0912',
-            postalCode: '12345',
+            city: 'تهران',
+            address: 'خیابان ولیعصر، کوچه دوم، پلاک ۱۲',
+            phone: '09121234567',
+            postalCode: '1234567890',
          },
       })
    })
@@ -247,52 +286,200 @@ describe('/api/addresses', () => {
       prismaMock.address.count.mockResolvedValue(0)
       prismaMock.address.create.mockRejectedValue(new Error('down'))
 
-      const addressesPOSTResult2 = await addressesPOST(
-         json(
-            {
-               address: 'Main St',
-               city: 'Tehran',
-               phone: '0912',
-               postalCode: '12345',
-            },
-            USER
-         )
-      )
+      const addressesPOSTResult2 = await addressesPOST(json(VALID, USER))
       expect(addressesPOSTResult2.status).toBe(500)
    })
 })
 
-describe('GET /api/addresses/[addressId]', () => {
-   it('rejects an anonymous caller', async () => {
+describe('/api/addresses/[addressId]', () => {
+   const VALID = {
+      city: 'تهران',
+      address: 'خیابان ولیعصر، کوچه دوم، پلاک ۱۲',
+      phone: '09121234567',
+      postalCode: '1234567890',
+   }
+
+   it('GET rejects an anonymous caller', async () => {
       const response = await addressGET(get(), call({ addressId: 'ad1' }))
 
       expect(response.status).toBe(401)
    })
 
-   it('rejects an empty id', async () => {
+   it('GET rejects an empty id', async () => {
       const response = await addressGET(get(USER), call({ addressId: '' }))
 
       expect(response.status).toBe(400)
       expect(await response.text()).toBe('addressId is required')
    })
 
-   it('returns the address', async () => {
-      prismaMock.address.findUniqueOrThrow.mockResolvedValue({ id: 'ad1' })
+   it('GET scopes the lookup to the owner', async () => {
+      prismaMock.address.findFirst.mockResolvedValue({ id: 'ad1' })
 
       const response = await addressGET(get(USER), call({ addressId: 'ad1' }))
 
       expect(response.status).toBe(200)
+      expect(response.headers.get('Cache-Control')).toBe('private, no-store')
       await expect(response.json()).resolves.toEqual({ id: 'ad1' })
+      /* The IDOR fix: the owner id is part of the query, not a post-check. */
+      expect(prismaMock.address.findFirst).toHaveBeenCalledWith({
+         where: { id: 'ad1', userId: 'user-1' },
+      })
    })
 
-   it('answers 500 when the address is missing', async () => {
-      prismaMock.address.findUniqueOrThrow.mockRejectedValue(new Error('P2025'))
+   it('GET answers 404 for an address the caller does not own', async () => {
+      prismaMock.address.findFirst.mockResolvedValue(null)
+
+      const response = await addressGET(get(USER), call({ addressId: 'ad-other' }))
+
+      expect(response.status).toBe(404)
+      await expect(response.json()).resolves.toEqual({
+         message: 'ADDRESS_NOT_FOUND',
+      })
+   })
+
+   it('GET answers 500 when the query fails', async () => {
+      prismaMock.address.findFirst.mockRejectedValue(new Error('P2025'))
 
       const addressGETResult = await addressGET(
          get(USER),
          call({ addressId: 'ad1' })
       )
       expect(addressGETResult.status).toBe(500)
+   })
+
+   it('PATCH requires a session, an id, and a JSON body', async () => {
+      await expect(
+         statusOf(addressPATCH(patchJson(VALID), call({ addressId: 'ad1' })))
+      ).resolves.toBe(401)
+
+      await expect(
+         statusOf(addressPATCH(patchJson(VALID, USER), call({ addressId: '' })))
+      ).resolves.toBe(400)
+
+      await expect(
+         statusOf(
+            addressPATCH(
+               new Request('http://localhost/api/addresses/ad1', {
+                  method: 'PATCH',
+                  headers: {
+                     'X-USER-ID': 'user-1',
+                     'content-type': 'application/json',
+                  },
+                  body: 'nope',
+               }),
+               call({ addressId: 'ad1' })
+            )
+         )
+      ).resolves.toBe(400)
+   })
+
+   it('PATCH refuses a banned account', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({ isBanned: true })
+
+      await expect(
+         statusOf(addressPATCH(patchJson(VALID, USER), call({ addressId: 'ad1' })))
+      ).resolves.toBe(403)
+   })
+
+   it('PATCH reports the invalid field instead of writing', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
+
+      const response = await addressPATCH(
+         patchJson({ ...VALID, postalCode: '123' }, USER),
+         call({ addressId: 'ad1' })
+      )
+
+      expect(response.status).toBe(400)
+      expect(prismaMock.address.updateMany).not.toHaveBeenCalled()
+   })
+
+   it('PATCH updates only the caller row and returns the fresh value', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
+      prismaMock.address.updateMany.mockResolvedValue({ count: 1 })
+      prismaMock.address.findFirst.mockResolvedValue({ id: 'ad1', city: 'تهران' })
+
+      const response = await addressPATCH(
+         patchJson(VALID, USER),
+         call({ addressId: 'ad1' })
+      )
+
+      expect(response.status).toBe(200)
+      expect(prismaMock.address.updateMany).toHaveBeenCalledWith({
+         where: { id: 'ad1', userId: 'user-1' },
+         data: VALID,
+      })
+      await expect(response.json()).resolves.toEqual({ id: 'ad1', city: 'تهران' })
+   })
+
+   it('PATCH answers 404 when the row belongs to somebody else', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
+      prismaMock.address.updateMany.mockResolvedValue({ count: 0 })
+
+      const response = await addressPATCH(
+         patchJson(VALID, USER),
+         call({ addressId: 'ad-other' })
+      )
+
+      expect(response.status).toBe(404)
+   })
+
+   it('DELETE requires a session and an id', async () => {
+      await expect(
+         statusOf(addressDELETE(get(), call({ addressId: 'ad1' })))
+      ).resolves.toBe(401)
+
+      await expect(
+         statusOf(addressDELETE(get(USER), call({ addressId: '' })))
+      ).resolves.toBe(400)
+   })
+
+   it('DELETE refuses a banned account', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({ isBanned: true })
+
+      await expect(
+         statusOf(addressDELETE(get(USER), call({ addressId: 'ad1' })))
+      ).resolves.toBe(403)
+   })
+
+   it('DELETE removes only the owner row', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
+      prismaMock.address.deleteMany.mockResolvedValue({ count: 1 })
+
+      const response = await addressDELETE(
+         get(USER),
+         call({ addressId: 'ad1' })
+      )
+
+      expect(response.status).toBe(200)
+      await expect(response.json()).resolves.toEqual({ deleted: true })
+      expect(prismaMock.address.deleteMany).toHaveBeenCalledWith({
+         where: { id: 'ad1', userId: 'user-1' },
+      })
+   })
+
+   it('DELETE answers 404 for a foreign or missing address', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
+      prismaMock.address.deleteMany.mockResolvedValue({ count: 0 })
+
+      const response = await addressDELETE(
+         get(USER),
+         call({ addressId: 'ad-other' })
+      )
+
+      expect(response.status).toBe(404)
+   })
+
+   it('answers 500 when PATCH or DELETE hits a database failure', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
+      prismaMock.address.updateMany.mockRejectedValue(new Error('down'))
+      prismaMock.address.deleteMany.mockRejectedValue(new Error('down'))
+
+      await expect(
+         statusOf(addressPATCH(patchJson(VALID, USER), call({ addressId: 'ad1' })))
+      ).resolves.toBe(500)
+      await expect(
+         statusOf(addressDELETE(get(USER), call({ addressId: 'ad1' })))
+      ).resolves.toBe(500)
    })
 })
 

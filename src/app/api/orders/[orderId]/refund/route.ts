@@ -1,3 +1,5 @@
+import { MAX_TOMAN } from '@/lib/money'
+import { notifyRefundReceived } from '@/lib/notifications'
 import prisma from '@/lib/prisma'
 import { rejectBannedUser } from '@/lib/user-guard'
 import { NextResponse } from 'next/server'
@@ -7,7 +9,9 @@ const ELIGIBLE_REFUND_STATUSES = new Set(['Processing', 'Shipped', 'Delivered'])
 
 const refundRequestSchema = z.object({
    reason: z.string().trim().min(5).max(500),
-   amount: z.number().positive().max(1_000_000).optional(),
+   /* Whole Toman, and bounded: a refund larger than the order is rejected
+      again below once the payable is known. */
+   amount: z.number().int().positive().max(MAX_TOMAN).optional(),
 })
 
 type RouteContext = Readonly<{ params: Promise<{ orderId: string }> }>
@@ -44,9 +48,11 @@ export async function POST(req: Request, { params }: RouteContext) {
          where: { id: orderId, userId },
          select: {
             id: true,
+            number: true,
             status: true,
             isPaid: true,
             payable: true,
+            user: { select: { email: true } },
             refund: {
                select: {
                   id: true,
@@ -116,6 +122,16 @@ export async function POST(req: Request, { params }: RouteContext) {
                createdAt: true,
             },
          })
+      })
+
+      /* Tell the customer the request was received; the decision email comes
+         later from the admin panel. A mail failure is logged, never returned:
+         the refund request is already recorded. */
+      await notifyRefundReceived({
+         email: order.user?.email,
+         orderNumber: order.number,
+         amount: refund.amount,
+         context: { orderId, orderNumber: order.number, userId },
       })
 
       return NextResponse.json(

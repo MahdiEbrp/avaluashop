@@ -55,8 +55,16 @@ describe('cart Receipt', () => {
       expect(screen.getByText('۲۰۰ تومان')).toBeInTheDocument()
       expect(screen.getByText('۲۰ تومان')).toBeInTheDocument()
       expect(screen.getByText('۱۸۰ تومان')).toBeInTheDocument()
-      expect(screen.getByRole('link')).toHaveAttribute('href', '/login')
+      /* A guest is sent to sign in, and comes back to checkout afterwards. */
+      expect(screen.getByRole('link')).toHaveAttribute(
+         'href',
+         '/login?next=%2Fcheckout'
+      )
       expect(screen.getByRole('button', { name: 'ورود برای ادامه خرید' })).toBeEnabled()
+      /* The requirement is stated in the cart, not only at payment time. */
+      expect(screen.getByRole('note')).toHaveTextContent(
+         'برای تکمیل خرید باید وارد حساب کاربری خود شوید'
+      )
    })
 
    it('renders zero totals for an unknown cart', () => {
@@ -65,10 +73,13 @@ describe('cart Receipt', () => {
       expect(screen.getAllByText('۰ تومان').length).toBeGreaterThanOrEqual(3)
    })
 
-   it('links guests to checkout and members to payment', () => {
+   it('links guests to the login page with a checkout return path', () => {
       render(<Receipt />)
 
-      expect(screen.getByRole('link')).toHaveAttribute('href', '/login')
+      expect(screen.getByRole('link')).toHaveAttribute(
+         'href',
+         '/login?next=%2Fcheckout'
+      )
    })
 
    it('marks the card as loading while the cart is in flight', () => {

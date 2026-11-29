@@ -33,6 +33,7 @@ import { ProductGrid } from '@/components/native/Product'
 import { act, render, screen, waitFor } from '@testing-library/react'
 
 import { setCookie } from '../support/cookies'
+import { setHeaders } from '../support/headers'
 import { prismaMock } from '../support/db'
 import { notFound, routerMock } from '../support/navigation'
 
@@ -40,6 +41,9 @@ vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
 )
 vi.mock('next/cache', () => import('../support/cache'))
+/* The address editor now reads the verified owner id from the request
+   headers the proxy stamps, so `headers()` has to be a real double here. */
+vi.mock('next/headers', () => import('../support/headers'))
 
 /* The wishlist guard keys off the provider, whose default state is "loading". */
 vi.mock('@/state/User', async () => {
@@ -388,6 +392,44 @@ describe('admin detail pages', () => {
       ).toBeGreaterThan(0)
    })
 
+   it('order detail shows the refund panel only when a refund exists', async () => {
+      prismaMock.order.findUnique.mockResolvedValue(order)
+
+      const { unmount } = render(
+         await OrderPage({ params: Promise.resolve({ orderId: 'o1' }) })
+      )
+      expect(screen.queryByText('بازگشت وجه')).not.toBeInTheDocument()
+      unmount()
+
+      prismaMock.order.findUnique.mockResolvedValue({
+         ...order,
+         status: 'RefundProcessing',
+         refund: {
+            id: 'rf1',
+            amount: 250_000,
+            reason: 'اندازه نامناسب بود',
+            createdAt: new Date('2024-05-01T10:00:00.000Z'),
+            updatedAt: new Date('2024-05-02T10:00:00.000Z'),
+         },
+      })
+
+      render(await OrderPage({ params: Promise.resolve({ orderId: 'o1' }) }))
+
+      /* The admin approves or denies the manual transfer in place. */
+      expect(screen.getByText('بازگشت وجه')).toBeInTheDocument()
+      expect(screen.getByText('اندازه نامناسب بود')).toBeInTheDocument()
+   })
+
+   it('order detail tolerates a missing order row', async () => {
+      prismaMock.order.findUnique.mockResolvedValue(null)
+
+      render(await OrderPage({ params: Promise.resolve({ orderId: 'gone' }) }))
+
+      /* The shell still renders, with empty customer fields, instead of
+         throwing a 500 on an id that no longer exists. */
+      expect(screen.getByText('جزئیات سفارش')).toBeInTheDocument()
+   })
+
    it('user detail', async () => {
       prismaMock.user.findUnique.mockResolvedValue(user)
 
@@ -456,10 +498,9 @@ describe('storefront product pages', () => {
 
       const where = prismaMock.product.findMany.mock.calls[0][0].where
       expect(where.isAvailable).toBe(true)
-      expect(where.categories.some.title).toEqual({
-         equals: 'زیورآلات',
-         in: expect.any(Array),
-      })
+      /* The category allow-list is gone: an administrator's category is
+         matched by its own title, with no static whitelist beside it. */
+      expect(where.categories).toEqual({ some: { title: 'زیورآلات' } })
    })
 
    it('keeps every accessory category without a filter', async () => {
@@ -470,7 +511,12 @@ describe('storefront product pages', () => {
 
       const where = prismaMock.product.findMany.mock.calls[0][0].where
       expect(where.isAvailable).toBeUndefined()
-      expect(where.categories.some.title).toEqual({ in: expect.any(Array) })
+      /* Without a filter there is no `categories` clause at all — every
+         product in the shop is listable. */
+      expect(where.categories).toBeUndefined()
+      expect(prismaMock.category.findMany).toHaveBeenCalledWith(
+         expect.not.objectContaining({ where: expect.anything() })
+      )
    })
 
    it('clamps a bogus page number', async () => {
@@ -536,8 +582,6 @@ describe('storefront product pages', () => {
    })
 
    it('renders a product with its breadcrumbs and data', async () => {
-      /* The product routes read through `findFirst` so the accessories-only
-         category guard can be part of the where clause. */
       prismaMock.product.findFirst.mockResolvedValue(product)
 
       render(
@@ -687,7 +731,8 @@ describe('storefront profile pages', () => {
    })
 
    it('address detail page renders the form for the id', async () => {
-      prismaMock.address.findUnique.mockResolvedValue({
+      setHeaders({ 'x-user-id': 'user-1' })
+      prismaMock.address.findFirst.mockResolvedValue({
          id: 'ad1',
          city: 'Tehran',
          address: 'Main',
@@ -700,6 +745,40 @@ describe('storefront profile pages', () => {
       )
 
       expect(screen.getByText('ویرایش نشانی')).toBeInTheDocument()
+   })
+
+   it('address detail page raises notFound for an address the caller does not own', async () => {
+      setHeaders({ 'x-user-id': 'user-1' })
+      prismaMock.address.findFirst.mockResolvedValue(null)
+
+      await expect(
+         AddressPage({ params: Promise.resolve({ addressId: 'ad-other' }) })
+      ).rejects.toThrow('NEXT_NOT_FOUND')
+      expect(prismaMock.address.findFirst).toHaveBeenCalledWith(
+         expect.objectContaining({
+            where: { id: 'ad-other', userId: 'user-1' },
+         })
+      )
+   })
+
+   it('address detail page raises notFound when the request has no owner header', async () => {
+      setHeaders({})
+
+      await expect(
+         AddressPage({ params: Promise.resolve({ addressId: 'ad1' }) })
+      ).rejects.toThrow('NEXT_NOT_FOUND')
+      expect(prismaMock.address.findFirst).not.toHaveBeenCalled()
+   })
+
+   it('address detail page renders the create form for the "new" segment', async () => {
+      setHeaders({ 'x-user-id': 'user-1' })
+
+      render(
+         await AddressPage({ params: Promise.resolve({ addressId: 'new' }) })
+      )
+
+      expect(screen.getByText('افزودن نشانی')).toBeInTheDocument()
+      expect(prismaMock.address.findFirst).not.toHaveBeenCalled()
    })
 
    it('order detail page loads the order id for a signed-in visitor', async () => {

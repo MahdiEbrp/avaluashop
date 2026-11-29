@@ -1,6 +1,7 @@
 import config from '@/config/site'
 import Mail from '@/emails/verify'
 import { sendMail } from '@/lib/mail'
+import { deliverNotification } from '@/lib/notifications'
 import { generateOtp, isOtpCoolingDown, otpFields } from '@/lib/otp'
 import prisma from '@/lib/prisma'
 import {
@@ -77,13 +78,25 @@ export async function POST(req: NextRequest) {
          create: { email: address, ...fields },
       })
 
-      await sendMail({
-         name: config.name,
-         to: address,
-         subject: apiT('otpSubject'),
-         html: await render(Mail({ code: OTP, name: config.name })),
-      }).catch((error: unknown) => {
-         console.error('[OTP_EMAIL_DELIVERY]', error)
+      /* Render first: a template failure is a code bug, not a delivery
+         failure, and must not be reported as an SMTP problem. */
+      const html = await render(Mail({ code: OTP, name: config.name }))
+
+      /* The response to the customer is identical whether or not delivery
+         worked (never reveal whether an address is registered), but a failure
+         now leaves a structured, alertable line instead of a bare error. */
+      await deliverNotification({
+         channel: 'email',
+         template: 'otp',
+         recipient: address,
+         context: { userId: address },
+         send: () =>
+            sendMail({
+               name: config.name,
+               to: address,
+               subject: apiT('otpSubject'),
+               html,
+            }),
       })
 
       return NextResponse.json(

@@ -14,8 +14,9 @@ import {
 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
-import { use, useEffect, useState } from 'react'
+import { use, useCallback, useEffect, useState } from 'react'
 
+import { RefundSection } from './components/refund-section'
 import { UserCombobox } from '../../components/switcher'
 
 interface OrderLineItem {
@@ -25,7 +26,7 @@ interface OrderLineItem {
    product: { title: string }
 }
 
-interface OrderTrackingView {
+export interface OrderTrackingView {
    id: string
    number?: number
    status: string
@@ -36,8 +37,24 @@ interface OrderTrackingView {
    shippingTrackingNumber: string | null
    shippingCarrierName: string | null
    shippingMethodName: string | null
+   refund?: {
+      id: string
+      amount: number
+      createdAt: string
+   } | null
    orderItems?: OrderLineItem[]
 }
+
+/**
+ * What the page is currently showing.
+ *
+ * The old version called `response.json()` for every status and rendered the
+ * parsed error body as if it were an order: a 404 produced an empty card, a 401
+ * silently fell through to "loading…" forever, and a 500 rendered `undefined`
+ * fields. Each outcome now has its own state so the customer is told what
+ * happened and, when it is worth retrying, given a button that retries.
+ */
+type LoadState = 'idle' | 'loading' | 'ready' | 'unauthorized' | 'not-found' | 'error'
 
 const money = new Intl.NumberFormat('fa-IR')
 
@@ -48,7 +65,7 @@ const ProductPage = ({ params }: { params: Promise<{ orderId: string }> }) => {
    const { orderId } = use(params)
    const { authenticated } = useAuthenticated()
    const [order, setOrder] = useState<OrderTrackingView | null>(null)
-   const [loading, setLoading] = useState(true)
+   const [state, setState] = useState<LoadState>('idle')
 
    const toman = (value: number) =>
       commonT('toman', { amount: money.format(Math.round(value)) })
@@ -71,32 +88,69 @@ const ProductPage = ({ params }: { params: Promise<{ orderId: string }> }) => {
       },
    ]
 
-   useEffect(() => {
-      async function getOrder() {
-         try {
-            setLoading(true)
-            const response = await fetch(
-               `/api/orders/${encodeURIComponent(orderId)}`,
-               {
-                  method: 'GET',
-                  cache: 'no-store',
-               }
-            )
-            setOrder(await response.json())
-         } catch (error) {
-            console.error({ error })
-         } finally {
-            setLoading(false)
-         }
-      }
+   const loadOrder = useCallback(async () => {
+      setState('loading')
+      try {
+         const response = await fetch(
+            `/api/orders/${encodeURIComponent(orderId)}`,
+            {
+               method: 'GET',
+               cache: 'no-store',
+            }
+         )
 
-      if (authenticated) void getOrder()
-   }, [authenticated, orderId])
+         if (response.status === 401) {
+            setState('unauthorized')
+            return
+         }
+         if (response.status === 404) {
+            setState('not-found')
+            return
+         }
+         /* Any other non-2xx is a server-side problem: retrying may help, so it
+            must not be reported as "this order does not exist". */
+         if (!response.ok) {
+            setState('error')
+            return
+         }
+
+         setOrder((await response.json()) as OrderTrackingView)
+         setState('ready')
+      } catch {
+         setState('error')
+      }
+   }, [orderId])
+
+   useEffect(() => {
+      /* eslint-disable-next-line react-hooks/set-state-in-effect -- the initial
+         fetch; `loadOrder` owns its own loading flag */
+      if (authenticated) void loadOrder()
+   }, [authenticated, loadOrder])
 
    const currentStep = fulfilmentSteps.findIndex(
       (step) => step.status === order?.status
    )
    const items = order?.orderItems ?? []
+
+   function renderNotice(title: string, description: string, retry?: boolean) {
+      return (
+         <Card>
+            <CardContent className="space-y-4 py-10 text-center">
+               <p className="font-semibold">{title}</p>
+               <p className="text-sm text-muted-foreground">{description}</p>
+               {retry ? (
+                  <Button
+                     onClick={() => {
+                        void loadOrder()
+                     }}
+                  >
+                     {t('retryAction')}
+                  </Button>
+               ) : null}
+            </CardContent>
+         </Card>
+      )
+   }
 
    function renderOrderBody() {
       if (!authenticated) {
@@ -111,7 +165,16 @@ const ProductPage = ({ params }: { params: Promise<{ orderId: string }> }) => {
             </Card>
          )
       }
-      if (loading || !order) {
+      if (state === 'unauthorized') {
+         return renderNotice(t('orderUnauthorizedTitle'), t('orderUnauthorizedDesc'))
+      }
+      if (state === 'not-found') {
+         return renderNotice(t('orderNotFoundTitle'), t('orderNotFoundDesc'))
+      }
+      if (state === 'error') {
+         return renderNotice(t('orderLoadErrorTitle'), t('orderLoadErrorDesc'), true)
+      }
+      if (state === 'loading' || state === 'idle' || !order) {
          return (
             <Card>
                <CardContent className="flex min-h-48 items-center justify-center">
@@ -126,7 +189,11 @@ const ProductPage = ({ params }: { params: Promise<{ orderId: string }> }) => {
                <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
                   <div>
                      <h1 className="text-lg font-bold">
-                        {t('orderNumberHeading', { id: order.id })}
+                        {t('orderNumberHeading', {
+                           id: order.number
+                              ? money.format(order.number)
+                              : order.id,
+                        })}
                      </h1>
                      {order.createdAt ? (
                         <p className="mt-1 text-xs text-muted-foreground">
@@ -272,6 +339,19 @@ const ProductPage = ({ params }: { params: Promise<{ orderId: string }> }) => {
                   ))}
                </CardContent>
             </Card>
+
+            <RefundSection
+               order={{
+                  id: order.id,
+                  status: order.status,
+                  isPaid: order.isPaid,
+                  payable: order.payable ?? 0,
+                  refund: order.refund ?? null,
+               }}
+               onChanged={() => {
+                  void loadOrder()
+               }}
+            />
          </div>
       )
    }

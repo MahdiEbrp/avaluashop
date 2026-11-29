@@ -1,3 +1,4 @@
+import { noop } from '../support/noop'
 import { prismaMock } from '../support/db'
 
 vi.mock('@/lib/prisma', () => import('../support/db').then((m) => m.prismaModule()))
@@ -200,6 +201,72 @@ describe('reconcilePendingOrders & POST /api/internal/orders/reconcile-pending',
          makeRequest('', { authorization: `Bearer ${VALID_SECRET}` })
       )
       expect(apiResponse.status).toBe(200)
+   })
+
+   it('logs an info line for a run that needs no manual follow-up', async () => {
+      process.env.CRON_SECRET = VALID_SECRET
+      prismaMock.order.findMany.mockResolvedValue([])
+      const info = vi.spyOn(console, 'info').mockImplementation(noop)
+
+      const response = await reconcilePOST(
+         makeRequest('', { 'x-cron-secret': VALID_SECRET })
+      )
+      info.mockRestore()
+
+      expect(response.status).toBe(200)
+   })
+
+   it('warns on the log line when an order needs manual reconciliation', async () => {
+      process.env.CRON_SECRET = VALID_SECRET
+      prismaMock.order.findMany.mockResolvedValue([
+         {
+            id: 'o-provider-token',
+            isPaid: false,
+            payments: [
+               {
+                  id: 'pay-flight',
+                  status: 'Processing',
+                  isSuccessful: false,
+                  refId: 'tabapay-token-123',
+               },
+            ],
+         },
+      ])
+      const info = vi.spyOn(console, 'info').mockImplementation(noop)
+
+      const response = await reconcilePOST(
+         makeRequest('', { 'x-cron-secret': VALID_SECRET })
+      )
+
+      expect(response.status).toBe(200)
+      const logged = JSON.parse(String(info.mock.calls[0][0])) as {
+         event: string
+         severity: string
+         manualReconciliationOrderIds: string[]
+      }
+      expect(logged.event).toBe('reconcile_completed')
+      expect(logged.severity).toBe('warning')
+      expect(logged.manualReconciliationOrderIds).toEqual(['o-provider-token'])
+      info.mockRestore()
+   })
+
+   it('records a non-Error failure with an UNKNOWN_ERROR code', async () => {
+      process.env.CRON_SECRET = VALID_SECRET
+      prismaMock.order.findMany.mockRejectedValue('not an error')
+      const error = vi.spyOn(console, 'error').mockImplementation(noop)
+
+      const response = await reconcilePOST(
+         makeRequest('', { 'x-cron-secret': VALID_SECRET })
+      )
+
+      expect(response.status).toBe(500)
+      const logged = JSON.parse(String(error.mock.calls[0][0])) as {
+         event: string
+         errorCode: string
+      }
+      expect(logged.event).toBe('reconcile_failed')
+      expect(logged.errorCode).toBe('UNKNOWN_ERROR')
+      error.mockRestore()
    })
 
    it('returns 500 when the database fails during reconciliation', async () => {
