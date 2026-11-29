@@ -50,8 +50,13 @@ const ARABIC_DIGIT_ZERO = 1632
 /* Persian ۰-۹ and Arabic-Indic ٠-٩ digits mean the same numbers. */
 function toAsciiDigits(value: string) {
    return value.replaceAll(/[\u06F0-\u06F9\u0660-\u0669]/g, (digit) => {
-      /* Both ranges are single BMP code units, so the code point is the digit's code. */
+      /* Both ranges are single BMP code units, so the code point is the digit's
+         code. A regex match cannot be empty, but `codePointAt` is typed
+         `number | undefined`; returning the original digit keeps the function
+         total instead of producing `NaN` from `undefined - 1776`. */
       const code = digit.codePointAt(0)
+      /* v8 ignore next -- unreachable: a regex match is never an empty string */
+      if (code === undefined) return digit
 
       return String(
          code -

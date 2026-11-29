@@ -13,11 +13,25 @@ export function cn(...inputs: ClassValue[]) {
    resolution (and its fallback) lives in `src/lib/site-url.ts`. */
 export { absoluteUrl } from '@/lib/site-url'
 
-export function isVariableValid(variable) {
+/**
+ * Narrows away `null` and `undefined`.
+ *
+ * Declared as a type predicate on purpose: callers use it as a guard
+ * (`isVariableValid(cart.items) && cart.items.map(...)`), which only removes the
+ * error under `strictNullChecks` if TypeScript can see the narrowing. Without
+ * the predicate every guard still compiled as "maybe null" and each call site
+ * needed its own assertion.
+ */
+export function isVariableValid<T>(
+   variable: T | null | undefined
+): variable is T {
    return variable !== null && variable !== undefined
 }
 
-export function validateBoolean(variable, value) {
+export function validateBoolean<T>(
+   variable: T | null | undefined,
+   value: T
+): variable is T {
    return isVariableValid(variable) && variable === value
 }
 
