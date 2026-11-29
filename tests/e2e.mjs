@@ -16,6 +16,7 @@ import {
    annotate,
    check,
    closeDb,
+   currentOtp,
    dbQuery,
    req,
    section,
@@ -153,18 +154,18 @@ async function main() {
       `${otpTry.status} · delivered=${otpTry.json?.delivered}`
    )
 
-   const [issued] = await dbQuery('SELECT "OTP" FROM "User" WHERE email = $1', [
-      user.email,
-   ])
+   /* The code is never persisted in plaintext, so it is recovered by hashing
+      candidates with the same pepper the server uses. */
+   const issued = await currentOtp('User', user.email)
    check(
-      'an OTP was persisted for that address',
-      /^\d{4,8}$/.test(String(issued?.OTP)),
-      `${String(issued?.OTP).length} digits`
+      'a 6-digit OTP was persisted (hashed) for that address',
+      /^\d{6}$/.test(String(issued)),
+      issued ? `${issued.length} digits` : 'no usable hash'
    )
 
    const verify = await req('/api/auth/otp/email/verify', {
       method: 'POST',
-      body: { email: user.email, OTP: issued.OTP },
+      body: { email: user.email, OTP: issued },
    })
    const sessionCookie = verify.setCookie
       .find((c) => c.startsWith('token='))
@@ -236,13 +237,10 @@ async function main() {
       `${adminTry.status}`
    )
 
-   const [issuedAdmin] = await dbQuery(
-      'SELECT "OTP" FROM "Owner" WHERE email = $1',
-      [owner.email]
-   )
+   const issuedAdmin = await currentOtp('Owner', owner.email)
    const adminVerify = await req('/api/admin/auth/otp/email/verify', {
       method: 'POST',
-      body: { email: owner.email, OTP: issuedAdmin.OTP },
+      body: { email: owner.email, OTP: issuedAdmin },
    })
    const adminSession = adminVerify.setCookie
       .find((c) => c.startsWith('admin-token='))
@@ -742,10 +740,7 @@ async function main() {
       `${resend.status}`
    )
 
-   const [{ OTP: freshOtp }] = await dbQuery(
-      'SELECT "OTP" FROM "User" WHERE email = $1',
-      [userEmail]
-   )
+   const freshOtp = await currentOtp('User', userEmail)
 
    /* The payload a browser sends: two lines for the same product, one line for
       a product that does not exist, one line whose count is garbage. */

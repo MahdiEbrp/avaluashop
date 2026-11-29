@@ -5,6 +5,7 @@
  * HTTP client and a few assertions, and always tears the server down again.
  */
 import { spawn } from 'node:child_process'
+import { createHmac } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -20,6 +21,11 @@ export const JWT_SECRET =
 export const DATABASE_URL =
    process.env.DATABASE_URL ??
    'postgresql://shop:shop@127.0.0.1:5432/avaluashop?schema=public'
+/* Codes are stored as a keyed MAC, never in plaintext, so the suite has to
+   compute the same digest the application does to log in. */
+export const OTP_PEPPER =
+   process.env.OTP_PEPPER ??
+   'placeholder-otp-pepper-at-least-32-characters-long'
 
 /* ------------------------------------------------------------------ *
  * tiny assertion + reporting layer
@@ -260,6 +266,32 @@ export async function dbQuery(sql, params = []) {
    }
    const { rows } = await pool.query(sql, params)
    return rows
+}
+
+/**
+ * The 6-digit code the API just stored for `identifier`, or `null`.
+ *
+ * Only a suite with database access can recover the code: there is no plaintext
+ * column any more, so a candidate is hashed and matched against the stored MAC.
+ * 10^6 tries at microseconds each is faster than the whole build.
+ */
+export async function currentOtp(table, identifier) {
+   const [row] = await dbQuery(
+      `SELECT "otpHash" FROM "${table}" WHERE email = $1`,
+      [identifier]
+   )
+   if (!row?.otpHash) return null
+
+   const hash = (code) =>
+      createHmac('sha256', OTP_PEPPER)
+         .update(`${identifier}:${code}`)
+         .digest('hex')
+
+   for (let i = 0; i < 1_000_000; i += 1) {
+      const code = String(i).padStart(6, '0')
+      if (hash(code) === row.otpHash) return code
+   }
+   return null
 }
 
 export async function closeDb() {
