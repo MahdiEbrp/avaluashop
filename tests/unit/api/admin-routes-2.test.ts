@@ -22,7 +22,9 @@ vi.mock('next/cache', () => import('../support/cache'))
 
 /* The shipping email goes through `sendMail`; these tests assert on it, so the
    transport is a spy and never touches SMTP. */
-const sendMail = vi.fn(() => Promise.resolve({ delivered: true }))
+const sendMail = vi.fn((_input: unknown) =>
+   Promise.resolve({ delivered: true })
+)
 vi.mock('@/lib/mail', () => ({
    sendMail: (input: unknown) => sendMail(input),
 }))
