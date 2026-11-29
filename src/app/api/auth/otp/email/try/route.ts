@@ -1,48 +1,71 @@
 import config from '@/config/site'
 import Mail from '@/emails/verify'
+import { sendMail } from '@/lib/mail'
 import { generateOtp, isOtpCoolingDown, otpFields } from '@/lib/otp'
 import prisma from '@/lib/prisma'
 import {
+   AUTH_IP_POLICY,
    AUTH_SEND_POLICY,
+   AUTH_TARGET_DAILY_POLICY,
    clientIp,
-   consume,
+   consumeAll,
    limitKey,
    tooManyRequests,
 } from '@/lib/rate-limit'
 import { getErrorResponse } from '@/lib/utils'
+import { isEmailValid } from '@/lib/validators'
 import messages from '@/message/fa.json'
-import { sendMail } from '@persepolis/mail'
-import { isEmailValid } from '@persepolis/regex'
 import { render } from '@react-email/render'
 import { createTranslator } from 'next-intl'
 import { NextRequest, NextResponse } from 'next/server'
-import { ZodError } from 'zod'
+import { ZodError, z } from 'zod'
 
 const apiT = createTranslator({ locale: 'fa', messages, namespace: 'api' })
 
+const tryBodySchema = z.object({
+   email: z.string().trim().min(1).max(200),
+})
+
 export async function POST(req: NextRequest) {
    try {
-      const { email } = await req.json()
-      const address = String(email).toLowerCase()
+      const parsed = tryBodySchema.safeParse(await req.json())
+      if (!parsed.success || !isEmailValid(parsed.data.email)) {
+         return getErrorResponse(400, 'Incorrect Email')
+      }
 
-      /* Delivery costs money and lands in someone else's inbox, so a single
-         address cannot be flooded even from many sessions. */
-      const verdict = await consume(
-         limitKey('otp-send-email', clientIp(req), address),
-         AUTH_SEND_POLICY
-      )
+      const email = parsed.data.email
+      const address = email.toLowerCase()
+      const ip = clientIp(req)
 
-      if (!verdict.allowed) return tooManyRequests(verdict.retryAfterSeconds)
+      const verdict = await consumeAll([
+         {
+            key: limitKey('otp-send-ip', ip, 'email'),
+            policy: AUTH_IP_POLICY,
+         },
+         {
+            key: limitKey('otp-send-email', ip, address),
+            policy: AUTH_SEND_POLICY,
+         },
+         {
+            key: limitKey('otp-daily-email', 'global', address),
+            policy: AUTH_TARGET_DAILY_POLICY,
+         },
+      ])
 
-      if (!isEmailValid(email)) return getErrorResponse(400, 'Incorrect Email')
+      if (!verdict.allowed) {
+         return tooManyRequests(verdict.retryAfterSeconds)
+      }
 
       const existing = await prisma.user.findUnique({
          where: { email: address },
-         select: { otpExpiresAt: true },
+         select: { otpExpiresAt: true, isBanned: true },
       })
 
-      if (isOtpCoolingDown(existing?.otpExpiresAt ?? null)) {
-         return tooManyRequests(60)
+      if (existing?.isBanned || isOtpCoolingDown(existing?.otpExpiresAt ?? null)) {
+         return NextResponse.json(
+            { status: 'success', email: address },
+            { status: 200 }
+         )
       }
 
       const OTP = generateOtp()
@@ -54,22 +77,17 @@ export async function POST(req: NextRequest) {
          create: { email: address, ...fields },
       })
 
-      // Delivery is best-effort: the code is already stored, so a mail
-      // transport problem must not fail the handshake.
-      const delivered = await sendMail({
+      await sendMail({
          name: config.name,
          to: address,
          subject: apiT('otpSubject'),
          html: await render(Mail({ code: OTP, name: config.name })),
+      }).catch((error: unknown) => {
+         console.error('[OTP_EMAIL_DELIVERY]', error)
       })
-         .then(() => true)
-         .catch((error) => {
-            console.error('[OTP_EMAIL_DELIVERY]', error)
-            return false
-         })
 
       return NextResponse.json(
-         { status: 'success', email, delivered },
+         { status: 'success', email: address },
          { status: 200 }
       )
    } catch (error) {

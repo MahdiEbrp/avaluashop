@@ -2,6 +2,18 @@ import { PrismaPg } from '@prisma/adapter-pg'
 
 import { PrismaClient } from '../generated/prisma/client'
 
+/* Sensitive authentication hashes and encrypted gateway credentials are omitted
+   globally by default so accidental `include` queries never serialize them.
+   Internal modules that genuinely verify an OTP or decrypt a gateway secret
+   must opt in explicitly with `select`. */
+export const GLOBAL_SENSITIVE_OMIT = {
+   user: { otpHash: true },
+   owner: { otpHash: true },
+   author: { otpHash: true },
+   paymentProvider: { credentialsEncrypted: true },
+   shippingCarrier: { credentialsEncrypted: true },
+} as const
+
 // Prisma 7 requires a driver adapter instead of a `url` in the schema.
 const createPrismaClient = () =>
    new PrismaClient({
@@ -12,6 +24,7 @@ const createPrismaClient = () =>
          max: 25,
          idleTimeoutMillis: 30_000,
       }),
+      omit: GLOBAL_SENSITIVE_OMIT,
    })
 
 // Attached to `global` in development to avoid exhausting the connection pool

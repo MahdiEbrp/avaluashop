@@ -53,11 +53,36 @@ describe('profile UserForm', () => {
       await waitFor(() => {
          expect(fetchMock).toHaveBeenCalled()
       })
-      expect(fetchMock.mock.calls[0][0]).toBe('/api/products/undefined')
+      expect(fetchMock.mock.calls[0][0]).toBe('/api/profile')
+      expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'PATCH' })
       expect(routerMock.refresh).toHaveBeenCalled()
       expect(toast.success).toHaveBeenCalledWith(
          'اطلاعات کاربری به‌روزرسانی شد.'
       )
+   })
+
+   it('reports a non-OK response from /api/profile with an error toast', async () => {
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => Promise.resolve(new Response('{}', { status: 400 })))
+      )
+      const { toast } = await import('react-hot-toast')
+
+      render(
+         <UserForm
+            initialData={
+               { name: 'Ada', email: 'a@b.co', phone: '0912' } as never
+            }
+         />
+      )
+
+      await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+
+      await waitFor(() => {
+         expect(toast.error).toHaveBeenCalledWith(
+            'خطایی رخ داد. دوباره تلاش کنید.'
+         )
+      })
    })
 
    it('starts from placeholders without a profile', () => {

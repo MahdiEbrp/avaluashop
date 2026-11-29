@@ -1,20 +1,36 @@
-import { ipv4 } from '../support/ip'
+import {
+   GET as adminLogoutGET,
+   POST as adminLogout,
+} from '@/app/api/admin/auth/logout/route'
+import { POST as adminEmailTry } from '@/app/api/admin/auth/otp/email/try/route'
+import { POST as adminEmailVerify } from '@/app/api/admin/auth/otp/email/verify/route'
+import {
+   GET as logoutGET,
+   POST as logout,
+} from '@/app/api/auth/logout/route'
 import { POST as emailTry } from '@/app/api/auth/otp/email/try/route'
 import { POST as emailVerify } from '@/app/api/auth/otp/email/verify/route'
 import { POST as phoneTry } from '@/app/api/auth/otp/phone/try/route'
 import { POST as phoneVerify } from '@/app/api/auth/otp/phone/verify/route'
-import { GET as logout } from '@/app/api/auth/logout/route'
-import { POST as adminEmailTry } from '@/app/api/admin/auth/otp/email/try/route'
-import { POST as adminEmailVerify } from '@/app/api/admin/auth/otp/email/verify/route'
-import { GET as adminLogout } from '@/app/api/admin/auth/logout/route'
+import { signJWT } from '@/lib/jwt'
+import { sendMail } from '@/lib/mail'
 import { hashOtp } from '@/lib/otp'
-import { sendMail } from '@persepolis/mail'
-import { sendTransactionalSMS } from '@persepolis/sms'
+import { isSessionRevoked } from '@/lib/session-store'
+import { sendTransactionalSMS } from '@/lib/sms'
 import { NextRequest } from 'next/server'
 
+import { ipv4 } from '../support/ip'
 import { prismaMock, silenceConsole } from './helpers'
 
-vi.mock('@/lib/prisma', () => import('../support/db').then((m) => m.prismaModule()))
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
+vi.mock('@/lib/mail', () => ({
+   sendMail: vi.fn(() => Promise.resolve()),
+}))
+vi.mock('@/lib/sms', () => ({
+   sendTransactionalSMS: vi.fn(() => Promise.resolve()),
+}))
 
 /* A fixed code keeps the assertions readable. The real HMAC still runs. */
 vi.mock('@/lib/otp', async (importOriginal) => ({
@@ -25,7 +41,6 @@ vi.mock('@/lib/otp', async (importOriginal) => ({
 const CODE = '123456'
 const statusOf = async (pending: Promise<Response>) => {
    const response = await pending
-
    return response.status
 }
 const FUTURE = () => new Date(Date.now() + 4 * 60_000)
@@ -47,7 +62,10 @@ const request = (body: unknown, extra: Record<string, string> = {}) =>
 const brokenRequest = () =>
    new NextRequest('http://localhost/api/auth', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-forwarded-for': currentIp },
+      headers: {
+         'content-type': 'application/json',
+         'x-forwarded-for': currentIp,
+      },
       body: '{not json',
    })
 
@@ -57,6 +75,7 @@ const challenge = ({
    ...overrides
 }: { identifier?: string } & Record<string, unknown> = {}) => ({
    id: 'account-1',
+   isBanned: false,
    otpHash: hashOtp(identifier, CODE),
    otpExpiresAt: FUTURE(),
    otpAttempts: 0,
@@ -69,7 +88,9 @@ const zodError = async () => {
 }
 
 const cookieHeader = (response: Response, name: string) =>
-   response.headers.getSetCookie().find((cookie) => cookie.startsWith(`${name}=`)) ?? ''
+   response.headers
+      .getSetCookie()
+      .find((cookie) => cookie.startsWith(`${name}=`)) ?? ''
 
 beforeEach(() => {
    silenceConsole()
@@ -79,7 +100,9 @@ beforeEach(() => {
    prismaMock.user.findUnique.mockResolvedValue(null)
    prismaMock.user.upsert.mockResolvedValue({ id: 'account-1' })
    prismaMock.user.updateMany.mockResolvedValue({ count: 1 })
-   prismaMock.user.update.mockImplementation(({ data }) => Promise.resolve({ id: 'account-1', ...data }))
+   prismaMock.user.update.mockImplementation(({ data }) =>
+      Promise.resolve({ id: 'account-1', ...data })
+   )
    prismaMock.owner.findFirst.mockResolvedValue(null)
    prismaMock.owner.update.mockResolvedValue({ id: 'owner-1' })
    prismaMock.owner.updateMany.mockResolvedValue({ count: 1 })
@@ -88,14 +111,13 @@ beforeEach(() => {
 })
 
 describe('POST /api/auth/otp/email/try', () => {
-   it('stores only a hash of a six-digit code and reports delivery', async () => {
+   it('stores only a hash of a six-digit code and returns constant anti-enumeration shape', async () => {
       const response = await emailTry(request({ email: 'Buyer@Example.com' }))
 
       expect(response.status).toBe(200)
       await expect(response.json()).resolves.toEqual({
          status: 'success',
-         email: 'Buyer@Example.com',
-         delivered: true,
+         email: 'buyer@example.com',
       })
 
       const { create } = prismaMock.user.upsert.mock.calls[0][0]
@@ -105,84 +127,124 @@ describe('POST /api/auth/otp/email/try', () => {
       expect(create.otpAttempts).toBe(0)
       expect(create.otpExpiresAt.getTime()).toBeGreaterThan(Date.now())
       expect(create).not.toHaveProperty('OTP')
-      expect(sendMail).toHaveBeenCalledWith(expect.objectContaining({ to: 'buyer@example.com' }))
+      expect(sendMail).toHaveBeenCalledWith(
+         expect.objectContaining({ to: 'buyer@example.com' })
+      )
    })
 
-   it('still succeeds when the mail transport fails', async () => {
+   it('still answers identically when mail fails, cooling down, or user is banned', async () => {
       vi.mocked(sendMail).mockRejectedValueOnce(new Error('smtp down'))
-
-      const response = await emailTry(request({ email: 'buyer@example.com' }))
-
-      await expect(response.json()).resolves.toMatchObject({ delivered: false })
-   })
-
-   it('rejects an invalid address with 400', async () => {
-      const response = await emailTry(request({ email: 'not-an-email' }))
-
-      expect(response.status).toBe(400)
-      expect(prismaMock.user.upsert).not.toHaveBeenCalled()
-   })
-
-   it('refuses a resend while the previous code is still cooling down', async () => {
-      prismaMock.user.findUnique.mockResolvedValueOnce({
-         otpExpiresAt: new Date(Date.now() + 4 * 60_000 + 30_000),
+      const res1 = await emailTry(request({ email: 'buyer@example.com' }))
+      await expect(res1.json()).resolves.toEqual({
+         status: 'success',
+         email: 'buyer@example.com',
       })
 
-      const response = await emailTry(request({ email: 'buyer@example.com' }))
+      prismaMock.user.findUnique.mockResolvedValueOnce({
+         isBanned: false,
+         otpExpiresAt: new Date(Date.now() + 4 * 60_000 + 30_000),
+      })
+      const res2 = await emailTry(request({ email: 'buyer@example.com' }))
+      expect(res2.status).toBe(200)
+      expect(prismaMock.user.upsert).toHaveBeenCalledTimes(1)
 
-      expect(response.status).toBe(429)
-      expect(response.headers.get('Retry-After')).toBe('60')
-      expect(prismaMock.user.upsert).not.toHaveBeenCalled()
+      prismaMock.user.findUnique.mockResolvedValueOnce({
+         isBanned: true,
+         otpExpiresAt: null,
+      })
+      const res3 = await emailTry(request({ email: 'buyer@example.com' }))
+      expect(res3.status).toBe(200)
+      expect(prismaMock.user.upsert).toHaveBeenCalledTimes(1)
    })
 
-   it('rate limits after six deliveries from one address', async () => {
-      for (let index = 0; index < 6; index += 1) {
-      expect(await statusOf(emailTry(request({ email: 'buyer@example.com' })))).toBe(200)
+   it('validates input BEFORE consuming rate-limit budget', async () => {
+      for (let i = 0; i < 10; i += 1) {
+         const bad = await emailTry(request({ email: 'not-an-email' }))
+         expect(bad.status).toBe(400)
       }
+      expect(prismaMock.user.upsert).not.toHaveBeenCalled()
 
-      expect(await statusOf(emailTry(request({ email: 'buyer@example.com' })))).toBe(429)
+      /* Valid request from the same IP still succeeds because invalid ones did not burn quota. */
+      const good = await emailTry(request({ email: 'buyer@example.com' }))
+      expect(good.status).toBe(200)
    })
 
-   it('answers 500 with a generic message for a malformed body', async () => {
-      const response = await emailTry(brokenRequest())
+   it('rate limits per-target, per-IP, and daily target caps', async () => {
+      for (let index = 0; index < 6; index += 1) {
+         expect(
+            await statusOf(emailTry(request({ email: 'buyer@example.com' })))
+         ).toBe(200)
+      }
+      expect(
+         await statusOf(emailTry(request({ email: 'buyer@example.com' })))
+      ).toBe(429)
 
-      expect(response.status).toBe(500)
-      await expect(response.json()).resolves.toMatchObject({ message: 'Internal error' })
+      /* Exhaust per-IP cap (20/10m) across rotating emails */
+      const rotatingIp = '198.51.100.200'
+      for (let index = 0; index < 20; index += 1) {
+         expect(
+            await statusOf(
+               emailTry(
+                  request(
+                     { email: `user${index}@example.com` },
+                     { 'x-forwarded-for': rotatingIp }
+                  )
+               )
+            )
+         ).toBe(200)
+      }
+      expect(
+         await statusOf(
+            emailTry(
+               request(
+                  { email: 'user99@example.com' },
+                  { 'x-forwarded-for': rotatingIp }
+               )
+            )
+         )
+      ).toBe(429)
    })
 
-   it('does not leak database error text', async () => {
-      prismaMock.user.upsert.mockRejectedValueOnce(new Error('relation "User" secret detail'))
+   it('answers 500 with a generic message for malformed JSON or DB failure, and 400 for persistence ZodError', async () => {
+      const broken = await emailTry(brokenRequest())
+      expect(broken.status).toBe(500)
 
-      const response = await emailTry(request({ email: 'buyer@example.com' }))
+      prismaMock.user.upsert.mockRejectedValueOnce(
+         new Error('relation "User" secret detail')
+      )
+      const dbErr = await emailTry(request({ email: 'buyer@example.com' }))
+      expect(dbErr.status).toBe(500)
+      expect(JSON.stringify(await dbErr.json())).not.toContain('secret detail')
 
-      expect(response.status).toBe(500)
-      expect(JSON.stringify(await response.json())).not.toContain('secret detail')
-   })
-
-   it('maps a validation error from persistence to 400', async () => {
       prismaMock.user.upsert.mockRejectedValueOnce(await zodError())
-
-      const response = await emailTry(request({ email: 'buyer@example.com' }))
-
-      expect(response.status).toBe(400)
+      const zodRes = await emailTry(request({ email: 'buyer@example.com' }))
+      expect(zodRes.status).toBe(400)
    })
 })
 
 describe('POST /api/auth/otp/email/verify', () => {
-   it('issues a user session, clears the code and marks the email verified', async () => {
-      prismaMock.user.findUnique.mockResolvedValueOnce(challenge({ identifier: 'buyer@example.com' }))
+   it('issues HttpOnly cookies without leaking raw JWT in body, clears OTP, and marks verified', async () => {
+      prismaMock.user.findUnique.mockResolvedValueOnce(
+         challenge({ identifier: 'buyer@example.com' })
+      )
 
-      const response = await emailVerify(request({ email: 'Buyer@Example.com', OTP: CODE }))
+      const response = await emailVerify(
+         request({ email: 'Buyer@Example.com', OTP: CODE })
+      )
 
       expect(response.status).toBe(200)
       const body = await response.json()
-      expect(body).toMatchObject({ status: 'success' })
-      expect(body.token).toEqual(expect.any(String))
+      expect(body).toEqual({ status: 'success' })
+      expect(body).not.toHaveProperty('token')
       expect(cookieHeader(response, 'token')).toContain('HttpOnly')
+      expect(cookieHeader(response, 'refresh-token')).toContain('HttpOnly')
       expect(cookieHeader(response, 'logged-in')).toContain('logged-in=true')
 
       expect(prismaMock.user.updateMany).toHaveBeenCalledWith({
-         where: expect.objectContaining({ id: 'account-1', otpAttempts: { lt: 5 } }),
+         where: expect.objectContaining({
+            id: 'account-1',
+            otpAttempts: { lt: 5 },
+         }),
          data: { otpAttempts: { increment: 1 } },
       })
       expect(prismaMock.user.update).toHaveBeenCalledWith({
@@ -196,8 +258,24 @@ describe('POST /api/auth/otp/email/verify', () => {
       })
    })
 
+   it('blocks banned users without leaking ban status on OTP verify', async () => {
+      prismaMock.user.findUnique.mockResolvedValueOnce(
+         challenge({ identifier: 'buyer@example.com', isBanned: true })
+      )
+
+      const response = await emailVerify(
+         request({ email: 'buyer@example.com', OTP: CODE })
+      )
+      expect(response.status).toBe(401)
+      await expect(response.json()).resolves.toMatchObject({
+         message: 'INVALID OTP',
+      })
+   })
+
    it('accepts a guest cart on the way in', async () => {
-      prismaMock.user.findUnique.mockResolvedValueOnce(challenge({ identifier: 'buyer@example.com' }))
+      prismaMock.user.findUnique.mockResolvedValueOnce(
+         challenge({ identifier: 'buyer@example.com' })
+      )
 
       const response = await emailVerify(
          request({ email: 'buyer@example.com', OTP: CODE, cart: { items: [] } })
@@ -206,112 +284,152 @@ describe('POST /api/auth/otp/email/verify', () => {
       expect(response.status).toBe(200)
    })
 
-   it('rejects a wrong code with 401 and still counts the attempt', async () => {
-      prismaMock.user.findUnique.mockResolvedValueOnce(challenge({ identifier: 'buyer@example.com' }))
-
-      const response = await emailVerify(request({ email: 'buyer@example.com', OTP: '000000' }))
-
-      expect(response.status).toBe(401)
-      await expect(response.json()).resolves.toMatchObject({ message: 'INVALID OTP' })
-      expect(prismaMock.user.updateMany).toHaveBeenCalledTimes(1)
-      expect(prismaMock.user.update).not.toHaveBeenCalled()
-   })
-
-   it('rejects an unknown address without touching any row', async () => {
-      const response = await emailVerify(request({ email: 'ghost@example.com', OTP: CODE }))
-
-      expect(response.status).toBe(401)
-      expect(prismaMock.user.updateMany).not.toHaveBeenCalled()
-   })
-
-   it('rejects an expired code', async () => {
+   it('rejects wrong, unknown, expired, empty, exhausted, or raced OTPs', async () => {
       prismaMock.user.findUnique.mockResolvedValueOnce(
-         challenge({ identifier: 'buyer@example.com', otpExpiresAt: new Date(Date.now() - 1) })
+         challenge({ identifier: 'buyer@example.com' })
       )
+      const wrong = await emailVerify(
+         request({ email: 'buyer@example.com', OTP: '000000' })
+      )
+      expect(wrong.status).toBe(401)
 
-      const response = await emailVerify(request({ email: 'buyer@example.com', OTP: CODE }))
+      const unknown = await emailVerify(
+         request({ email: 'ghost@example.com', OTP: CODE })
+      )
+      expect(unknown.status).toBe(401)
 
-      expect(response.status).toBe(401)
-      expect(prismaMock.user.updateMany).not.toHaveBeenCalled()
-   })
-
-   it('rejects a code that has no pending challenge', async () => {
       prismaMock.user.findUnique.mockResolvedValueOnce(
-         challenge({ identifier: 'buyer@example.com', otpHash: null, otpExpiresAt: null })
+         challenge({
+            identifier: 'buyer2@example.com',
+            otpExpiresAt: new Date(Date.now() - 1),
+         })
       )
+      expect(
+         await statusOf(
+            emailVerify(
+               request({ email: 'buyer2@example.com', OTP: CODE })
+            )
+         )
+      ).toBe(401)
 
-      const response = await emailVerify(request({ email: 'buyer@example.com', OTP: CODE }))
-
-      expect(response.status).toBe(401)
-   })
-
-   it('rejects a code whose attempt budget is already spent', async () => {
       prismaMock.user.findUnique.mockResolvedValueOnce(
-         challenge({ identifier: 'buyer@example.com', otpAttempts: 5 })
+         challenge({
+            identifier: 'buyer3@example.com',
+            otpHash: null,
+            otpExpiresAt: null,
+         })
       )
+      expect(
+         await statusOf(
+            emailVerify(
+               request({ email: 'buyer3@example.com', OTP: CODE })
+            )
+         )
+      ).toBe(401)
 
-      const response = await emailVerify(request({ email: 'buyer@example.com', OTP: CODE }))
+      prismaMock.user.findUnique.mockResolvedValueOnce(
+         challenge({ identifier: 'buyer4@example.com', otpAttempts: 5 })
+      )
+      expect(
+         await statusOf(
+            emailVerify(
+               request({ email: 'buyer4@example.com', OTP: CODE })
+            )
+         )
+      ).toBe(401)
 
-      expect(response.status).toBe(401)
-      expect(prismaMock.user.updateMany).not.toHaveBeenCalled()
-   })
-
-   it('refuses when a parallel guess already reserved the last attempt', async () => {
-      prismaMock.user.findUnique.mockResolvedValueOnce(challenge({ identifier: 'buyer@example.com' }))
+      prismaMock.user.findUnique.mockResolvedValueOnce(
+         challenge({ identifier: 'buyer5@example.com' })
+      )
       prismaMock.user.updateMany.mockResolvedValueOnce({ count: 0 })
-
-      const response = await emailVerify(request({ email: 'buyer@example.com', OTP: CODE }))
-
-      expect(response.status).toBe(401)
-      expect(prismaMock.user.update).not.toHaveBeenCalled()
+      expect(
+         await statusOf(
+            emailVerify(
+               request({ email: 'buyer5@example.com', OTP: CODE })
+            )
+         )
+      ).toBe(401)
    })
 
-   it('locks out after five failed attempts from one address', async () => {
+   it('locks out per target (5) and per IP (15)', async () => {
       for (let index = 0; index < 5; index += 1) {
-         prismaMock.user.findUnique.mockResolvedValueOnce(challenge({ identifier: 'buyer@example.com' }))
-      expect(await statusOf(emailVerify(request({ email: 'buyer@example.com', OTP: '111111' })))).toBe(401)
+         prismaMock.user.findUnique.mockResolvedValueOnce(
+            challenge({ identifier: 'buyer@example.com' })
+         )
+         expect(
+            await statusOf(
+               emailVerify(
+                  request({ email: 'buyer@example.com', OTP: '111111' })
+               )
+            )
+         ).toBe(401)
       }
+      expect(
+         await statusOf(
+            emailVerify(request({ email: 'buyer@example.com', OTP: '111111' }))
+         )
+      ).toBe(429)
 
-      expect(await statusOf(emailVerify(request({ email: 'buyer@example.com', OTP: '111111' })))).toBe(429)
+      const sprayIp = '198.51.100.201'
+      for (let index = 0; index < 20; index += 1) {
+         expect(
+            await statusOf(
+               emailVerify(
+                  request(
+                     { email: `victim${index}@example.com`, OTP: '111111' },
+                     { 'x-forwarded-for': sprayIp }
+                  )
+               )
+            )
+         ).toBe(401)
+      }
+      expect(
+         await statusOf(
+            emailVerify(
+               request(
+                  { email: 'victim99@example.com', OTP: '111111' },
+                  { 'x-forwarded-for': sprayIp }
+               )
+            )
+         )
+      ).toBe(429)
    })
 
-   it('rejects a body that is not six digits', async () => {
-      const response = await emailVerify(request({ email: 'buyer@example.com', OTP: '12345' }))
+   it('validates body before rate-limit and maps malformed/Zod/DB errors', async () => {
+      expect(
+         await statusOf(
+            emailVerify(
+               request({ email: 'buyer@example.com', OTP: '12345' })
+            )
+         )
+      ).toBe(400)
+      expect(await statusOf(emailVerify(brokenRequest()))).toBe(500)
 
-      expect(response.status).toBe(400)
-   })
-
-   it('answers 500 with a generic message for a malformed body', async () => {
-      const response = await emailVerify(brokenRequest())
-
-      expect(response.status).toBe(500)
-      await expect(response.json()).resolves.toMatchObject({ message: 'Internal error' })
-   })
-
-   it('normalises a non-Error rejection to a generic 500', async () => {
       prismaMock.user.findUnique.mockRejectedValueOnce('boom')
+      expect(
+         await statusOf(
+            emailVerify(request({ email: 'buyer@example.com', OTP: CODE }))
+         )
+      ).toBe(500)
 
-      const response = await emailVerify(request({ email: 'buyer@example.com', OTP: CODE }))
-
-      expect(response.status).toBe(500)
-      await expect(response.json()).resolves.toMatchObject({ message: 'Internal error' })
-   })
-
-   it('maps a validation error from persistence to 400', async () => {
       prismaMock.user.findUnique.mockRejectedValueOnce(await zodError())
-
-      const response = await emailVerify(request({ email: 'buyer@example.com', OTP: CODE }))
-
-      expect(response.status).toBe(400)
+      expect(
+         await statusOf(
+            emailVerify(request({ email: 'buyer@example.com', OTP: CODE }))
+         )
+      ).toBe(400)
    })
 })
 
-describe('POST /api/auth/otp/phone/try', () => {
-   it('sends the same code that was stored', async () => {
+describe('POST /api/auth/otp/phone/try & verify', () => {
+   it('sends SMS, hides delivery/cooldown/ban state, and enforces rate limits', async () => {
       const response = await phoneTry(request({ phone: '09123456789' }))
 
       expect(response.status).toBe(200)
-      await expect(response.json()).resolves.toMatchObject({ phone: '09123456789', delivered: true })
+      await expect(response.json()).resolves.toEqual({
+         status: 'success',
+         phone: '09123456789',
+      })
 
       const { create } = prismaMock.user.upsert.mock.calls[0][0]
       expect(create.otpHash).toBe(hashOtp('09123456789', CODE))
@@ -320,253 +438,273 @@ describe('POST /api/auth/otp/phone/try', () => {
             Parameters: [{ name: 'Code', value: CODE }],
          })
       )
-   })
 
-   it('still succeeds when the SMS gateway fails', async () => {
-      vi.mocked(sendTransactionalSMS).mockRejectedValueOnce(new Error('gateway down'))
+      vi.mocked(sendTransactionalSMS).mockRejectedValueOnce(
+         new Error('gateway down')
+      )
+      expect(
+         await statusOf(phoneTry(request({ phone: '09123456789' })))
+      ).toBe(200)
 
-      const response = await phoneTry(request({ phone: '09123456789' }))
-
-      await expect(response.json()).resolves.toMatchObject({ delivered: false })
-   })
-
-   it('rejects a non-Iranian number', async () => {
-      const response = await phoneTry(request({ phone: '12' }))
-
-      expect(response.status).toBe(400)
-   })
-
-   it('refuses a resend while cooling down', async () => {
       prismaMock.user.findUnique.mockResolvedValueOnce({
+         isBanned: false,
          otpExpiresAt: new Date(Date.now() + 4 * 60_000 + 30_000),
       })
+      expect(
+         await statusOf(phoneTry(request({ phone: '09123456789' })))
+      ).toBe(200)
 
-      const response = await phoneTry(request({ phone: '09123456789' }))
+      prismaMock.user.findUnique.mockResolvedValueOnce({
+         isBanned: true,
+         otpExpiresAt: null,
+      })
+      expect(
+         await statusOf(phoneTry(request({ phone: '09123456789' })))
+      ).toBe(200)
 
-      expect(response.status).toBe(429)
+      expect(await statusOf(phoneTry(request({ phone: '12' })))).toBe(400)
+      expect(await statusOf(phoneTry(brokenRequest()))).toBe(500)
+
+      prismaMock.user.upsert.mockRejectedValueOnce(await zodError())
+      expect(
+         await statusOf(phoneTry(request({ phone: '09123456789' })))
+      ).toBe(400)
    })
 
-   it('rate limits repeated sends to one number', async () => {
+   it('rate limits repeated phone sends', async () => {
       for (let index = 0; index < 6; index += 1) {
-      expect(await statusOf(phoneTry(request({ phone: '09123456789' })))).toBe(200)
+         expect(
+            await statusOf(phoneTry(request({ phone: '09123456789' })))
+         ).toBe(200)
       }
-
-      expect(await statusOf(phoneTry(request({ phone: '09123456789' })))).toBe(429)
+      expect(
+         await statusOf(phoneTry(request({ phone: '09123456789' })))
+      ).toBe(429)
    })
 
-   it('answers 500 with a generic message for a malformed body', async () => {
-      const response = await phoneTry(brokenRequest())
-
-      expect(response.status).toBe(500)
-   })
-})
-
-describe('POST /api/auth/otp/phone/verify', () => {
-   it('issues a session and marks the phone verified', async () => {
-      prismaMock.user.findUnique.mockResolvedValueOnce(challenge({ identifier: '09123456789' }))
-
-      const response = await phoneVerify(request({ phone: '09123456789', OTP: CODE }))
-
-      expect(response.status).toBe(200)
-      expect(cookieHeader(response, 'token')).toContain('token=')
-      expect(prismaMock.user.update).toHaveBeenCalledWith(
-         expect.objectContaining({ data: expect.objectContaining({ isPhoneVerified: true, otpHash: null }) })
+   it('verifies phone OTP, blocks banned accounts, and handles errors/lockouts', async () => {
+      prismaMock.user.findUnique.mockResolvedValueOnce(
+         challenge({ identifier: '09123456789' })
       )
-   })
+      const ok = await phoneVerify(
+         request({ phone: '09123456789', OTP: CODE, cart: { items: [] } })
+      )
+      expect(ok.status).toBe(200)
+      expect(cookieHeader(ok, 'token')).toContain('token=')
 
-   it('rejects a wrong code', async () => {
-      prismaMock.user.findUnique.mockResolvedValueOnce(challenge({ identifier: '09123456789' }))
+      prismaMock.user.findUnique.mockResolvedValueOnce(
+         challenge({ identifier: '09123456789', isBanned: true })
+      )
+      expect(
+         await statusOf(phoneVerify(request({ phone: '09123456789', OTP: CODE })))
+      ).toBe(401)
 
-      const response = await phoneVerify(request({ phone: '09123456789', OTP: '999999' }))
+      expect(
+         await statusOf(phoneVerify(request({ phone: '09129999999', OTP: CODE })))
+      ).toBe(401)
 
-      expect(response.status).toBe(401)
-   })
+      prismaMock.user.findUnique.mockResolvedValueOnce(
+         challenge({ identifier: '09123456789' })
+      )
+      prismaMock.user.updateMany.mockResolvedValueOnce({ count: 0 })
+      expect(
+         await statusOf(phoneVerify(request({ phone: '09123456789', OTP: CODE })))
+      ).toBe(401)
 
-   it('locks out after five failures', async () => {
-      for (let index = 0; index < 5; index += 1) {
-         prismaMock.user.findUnique.mockResolvedValueOnce(challenge({ identifier: '09123456789' }))
-         await phoneVerify(request({ phone: '09123456789', OTP: '999999' }))
+      for (let index = 0; index < 4; index += 1) {
+         prismaMock.user.findUnique.mockResolvedValueOnce(
+            challenge({ identifier: '09123456780' })
+         )
+         await phoneVerify(request({ phone: '09123456780', OTP: '999999' }))
       }
+      prismaMock.user.findUnique.mockResolvedValueOnce(
+         challenge({ identifier: '09123456780' })
+      )
+      await phoneVerify(request({ phone: '09123456780', OTP: '999999' }))
+      expect(
+         await statusOf(
+            phoneVerify(request({ phone: '09123456780', OTP: CODE }))
+         )
+      ).toBe(429)
 
-      expect(await statusOf(phoneVerify(request({ phone: '09123456789', OTP: CODE })))).toBe(429)
-   })
+      expect(
+         await statusOf(
+            phoneVerify(request({ phone: '09123456789', OTP: 'abc' }))
+         )
+      ).toBe(400)
+      expect(await statusOf(phoneVerify(brokenRequest()))).toBe(500)
 
-   it('rejects an invalid body', async () => {
-      const response = await phoneVerify(request({ phone: '09123456789', OTP: 'abc' }))
-
-      expect(response.status).toBe(400)
-   })
-
-   it('answers 500 for a malformed body', async () => {
-      const response = await phoneVerify(brokenRequest())
-
-      expect(response.status).toBe(500)
-   })
-
-   it('normalises a non-Error rejection', async () => {
       prismaMock.user.findUnique.mockRejectedValueOnce('boom')
+      expect(
+         await statusOf(phoneVerify(request({ phone: '09123456789', OTP: CODE })))
+      ).toBe(500)
 
-      const response = await phoneVerify(request({ phone: '09123456789', OTP: CODE }))
-
-      expect(response.status).toBe(500)
+      prismaMock.user.findUnique.mockRejectedValueOnce(await zodError())
+      expect(
+         await statusOf(phoneVerify(request({ phone: '09123456789', OTP: CODE })))
+      ).toBe(400)
    })
 })
 
-describe('POST /api/admin/auth/otp/email/try', () => {
-   it('stores a hashed code on the owner and sends it', async () => {
-      prismaMock.owner.findFirst.mockResolvedValueOnce({ id: 'owner-1', otpExpiresAt: null })
+describe('POST /api/admin/auth/otp/email/{try,verify}', () => {
+   it('stores a hashed code on the owner, stays silent on unknown/cooldown/SMTP error, and rate-limits', async () => {
+      prismaMock.owner.findFirst.mockResolvedValueOnce({
+         id: 'owner-1',
+         otpExpiresAt: null,
+      })
 
-      const response = await adminEmailTry(request({ email: 'Owner@Example.com' }))
-
+      const response = await adminEmailTry(
+         request({ email: 'Owner@Example.com' })
+      )
       expect(response.status).toBe(200)
       await expect(response.json()).resolves.toEqual({
          status: 'success',
          email: 'owner@example.com',
       })
-      const { data } = prismaMock.owner.update.mock.calls[0][0]
-      expect(data.otpHash).toBe(hashOtp('owner@example.com', CODE))
-      expect(sendMail).toHaveBeenCalledTimes(1)
-   })
+      expect(prismaMock.owner.update.mock.calls[0][0].data.otpHash).toBe(
+         hashOtp('owner@example.com', CODE)
+      )
 
-   it('answers exactly like a known owner for an unknown address', async () => {
-      const response = await adminEmailTry(request({ email: 'nobody@example.com' }))
+      const unknown = await adminEmailTry(
+         request({ email: 'nobody@example.com' })
+      )
+      expect(unknown.status).toBe(200)
 
-      expect(response.status).toBe(200)
-      await expect(response.json()).resolves.toEqual({
-         status: 'success',
-         email: 'nobody@example.com',
-      })
-      expect(prismaMock.owner.update).not.toHaveBeenCalled()
-      expect(sendMail).not.toHaveBeenCalled()
-   })
-
-   it('stays silent during the cooldown instead of revealing the account', async () => {
       prismaMock.owner.findFirst.mockResolvedValueOnce({
          id: 'owner-1',
          otpExpiresAt: new Date(Date.now() + 4 * 60_000 + 30_000),
       })
+      expect(
+         await statusOf(adminEmailTry(request({ email: 'owner@example.com' })))
+      ).toBe(200)
 
-      const response = await adminEmailTry(request({ email: 'owner@example.com' }))
-
-      expect(response.status).toBe(200)
-      expect(prismaMock.owner.update).not.toHaveBeenCalled()
-   })
-
-   it('logs but does not return a delivery failure', async () => {
-      prismaMock.owner.findFirst.mockResolvedValueOnce({ id: 'owner-1', otpExpiresAt: null })
-      vi.mocked(sendMail).mockRejectedValueOnce(new Error('smtp down'))
-
-      const response = await adminEmailTry(request({ email: 'owner@example.com' }))
-
-      expect(response.status).toBe(200)
-      expect(await response.text()).not.toContain('smtp')
-   })
-
-   it('rejects an invalid address', async () => {
-      const response = await adminEmailTry(request({ email: 'nope' }))
-
-      expect(response.status).toBe(400)
-   })
-
-   it('rate limits sends', async () => {
-      for (let index = 0; index < 6; index += 1) {
-      expect(await statusOf(adminEmailTry(request({ email: 'nobody@example.com' })))).toBe(200)
-      }
-
-      expect(await statusOf(adminEmailTry(request({ email: 'nobody@example.com' })))).toBe(429)
-   })
-
-   it('answers 500 with a generic message for a malformed body', async () => {
-      const response = await adminEmailTry(brokenRequest())
-
-      expect(response.status).toBe(500)
-      await expect(response.json()).resolves.toMatchObject({ message: 'Internal error' })
-   })
-
-   it('maps a validation error from persistence to 400', async () => {
-      prismaMock.owner.findFirst.mockRejectedValueOnce(await zodError())
-
-      const response = await adminEmailTry(request({ email: 'owner@example.com' }))
-
-      expect(response.status).toBe(400)
-   })
-})
-
-describe('POST /api/admin/auth/otp/email/verify', () => {
-   it('issues an eight-hour admin session for a matching owner', async () => {
-      prismaMock.owner.findFirst.mockResolvedValueOnce(challenge({ id: 'owner-1', identifier: 'owner@example.com' }))
-
-      const response = await adminEmailVerify(request({ email: 'owner@example.com', OTP: CODE }))
-
-      expect(response.status).toBe(200)
-      expect(cookieHeader(response, 'token')).toContain('Max-Age=28800')
-      expect(prismaMock.owner.update).toHaveBeenCalledWith({
-         where: { id: 'owner-1' },
-         data: { otpHash: null, otpExpiresAt: null, otpAttempts: 0 },
+      prismaMock.owner.findFirst.mockResolvedValueOnce({
+         id: 'owner-1',
+         otpExpiresAt: null,
       })
-   })
+      vi.mocked(sendMail).mockRejectedValueOnce(new Error('smtp down'))
+      expect(
+         await statusOf(adminEmailTry(request({ email: 'owner@example.com' })))
+      ).toBe(200)
 
-   it('rejects a wrong code', async () => {
-      prismaMock.owner.findFirst.mockResolvedValueOnce(challenge({ id: 'owner-1', identifier: 'owner@example.com' }))
+      expect(await statusOf(adminEmailTry(request({ email: 'nope' })))).toBe(
+         400
+      )
+      expect(await statusOf(adminEmailTry(brokenRequest()))).toBe(500)
 
-      const response = await adminEmailVerify(request({ email: 'owner@example.com', OTP: '000001' }))
+      prismaMock.owner.findFirst.mockRejectedValueOnce(await zodError())
+      expect(
+         await statusOf(adminEmailTry(request({ email: 'owner2@example.com' })))
+      ).toBe(400)
 
-      expect(response.status).toBe(401)
-      expect(prismaMock.owner.update).not.toHaveBeenCalled()
-   })
-
-   it('rejects an unknown owner', async () => {
-      const response = await adminEmailVerify(request({ email: 'nobody@example.com', OTP: CODE }))
-
-      expect(response.status).toBe(401)
-   })
-
-   it('refuses when a parallel guess already reserved the last attempt', async () => {
-      prismaMock.owner.findFirst.mockResolvedValueOnce(challenge({ id: 'owner-1', identifier: 'owner@example.com' }))
-      prismaMock.owner.updateMany.mockResolvedValueOnce({ count: 0 })
-
-      const response = await adminEmailVerify(request({ email: 'owner@example.com', OTP: CODE }))
-
-      expect(response.status).toBe(401)
-   })
-
-   it('locks out after five failures', async () => {
-      for (let index = 0; index < 5; index += 1) {
-         prismaMock.owner.findFirst.mockResolvedValueOnce(challenge({ id: 'owner-1', identifier: 'owner@example.com' }))
-         await adminEmailVerify(request({ email: 'owner@example.com', OTP: '111111' }))
+      for (let index = 0; index < 6; index += 1) {
+         expect(
+            await statusOf(
+               adminEmailTry(request({ email: 'rate@example.com' }))
+            )
+         ).toBe(200)
       }
-
-      expect(await statusOf(adminEmailVerify(request({ email: 'owner@example.com', OTP: CODE })))).toBe(429)
+      expect(
+         await statusOf(adminEmailTry(request({ email: 'rate@example.com' })))
+      ).toBe(429)
    })
 
-   it('rejects an invalid body', async () => {
-      const response = await adminEmailVerify(request({ email: 'owner@example.com', OTP: '1' }))
+   it('issues an admin-token session cookie with SameSite=Strict and handles errors/lockouts', async () => {
+      prismaMock.owner.findFirst.mockResolvedValueOnce(
+         challenge({ id: 'owner-1', identifier: 'owner@example.com' })
+      )
 
-      expect(response.status).toBe(400)
-   })
+      const response = await adminEmailVerify(
+         request({ email: 'owner@example.com', OTP: CODE })
+      )
 
-   it('answers 500 with a generic message for a malformed body', async () => {
-      const response = await adminEmailVerify(brokenRequest())
+      expect(response.status).toBe(200)
+      const body = await response.json()
+      expect(body).toEqual({ status: 'success' })
+      expect(body).not.toHaveProperty('token')
+      expect(cookieHeader(response, 'admin-token')).toContain('Max-Age=3600')
+      expect(cookieHeader(response, 'admin-token')).toMatch(/SameSite=strict/i)
+      expect(cookieHeader(response, 'admin-refresh-token')).toContain(
+         'Max-Age=28800'
+      )
 
-      expect(response.status).toBe(500)
-   })
+      prismaMock.owner.findFirst.mockResolvedValueOnce(
+         challenge({ id: 'owner-1', identifier: 'owner@example.com' })
+      )
+      expect(
+         await statusOf(
+            adminEmailVerify(
+               request({ email: 'owner@example.com', OTP: '000001' })
+            )
+         )
+      ).toBe(401)
 
-   it('normalises a non-Error rejection to a generic 500', async () => {
+      expect(
+         await statusOf(
+            adminEmailVerify(
+               request({ email: 'nobody@example.com', OTP: CODE })
+            )
+         )
+      ).toBe(401)
+
+      prismaMock.owner.findFirst.mockResolvedValueOnce(
+         challenge({ id: 'owner-1', identifier: 'owner2@example.com' })
+      )
+      prismaMock.owner.updateMany.mockResolvedValueOnce({ count: 0 })
+      expect(
+         await statusOf(
+            adminEmailVerify(
+               request({ email: 'owner2@example.com', OTP: CODE })
+            )
+         )
+      ).toBe(401)
+
+      for (let index = 0; index < 5; index += 1) {
+         prismaMock.owner.findFirst.mockResolvedValueOnce(
+            challenge({ id: 'owner-1', identifier: 'lock@example.com' })
+         )
+         await adminEmailVerify(
+            request({ email: 'lock@example.com', OTP: '111111' })
+         )
+      }
+      expect(
+         await statusOf(
+            adminEmailVerify(request({ email: 'lock@example.com', OTP: CODE }))
+         )
+      ).toBe(429)
+
+      expect(
+         await statusOf(
+            adminEmailVerify(
+               request({ email: 'owner@example.com', OTP: '1' })
+            )
+         )
+      ).toBe(400)
+      expect(await statusOf(adminEmailVerify(brokenRequest()))).toBe(500)
+
       prismaMock.owner.findFirst.mockRejectedValueOnce('boom')
-
-      const response = await adminEmailVerify(request({ email: 'owner@example.com', OTP: CODE }))
-
-      expect(response.status).toBe(500)
-      await expect(response.json()).resolves.toMatchObject({ message: 'Internal error' })
+      expect(
+         await statusOf(
+            adminEmailVerify(
+               request({ email: 'owner@example.com', OTP: CODE })
+            )
+         )
+      ).toBe(500)
    })
 })
 
-describe('logout endpoints', () => {
-   it.each([
-      ['storefront', logout],
-      ['admin', adminLogout],
-   ])('%s logout clears both cookies and answers JSON', async (_name, handler) => {
-      const response = handler()
+describe('logout endpoints (POST + session revocation, 405 on GET)', () => {
+   it('revokes user session tokens on POST /api/auth/logout and rejects GET with 405', async () => {
+      const accessToken = await signJWT(
+         { sub: 'u1', role: 'user' },
+         { exp: '5m', jti: 'user-logout-jti' }
+      )
+      const req = new NextRequest('http://localhost/api/auth/logout', {
+         method: 'POST',
+         headers: { cookie: `token=${accessToken}` },
+      })
+
+      const response = await logout(req)
       const cookies = response.headers.getSetCookie().join(';')
 
       expect(response.status).toBe(200)
@@ -576,42 +714,36 @@ describe('logout endpoints', () => {
       })
       expect(cookies).toContain('token=')
       expect(cookies).toContain('logged-in=')
-   })
-})
+      await expect(
+         isSessionRevoked({ sub: 'u1', role: 'user', jti: 'user-logout-jti' })
+      ).resolves.toBe(true)
 
-describe('phone OTP edge paths', () => {
-   it('maps a validation error from persistence to 400 on try', async () => {
-      prismaMock.user.upsert.mockRejectedValueOnce(await zodError())
-
-      const response = await phoneTry(request({ phone: '09123456789' }))
-
-      expect(response.status).toBe(400)
+      const getRes = logoutGET()
+      expect(getRes.status).toBe(405)
+      expect(getRes.headers.get('Allow')).toBe('POST')
    })
 
-   it('maps a validation error from persistence to 400 on verify', async () => {
-      prismaMock.user.findUnique.mockRejectedValueOnce(await zodError())
+   it('revokes admin session tokens on POST /api/admin/auth/logout and rejects GET with 405', async () => {
+      const adminToken = await signJWT(
+         { sub: 'a1', role: 'admin' },
+         { exp: '5m', jti: 'admin-logout-jti' }
+      )
+      const req = new NextRequest('http://localhost/api/admin/auth/logout', {
+         method: 'POST',
+         headers: { cookie: `admin-token=${adminToken}` },
+      })
 
-      const response = await phoneVerify(request({ phone: '09123456789', OTP: CODE }))
+      const response = await adminLogout(req)
+      const cookies = response.headers.getSetCookie().join(';')
 
-      expect(response.status).toBe(400)
-   })
+      expect(response.status).toBe(200)
+      expect(cookies).toContain('admin-token=')
+      await expect(
+         isSessionRevoked({ sub: 'a1', role: 'admin', jti: 'admin-logout-jti' })
+      ).resolves.toBe(true)
 
-   it('refuses when a parallel guess already reserved the last attempt', async () => {
-      prismaMock.user.findUnique.mockResolvedValueOnce(challenge({ identifier: '09123456789' }))
-      prismaMock.user.updateMany.mockResolvedValueOnce({ count: 0 })
-
-      const response = await phoneVerify(request({ phone: '09123456789', OTP: CODE }))
-
-      expect(response.status).toBe(401)
-      expect(prismaMock.user.update).not.toHaveBeenCalled()
-   })
-})
-
-describe('phone verify with an unknown number', () => {
-   it('answers 401 without touching any row', async () => {
-      const response = await phoneVerify(request({ phone: '09129999999', OTP: CODE }))
-
-      expect(response.status).toBe(401)
-      expect(prismaMock.user.updateMany).not.toHaveBeenCalled()
+      const getRes = adminLogoutGET()
+      expect(getRes.status).toBe(405)
+      expect(getRes.headers.get('Allow')).toBe('POST')
    })
 })

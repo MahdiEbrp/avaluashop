@@ -1,45 +1,63 @@
 import config from '@/config/site'
 import Mail from '@/emails/verify'
+import { sendMail } from '@/lib/mail'
 import { generateOtp, isOtpCoolingDown, otpFields } from '@/lib/otp'
 import prisma from '@/lib/prisma'
 import {
+   AUTH_IP_POLICY,
    AUTH_SEND_POLICY,
+   AUTH_TARGET_DAILY_POLICY,
    clientIp,
-   consume,
+   consumeAll,
    limitKey,
    tooManyRequests,
 } from '@/lib/rate-limit'
 import { getErrorResponse } from '@/lib/utils'
+import { isEmailValid } from '@/lib/validators'
 import messages from '@/message/fa.json'
-import { sendMail } from '@persepolis/mail'
-import { isEmailValid } from '@persepolis/regex'
 import { render } from '@react-email/render'
 import { createTranslator } from 'next-intl'
 import { NextRequest, NextResponse } from 'next/server'
-import { ZodError } from 'zod'
+import { ZodError, z } from 'zod'
 
 const apiT = createTranslator({ locale: 'fa', messages, namespace: 'api' })
 
+const adminTrySchema = z.object({
+   email: z.string().trim().min(1).max(200),
+})
+
 export async function POST(req: NextRequest) {
    try {
-      const { email } = await req.json()
-      const address = String(email).toLowerCase()
+      const parsed = adminTrySchema.safeParse(await req.json())
+      if (!parsed.success || !isEmailValid(parsed.data.email)) {
+         return getErrorResponse(400, 'Incorrect Email')
+      }
 
-      /* The admin door gets the same budget as the storefront one; the admin
-         address is the most valuable target in the app. */
-      const verdict = await consume(
-         limitKey('admin-otp-send', clientIp(req), address),
-         AUTH_SEND_POLICY
-      )
+      const address = parsed.data.email.toLowerCase()
+      const ip = clientIp(req)
+
+      /* The admin door gets per-IP, per-(IP, address), and global daily caps;
+         the admin address is the most valuable target in the app. */
+      const verdict = await consumeAll([
+         {
+            key: limitKey('admin-otp-send-ip', ip, 'email'),
+            policy: AUTH_IP_POLICY,
+         },
+         {
+            key: limitKey('admin-otp-send', ip, address),
+            policy: AUTH_SEND_POLICY,
+         },
+         {
+            key: limitKey('admin-otp-daily', 'global', address),
+            policy: AUTH_TARGET_DAILY_POLICY,
+         },
+      ])
 
       if (!verdict.allowed) return tooManyRequests(verdict.retryAfterSeconds)
-
-      if (!isEmailValid(email)) return getErrorResponse(400, 'Incorrect Email')
 
       /* An unknown address gets the exact same response as a known one, so the
          endpoint cannot be used to enumerate admin accounts. The cooldown is
          silent for the same reason: no 429 for a real admin only. */
-      /* Case-insensitive so a row stored as Owner@Example.com still matches. */
       const owner = await prisma.owner.findFirst({
          where: { email: { equals: address, mode: 'insensitive' } },
          select: { id: true, otpExpiresAt: true },
@@ -59,7 +77,7 @@ export async function POST(req: NextRequest) {
             to: address,
             subject: apiT('otpSubject'),
             html: await render(Mail({ code: OTP, name: config.name })),
-         }).catch((error) => {
+         }).catch((error: unknown) => {
             console.error('[ADMIN_OTP_EMAIL_DELIVERY]', error)
          })
       }

@@ -512,7 +512,7 @@ describe('storefront image upload remove', () => {
       expect(widgetState.onSuccess).toBeTypeOf('function')
    })
 
-   it('forwards a secure url from the widget', () => {
+   it('forwards a safe Cloudinary url from the widget', () => {
       const onChange = vi.fn()
 
       render(
@@ -520,10 +520,16 @@ describe('storefront image upload remove', () => {
       )
 
       act(() => {
-         widgetState.onSuccess?.({ info: { secure_url: 'https://cdn/b.png' } })
+         widgetState.onSuccess?.({
+            info: {
+               secure_url: 'https://res.cloudinary.com/demo/image/upload/v1/b.png',
+            },
+         })
       })
 
-      expect(onChange).toHaveBeenCalledWith('https://cdn/b.png')
+      expect(onChange).toHaveBeenCalledWith(
+         'https://res.cloudinary.com/demo/image/upload/v1/b.png'
+      )
    })
 
    it('ignores a widget result without a secure url', () => {

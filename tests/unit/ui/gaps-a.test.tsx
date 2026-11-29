@@ -347,7 +347,9 @@ describe('product form image field', () => {
 
       act(() => {
          widgetState.onSuccess?.({
-            info: { secure_url: 'https://cdn/new.png' },
+            info: {
+               secure_url: 'https://res.cloudinary.com/demo/image/upload/v1/new.png',
+            },
          })
       })
 

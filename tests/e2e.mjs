@@ -101,19 +101,20 @@ async function main() {
 
    section('3. API acceptance: no 3xx, always a body')
 
-   /* Public by design: the auth handshakes answer anyone. Everything else must
-      reject anonymous callers with a 401 JSON body. */
-   const PUBLIC_API = new Set([
-      '/api/auth/logout',
-      '/api/admin/auth/logout',
-      '/api/health',
-   ])
+   /* Public by design: /api/health answers GET with 200; logout endpoints reject
+      CSRF-prone GET with 405 Method Not Allowed; everything else answers 401. */
+   const LOGOUT_GET_API = new Set(['/api/auth/logout', '/api/admin/auth/logout'])
+   const PUBLIC_API = new Set(['/api/health'])
 
    for (const path of API_ROUTES) {
       const r = await req(path)
       const noRedirect = r.status < 300 || r.status >= 400
       const hasBody = r.bytes > 0
-      const expected = PUBLIC_API.has(path) ? 200 : 401
+      const expected = LOGOUT_GET_API.has(path)
+         ? 405
+         : PUBLIC_API.has(path)
+           ? 200
+           : 401
       check(
          `GET ${path} (anonymous) → ${expected}`,
          noRedirect && hasBody && r.status === expected,
@@ -180,7 +181,7 @@ async function main() {
       `${me.status} · ${me.json?.email ?? me.text.slice(0, 40)}`
    )
 
-   const invalidCookie = 'token=not-a-real-jwt'
+   const invalidCookie = 'admin-token=not-a-real-jwt'
    const invalid = await req('/api/admin/products', { cookie: invalidCookie })
    check(
       'invalid token → 401 JSON',
@@ -189,7 +190,9 @@ async function main() {
    )
 
    const invalidPage = await req('/admin', { cookie: invalidCookie })
-   const cleared = invalidPage.setCookie.some((c) => /token=;|token=$/.test(c))
+   const cleared = invalidPage.setCookie.some((c) =>
+      /admin-token=;|admin-token=$/.test(c)
+   )
    check(
       'invalid token on a gated page → 307 and cookie cleared',
       invalidPage.status === 307 && cleared,
@@ -238,9 +241,9 @@ async function main() {
       body: { email: owner.email, OTP: issuedAdmin.OTP },
    })
    const adminSession = adminVerify.setCookie
-      .find((c) => c.startsWith('token='))
+      .find((c) => c.startsWith('admin-token='))
       ?.split(';')[0]
-   const adminCookie = `${adminSession}; logged-in=true`
+   const adminCookie = `${adminSession}; admin-logged-in=true`
    check(
       'admin OTP verify → 200 + session cookie',
       adminVerify.status === 200 && Boolean(adminSession),
@@ -440,7 +443,7 @@ async function main() {
       body: {
          title: createTitle,
          description: 'created by the e2e suite',
-         logo: '/e2e.svg',
+         logo: '/e2e.png',
       },
    })
    const newId = created.json?.id
@@ -561,14 +564,18 @@ async function main() {
       ''
    )
 
-   section('13. Logout is a JSON endpoint that clears the session')
+   section('13. Logout is a POST JSON endpoint that revokes and clears the session')
 
-   const logout = await req('/api/auth/logout', { cookie })
+   const logout = await req('/api/auth/logout', {
+      method: 'POST',
+      cookie,
+      body: {},
+   })
    const logoutClears = logout.setCookie.some((c) =>
       /^token=;|^token=$/.test(c)
    )
    check(
-      'GET /api/auth/logout → 200 JSON (never a redirect)',
+      'POST /api/auth/logout → 200 JSON (never a redirect)',
       logout.status === 200 && logout.json?.message === 'LOGGED_OUT',
       `${logout.status} · ${logout.json?.message ?? logout.text.slice(0, 30)}`
    )
@@ -578,16 +585,20 @@ async function main() {
       logout.setCookie.join(' | ').slice(0, 80)
    )
 
-   /* Sessions are stateless HS256 JWTs, so the server cannot revoke an already
-      issued token; the browser losing the cookie is what ends the session.
-      What must hold is that the response clears it. */
    const logoutFlags = logout.setCookie.filter((c) =>
-      /^(token|logged-in)=/.test(c)
+      /^(token|refresh-token|logged-in)=/.test(c)
    )
    check(
       'logout clears every session cookie the app set',
-      logoutFlags.length === 2,
+      logoutFlags.length >= 2,
       logoutFlags.map((c) => c.split('=')[0]).join(', ')
+   )
+
+   const replayedAfterLogout = await req('/api/cart', { cookie })
+   check(
+      'replaying a logged-out JWT is rejected server-side with 401',
+      replayedAfterLogout.status === 401,
+      `${replayedAfterLogout.status}`
    )
 
    section('14. Page weight sanity')
@@ -646,13 +657,16 @@ async function main() {
       `${health.status} · ${health.text.slice(0, 60)}`
    )
 
-   const rawCookie = adminVerify.setCookie.find((c) => c.startsWith('token='))
+   const rawCookie = adminVerify.setCookie.find((c) =>
+      c.startsWith('admin-token=')
+   )
    check(
-      'session cookie is HttpOnly + SameSite=Lax + Path=/',
+      'admin session cookie is HttpOnly + SameSite=Strict + Path=/',
       /HttpOnly/i.test(rawCookie) &&
-         /SameSite=lax/i.test(rawCookie) &&
+         /SameSite=strict/i.test(rawCookie) &&
          /Path=\//.test(rawCookie),
-      rawCookie?.replace(/token=[^;]+/, 'token=<redacted>') ?? 'missing'
+      rawCookie?.replace(/admin-token=[^;]+/, 'admin-token=<redacted>') ??
+         'missing'
    )
 
    /* A stranger hammering the verify endpoint must be throttled, not served

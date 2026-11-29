@@ -13,10 +13,13 @@ export default async function PaymentsPage() {
       getTranslations('common'),
       prisma.payment.findMany({
          where: {},
-         include: {
-            provider: true,
-            user: true,
-            order: true,
+         select: {
+            id: true,
+            number: true,
+            status: true,
+            payable: true,
+            isSuccessful: true,
+            createdAt: true,
          },
          orderBy: {
             updatedAt: 'desc',

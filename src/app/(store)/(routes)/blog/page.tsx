@@ -8,7 +8,7 @@ export default async function Index() {
    const [t, blogs] = await Promise.all([
       getTranslations('blog'),
       prisma.blog.findMany({
-         include: { author: true },
+         include: { author: { select: { name: true } } },
       }),
    ])
 

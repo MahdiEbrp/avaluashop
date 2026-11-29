@@ -1,4 +1,5 @@
 import { CATALOG_TAG } from '@/lib/catalog'
+import { mediaUrlSchema } from '@/lib/cloudinary'
 import prisma from '@/lib/prisma'
 import { adminId } from '@/lib/require-admin'
 import { revalidateTag } from 'next/cache'
@@ -8,7 +9,7 @@ import { ZodError, z } from 'zod'
 const brandSchema = z.object({
    title: z.string().trim().min(2).max(100),
    description: z.string().trim().max(500).optional().nullable(),
-   logo: z.string().trim().max(2048).optional().nullable(),
+   logo: mediaUrlSchema.optional().nullable(),
 })
 
 function unauthorized() {

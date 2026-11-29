@@ -7,9 +7,10 @@ import {
 } from '@/lib/otp'
 import prisma from '@/lib/prisma'
 import {
+   AUTH_VERIFY_IP_POLICY,
    AUTH_VERIFY_POLICY,
    clientIp,
-   consume,
+   consumeAll,
    forget,
    limitKey,
    tooManyRequests,
@@ -24,19 +25,34 @@ const verifyBody = z.object({
    OTP: z.preprocess((value) => digitsOf(value), z.string().regex(OTP_PATTERN)),
 })
 
+const OWNER_CHALLENGE_SELECT = {
+   id: true,
+   otpHash: true,
+   otpExpiresAt: true,
+   otpAttempts: true,
+} as const
+
 export async function POST(req: NextRequest) {
    try {
       const { email: rawEmail, OTP } = verifyBody.parse(await req.json())
       const email = rawEmail.toLowerCase()
+      const ip = clientIp(req)
 
-      const attemptKey = limitKey('admin-otp-verify', clientIp(req), email)
-      const verdict = await consume(attemptKey, AUTH_VERIFY_POLICY)
+      const attemptKey = limitKey('admin-otp-verify', ip, email)
+      const verdict = await consumeAll([
+         {
+            key: limitKey('admin-otp-verify-ip', ip, 'email'),
+            policy: AUTH_VERIFY_IP_POLICY,
+         },
+         { key: attemptKey, policy: AUTH_VERIFY_POLICY },
+      ])
 
       if (!verdict.allowed) return tooManyRequests(verdict.retryAfterSeconds)
 
       /* Case-insensitive so a row stored as Owner@Example.com still matches. */
       const owner = await prisma.owner.findFirst({
          where: { email: { equals: email, mode: 'insensitive' } },
+         select: OWNER_CHALLENGE_SELECT,
       })
 
       if (!owner || !isOtpUsable(owner))

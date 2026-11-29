@@ -1,19 +1,18 @@
+import { terminateSession } from '@/lib/session'
 import { NextResponse } from 'next/server'
 
 /**
- * Ends the session.
- *
- * Returns a JSON 200 rather than a redirect: every /api route is contractually
- * a non-redirect JSON endpoint, and the callers reload the page themselves.
+ * Ends the storefront session via POST and revokes presented session tokens.
+ * GET is explicitly rejected with 405 so cross-site top-level navigations or
+ * `<img>` tags can never force-logout a customer.
  */
+export async function POST(req: Request) {
+   return await terminateSession(req, 'user')
+}
+
 export function GET() {
-   const response = NextResponse.json({
-      status: 'success',
-      message: 'LOGGED_OUT',
-   })
-
-   response.cookies.delete('token')
-   response.cookies.delete('logged-in')
-
-   return response
+   return NextResponse.json(
+      { status: 'fail', message: 'METHOD_NOT_ALLOWED' },
+      { status: 405, headers: { Allow: 'POST', 'Cache-Control': 'no-store' } }
+   )
 }

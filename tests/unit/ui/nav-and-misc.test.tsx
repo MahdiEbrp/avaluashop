@@ -131,6 +131,9 @@ describe('admin chrome', () => {
       await userEvent.setup().click(screen.getByRole('button'))
 
       expect(fetchMock).toHaveBeenCalledWith('/api/admin/auth/logout', {
+         method: 'POST',
+         headers: { 'Content-Type': 'application/json' },
+         body: '{}',
          cache: 'no-store',
       })
       await waitFor(() => {
@@ -287,6 +290,9 @@ describe('storefront shell navigation', () => {
 
       await waitFor(() => {
          expect(fetchMock).toHaveBeenCalledWith('/api/auth/logout', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{}',
             cache: 'no-store',
          })
       })

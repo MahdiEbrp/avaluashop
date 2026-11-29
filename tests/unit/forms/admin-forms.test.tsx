@@ -4,7 +4,7 @@ import { CategoryForm } from '@/app/admin/(dashboard)/categories/[categoryId]/co
 import { ProductForm } from '@/app/admin/(dashboard)/products/[productId]/components/product-form'
 import AdminImageUpload from '@/components/admin/ui/image-upload'
 import StoreImageUpload from '@/components/native/image-upload'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { widgetState } from '../../stubs/next-cloudinary'
@@ -58,7 +58,14 @@ describe('admin BannerForm', () => {
       await user().type(screen.getByPlaceholderText('عنوان بنر'), 'Sale')
 
       /* The image field is driven by the (stubbed) upload widget. */
-      widgetState.onSuccess?.({ info: { secure_url: 'https://cdn/x.png' } })
+      act(() => {
+         widgetState.onSuccess?.({
+            info: {
+               secure_url:
+                  'https://res.cloudinary.com/demo/image/upload/v1/x.png',
+            },
+         })
+      })
 
       await user().click(screen.getByRole('button', { name: 'ایجاد بنر' }))
 
@@ -638,7 +645,7 @@ describe('ImageUpload widgets', () => {
       return Promise.resolve()
    })
 
-   it('opens the widget and forwards a successful upload', () => {
+   it('opens the widget and forwards a safe Cloudinary upload while ignoring unsafe hosts/SVGs', () => {
       const onChange = vi.fn()
 
       render(
@@ -648,8 +655,15 @@ describe('ImageUpload widgets', () => {
       fireEvent.click(screen.getByRole('button', { name: /بارگذاری تصویر/i }))
       expect(widgetState.opens).toBe(1)
 
-      widgetState.onSuccess?.({ info: { secure_url: 'https://cdn/new.png' } })
-      expect(onChange).toHaveBeenCalledWith('https://cdn/new.png')
+      widgetState.onSuccess?.({ info: { secure_url: 'https://cdn/evil.svg' } })
+      expect(onChange).not.toHaveBeenCalled()
+
+      widgetState.onSuccess?.({
+         info: { secure_url: 'https://res.cloudinary.com/demo/image/upload/v1/new.png' },
+      })
+      expect(onChange).toHaveBeenCalledWith(
+         'https://res.cloudinary.com/demo/image/upload/v1/new.png'
+      )
    })
 
    it('ignores a result without a secure url', () => {
@@ -671,7 +685,7 @@ describe('ImageUpload widgets', () => {
 
       render(
          <StoreImageUpload
-            value={['https://cdn/a.png']}
+            value={['https://res.cloudinary.com/demo/image/upload/v1/a.png']}
             onChange={onChange}
             onRemove={onRemove}
          />
@@ -679,7 +693,13 @@ describe('ImageUpload widgets', () => {
 
       fireEvent.click(screen.getAllByRole('button').at(-1))
       expect(widgetState.opens).toBe(1)
-      widgetState.onSuccess?.({ info: { secure_url: 'https://cdn/store.png' } })
-      expect(onChange).toHaveBeenCalledWith('https://cdn/store.png')
+      widgetState.onSuccess?.({ info: { secure_url: 'https://cdn/store.svg' } })
+      expect(onChange).not.toHaveBeenCalled()
+      widgetState.onSuccess?.({
+         info: { secure_url: 'https://res.cloudinary.com/demo/image/upload/v1/store.png' },
+      })
+      expect(onChange).toHaveBeenCalledWith(
+         'https://res.cloudinary.com/demo/image/upload/v1/store.png'
+      )
    })
 })

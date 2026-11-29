@@ -6,6 +6,7 @@ import { MDXRemote } from 'next-mdx-remote'
 import { serialize } from 'next-mdx-remote/serialize'
 import Image from 'next/image'
 import Link from 'next/link'
+import { notFound } from 'next/navigation'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,15 +21,22 @@ export default async function Blog({
       where: {
          slug,
       },
-      include: { author: true },
+      include: { author: { select: { name: true } } },
    })
 
+   if (!blog) {
+      notFound()
+   }
+
    const recommendations = await prisma.blog.findMany({
-      include: { author: true },
+      include: { author: { select: { name: true } } },
       take: 3,
    })
 
-   const mdx = await serialize(blog.content)
+   const mdx = await serialize(blog.content ?? '', {
+      blockJS: true,
+      blockDangerousJS: true,
+   })
 
    return (
       <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
@@ -63,7 +71,7 @@ function Recomendations({ recommendations }) {
             const { slug, author, title, image } = rec
 
             return (
-               <div key={rec} className="mb-4 w-full">
+               <div key={slug} className="mb-4 w-full">
                   <Link href={`/blog/${String(slug)}`}>
                      <div className="w-full rounded-lg border border-border bg-card">
                         <div className="relative h-40 w-full">

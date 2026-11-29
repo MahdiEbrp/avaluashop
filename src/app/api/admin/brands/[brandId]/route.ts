@@ -1,4 +1,5 @@
 import { CATALOG_TAG } from '@/lib/catalog'
+import { mediaUrlSchema } from '@/lib/cloudinary'
 import prisma from '@/lib/prisma'
 import { adminId } from '@/lib/require-admin'
 import { revalidateTag } from 'next/cache'
@@ -13,7 +14,7 @@ const brandPatchSchema = z
    .object({
       title: z.string().trim().min(2).max(100).optional(),
       description: z.string().trim().max(500).nullable().optional(),
-      logo: z.string().trim().max(2048).nullable().optional(),
+      logo: mediaUrlSchema.nullable().optional(),
    })
    .refine(
       (value) => Object.values(value).some((entry) => entry !== undefined),

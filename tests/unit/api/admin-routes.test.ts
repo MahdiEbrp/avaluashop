@@ -71,17 +71,22 @@ describe('admin banners', () => {
       expect(revalidatePath).toHaveBeenCalledWith('/')
    })
 
-   it('POST rejects an invalid body with 400', async () => {
+   it('POST rejects an invalid body or unsafe SVG/JS image URL with 400', async () => {
       const response = await bannersPOST(json({ label: '', image: '' }, ADMIN))
 
       expect(response.status).toBe(400)
       await expect(response.json()).resolves.toMatchObject({ message: 'INVALID BANNER' })
+
+      const svgRes = await bannersPOST(
+         json({ label: 'XSS', image: 'https://res.cloudinary.com/demo/image/upload/v1/x.svg' }, ADMIN)
+      )
+      expect(svgRes.status).toBe(400)
    })
 
    it('POST answers 500 on a database failure', async () => {
       prismaMock.banner.create.mockRejectedValue(new Error('down'))
 
-      const response = await bannersPOST(json({ label: 'x', image: 'y' }, ADMIN))
+      const response = await bannersPOST(json({ label: 'x', image: '/y.png' }, ADMIN))
 
       expect(response.status).toBe(500)
    })

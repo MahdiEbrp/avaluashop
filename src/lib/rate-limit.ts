@@ -2,12 +2,12 @@ import { Redis } from '@upstash/redis'
 import { NextResponse } from 'next/server'
 
 /**
- * Fixed-window rate limiter with two stores.
+ * Fixed-window rate limiter with atomic Redis execution and hardened memory fallback.
  *
  * Production uses Upstash Redis (`UPSTASH_REDIS_REST_URL` and
- * `UPSTASH_REDIS_REST_TOKEN`), so the budget is shared by every serverless
- * instance. Without those variables the limiter falls back to process memory:
- * that is only a per-instance guard and it is logged once at startup.
+ * `UPSTASH_REDIS_REST_TOKEN`) with a single atomic Lua script so no counter can
+ * ever be created without a TTL. When `REQUIRE_REDIS_RATE_LIMIT=true` is set,
+ * missing Redis credentials fail closed instead of falling back to memory.
  */
 
 export interface LimitPolicy {
@@ -30,15 +30,48 @@ export interface LimitStore {
 }
 
 export const AUTH_SEND_POLICY: LimitPolicy = { limit: 6, windowMs: 10 * 60_000 }
+export const AUTH_IP_POLICY: LimitPolicy = { limit: 20, windowMs: 10 * 60_000 }
+export const AUTH_TARGET_DAILY_POLICY: LimitPolicy = {
+   limit: 15,
+   windowMs: 24 * 60 * 60_000,
+}
+export const SMS_GLOBAL_HOURLY_POLICY: LimitPolicy = {
+   limit: 200,
+   windowMs: 60 * 60_000,
+}
 export const AUTH_VERIFY_POLICY: LimitPolicy = {
    limit: 5,
    windowMs: 10 * 60_000,
 }
+export const AUTH_VERIFY_IP_POLICY: LimitPolicy = {
+   limit: 20,
+   windowMs: 10 * 60_000,
+}
+export const CHECKOUT_POLICY: LimitPolicy = { limit: 10, windowMs: 60_000 }
+export const ADMIN_WRITE_POLICY: LimitPolicy = { limit: 60, windowMs: 60_000 }
+export const USER_WRITE_POLICY: LimitPolicy = { limit: 40, windowMs: 60_000 }
+export const HEALTH_POLICY: LimitPolicy = { limit: 60, windowMs: 60_000 }
 
 const MAX_TRACKED_KEYS = 5000
 
+const ATOMIC_WINDOW_LUA = [
+   'local count = redis.call("INCR", KEYS[1])',
+   'local ttl = redis.call("PTTL", KEYS[1])',
+   'if count == 1 or ttl < 0 then',
+   '  redis.call("PEXPIRE", KEYS[1], tonumber(ARGV[1]))',
+   '  ttl = tonumber(ARGV[1])',
+   'end',
+   'return { count, ttl }',
+].join('\n')
+
 export function createMemoryStore(now: () => number = Date.now): LimitStore {
    const windows = new Map<string, { count: number; resetAt: number }>()
+
+   function purgeExpired(current: number) {
+      for (const [entryKey, entry] of windows) {
+         if (entry.resetAt <= current) windows.delete(entryKey)
+      }
+   }
 
    return {
       hit(key, windowMs) {
@@ -50,8 +83,10 @@ export function createMemoryStore(now: () => number = Date.now): LimitStore {
             windows.set(key, { count: 1, resetAt: current + windowMs })
 
             if (windows.size > MAX_TRACKED_KEYS) {
+               purgeExpired(current)
+            }
+            if (windows.size > MAX_TRACKED_KEYS) {
                const oldest = windows.keys().next()
-               /* The map is over the cap here, so the iterator always yields. */
                /* v8 ignore next */
                if (!oldest.done) windows.delete(oldest.value)
             }
@@ -74,16 +109,16 @@ export function createMemoryStore(now: () => number = Date.now): LimitStore {
    }
 }
 
-export type RedisLike = Pick<Redis, 'set' | 'incr' | 'pttl' | 'del'>
+export type RedisLike = Pick<Redis, 'eval' | 'del'>
 
 export function createRedisStore(redis: RedisLike): LimitStore {
    return {
       async hit(key, windowMs) {
-         /* NX with a TTL creates the window once; INCR then counts inside it.
-            No key is ever left without an expiry. */
-         await redis.set(key, 0, { nx: true, px: windowMs })
-         const count = await redis.incr(key)
-         const ttl = await redis.pttl(key)
+         const [count, ttl] = await redis.eval<string[], [number, number]>(
+            ATOMIC_WINDOW_LUA,
+            [key],
+            [String(windowMs)]
+         )
 
          return { count, ttlMs: ttl > 0 ? ttl : windowMs }
       },
@@ -95,8 +130,22 @@ export function createRedisStore(redis: RedisLike): LimitStore {
 
 let activeStore: LimitStore | undefined
 
+export function assertRateLimitConfiguration(): void {
+   if (
+      process.env.REQUIRE_REDIS_RATE_LIMIT === 'true' &&
+      (!process.env.UPSTASH_REDIS_REST_URL ||
+         !process.env.UPSTASH_REDIS_REST_TOKEN)
+   ) {
+      throw new Error(
+         'UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are required when REQUIRE_REDIS_RATE_LIMIT=true'
+      )
+   }
+}
+
 function store(): LimitStore {
    if (activeStore) return activeStore
+
+   assertRateLimitConfiguration()
 
    const url = process.env.UPSTASH_REDIS_REST_URL
    const token = process.env.UPSTASH_REDIS_REST_TOKEN
@@ -135,24 +184,72 @@ export async function consume(
    }
 }
 
+/** Evaluates ordered rate-limit checks and stops on the first rejection. */
+export async function consumeAll(
+   checks: readonly { key: string; policy: LimitPolicy }[]
+): Promise<LimitVerdict> {
+   let minRemaining = Number.POSITIVE_INFINITY
+
+   for (const check of checks) {
+      const verdict = await consume(check.key, check.policy)
+      if (!verdict.allowed) return verdict
+      minRemaining = Math.min(minRemaining, verdict.remaining)
+   }
+
+   return {
+      allowed: true,
+      remaining: Number.isFinite(minRemaining) ? minRemaining : 0,
+      retryAfterSeconds: 0,
+   }
+}
+
 /** Clears a bucket after the protected action succeeded. */
 export async function forget(key: string): Promise<void> {
    await store().clear(key)
 }
 
 /**
- * Best available client address. On Vercel (and any reverse proxy that
- * overwrites the header) the leftmost `x-forwarded-for` entry is the client.
+ * Resolves the client IP safely across reverse-proxy topologies:
+ * 1. Platform-verified headers (`x-vercel-forwarded-for`, `cf-connecting-ip`).
+ * 2. If `TRUST_PROXY=false`, ignores untrusted `x-forwarded-for`/`x-real-ip`.
+ * 3. When `TRUSTED_PROXY_HOPS` is set (>=1), selects the Nth hop from the right
+ *    of `x-forwarded-for` so client-prepended spoofed IPs are ignored.
+ * 4. Otherwise reads the leftmost `x-forwarded-for` entry (overwriting proxies
+ *    like Vercel) or `x-real-ip`.
  */
 export function clientIp(req: Request): string {
+   const vercelIp = req.headers.get('x-vercel-forwarded-for')
+   if (vercelIp) {
+      /* v8 ignore next */
+      return (vercelIp.split(',', 1)[0] ?? '').trim()
+   }
+
+   const cfIp = req.headers.get('cf-connecting-ip')?.trim()
+   if (cfIp) return cfIp
+
+   if (process.env.TRUST_PROXY === 'false') return 'unknown'
+
    const forwardedFor = req.headers.get('x-forwarded-for')
+   if (forwardedFor) {
+      const hops = forwardedFor
+         .split(',')
+         .map((part) => part.trim())
+         .filter(Boolean)
+      const configuredHops = Number.parseInt(
+         process.env.TRUSTED_PROXY_HOPS ?? '',
+         10
+      )
 
-   /* `split` always yields at least one element, so `?? ''` is a type-level
-      fallback only. */
-   /* v8 ignore next */
-   if (forwardedFor) return (forwardedFor.split(',', 1)[0] ?? '').trim()
+      if (Number.isInteger(configuredHops) && configuredHops >= 1) {
+         const index = Math.max(0, hops.length - configuredHops)
+         /* v8 ignore next */
+         return hops[index] ?? 'unknown'
+      }
 
-   return req.headers.get('x-real-ip') ?? 'unknown'
+      return hops[0] ?? 'unknown'
+   }
+
+   return req.headers.get('x-real-ip')?.trim() || 'unknown'
 }
 
 export function limitKey(
@@ -160,7 +257,12 @@ export function limitKey(
    ip: string,
    identifier: string
 ): string {
-   return `rl:${scope}:${ip}:${identifier.toLowerCase()}`
+   return `rl:${scope}:${ip}:${identifier.slice(0, 200).toLowerCase()}`
+}
+
+/** Resets cached store state between isolated unit tests. */
+export function resetRateLimitForTests(): void {
+   activeStore = undefined
 }
 
 /** 429 with the standard retry hint, and never cached. */

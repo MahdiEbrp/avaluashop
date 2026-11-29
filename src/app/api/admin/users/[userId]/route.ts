@@ -1,5 +1,6 @@
 import prisma from '@/lib/prisma'
 import { adminId } from '@/lib/require-admin'
+import { revokeSubjectSessions } from '@/lib/session-store'
 import { getErrorResponse } from '@/lib/utils'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
@@ -84,6 +85,10 @@ export async function PATCH(req: Request, { params }: RouteContext) {
          select: userSelect,
       })
 
+      if (data.isBanned === true || data.email !== undefined || data.phone !== undefined) {
+         await revokeSubjectSessions('user', userId)
+      }
+
       return NextResponse.json(user)
    } catch (error) {
       if (error instanceof ZodError) {
@@ -130,6 +135,8 @@ export async function DELETE(req: Request, { params }: RouteContext) {
          where: { id: userId },
          select: { id: true },
       })
+
+      await revokeSubjectSessions('user', userId)
 
       return NextResponse.json(user)
    } catch (error) {

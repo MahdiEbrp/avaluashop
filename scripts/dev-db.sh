@@ -2,26 +2,22 @@
 #
 # Idempotent local database for the dev server and the test suites.
 #
-# The cluster lives outside the repository on purpose. Persisting a data
-# directory through a workspace snapshot does not work: empty directories such
-# as pg_notify/ are not carried over, and postgres then refuses to start with
-# "could not open directory pg_notify". So the cluster is treated as disposable
-# and rebuilt on demand — cheap, because the seed is the only source of data.
-# Point PGDATA_LOCAL somewhere else if you want it elsewhere.
-#
-#   ./scripts/dev-db.sh          # up + schema + seed (only if empty)
-#   ./scripts/dev-db.sh status   # is it running?
-#   ./scripts/dev-db.sh stop
+# Uses two distinct PostgreSQL roles for defense-in-depth:
+#   - shop_migrator: DDL owner used only for `prisma db push` (never SUPERUSER)
+#   - shop:          least-privilege DML runtime user (`SELECT, INSERT, UPDATE, DELETE`)
 #
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PGDATA="${PGDATA_LOCAL:-/tmp/avaluashop-pgdata}"
 PGPORT=5432
+PGMIGRATOR_ROLE="shop_migrator"
+PGMIGRATOR_PASSWORD="shop_migrator"
 PGUSER_ROLE="shop"
 PGPASSWORD_ROLE="shop"
 PGDATABASE="avaluashop"
 LOG="${PGDATA}.log"
+MIGRATE_URL="postgresql://${PGMIGRATOR_ROLE}:${PGMIGRATOR_PASSWORD}@127.0.0.1:${PGPORT}/${PGDATABASE}?schema=public"
 URL="postgresql://${PGUSER_ROLE}:${PGPASSWORD_ROLE}@127.0.0.1:${PGPORT}/${PGDATABASE}?schema=public"
 
 say() { printf '\033[1m·\033[0m %s\n' "$*"; }
@@ -31,7 +27,6 @@ find_pgbin() {
    local found initdb
    found="$(ls -d /usr/lib/postgresql/*/bin /usr/pgsql-*/bin /usr/lib/pgsql/bin 2>/dev/null | sort -V | tail -1 || true)"
    if [ -z "$found" ]; then
-      # Fedora/RHEL ship postgres binaries directly in /usr/bin
       initdb="$(command -v initdb 2>/dev/null || true)"
       [ -n "$initdb" ] && found="$(dirname "$initdb")"
    fi
@@ -54,6 +49,19 @@ install_postgres() {
 
 running() { pg_isready -h 127.0.0.1 -p "$PGPORT" -q 2>/dev/null; }
 
+grant_runtime_privileges() {
+   psql -h 127.0.0.1 -p "$PGPORT" -U "$USER" -d "$PGDATABASE" -q <<SQL
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+GRANT USAGE ON SCHEMA public TO ${PGUSER_ROLE};
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${PGUSER_ROLE};
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ${PGUSER_ROLE};
+ALTER DEFAULT PRIVILEGES FOR ROLE ${PGMIGRATOR_ROLE} IN SCHEMA public
+   GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ${PGUSER_ROLE};
+ALTER DEFAULT PRIVILEGES FOR ROLE ${PGMIGRATOR_ROLE} IN SCHEMA public
+   GRANT USAGE, SELECT ON SEQUENCES TO ${PGUSER_ROLE};
+SQL
+}
+
 boot() {
    PGBIN="$(find_pgbin || true)"
    if [ -z "${PGBIN:-}" ]; then
@@ -73,8 +81,6 @@ boot() {
    if running; then
       say "already accepting connections on ${PGPORT}"
    else
-      # A hard stop leaves postmaster.pid behind while the process is gone,
-      # which makes pg_ctl refuse to start ("another server might be running").
       if [ -f "$PGDATA/postmaster.pid" ]; then
          local stale_pid
          stale_pid="$(head -1 "$PGDATA/postmaster.pid")"
@@ -97,29 +103,41 @@ boot() {
       fi
    fi
 
-   # role + database are created once; both statements are no-ops afterwards
+   # Non-superuser migration owner + least-privilege runtime DML role
+   psql -h 127.0.0.1 -p "$PGPORT" -U "$USER" -d postgres -tAc \
+      "SELECT 1 FROM pg_roles WHERE rolname='$PGMIGRATOR_ROLE'" | grep -q 1 ||
+      psql -h 127.0.0.1 -p "$PGPORT" -U "$USER" -d postgres -q -c \
+         "CREATE ROLE $PGMIGRATOR_ROLE LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '$PGMIGRATOR_PASSWORD'"
+
    psql -h 127.0.0.1 -p "$PGPORT" -U "$USER" -d postgres -tAc \
       "SELECT 1 FROM pg_roles WHERE rolname='$PGUSER_ROLE'" | grep -q 1 ||
       psql -h 127.0.0.1 -p "$PGPORT" -U "$USER" -d postgres -q -c \
-         "CREATE ROLE $PGUSER_ROLE LOGIN SUPERUSER PASSWORD '$PGPASSWORD_ROLE'"
+         "CREATE ROLE $PGUSER_ROLE LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '$PGPASSWORD_ROLE'"
+
+   psql -h 127.0.0.1 -p "$PGPORT" -U "$USER" -d postgres -q -c \
+      "ALTER ROLE $PGUSER_ROLE NOSUPERUSER NOCREATEDB NOCREATEROLE"
 
    psql -h 127.0.0.1 -p "$PGPORT" -U "$USER" -d postgres -tAc \
       "SELECT 1 FROM pg_database WHERE datname='$PGDATABASE'" | grep -q 1 ||
       psql -h 127.0.0.1 -p "$PGPORT" -U "$USER" -d postgres -q -c \
-         "CREATE DATABASE $PGDATABASE OWNER $PGUSER_ROLE"
+         "CREATE DATABASE $PGDATABASE OWNER $PGMIGRATOR_ROLE"
 
-   # `grep -c` returns 1 when the table is absent, hence the `|| true`
+   psql -h 127.0.0.1 -p "$PGPORT" -U "$USER" -d "$PGDATABASE" -q -c \
+      "ALTER SCHEMA public OWNER TO $PGMIGRATOR_ROLE"
+
    local rows
    rows="$(psql -h 127.0.0.1 -p "$PGPORT" -U "$USER" -d "$PGDATABASE" -tAc \
       "SELECT count(*) FROM \"Product\"" 2>/dev/null || true)"
    rows="${rows:-0}"
 
    if [ "$rows" = "0" ]; then
-      say "pushing the Prisma schema"
-      ( cd "$ROOT" && DATABASE_URL="$URL" npx prisma db push >/dev/null )
-      say "seeding demo data"
+      say "pushing the Prisma schema (as ${PGMIGRATOR_ROLE})"
+      ( cd "$ROOT" && DATABASE_URL="$MIGRATE_URL" npx prisma db push >/dev/null )
+      grant_runtime_privileges
+      say "seeding demo data (as least-privilege ${PGUSER_ROLE})"
       ( cd "$ROOT" && DATABASE_URL="$URL" npx prisma db seed 2>&1 | tail -3 )
    else
+      grant_runtime_privileges
       say "already seeded ($rows products)"
    fi
 

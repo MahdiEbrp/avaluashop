@@ -84,6 +84,9 @@ describe('storefront user nav logout', () => {
 
       await waitFor(() => {
          expect(fetchMock).toHaveBeenCalledWith('/api/auth/logout', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{}',
             cache: 'no-store',
          })
       })

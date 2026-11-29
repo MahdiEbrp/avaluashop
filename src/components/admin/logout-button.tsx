@@ -7,6 +7,9 @@ import { useTranslations } from 'next-intl'
 async function logOut() {
    try {
       const response = await fetch('/api/admin/auth/logout', {
+         method: 'POST',
+         headers: { 'Content-Type': 'application/json' },
+         body: '{}',
          cache: 'no-store',
       })
 

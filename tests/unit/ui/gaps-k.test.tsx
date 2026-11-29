@@ -46,7 +46,9 @@ describe('admin product form image list', () => {
 
       act(() => {
          widgetState.onSuccess?.({
-            info: { secure_url: 'https://cdn/first.png' },
+            info: {
+               secure_url: 'https://res.cloudinary.com/demo/image/upload/v1/first.png',
+            },
          })
       })
 
@@ -61,7 +63,9 @@ describe('admin product form image list', () => {
 
       act(() => {
          widgetState.onSuccess?.({
-            info: { secure_url: 'https://cdn/second.png' },
+            info: {
+               secure_url: 'https://res.cloudinary.com/demo/image/upload/v1/second.png',
+            },
          })
       })
 

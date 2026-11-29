@@ -767,6 +767,9 @@ describe('logout failure paths', () => {
 
       await waitFor(() => {
          expect(globalThis.fetch).toHaveBeenCalledWith('/api/auth/logout', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{}',
             cache: 'no-store',
          })
       })
@@ -776,5 +779,7 @@ describe('logout failure paths', () => {
 })
 
 function widgetStateSuccess() {
-   widgetState.onSuccess?.({ info: { secure_url: 'https://cdn/x.png' } })
+   widgetState.onSuccess?.({
+      info: { secure_url: 'https://res.cloudinary.com/demo/image/upload/v1/x.png' },
+   })
 }

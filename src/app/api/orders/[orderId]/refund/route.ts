@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma'
+import { rejectBannedUser } from '@/lib/user-guard'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
 
@@ -35,6 +36,9 @@ export async function POST(req: Request, { params }: RouteContext) {
    }
 
    try {
+      const banned = await rejectBannedUser(userId)
+      if (banned) return banned
+
       const data = refundRequestSchema.parse(await req.json())
       const order = await prisma.order.findFirst({
          where: { id: orderId, userId },

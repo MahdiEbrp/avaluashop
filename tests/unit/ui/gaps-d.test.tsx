@@ -65,7 +65,7 @@ afterEach(() => {
 })
 
 describe('profile edit form', () => {
-   it('creates the profile through /api/products', async () => {
+   it('patches the profile through /api/profile when initialData is null', async () => {
       const fetchMock = vi.fn((_url: string, _init?: RequestInit) =>
          Promise.resolve(new Response('{}', { status: 200 }))
       )
@@ -80,7 +80,8 @@ describe('profile edit form', () => {
       await waitFor(() => {
          expect(fetchMock).toHaveBeenCalled()
       })
-      expect(fetchMock.mock.calls[0][0]).toBe('/api/products')
+      expect(fetchMock.mock.calls[0][0]).toBe('/api/profile')
+      expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'PATCH' })
       expect(routerMock.refresh).toHaveBeenCalled()
    })
 
@@ -108,7 +109,7 @@ describe('profile edit form', () => {
       await waitFor(() => {
          expect(fetchMock).toHaveBeenCalled()
       })
-      expect(fetchMock.mock.calls[0][0]).toBe('/api/products/p1')
+      expect(fetchMock.mock.calls[0][0]).toBe('/api/profile')
       expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'PATCH' })
    })
 

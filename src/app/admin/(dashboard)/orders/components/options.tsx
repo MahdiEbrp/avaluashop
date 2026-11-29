@@ -24,7 +24,7 @@ import {
 import { Switch } from '@/components/admin/ui/switch'
 import { useSyncedState } from '@/hooks/use-synced-state'
 import { cn, isVariableValid } from '@/lib/utils'
-import { slugify } from '@persepolis/slugify'
+import { slugify } from '@/lib/slugify'
 import { Check, ChevronsUpDown } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
