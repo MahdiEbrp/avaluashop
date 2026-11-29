@@ -66,7 +66,6 @@ function annotateFailures() {
 
    for (const f of results.failures) {
       const message = `${f.name}${f.detail ? ` — ${f.detail}` : ''}`
-      /* eslint-disable-next-line no-console -- annotations are stdout commands */
       console.log(`::error title=e2e check failed::${escapeCommand(message)}`)
    }
 }
