@@ -147,5 +147,9 @@
       "eslint-plugin-react": {
          "minimatch": "^3.1.5"
       }
-   }
+   },
+   "trustedDependencies": [
+      "@parcel/watcher",
+      "@swc/core"
+   ]
 }
