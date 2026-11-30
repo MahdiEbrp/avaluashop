@@ -1,9 +1,10 @@
-import { RefundPanel } from '@/app/admin/(dashboard)/orders/[orderId]/components/refund-panel'
 import { RefundSection } from '@/app/(store)/(routes)/profile/orders/[orderId]/components/refund-section'
+import { RefundPanel } from '@/app/admin/(dashboard)/orders/[orderId]/components/refund-panel'
 import messages from '@/message/fa.json'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'react-hot-toast'
+
 import { requestBody } from '../support/http'
 import { routerMock } from '../support/navigation'
 
@@ -48,7 +49,10 @@ beforeEach(() => {
 describe('customer refund panel', () => {
    it('renders nothing for an unpaid order', () => {
       const { container } = render(
-         <RefundSection order={{ ...order, isPaid: false }} onChanged={onChanged} />
+         <RefundSection
+            order={{ ...order, isPaid: false }}
+            onChanged={onChanged}
+         />
       )
 
       expect(container).toBeEmptyDOMElement()
@@ -77,7 +81,9 @@ describe('customer refund panel', () => {
    it('keeps the submit disabled until the reason explains the request', () => {
       render(<RefundSection order={order} onChanged={onChanged} />)
 
-      const submit = screen.getByRole('button', { name: messages.refund.submit })
+      const submit = screen.getByRole('button', {
+         name: messages.refund.submit,
+      })
       expect(submit).toBeDisabled()
 
       fireEvent.change(screen.getByLabelText(messages.refund.reasonLabel), {
@@ -122,7 +128,10 @@ describe('customer refund panel', () => {
    })
 
    it('explains a duplicate request', async () => {
-      vi.stubGlobal('fetch', vi.fn(() => respond(409)))
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => respond(409))
+      )
 
       render(<RefundSection order={order} onChanged={onChanged} />)
 
@@ -141,7 +150,10 @@ describe('customer refund panel', () => {
    })
 
    it('reports a refused and a failed request the same way', async () => {
-      vi.stubGlobal('fetch', vi.fn(() => respond(500)))
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => respond(500))
+      )
 
       render(<RefundSection order={order} onChanged={onChanged} />)
       fireEvent.change(screen.getByLabelText(messages.refund.reasonLabel), {
@@ -157,7 +169,10 @@ describe('customer refund panel', () => {
    })
 
    it('reports a transport failure while requesting', async () => {
-      vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline'))))
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => Promise.reject(new Error('offline')))
+      )
 
       render(<RefundSection order={order} onChanged={onChanged} />)
       fireEvent.change(screen.getByLabelText(messages.refund.reasonLabel), {
@@ -178,13 +193,19 @@ describe('customer refund panel', () => {
             order={{
                ...order,
                status: 'RefundProcessing',
-               refund: { id: 'rf1', amount: 1_250_000, createdAt: '2024-05-01' },
+               refund: {
+                  id: 'rf1',
+                  amount: 1_250_000,
+                  createdAt: '2024-05-01',
+               },
             }}
             onChanged={onChanged}
          />
       )
 
-      expect(screen.getByText(/به مبلغ .* تومان در .* ثبت شده و در حال بررسی است/)).toBeInTheDocument()
+      expect(
+         screen.getByText(/به مبلغ .* تومان در .* ثبت شده و در حال بررسی است/)
+      ).toBeInTheDocument()
       expect(screen.getByText(/۱٬۲۵۰٬۰۰۰/)).toBeInTheDocument()
       expect(
          screen.queryByLabelText(messages.refund.reasonLabel)
@@ -197,15 +218,17 @@ describe('customer refund panel', () => {
             order={{
                ...order,
                status: 'RefundCompleted',
-               refund: { id: 'rf1', amount: 1_250_000, createdAt: '2024-05-01' },
+               refund: {
+                  id: 'rf1',
+                  amount: 1_250_000,
+                  createdAt: '2024-05-01',
+               },
             }}
             onChanged={onChanged}
          />
       )
 
-      expect(
-         screen.getByText(/بازگشت وجه به مبلغ/)
-      ).toBeInTheDocument()
+      expect(screen.getByText(/بازگشت وجه به مبلغ/)).toBeInTheDocument()
       expect(
          screen.queryByLabelText(messages.refund.reasonLabel)
       ).not.toBeInTheDocument()
@@ -217,14 +240,16 @@ describe('customer refund panel', () => {
             order={{
                ...order,
                status: 'Denied',
-               refund: { id: 'rf1', amount: 1_250_000, createdAt: '2024-05-01' },
+               refund: {
+                  id: 'rf1',
+                  amount: 1_250_000,
+                  createdAt: '2024-05-01',
+               },
             }}
             onChanged={onChanged}
          />
       )
-      expect(
-         screen.getByText(/درخواست بازگشت وجه ثبت‌شده/)
-      ).toBeInTheDocument()
+      expect(screen.getByText(/درخواست بازگشت وجه ثبت‌شده/)).toBeInTheDocument()
       unmount()
 
       render(
@@ -249,7 +274,9 @@ describe('customer refund panel', () => {
       )
 
       /* Unpaid orders render nothing at all, not an ineligible message. */
-      expect(screen.queryByText(messages.refund.notEligible)).not.toBeInTheDocument()
+      expect(
+         screen.queryByText(messages.refund.notEligible)
+      ).not.toBeInTheDocument()
    })
 
    it('explains ineligibility for a paid order that already shipped money out', () => {
@@ -293,7 +320,9 @@ describe('admin refund panel', () => {
          />
       )
 
-      expect(screen.getByText(messages.adminOrders.refundTitle)).toBeInTheDocument()
+      expect(
+         screen.getByText(messages.adminOrders.refundTitle)
+      ).toBeInTheDocument()
       expect(
          screen.getByText(messages.adminOrders.refundCustomerReason)
       ).toBeInTheDocument()
@@ -402,7 +431,10 @@ describe('admin refund panel', () => {
    })
 
    it('explains a stale decision', async () => {
-      vi.stubGlobal('fetch', vi.fn(() => respond(409)))
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => respond(409))
+      )
 
       render(
          <RefundPanel
@@ -430,7 +462,10 @@ describe('admin refund panel', () => {
    })
 
    it('reports a failed decision and a transport failure', async () => {
-      vi.stubGlobal('fetch', vi.fn(() => respond(500)))
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => respond(500))
+      )
 
       const { unmount } = render(
          <RefundPanel
@@ -452,7 +487,10 @@ describe('admin refund panel', () => {
       unmount()
       vi.unstubAllGlobals()
 
-      vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline'))))
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => Promise.reject(new Error('offline')))
+      )
 
       render(
          <RefundPanel
@@ -478,7 +516,9 @@ describe('admin refund panel', () => {
       ['RefundCompleted', messages.adminOrders.refundStateCompleted],
       ['Denied', messages.adminOrders.refundStateDenied],
    ])('states the settled outcome for a %s order', (status, expected) => {
-      render(<RefundPanel orderId="o1" orderStatus={status} refund={adminRefund} />)
+      render(
+         <RefundPanel orderId="o1" orderStatus={status} refund={adminRefund} />
+      )
 
       expect(screen.getByText(expected)).toBeInTheDocument()
       expect(

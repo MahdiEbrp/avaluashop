@@ -1,9 +1,3 @@
-import { render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm } from 'react-hook-form'
-import * as z from 'zod'
-
 import {
    Form,
    FormControl,
@@ -22,12 +16,21 @@ import {
    FormLabel as StoreFormLabel,
    FormMessage as StoreFormMessage,
 } from '@/components/ui/form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useForm } from 'react-hook-form'
+import * as z from 'zod'
 
 const user = () => userEvent.setup({ pointerEventsCheck: 0 })
 
 const schema = z.object({ name: z.string().min(3, 'Name is too short') })
 
-function AdminFormHarness({ withError = false }: { readonly withError?: boolean }) {
+function AdminFormHarness({
+   withError = false,
+}: {
+   readonly withError?: boolean
+}) {
    const form = useForm<{ name: string }>({
       resolver: zodResolver(schema),
       defaultValues: { name: withError ? 'ab' : '' },
@@ -37,7 +40,9 @@ function AdminFormHarness({ withError = false }: { readonly withError?: boolean 
       <Form {...form}>
          <form
             onSubmit={(event) => {
-               void form.handleSubmit(() => {/* noop */ })(event)
+               void form.handleSubmit(() => {
+                  /* noop */
+               })(event)
             }}
          >
             <FormField
@@ -70,7 +75,9 @@ function StoreFormHarness() {
       <StoreForm {...form}>
          <form
             onSubmit={(event) => {
-               void form.handleSubmit(() => {/* noop */ })(event)
+               void form.handleSubmit(() => {
+                  /* noop */
+               })(event)
             }}
          >
             <StoreFormField
@@ -82,7 +89,9 @@ function StoreFormHarness() {
                      <StoreFormControl>
                         <input {...field} aria-label="name" />
                      </StoreFormControl>
-                     <StoreFormDescription>Your display name.</StoreFormDescription>
+                     <StoreFormDescription>
+                        Your display name.
+                     </StoreFormDescription>
                      <StoreFormMessage />
                   </StoreFormItem>
                )}
@@ -107,7 +116,10 @@ describe('admin form field states', () => {
 
       expect(await screen.findByText('Name is too short')).toBeInTheDocument()
       expect(screen.getByText('Name')).toHaveClass('text-destructive')
-      expect(screen.getByLabelText('name')).toHaveAttribute('aria-invalid', 'true')
+      expect(screen.getByLabelText('name')).toHaveAttribute(
+         'aria-invalid',
+         'true'
+      )
    })
 })
 

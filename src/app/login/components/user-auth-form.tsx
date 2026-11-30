@@ -75,7 +75,11 @@ export function UserAuthForm({
    )
 }
 
-function ChangeMethodButton({ isLoading }) {
+type ChangeMethodButtonProps = Readonly<{
+   isLoading: boolean
+}>
+
+function ChangeMethodButton({ isLoading }: ChangeMethodButtonProps) {
    const t = useTranslations('auth')
    const router = useRouter()
    const pathname = usePathname()
@@ -118,6 +122,16 @@ function ChangeMethodButton({ isLoading }) {
    )
 }
 
+type TryComponentsProps = Readonly<{
+   isLoading: boolean
+   setIsLoading: React.Dispatch<React.SetStateAction<boolean>>
+   setFetchedOTP: React.Dispatch<React.SetStateAction<boolean>>
+   email: string
+   setEmail: React.Dispatch<React.SetStateAction<string>>
+   phone: string
+   setPhone: React.Dispatch<React.SetStateAction<string>>
+}>
+
 function TryComponents({
    isLoading,
    setIsLoading,
@@ -126,7 +140,7 @@ function TryComponents({
    setEmail,
    phone,
    setPhone,
-}) {
+}: TryComponentsProps) {
    const t = useTranslations('auth')
    const searchParams = useSearchParams()
    const method = searchParams.get('method')
@@ -251,6 +265,15 @@ function TryComponents({
    )
 }
 
+type VerifyComponentsProps = Readonly<{
+   isLoading: boolean
+   setIsLoading: React.Dispatch<React.SetStateAction<boolean>>
+   email: string
+   phone: string
+   otp: string
+   setOtp: React.Dispatch<React.SetStateAction<string>>
+}>
+
 function VerifyComponents({
    isLoading,
    setIsLoading,
@@ -258,7 +281,7 @@ function VerifyComponents({
    phone,
    otp,
    setOtp,
-}) {
+}: VerifyComponentsProps) {
    const t = useTranslations('auth')
    const searchParams = useSearchParams()
    const method = searchParams.get('method')

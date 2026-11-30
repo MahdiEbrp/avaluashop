@@ -1,18 +1,21 @@
-import { POST as tabapayPOST } from '@/app/api/payments/tabapay/route'
 import { GET as tabapayCallbackGET } from '@/app/api/payments/tabapay/callback/route'
+import { POST as tabapayPOST } from '@/app/api/payments/tabapay/route'
 import {
    completePendingOrder,
    releasePendingOrder,
 } from '@/lib/payments/order-lifecycle'
 import {
    createTabapayPayment,
-   verifyTabapayPayment,
-   validateTabapayConfiguration,
    isTabapayAmountValid,
+   validateTabapayConfiguration,
+   verifyTabapayPayment,
 } from '@/lib/payments/tabapay'
-import { get, json, prismaMock, silenceConsole, USER } from './helpers'
 
-vi.mock('@/lib/prisma', () => import('../support/db').then((m) => m.prismaModule()))
+import { USER, get, json, prismaMock, silenceConsole } from './helpers'
+
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
 vi.mock('@/lib/payments/tabapay', () => ({
    TABAPAY_PROVIDER_CODE: 'tabapay',
    providerSettings: vi.fn(() => ({})),
@@ -47,7 +50,10 @@ beforeEach(() => {
    silenceConsole()
    prismaMock.order.findFirst.mockResolvedValue(order)
    prismaMock.payment.findFirst.mockResolvedValue(null)
-   prismaMock.paymentProvider.findUnique.mockResolvedValue({ id: 'provider-1', isActive: true })
+   prismaMock.paymentProvider.findUnique.mockResolvedValue({
+      id: 'provider-1',
+      isActive: true,
+   })
    prismaMock.payment.create.mockResolvedValue({ id: 'payment-1' })
    prismaMock.payment.update.mockResolvedValue({})
    vi.mocked(createTabapayPayment).mockResolvedValue({
@@ -93,7 +99,9 @@ describe('POST /api/payments/tabapay', () => {
       const response = await tabapayPOST(json({}, USER))
 
       expect(response.status).toBe(400)
-      await expect(response.json()).resolves.toEqual({ message: 'ORDER_ID_REQUIRED' })
+      await expect(response.json()).resolves.toEqual({
+         message: 'ORDER_ID_REQUIRED',
+      })
       expect(createTabapayPayment).not.toHaveBeenCalled()
    })
 
@@ -109,7 +117,9 @@ describe('POST /api/payments/tabapay', () => {
       const response = await tabapayPOST(json({ orderId: 'order-1' }, USER))
 
       expect(response.status).toBe(404)
-      await expect(response.json()).resolves.toEqual({ message: 'ORDER_NOT_FOUND' })
+      await expect(response.json()).resolves.toEqual({
+         message: 'ORDER_NOT_FOUND',
+      })
       /* Ownership is part of the query. */
       expect(prismaMock.order.findFirst).toHaveBeenCalledWith({
          where: { id: 'order-1', userId: 'user-1' },
@@ -123,13 +133,20 @@ describe('POST /api/payments/tabapay', () => {
       const response = await tabapayPOST(json({ orderId: 'order-1' }, USER))
 
       expect(response.status).toBe(409)
-      await expect(response.json()).resolves.toEqual({ message: 'ORDER_NOT_PAYABLE' })
+      await expect(response.json()).resolves.toEqual({
+         message: 'ORDER_NOT_PAYABLE',
+      })
    })
 
    it('answers 409 for an order that is not pending payment', async () => {
-      prismaMock.order.findFirst.mockResolvedValue({ ...order, status: 'Processing' })
+      prismaMock.order.findFirst.mockResolvedValue({
+         ...order,
+         status: 'Processing',
+      })
 
-      const tabapayPOSTResult = await tabapayPOST(json({ orderId: 'order-1' }, USER))
+      const tabapayPOSTResult = await tabapayPOST(
+         json({ orderId: 'order-1' }, USER)
+      )
       expect(tabapayPOSTResult.status).toBe(409)
    })
 
@@ -144,7 +161,9 @@ describe('POST /api/payments/tabapay', () => {
       const response = await tabapayPOST(json({ orderId: 'order-1' }, USER))
 
       expect(response.status).toBe(409)
-      await expect(response.json()).resolves.toEqual({ message: 'ORDER_NOT_PAYABLE' })
+      await expect(response.json()).resolves.toEqual({
+         message: 'ORDER_NOT_PAYABLE',
+      })
       expect(prismaMock.order.findFirst).toHaveBeenCalledTimes(2)
       expect(prismaMock.payment.create).not.toHaveBeenCalled()
    })
@@ -205,7 +224,9 @@ describe('POST /api/payments/tabapay', () => {
       const response = await tabapayPOST(json({ orderId: 'order-1' }, USER))
 
       expect(response.status).toBe(503)
-      await expect(response.json()).resolves.toEqual({ message: 'TABAPAY_NOT_CONFIGURED' })
+      await expect(response.json()).resolves.toEqual({
+         message: 'TABAPAY_NOT_CONFIGURED',
+      })
    })
 
    it('resolves the provider by its stable code, never by title', async () => {
@@ -260,7 +281,9 @@ describe('POST /api/payments/tabapay', () => {
    })
 
    it('keeps the reservation when the gateway create result is ambiguous', async () => {
-      vi.mocked(createTabapayPayment).mockRejectedValue(new Error('TABAPAY_HTTP_ERROR'))
+      vi.mocked(createTabapayPayment).mockRejectedValue(
+         new Error('TABAPAY_HTTP_ERROR')
+      )
 
       const response = await tabapayPOST(json({ orderId: 'order-1' }, USER))
 
@@ -286,7 +309,9 @@ describe('POST /api/payments/tabapay', () => {
       vi.mocked(createTabapayPayment).mockRejectedValue(
          new Error('TABAPAY_CREATE_REJECTED:MERCHANT_INACTIVE')
       )
-      vi.mocked(releasePendingOrder).mockRejectedValue(new Error('release down'))
+      vi.mocked(releasePendingOrder).mockRejectedValue(
+         new Error('release down')
+      )
 
       const response = await tabapayPOST(json({ orderId: 'order-1' }, USER))
 
@@ -298,8 +323,12 @@ describe('POST /api/payments/tabapay', () => {
    })
 
    it('does not release stock after a gateway timeout, even if reconciliation is needed', async () => {
-      vi.mocked(createTabapayPayment).mockRejectedValue(new Error('TABAPAY_HTTP_ERROR'))
-      vi.mocked(releasePendingOrder).mockRejectedValue(new Error('release down'))
+      vi.mocked(createTabapayPayment).mockRejectedValue(
+         new Error('TABAPAY_HTTP_ERROR')
+      )
+      vi.mocked(releasePendingOrder).mockRejectedValue(
+         new Error('release down')
+      )
 
       const response = await tabapayPOST(json({ orderId: 'order-1' }, USER))
 
@@ -511,7 +540,9 @@ describe('GET /api/payments/tabapay/callback', () => {
 
       const response = await tabapayCallbackGET(callback())
 
-      expect(response.headers.get('location')).toContain('/checkout?payment=failed')
+      expect(response.headers.get('location')).toContain(
+         '/checkout?payment=failed'
+      )
       expect(releasePendingOrder).toHaveBeenCalledWith('order-1', 'payment-1')
       expect(completePendingOrder).not.toHaveBeenCalled()
    })
@@ -526,11 +557,15 @@ describe('GET /api/payments/tabapay/callback', () => {
          orderId: 'order-1',
          order: { id: 'order-1' },
       })
-      vi.mocked(verifyTabapayPayment).mockRejectedValue(new Error('network timeout'))
+      vi.mocked(verifyTabapayPayment).mockRejectedValue(
+         new Error('network timeout')
+      )
 
       const response = await tabapayCallbackGET(callback())
 
-      expect(response.headers.get('location')).toContain('/checkout?payment=pending&orderId=order-1')
+      expect(response.headers.get('location')).toContain(
+         '/checkout?payment=pending&orderId=order-1'
+      )
       expect(releasePendingOrder).not.toHaveBeenCalled()
       expect(completePendingOrder).not.toHaveBeenCalled()
    })
@@ -578,7 +613,9 @@ describe('GET /api/payments/tabapay/callback', () => {
 
       const response = await tabapayCallbackGET(callback())
 
-      expect(response.headers.get('location')).toContain('/checkout?payment=success')
+      expect(response.headers.get('location')).toContain(
+         '/checkout?payment=success'
+      )
       /* The lookup is what supplies the recipient and the amount. */
       expect(prismaMock.order.findUnique).toHaveBeenCalledWith(
          expect.objectContaining({
@@ -629,8 +666,10 @@ describe('GET /api/payments/tabapay/callback', () => {
 
       const response = await tabapayCallbackGET(callback())
 
-      expect(response.headers.get('location')).toContain('/checkout?payment=success')
-    })
+      expect(response.headers.get('location')).toContain(
+         '/checkout?payment=success'
+      )
+   })
 
    it('does not notify twice when the order was already settled by a retry', async () => {
       prismaMock.payment.findUnique.mockResolvedValue({
@@ -646,7 +685,9 @@ describe('GET /api/payments/tabapay/callback', () => {
 
       const response = await tabapayCallbackGET(callback())
 
-      expect(response.headers.get('location')).toContain('/checkout?payment=success')
+      expect(response.headers.get('location')).toContain(
+         '/checkout?payment=success'
+      )
       expect(prismaMock.order.findUnique).not.toHaveBeenCalled()
    })
 
@@ -663,7 +704,9 @@ describe('GET /api/payments/tabapay/callback', () => {
 
       const response = await tabapayCallbackGET(callback())
 
-      expect(response.headers.get('location')).toContain('/checkout?payment=success')
+      expect(response.headers.get('location')).toContain(
+         '/checkout?payment=success'
+      )
       expect(verifyTabapayPayment).not.toHaveBeenCalled()
       expect(completePendingOrder).not.toHaveBeenCalled()
    })

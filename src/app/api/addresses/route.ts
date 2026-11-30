@@ -1,8 +1,8 @@
 import {
    type AddressInput,
+   MAX_ADDRESSES_PER_USER,
    addressFieldIssues,
    addressInputSchema,
-   MAX_ADDRESSES_PER_USER,
 } from '@/lib/address'
 import prisma from '@/lib/prisma'
 import { rejectBannedUser } from '@/lib/user-guard'

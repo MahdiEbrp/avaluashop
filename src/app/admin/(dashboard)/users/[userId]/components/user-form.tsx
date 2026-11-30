@@ -17,7 +17,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useTranslations } from 'next-intl'
 import { useParams, useRouter } from 'next/navigation'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { type Resolver, useForm } from 'react-hook-form'
 import { toast } from 'react-hot-toast'
 import * as z from 'zod'
 
@@ -45,9 +45,15 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
    const toastMessage = t('updatedToast')
    const action = commonT('saveChanges')
 
-   const defaultValues = initialData
+   /* Projected, not spread: the row carries relations and nullables the form
+      never edits, and feeding them to `defaultValues` both widened the type and
+      round-tripped fields the PATCH schema ignores. */
+   const defaultValues: UserFormValues = initialData
       ? {
-           ...initialData,
+           name: initialData.name ?? '',
+           email: initialData.email ?? '',
+           phone: initialData.phone ?? '',
+           isBanned: initialData.isBanned,
         }
       : {
            name: '---',
@@ -57,7 +63,10 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
         }
 
    const form = useForm<UserFormValues>({
-      resolver: zodResolver(formSchema),
+      /* zodResolver re-infers TFieldValues from the schema, which then
+         disagrees with the explicit `UserFormValues`; the same cast the
+         payment form uses keeps the form typed and the resolver honest. */
+      resolver: zodResolver(formSchema) as unknown as Resolver<UserFormValues>,
       defaultValues,
    })
 

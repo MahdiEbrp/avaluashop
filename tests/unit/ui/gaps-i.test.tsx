@@ -1,11 +1,12 @@
-import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-
 import {
    AvailableToggle as AdminAvailableToggle,
    BrandCombobox as AdminBrandCombobox,
    CategoriesCombobox as AdminCategoriesCombobox,
 } from '@/app/admin/(dashboard)/orders/components/options'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+
+import { last } from '../support/assert'
 import { routerMock } from '../support/navigation'
 
 /* An empty query string is the one case where the controls build a bare
@@ -28,23 +29,37 @@ beforeEach(() => routerMock.replace.mockClear())
 
 describe('admin order filters with no query string', () => {
    it('drops the category param and leaves a bare path', async () => {
-      render(<AdminCategoriesCombobox initialCategory="Shoes" categories={[{ id: 'c1', title: 'Shoes' }]} />)
+      render(
+         <AdminCategoriesCombobox
+            initialCategory="Shoes"
+            categories={[{ id: 'c1', title: 'Shoes' }]}
+         />
+      )
 
       await user().click(screen.getByRole('combobox'))
       const findAllByTextResult = await screen.findAllByText('Shoes')
-      await user().click(findAllByTextResult.at(-1))
+      await user().click(last(findAllByTextResult))
 
-      expect(routerMock.replace).toHaveBeenCalledWith('/admin/orders', { scroll: false })
+      expect(routerMock.replace).toHaveBeenCalledWith('/admin/orders', {
+         scroll: false,
+      })
    })
 
    it('drops the brand param and leaves a bare path', async () => {
-      render(<AdminBrandCombobox initialBrand="Acme" brands={[{ id: 'b1', title: 'Acme' }]} />)
+      render(
+         <AdminBrandCombobox
+            initialBrand="Acme"
+            brands={[{ id: 'b1', title: 'Acme' }]}
+         />
+      )
 
       await user().click(screen.getByRole('combobox'))
       const findAllByTextResult2 = await screen.findAllByText('Acme')
-      await user().click(findAllByTextResult2.at(-1))
+      await user().click(last(findAllByTextResult2))
 
-      expect(routerMock.replace).toHaveBeenCalledWith('/admin/orders', { scroll: false })
+      expect(routerMock.replace).toHaveBeenCalledWith('/admin/orders', {
+         scroll: false,
+      })
    })
 
    it('adds the availability flag as the only param', async () => {
@@ -52,8 +67,11 @@ describe('admin order filters with no query string', () => {
 
       await user().click(screen.getByRole('switch'))
 
-      expect(routerMock.replace).toHaveBeenCalledWith('/admin/orders?isAvailable=true', {
-         scroll: false,
-      })
+      expect(routerMock.replace).toHaveBeenCalledWith(
+         '/admin/orders?isAvailable=true',
+         {
+            scroll: false,
+         }
+      )
    })
 })

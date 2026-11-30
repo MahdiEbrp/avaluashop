@@ -1,8 +1,11 @@
 import { GET, PUT } from '@/app/api/admin/settings/route'
 import { encryptSettingSecret } from '@/lib/settings-crypto'
-import { get, json, prismaMock, silenceConsole, ADMIN } from './helpers'
 
-vi.mock('@/lib/prisma', () => import('../support/db').then((m) => m.prismaModule()))
+import { ADMIN, get, json, prismaMock, silenceConsole } from './helpers'
+
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
 
 const store = {
    id: 'default',
@@ -51,16 +54,23 @@ async function messageOf(response: Response) {
 }
 
 beforeEach(() => {
-   process.env.APP_SETTINGS_ENCRYPTION_KEY = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
+   process.env.APP_SETTINGS_ENCRYPTION_KEY =
+      'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
    silenceConsole()
    prismaMock.storeSetting.upsert.mockResolvedValue(store)
    prismaMock.paymentProvider.findUnique.mockResolvedValue(providerRow())
    prismaMock.paymentProvider.findFirst.mockResolvedValue(null)
    prismaMock.paymentProvider.update.mockResolvedValue(
-      providerRow({ isActive: false, credentialsEncrypted: encryptSettingSecret('k') })
+      providerRow({
+         isActive: false,
+         credentialsEncrypted: encryptSettingSecret('k'),
+      })
    )
    prismaMock.paymentProvider.create.mockResolvedValue(
-      providerRow({ isActive: true, credentialsEncrypted: encryptSettingSecret('k') })
+      providerRow({
+         isActive: true,
+         credentialsEncrypted: encryptSettingSecret('k'),
+      })
    )
    prismaMock.payment.count.mockResolvedValue(0)
 })
@@ -74,7 +84,9 @@ describe('GET /api/admin/settings', () => {
       const response = await GET(get())
 
       expect(response.status).toBe(401)
-      await expect(response.json()).resolves.toEqual({ message: 'UNAUTHORIZED' })
+      await expect(response.json()).resolves.toEqual({
+         message: 'UNAUTHORIZED',
+      })
    })
 
    it('reports tax as a percentage and the gateway without any secret', async () => {
@@ -130,7 +142,9 @@ describe('GET /api/admin/settings', () => {
       const body = await settingsOf(await GET(get(ADMIN)))
 
       expect(prismaMock.paymentProvider.findFirst).toHaveBeenCalledWith(
-         expect.objectContaining({ where: { title: { in: ['TabaPay', 'Tabapay'] } } })
+         expect.objectContaining({
+            where: { title: { in: ['TabaPay', 'Tabapay'] } },
+         })
       )
       expect(body.gateway.title).toBe('Tabapay')
       expect(body.gateway.credentialsConfigured).toBe(true)
@@ -184,7 +198,9 @@ describe('GET /api/admin/settings', () => {
       const response = await GET(get(ADMIN))
 
       expect(response.status).toBe(500)
-      await expect(response.json()).resolves.toEqual({ message: 'SETTINGS_READ_FAILED' })
+      await expect(response.json()).resolves.toEqual({
+         message: 'SETTINGS_READ_FAILED',
+      })
    })
 })
 
@@ -193,7 +209,9 @@ describe('PUT /api/admin/settings', () => {
       const response = await PUT(json(validBody))
 
       expect(response.status).toBe(401)
-      await expect(response.json()).resolves.toEqual({ message: 'UNAUTHORIZED' })
+      await expect(response.json()).resolves.toEqual({
+         message: 'UNAUTHORIZED',
+      })
    })
 
    it.each([
@@ -225,7 +243,10 @@ describe('PUT /api/admin/settings', () => {
       expect(prismaMock.storeSetting.upsert).toHaveBeenCalledWith(
          expect.objectContaining({
             where: { id: 'default' },
-            update: expect.objectContaining({ taxRate: 0.09, taxLabel: 'مالیات' }),
+            update: expect.objectContaining({
+               taxRate: 0.09,
+               taxLabel: 'مالیات',
+            }),
          })
       )
       expect(prismaMock.paymentProvider.update).toHaveBeenCalledWith(
@@ -240,7 +261,12 @@ describe('PUT /api/admin/settings', () => {
    })
 
    it('encrypts a new merchant key and stamps the update time', async () => {
-      await PUT(json({ ...validBody, gatewayActive: true, merchantKey: 'new-key' }, ADMIN))
+      await PUT(
+         json(
+            { ...validBody, gatewayActive: true, merchantKey: 'new-key' },
+            ADMIN
+         )
+      )
 
       const call = prismaMock.paymentProvider.update.mock.calls[0][0] as {
          data: { credentialsEncrypted: string; credentialsUpdatedAt: Date }
@@ -255,7 +281,9 @@ describe('PUT /api/admin/settings', () => {
       prismaMock.paymentProvider.findUnique.mockResolvedValue(null)
       prismaMock.paymentProvider.findFirst.mockResolvedValue(null)
 
-      const response = await PUT(json({ ...validBody, gatewayActive: true, merchantKey: 'k' }, ADMIN))
+      const response = await PUT(
+         json({ ...validBody, gatewayActive: true, merchantKey: 'k' }, ADMIN)
+      )
 
       expect(response.status).toBe(200)
       expect(prismaMock.paymentProvider.create).toHaveBeenCalledWith(
@@ -272,7 +300,9 @@ describe('PUT /api/admin/settings', () => {
 
    it('adopts a legacy row instead of creating a duplicate', async () => {
       prismaMock.paymentProvider.findUnique.mockResolvedValue(null)
-      prismaMock.paymentProvider.findFirst.mockResolvedValue(providerRow({ code: null }))
+      prismaMock.paymentProvider.findFirst.mockResolvedValue(
+         providerRow({ code: null })
+      )
 
       await PUT(json({ ...validBody, merchantKey: 'k' }, ADMIN))
 
@@ -285,7 +315,9 @@ describe('PUT /api/admin/settings', () => {
          providerRow({ credentialsEncrypted: null })
       )
 
-      const response = await PUT(json({ ...validBody, gatewayActive: true }, ADMIN))
+      const response = await PUT(
+         json({ ...validBody, gatewayActive: true }, ADMIN)
+      )
 
       expect(response.status).toBe(400)
       await expect(response.json()).resolves.toEqual({
@@ -296,7 +328,9 @@ describe('PUT /api/admin/settings', () => {
    it('refuses to enable the gateway when the encryption key is missing', async () => {
       delete process.env.APP_SETTINGS_ENCRYPTION_KEY
 
-      const response = await PUT(json({ ...validBody, merchantKey: 'k' }, ADMIN))
+      const response = await PUT(
+         json({ ...validBody, merchantKey: 'k' }, ADMIN)
+      )
 
       expect(response.status).toBe(503)
       await expect(response.json()).resolves.toEqual({
@@ -309,7 +343,9 @@ describe('PUT /api/admin/settings', () => {
          providerRow({ credentialsEncrypted: 'v1.AAAA.BBBB.CCCC' })
       )
 
-      const response = await PUT(json({ ...validBody, gatewayActive: true }, ADMIN))
+      const response = await PUT(
+         json({ ...validBody, gatewayActive: true }, ADMIN)
+      )
 
       expect(response.status).toBe(400)
    })
@@ -370,7 +406,9 @@ describe('PUT /api/admin/settings', () => {
       const response = await PUT(json(validBody, ADMIN))
 
       expect(response.status).toBe(500)
-      await expect(response.json()).resolves.toEqual({ message: 'SETTINGS_SAVE_FAILED' })
+      await expect(response.json()).resolves.toEqual({
+         message: 'SETTINGS_SAVE_FAILED',
+      })
    })
 
    it('answers 400 when the request body is not JSON', async () => {
@@ -384,6 +422,8 @@ describe('PUT /api/admin/settings', () => {
       const response = await PUT(request)
 
       expect(response.status).toBe(400)
-      await expect(response.json()).resolves.toEqual({ message: 'INVALID_SETTINGS' })
+      await expect(response.json()).resolves.toEqual({
+         message: 'INVALID_SETTINGS',
+      })
    })
 })

@@ -2,7 +2,11 @@ import { DeleteIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useEffect, useState } from 'react'
 
-export default function Toast({ message }) {
+type ToastProps = Readonly<{
+   message: React.ReactNode
+}>
+
+export default function Toast({ message }: ToastProps) {
    const t = useTranslations('common')
    // Visible from the first render; only the dismissal timer writes state.
    const [toastVisibility, setToastVisibility] = useState(true)

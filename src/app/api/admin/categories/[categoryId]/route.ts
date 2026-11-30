@@ -14,12 +14,9 @@ const categoryPatchSchema = z
       title: z.string().trim().min(2).max(100).optional(),
       description: z.string().trim().max(500).nullable().optional(),
    })
-   .refine(
-      (value) => Object.values(value).some((entry) => entry !== undefined),
-      {
-         message: 'At least one field is required',
-      }
-   )
+   .refine((value) => Object.keys(value).length > 0, {
+      message: 'At least one field is required',
+   })
 
 function unauthorized() {
    return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })

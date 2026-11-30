@@ -18,6 +18,7 @@ import UsersPage from '@/app/admin/(dashboard)/users/page'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
+import { present } from '../support/assert'
 import { setCookie } from '../support/cookies'
 import { prismaMock } from '../support/db'
 import { routerMock } from '../support/navigation'
@@ -335,9 +336,11 @@ describe('admin form upload and delete wiring', () => {
          />
       )
 
-      const destructive = screen
-         .getAllByRole('button')
-         .find((button) => button.className.includes('destructive'))
+      const destructive = present(
+         screen
+            .getAllByRole('button')
+            .find((button) => button.className.includes('destructive'))
+      )
       await user().click(destructive)
       await user().click(await screen.findByRole('button', { name: 'انصراف' }))
 
@@ -360,9 +363,11 @@ describe('admin form upload and delete wiring', () => {
          />
       )
 
-      const destructive = screen
-         .getAllByRole('button')
-         .find((button) => button.className.includes('destructive'))
+      const destructive = present(
+         screen
+            .getAllByRole('button')
+            .find((button) => button.className.includes('destructive'))
+      )
       await user().click(destructive)
       await user().click(await screen.findByRole('button', { name: 'انصراف' }))
 
@@ -416,7 +421,9 @@ describe('profile order detail loader', () => {
       const { default: ProfileOrderPage } =
          await import('@/app/(store)/(routes)/profile/orders/[orderId]/page')
       await act(() => {
-         render(<ProfileOrderPage params={Promise.resolve({ orderId: 'o1' })} />)
+         render(
+            <ProfileOrderPage params={Promise.resolve({ orderId: 'o1' })} />
+         )
          return Promise.resolve()
       })
 
@@ -437,7 +444,9 @@ describe('profile order detail loader', () => {
       const { default: ProfileOrderPage } =
          await import('@/app/(store)/(routes)/profile/orders/[orderId]/page')
       await act(() => {
-         render(<ProfileOrderPage params={Promise.resolve({ orderId: 'o1' })} />)
+         render(
+            <ProfileOrderPage params={Promise.resolve({ orderId: 'o1' })} />
+         )
          return Promise.resolve()
       })
 
@@ -457,13 +466,13 @@ describe('profile order detail loader', () => {
       const { default: ProfileOrderPage } =
          await import('@/app/(store)/(routes)/profile/orders/[orderId]/page')
       await act(() => {
-         render(<ProfileOrderPage params={Promise.resolve({ orderId: 'o1' })} />)
+         render(
+            <ProfileOrderPage params={Promise.resolve({ orderId: 'o1' })} />
+         )
          return Promise.resolve()
       })
 
-      expect(
-         await screen.findByText('این سفارش پیدا نشد.')
-      ).toBeInTheDocument()
+      expect(await screen.findByText('این سفارش پیدا نشد.')).toBeInTheDocument()
       expect(
          screen.queryByRole('button', { name: 'تلاش دوباره' })
       ).not.toBeInTheDocument()
@@ -480,7 +489,9 @@ describe('profile order detail loader', () => {
       const { default: ProfileOrderPage } =
          await import('@/app/(store)/(routes)/profile/orders/[orderId]/page')
       await act(() => {
-         render(<ProfileOrderPage params={Promise.resolve({ orderId: 'o1' })} />)
+         render(
+            <ProfileOrderPage params={Promise.resolve({ orderId: 'o1' })} />
+         )
          return Promise.resolve()
       })
 
@@ -515,7 +526,9 @@ describe('profile order detail loader', () => {
       const { default: ProfileOrderPage } =
          await import('@/app/(store)/(routes)/profile/orders/[orderId]/page')
       await act(() => {
-         render(<ProfileOrderPage params={Promise.resolve({ orderId: 'o1' })} />)
+         render(
+            <ProfileOrderPage params={Promise.resolve({ orderId: 'o1' })} />
+         )
          return Promise.resolve()
       })
 
@@ -526,9 +539,9 @@ describe('profile order detail loader', () => {
 
       await waitFor(() => {
          /* A Latin-digit order number keeps its shape through `format`. */
-         expect(screen.getByRole('heading', { level: 1 }).textContent).toContain(
-            'شماره سفارش'
-         )
+         expect(
+            screen.getByRole('heading', { level: 1 }).textContent
+         ).toContain('شماره سفارش')
       })
       const callsAfterRetry = fetchMock.mock.calls.length
       expect(callsAfterRetry).toBeGreaterThanOrEqual(2)
@@ -571,7 +584,9 @@ describe('profile order detail loader', () => {
       const { default: ProfileOrderPage } =
          await import('@/app/(store)/(routes)/profile/orders/[orderId]/page')
       await act(() => {
-         render(<ProfileOrderPage params={Promise.resolve({ orderId: 'o1' })} />)
+         render(
+            <ProfileOrderPage params={Promise.resolve({ orderId: 'o1' })} />
+         )
          return Promise.resolve()
       })
 

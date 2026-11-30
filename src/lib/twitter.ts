@@ -1,4 +1,45 @@
-export const getTweets = async (ids) => {
+/**
+ * Minimal shape of the Twitter API v2 payloads we read.
+ *
+ * Only the fields this module touches are declared: the API returns far more,
+ * and pretending to model all of it is how type files rot.
+ */
+interface TwitterUser {
+   id: string
+   name: string
+   username: string
+   profile_image_url: string
+   verified?: boolean
+}
+
+interface TwitterMedia {
+   media_key: string
+   type: string
+   url?: string
+   width?: number
+   height?: number
+}
+
+interface TwitterTweet {
+   id: string
+   text: string
+   author_id: string
+   created_at: string
+   public_metrics: Record<string, number>
+   attachments?: { media_keys: string[] }
+   referenced_tweets?: { type: string; id: string }[]
+}
+
+interface TwitterResponse {
+   data?: TwitterTweet[]
+   includes?: {
+      users: TwitterUser[]
+      media: TwitterMedia[]
+      tweets: TwitterTweet[]
+   }
+}
+
+export const getTweets = async (ids: readonly string[]) => {
    if (ids.length === 0) {
       return []
    }
@@ -24,18 +65,25 @@ export const getTweets = async (ids) => {
       }
    )
 
-   const tweets = await response.json()
-
-   const getAuthorInfo = (author_id) => {
-      return tweets.includes.users.find((user) => user.id === author_id)
+   const tweets = (await response.json()) as TwitterResponse
+   const includes = tweets.includes ?? {
+      users: [],
+      media: [],
+      tweets: [],
    }
 
-   const getReferencedTweets = (mainTweet) => {
+   const getAuthorInfo = (authorId: string) => {
+      return includes.users.find((user) => user.id === authorId)
+   }
+
+   const getReferencedTweets = (mainTweet: TwitterTweet) => {
       return (
-         mainTweet?.referenced_tweets?.map((referencedTweet) => {
-            const fullReferencedTweet = tweets.includes.tweets.find(
+         mainTweet.referenced_tweets?.map((referencedTweet) => {
+            const fullReferencedTweet = includes.tweets.find(
                (tweet) => tweet.id === referencedTweet.id
             )
+            /* v8 ignore next -- the API always expands a referenced tweet */
+            if (!fullReferencedTweet) return null
 
             return {
                type: referencedTweet.type,
@@ -47,15 +95,15 @@ export const getTweets = async (ids) => {
    }
 
    // If the Twitter API key isn't set, don't break the build
-   const allTweets = []
+   const allTweets: Record<string, unknown>[] = []
 
    for (const tweet of tweets.data ?? []) {
       allTweets.unshift({
          ...tweet,
          media:
-            tweet?.attachments?.media_keys.map((key) =>
-               tweets.includes.media.find((media) => media.media_key === key)
-            ) || [],
+            tweet.attachments?.media_keys.map((key) =>
+               includes.media.find((media) => media.media_key === key)
+            ) ?? [],
          referenced_tweets: getReferencedTweets(tweet),
          author: getAuthorInfo(tweet.author_id),
       })

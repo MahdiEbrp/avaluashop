@@ -1,6 +1,3 @@
-import { act, render, renderHook, screen, waitFor } from '@testing-library/react'
-import { useTheme } from 'next-themes'
-
 import { useActiveStore } from '@/hooks/use-active-store'
 import { useCategoryModal } from '@/hooks/use-category-modal'
 import { useIsClient } from '@/hooks/use-is-client'
@@ -12,13 +9,31 @@ import { useAuthenticated } from '@/hooks/useAuthentication'
 import { ModalProvider } from '@/providers/modal-provider'
 import { ThemeProvider } from '@/providers/theme-provider'
 import { ToastProvider } from '@/providers/toast-provider'
+import {
+   act,
+   render,
+   renderHook,
+   screen,
+   waitFor,
+} from '@testing-library/react'
+import { useTheme } from 'next-themes'
+
+import { present } from '../support/assert'
 import { setCookie } from '../support/cookies'
 
 describe('zustand stores', () => {
    beforeEach(() => {
       useActiveStore.setState({ id: undefined })
-      useCategoryModal.setState({ isOpen: false, isEdit: false, editId: undefined })
-      useProductModal.setState({ isOpen: false, isEdit: false, editId: undefined })
+      useCategoryModal.setState({
+         isOpen: false,
+         isEdit: false,
+         editId: undefined,
+      })
+      useProductModal.setState({
+         isOpen: false,
+         isEdit: false,
+         editId: undefined,
+      })
    })
 
    it('useActiveStore tracks the active row id', () => {
@@ -31,7 +46,10 @@ describe('zustand stores', () => {
 
    it('useCategoryModal opens, edits and closes', () => {
       useCategoryModal.getState().onOpen()
-      expect(useCategoryModal.getState()).toMatchObject({ isOpen: true, isEdit: false })
+      expect(useCategoryModal.getState()).toMatchObject({
+         isOpen: true,
+         isEdit: false,
+      })
 
       useCategoryModal.getState().onEdit('cat-9')
       expect(useCategoryModal.getState()).toMatchObject({
@@ -53,10 +71,16 @@ describe('zustand stores', () => {
       expect(useProductModal.getState().isOpen).toBe(true)
 
       useProductModal.getState().onEdit('prod-3')
-      expect(useProductModal.getState()).toMatchObject({ isEdit: true, editId: 'prod-3' })
+      expect(useProductModal.getState()).toMatchObject({
+         isEdit: true,
+         editId: 'prod-3',
+      })
 
       useProductModal.getState().onClose()
-      expect(useProductModal.getState()).toMatchObject({ isOpen: false, editId: undefined })
+      expect(useProductModal.getState()).toMatchObject({
+         isOpen: false,
+         editId: undefined,
+      })
    })
 })
 
@@ -110,10 +134,12 @@ describe('useLocalCart', () => {
    it('reads what publishLocalCart wrote', () => {
       const { result } = renderHook(() => useLocalCart())
 
-      act(() => { publishLocalCart({ items: [{ productId: 'p1', count: 2 }] }); })
+      act(() => {
+         publishLocalCart({ items: [{ productId: 'p1', count: 2 }] })
+      })
 
       expect(result.current).toEqual({ items: [{ productId: 'p1', count: 2 }] })
-      expect(JSON.parse(localStorage.getItem('Cart'))).toEqual({
+      expect(JSON.parse(present(localStorage.getItem('Cart')))).toEqual({
          items: [{ productId: 'p1', count: 2 }],
       })
    })
@@ -122,7 +148,10 @@ describe('useLocalCart', () => {
       const { result } = renderHook(() => useLocalCart())
 
       act(() => {
-         localStorage.setItem('Cart', JSON.stringify({ items: [{ productId: 'p9', count: 1 }] }))
+         localStorage.setItem(
+            'Cart',
+            JSON.stringify({ items: [{ productId: 'p9', count: 1 }] })
+         )
          globalThis.dispatchEvent(new Event('storage'))
       })
 
@@ -155,18 +184,26 @@ describe('useLocalCart', () => {
 
       unmount()
 
-      expect(remove).toHaveBeenCalledWith('avaluashop:local-cart', expect.any(Function))
+      expect(remove).toHaveBeenCalledWith(
+         'avaluashop:local-cart',
+         expect.any(Function)
+      )
       expect(remove).toHaveBeenCalledWith('storage', expect.any(Function))
    })
 })
 
 describe('useSyncedState', () => {
    it('keeps local edits while the source is unchanged', () => {
-      const { result, rerender } = renderHook(({ source }) => useSyncedState(source), {
-         initialProps: { source: 'first' },
-      })
+      const { result, rerender } = renderHook(
+         ({ source }) => useSyncedState(source),
+         {
+            initialProps: { source: 'first' },
+         }
+      )
 
-      act(() => { result.current[1]('edited'); })
+      act(() => {
+         result.current[1]('edited')
+      })
       expect(result.current[0]).toBe('edited')
 
       rerender({ source: 'first' })
@@ -174,9 +211,12 @@ describe('useSyncedState', () => {
    })
 
    it('resets to the new source when the identity changes', () => {
-      const { result, rerender } = renderHook(({ source }) => useSyncedState(source), {
-         initialProps: { source: 'first' },
-      })
+      const { result, rerender } = renderHook(
+         ({ source }) => useSyncedState(source),
+         {
+            initialProps: { source: 'first' },
+         }
+      )
 
       rerender({ source: 'second' })
 
@@ -193,7 +233,9 @@ describe('providers', () => {
    it('ToastProvider renders the hot-toast region', async () => {
       const { container } = render(<ToastProvider />)
 
-      await waitFor(() => { expect(container.firstChild).not.toBeNull(); })
+      await waitFor(() => {
+         expect(container.firstChild).not.toBeNull()
+      })
    })
 
    it('ThemeProvider hands next-themes down to consumers', () => {

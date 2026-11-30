@@ -76,7 +76,7 @@ export default async function Product({
    )
 }
 
-const Breadcrumbs = ({ product }) => {
+const Breadcrumbs = ({ product }: Readonly<{ product: { title: string } }>) => {
    const t = useTranslations('productDetail')
 
    return (

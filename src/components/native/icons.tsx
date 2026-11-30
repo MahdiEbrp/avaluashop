@@ -35,8 +35,12 @@ export const VerifiedAccount = () => {
    )
 }
 
-export const Checkbox = ({ colorCode }) => (
-   <svg className={`h-5 ${String(colorCode)}`} viewBox="0 0 24 24">
+interface CheckboxProps {
+   colorCode: string
+}
+
+export const Checkbox = ({ colorCode }: CheckboxProps) => (
+   <svg className={`h-5 ${colorCode}`} viewBox="0 0 24 24">
       <g
          fill="none"
          stroke="currentColor"

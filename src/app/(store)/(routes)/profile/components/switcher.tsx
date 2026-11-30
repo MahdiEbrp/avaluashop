@@ -13,7 +13,9 @@ import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import React from 'react'
 
-export function UserCombobox({ initialValue }) {
+export function UserCombobox({
+   initialValue,
+}: Readonly<{ initialValue: string }>) {
    const t = useTranslations('profile')
    const [value] = useSyncedState<string>(initialValue)
 

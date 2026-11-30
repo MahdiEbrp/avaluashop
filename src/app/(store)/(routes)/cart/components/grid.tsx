@@ -14,7 +14,7 @@ export const CartGrid = () => {
    const t = useTranslations('cart')
    const { cart, loading } = useCartContext()
 
-   if (loading || !isVariableValid(cart?.items)) {
+   if (loading || !isVariableValid(cart) || !isVariableValid(cart.items)) {
       return (
          <div className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-3" dir="rtl">
             <div className="space-y-3 md:col-span-2">

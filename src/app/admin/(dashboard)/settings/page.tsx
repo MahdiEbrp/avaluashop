@@ -118,6 +118,12 @@ export default function SettingsPage() {
 
    async function saveSettings(event: { preventDefault: () => void }) {
       event.preventDefault()
+      /* The form that calls this is only rendered once `settings` is loaded, so
+         this cannot fire; it exists because TS cannot carry the `if (!settings)`
+         narrowing below into a closure. */
+      /* v8 ignore next 2 -- unreachable: the submit button is behind that guard */
+      if (!settings) return
+      const current = settings
       setSaving(true)
       setMessage('')
       setError(false)
@@ -127,12 +133,12 @@ export default function SettingsPage() {
             method: 'PUT',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({
-               taxEnabled: settings.taxEnabled,
-               taxRate: settings.taxRate / 100,
-               taxLabel: settings.taxLabel,
+               taxEnabled: current.taxEnabled,
+               taxRate: current.taxRate / 100,
+               taxLabel: current.taxLabel,
                currency: 'IRT',
-               gatewayActive: settings.gateway.isActive,
-               sandbox: settings.gateway.sandbox,
+               gatewayActive: current.gateway.isActive,
+               sandbox: current.gateway.sandbox,
                ...(merchantKey.trim()
                   ? { merchantKey: merchantKey.trim() }
                   : {}),

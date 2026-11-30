@@ -66,14 +66,24 @@ export default function AddressesPage() {
    )
 }
 
-function AddressSection({ addresses }) {
-   const formattedAddresses: AddressColumn[] = addresses.map((address) => ({
-      id: address.id,
-      city: address.city,
-      address: address.address,
-      phone: address.phone,
-      postal: address.postalCode,
-   }))
+interface AddressRow {
+   id: string
+   city: string
+   address: string
+   phone: string
+   postalCode: string
+}
+
+function AddressSection({ addresses }: Readonly<{ addresses: AddressRow[] }>) {
+   const formattedAddresses: AddressColumn[] = addresses.map(
+      (address: AddressRow) => ({
+         id: address.id,
+         city: address.city,
+         address: address.address,
+         phone: address.phone,
+         postal: address.postalCode,
+      })
+   )
 
    return <AddressTable data={formattedAddresses} />
 }

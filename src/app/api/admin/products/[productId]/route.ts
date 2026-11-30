@@ -25,12 +25,9 @@ const productPatchSchema = z
       isFeatured: z.boolean().optional(),
       isAvailable: z.boolean().optional(),
    })
-   .refine(
-      (value) => Object.values(value).some((entry) => entry !== undefined),
-      {
-         message: 'At least one field is required',
-      }
-   )
+   .refine((value) => Object.keys(value).length > 0, {
+      message: 'At least one field is required',
+   })
 
 type ProductPatchInput = z.infer<typeof productPatchSchema>
 

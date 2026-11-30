@@ -1,6 +1,14 @@
-import { jsonBody, rejectWith } from '../support/http'
 import ShippingPage from '@/app/admin/(dashboard)/shipping/page'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import {
+   fireEvent,
+   render,
+   screen,
+   waitFor,
+   within,
+} from '@testing-library/react'
+
+import { present } from '../support/assert'
+import { jsonBody, rejectWith } from '../support/http'
 
 const flat = {
    id: 'sm1',
@@ -49,7 +57,10 @@ function jsonResponse(body: unknown, ok = true) {
 }
 
 function stubFetch(...responses: Promise<unknown>[]) {
-   for (const r of responses) r.catch(() => {/* noop */ })
+   for (const r of responses)
+      r.catch(() => {
+         /* noop */
+      })
    const queue = [...responses]
    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => {
       const next = queue.shift()
@@ -86,9 +97,15 @@ describe('admin shipping page', () => {
       expect(screen.getAllByText('۴۵٬۰۰۰ تومان').length).toBeGreaterThan(0)
       expect(screen.getAllByText('رایگان').length).toBeGreaterThan(0)
       expect(screen.getByText(/رایگان از ۵۰۰٬۰۰۰ تومان/)).toBeInTheDocument()
-      expect(screen.getAllByText(/تهران، کرج · 3 سفارش مرتبط/).length).toBeGreaterThan(0)
-      expect(screen.getAllByText(/همه شهرها · 3 سفارش مرتبط/).length).toBeGreaterThan(0)
-      expect(screen.getAllByText(/محاسبه توسط شرکت حمل‌ونقل/).length).toBeGreaterThan(0)
+      expect(
+         screen.getAllByText(/تهران، کرج · 3 سفارش مرتبط/).length
+      ).toBeGreaterThan(0)
+      expect(
+         screen.getAllByText(/همه شهرها · 3 سفارش مرتبط/).length
+      ).toBeGreaterThan(0)
+      expect(
+         screen.getAllByText(/محاسبه توسط شرکت حمل‌ونقل/).length
+      ).toBeGreaterThan(0)
       expect(screen.getByText('روش‌های ثبت‌شده (4)')).toBeInTheDocument()
    })
 
@@ -97,11 +114,15 @@ describe('admin shipping page', () => {
 
       render(<ShippingPage />)
 
-      expect(await screen.findByText('هنوز روش ارسالی ثبت نشده است.')).toBeInTheDocument()
+      expect(
+         await screen.findByText('هنوز روش ارسالی ثبت نشده است.')
+      ).toBeInTheDocument()
    })
 
    it('translates a read failure and offers no form data', async () => {
-      stubFetch(jsonResponse({ message: 'SHIPPING_METHODS_READ_FAILED' }, false))
+      stubFetch(
+         jsonResponse({ message: 'SHIPPING_METHODS_READ_FAILED' }, false)
+      )
 
       render(<ShippingPage />)
 
@@ -121,20 +142,32 @@ describe('admin shipping page', () => {
    })
 
    it('creates a method and splits the city list on Persian commas', async () => {
-      const fetchMock = stubFetch(jsonResponse([]), jsonResponse({ id: 'new' }, true), jsonResponse([flat]))
+      const fetchMock = stubFetch(
+         jsonResponse([]),
+         jsonResponse({ id: 'new' }, true),
+         jsonResponse([flat])
+      )
 
       render(<ShippingPage />)
       await screen.findByText('هنوز روش ارسالی ثبت نشده است.')
 
-      fireEvent.change(screen.getByLabelText('کد یکتا (انگلیسی)'), { target: { value: ' Post ' } })
-      fireEvent.change(screen.getByLabelText('عنوان نمایشی'), { target: { value: 'پست' } })
-      fireEvent.change(screen.getByLabelText('هزینه ارسال (تومان)'), { target: { value: '45000' } })
+      fireEvent.change(screen.getByLabelText('کد یکتا (انگلیسی)'), {
+         target: { value: ' Post ' },
+      })
+      fireEvent.change(screen.getByLabelText('عنوان نمایشی'), {
+         target: { value: 'پست' },
+      })
+      fireEvent.change(screen.getByLabelText('هزینه ارسال (تومان)'), {
+         target: { value: '45000' },
+      })
       fireEvent.change(screen.getByLabelText(/شهرهای مجاز/), {
          target: { value: 'تهران، کرج' },
       })
       fireEvent.submit(screen.getByRole('button', { name: 'افزودن روش ارسال' }))
 
-      expect(await screen.findByRole('status')).toHaveTextContent('روش ارسال ذخیره شد.')
+      expect(await screen.findByRole('status')).toHaveTextContent(
+         'روش ارسال ذخیره شد.'
+      )
 
       expect(payloadOf(fetchMock)).toMatchObject({
          code: 'post',
@@ -155,11 +188,17 @@ describe('admin shipping page', () => {
       render(<ShippingPage />)
       await screen.findByText('هنوز روش ارسالی ثبت نشده است.')
 
-      expect(screen.queryByLabelText(/حداقل مبلغ سفارش/)).not.toBeInTheDocument()
+      expect(
+         screen.queryByLabelText(/حداقل مبلغ سفارش/)
+      ).not.toBeInTheDocument()
 
-      fireEvent.change(screen.getByLabelText('نوع روش ارسال'), { target: { value: 'FreeAbove' } })
+      fireEvent.change(screen.getByLabelText('نوع روش ارسال'), {
+         target: { value: 'FreeAbove' },
+      })
 
-      fireEvent.change(screen.getByLabelText(/حداقل مبلغ سفارش/), { target: { value: '500000' } })
+      fireEvent.change(screen.getByLabelText(/حداقل مبلغ سفارش/), {
+         target: { value: '500000' },
+      })
       expect(screen.getByLabelText('هزینه ارسال (تومان)')).not.toBeDisabled()
    })
 
@@ -169,13 +208,19 @@ describe('admin shipping page', () => {
       render(<ShippingPage />)
       await screen.findByText('هنوز روش ارسالی ثبت نشده است.')
 
-      fireEvent.change(screen.getByLabelText('نوع روش ارسال'), { target: { value: 'Free' } })
+      fireEvent.change(screen.getByLabelText('نوع روش ارسال'), {
+         target: { value: 'Free' },
+      })
 
       expect(screen.getByLabelText('هزینه ارسال (تومان)')).toBeDisabled()
    })
 
    it('sends a PATCH when editing an existing method', async () => {
-      const fetchMock = stubFetch(jsonResponse([flat]), jsonResponse({ id: 'sm1' }), jsonResponse([flat]))
+      const fetchMock = stubFetch(
+         jsonResponse([flat]),
+         jsonResponse({ id: 'sm1' }),
+         jsonResponse([flat])
+      )
 
       render(<ShippingPage />)
 
@@ -183,11 +228,16 @@ describe('admin shipping page', () => {
       expect(screen.getByText('ویرایش روش ارسال')).toBeInTheDocument()
       expect(screen.getByLabelText('عنوان نمایشی')).toHaveValue('پست پیشتاز')
 
-      fireEvent.change(screen.getByLabelText('عنوان نمایشی'), { target: { value: 'پست نو' } })
+      fireEvent.change(screen.getByLabelText('عنوان نمایشی'), {
+         target: { value: 'پست نو' },
+      })
       fireEvent.submit(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
 
-      await waitFor(() => { expect(fetchMock.mock.calls[1][0]).toBe('/api/admin/shipping-methods/sm1'); }
-      )
+      await waitFor(() => {
+         expect(fetchMock.mock.calls[1][0]).toBe(
+            '/api/admin/shipping-methods/sm1'
+         )
+      })
       expect(fetchMock.mock.calls[1][1]?.method).toBe('PATCH')
       expect(payloadOf(fetchMock).isActive).toBeUndefined()
    })
@@ -200,7 +250,9 @@ describe('admin shipping page', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'ویرایش' }))
       fireEvent.click(screen.getByRole('button', { name: 'انصراف' }))
 
-      expect(screen.queryByRole('button', { name: 'انصراف' })).not.toBeInTheDocument()
+      expect(
+         screen.queryByRole('button', { name: 'انصراف' })
+      ).not.toBeInTheDocument()
       expect(screen.getByLabelText('عنوان نمایشی')).toHaveValue('')
       expect(
          screen.getByRole('heading', { name: 'افزودن روش ارسال' })
@@ -208,7 +260,10 @@ describe('admin shipping page', () => {
    })
 
    it('shows the API code translated when saving is rejected', async () => {
-      stubFetch(jsonResponse([]), jsonResponse({ message: 'SHIPPING_METHOD_CODE_EXISTS' }, false))
+      stubFetch(
+         jsonResponse([]),
+         jsonResponse({ message: 'SHIPPING_METHOD_CODE_EXISTS' }, false)
+      )
 
       render(<ShippingPage />)
       await screen.findByText('هنوز روش ارسالی ثبت نشده است.')
@@ -228,17 +283,27 @@ describe('admin shipping page', () => {
 
       fireEvent.submit(screen.getByRole('button', { name: 'افزودن روش ارسال' }))
 
-      expect(await screen.findByRole('alert')).toHaveTextContent('ذخیره روش ارسال ناموفق بود.')
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+         'ذخیره روش ارسال ناموفق بود.'
+      )
    })
 
    it('toggles a method off', async () => {
-      const fetchMock = stubFetch(jsonResponse([flat]), jsonResponse({ id: 'sm1' }), jsonResponse([{ ...flat, isActive: false }]))
+      const fetchMock = stubFetch(
+         jsonResponse([flat]),
+         jsonResponse({ id: 'sm1' }),
+         jsonResponse([{ ...flat, isActive: false }])
+      )
 
       render(<ShippingPage />)
 
-      fireEvent.click(await screen.findByRole('button', { name: 'غیرفعال‌کردن' }))
+      fireEvent.click(
+         await screen.findByRole('button', { name: 'غیرفعال‌کردن' })
+      )
 
-      await waitFor(() => { expect(fetchMock.mock.calls[1][1]?.body).toBe('{"isActive":false}'); })
+      await waitFor(() => {
+         expect(fetchMock.mock.calls[1][1]?.body).toBe('{"isActive":false}')
+      })
       expect(await screen.findByText('غیرفعال')).toBeInTheDocument()
    })
 
@@ -247,7 +312,9 @@ describe('admin shipping page', () => {
 
       render(<ShippingPage />)
 
-      fireEvent.click(await screen.findByRole('button', { name: 'غیرفعال‌کردن' }))
+      fireEvent.click(
+         await screen.findByRole('button', { name: 'غیرفعال‌کردن' })
+      )
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
          'تغییر وضعیت روش ارسال انجام نشد.'
@@ -257,15 +324,23 @@ describe('admin shipping page', () => {
    it('asks before disabling and sends DELETE when confirmed', async () => {
       const confirmMock = vi.fn(() => true)
       vi.stubGlobal('confirm', confirmMock)
-      const fetchMock = stubFetch(jsonResponse([flat]), jsonResponse({ deleted: true }), jsonResponse([]))
+      const fetchMock = stubFetch(
+         jsonResponse([flat]),
+         jsonResponse({ deleted: true }),
+         jsonResponse([])
+      )
 
       render(<ShippingPage />)
 
       fireEvent.click(await screen.findByRole('button', { name: 'حذف / توقف' }))
 
       expect(confirmMock).toHaveBeenCalled()
-      await waitFor(() => { expect(fetchMock.mock.calls[1][1]?.method).toBe('DELETE'); })
-      expect(await screen.findByRole('status')).toHaveTextContent('روش ارسال غیرفعال شد.')
+      await waitFor(() => {
+         expect(fetchMock.mock.calls[1][1]?.method).toBe('DELETE')
+      })
+      expect(await screen.findByRole('status')).toHaveTextContent(
+         'روش ارسال غیرفعال شد.'
+      )
    })
 
    it('does nothing when the operator cancels the confirmation', async () => {
@@ -282,7 +357,10 @@ describe('admin shipping page', () => {
    })
 
    it('reports a failed disable', async () => {
-      vi.stubGlobal('confirm', vi.fn(() => true))
+      vi.stubGlobal(
+         'confirm',
+         vi.fn(() => true)
+      )
       stubFetch(jsonResponse([flat]), jsonResponse({}, false))
 
       render(<ShippingPage />)
@@ -299,7 +377,9 @@ describe('admin shipping page', () => {
 
       render(<ShippingPage />)
 
-      expect(await screen.findByRole('button', { name: 'ویرایش' })).toBeDisabled()
+      expect(
+         await screen.findByRole('button', { name: 'ویرایش' })
+      ).toBeDisabled()
    })
 
    it('shows an inactive method as re-enablable', async () => {
@@ -308,10 +388,14 @@ describe('admin shipping page', () => {
       render(<ShippingPage />)
 
       const priceLabel = await screen.findByText('بالای ۵۰۰ هزار')
-      const article = priceLabel.closest('article')
+      const article = present(priceLabel.closest('article'))
       expect(article).not.toBeNull()
-      expect(within(article).getByRole('button', { name: 'فعال‌کردن' })).toBeInTheDocument()
-      expect(within(article).getByRole('button', { name: 'حذف / توقف' })).toBeDisabled()
+      expect(
+         within(article).getByRole('button', { name: 'فعال‌کردن' })
+      ).toBeInTheDocument()
+      expect(
+         within(article).getByRole('button', { name: 'حذف / توقف' })
+      ).toBeDisabled()
    })
 })
 
@@ -337,20 +421,38 @@ describe('admin shipping page — remaining branches', () => {
    })
 
    it('defaults empty amount and sort order to zero and keeps the threshold', async () => {
-      const fetchMock = stubFetch(jsonResponse([]), jsonResponse({ id: 'new' }), jsonResponse([]))
+      const fetchMock = stubFetch(
+         jsonResponse([]),
+         jsonResponse({ id: 'new' }),
+         jsonResponse([])
+      )
 
       render(<ShippingPage />)
       await screen.findByText('هنوز روش ارسالی ثبت نشده است.')
 
-      fireEvent.change(screen.getByLabelText('کد یکتا (انگلیسی)'), { target: { value: 'free-above' } })
-      fireEvent.change(screen.getByLabelText('عنوان نمایشی'), { target: { value: 'آستانه' } })
-      fireEvent.change(screen.getByLabelText('نوع روش ارسال'), { target: { value: 'FreeAbove' } })
-      fireEvent.change(screen.getByLabelText(/حداقل مبلغ سفارش/), { target: { value: '500000' } })
-      fireEvent.change(screen.getByLabelText(/هزینه ارسال \(تومان\)/), { target: { value: '' } })
-      fireEvent.change(screen.getByLabelText(/اولویت نمایش/), { target: { value: '' } })
+      fireEvent.change(screen.getByLabelText('کد یکتا (انگلیسی)'), {
+         target: { value: 'free-above' },
+      })
+      fireEvent.change(screen.getByLabelText('عنوان نمایشی'), {
+         target: { value: 'آستانه' },
+      })
+      fireEvent.change(screen.getByLabelText('نوع روش ارسال'), {
+         target: { value: 'FreeAbove' },
+      })
+      fireEvent.change(screen.getByLabelText(/حداقل مبلغ سفارش/), {
+         target: { value: '500000' },
+      })
+      fireEvent.change(screen.getByLabelText(/هزینه ارسال \(تومان\)/), {
+         target: { value: '' },
+      })
+      fireEvent.change(screen.getByLabelText(/اولویت نمایش/), {
+         target: { value: '' },
+      })
       fireEvent.submit(screen.getByRole('button', { name: 'افزودن روش ارسال' }))
 
-      await waitFor(() => { expect(fetchMock).toHaveBeenCalledTimes(3); })
+      await waitFor(() => {
+         expect(fetchMock).toHaveBeenCalledTimes(3)
+      })
 
       expect(payloadOf(fetchMock)).toMatchObject({
          type: 'FreeAbove',
@@ -368,7 +470,9 @@ describe('admin shipping page — remaining branches', () => {
 
       fireEvent.submit(screen.getByRole('button', { name: 'افزودن روش ارسال' }))
 
-      expect(await screen.findByRole('alert')).toHaveTextContent('ذخیره روش ارسال ناموفق بود.')
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+         'ذخیره روش ارسال ناموفق بود.'
+      )
    })
 
    it('survives a non-Error rejection while saving', async () => {
@@ -379,7 +483,9 @@ describe('admin shipping page — remaining branches', () => {
 
       fireEvent.submit(screen.getByRole('button', { name: 'افزودن روش ارسال' }))
 
-      expect(await screen.findByRole('alert')).toHaveTextContent('ذخیره روش ارسال ناموفق بود.')
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+         'ذخیره روش ارسال ناموفق بود.'
+      )
    })
 
    it('loads a method without description, with a threshold and no order count into the form', async () => {
@@ -407,8 +513,12 @@ describe('admin shipping page — remaining branches', () => {
       expect(screen.getByLabelText(/حداقل مبلغ سفارش/)).toHaveValue(250_000)
 
       /* Editing updates every draft field, including the plain text ones. */
-      fireEvent.change(screen.getByLabelText('توضیحات (اختیاری)'), { target: { value: 'توضیح' } })
-      fireEvent.change(screen.getByLabelText(/اولویت نمایش/), { target: { value: '7' } })
+      fireEvent.change(screen.getByLabelText('توضیحات (اختیاری)'), {
+         target: { value: 'توضیح' },
+      })
+      fireEvent.change(screen.getByLabelText(/اولویت نمایش/), {
+         target: { value: '7' },
+      })
 
       expect(screen.getByLabelText('توضیحات (اختیاری)')).toHaveValue('توضیح')
       expect(screen.getByLabelText(/اولویت نمایش/)).toHaveValue(7)
@@ -425,7 +535,9 @@ describe('admin shipping page — remaining branches', () => {
 
       render(<ShippingPage />)
 
-      const editButtons = await screen.findAllByRole('button', { name: 'ویرایش' })
+      const editButtons = await screen.findAllByRole('button', {
+         name: 'ویرایش',
+      })
       expect(editButtons[0]).toBeDisabled()
       expect(screen.getByText(/رایگان از ۰ تومان/)).toBeInTheDocument()
       expect(screen.getByLabelText('کد یکتا (انگلیسی)')).toHaveValue('')

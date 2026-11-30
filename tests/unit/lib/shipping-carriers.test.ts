@@ -1,13 +1,13 @@
 import {
    CarrierAdapterError,
+   type CarrierQuoteRequest,
+   type ShippingCarrierAdapter,
    createShippingCarrierRegistry,
    isShippingCarrierCode,
    quoteCarrierRate,
    resolveNextOrderStatusFromTracking,
    shippingCarrierRegistry,
    validateCarrierQuoteRequest,
-   type CarrierQuoteRequest,
-   type ShippingCarrierAdapter,
 } from '@/lib/shipping-carriers'
 
 const adapter = (code: 'Post' | 'Tipax' | 'Chapar') =>

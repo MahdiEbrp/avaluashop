@@ -28,7 +28,14 @@ import { useTranslations } from 'next-intl'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import React from 'react'
 
-export function SortBy({ initialData }) {
+interface CategoryOption {
+   id: string
+   title: string
+}
+
+export function SortBy({
+   initialData,
+}: Readonly<{ initialData?: string | null }>) {
    const t = useTranslations('products')
    const router = useRouter()
    const pathname = usePathname()
@@ -65,7 +72,13 @@ export function SortBy({ initialData }) {
    )
 }
 
-export function CategoriesCombobox({ categories, initialCategory }) {
+export function CategoriesCombobox({
+   categories,
+   initialCategory,
+}: Readonly<{
+   categories: CategoryOption[]
+   initialCategory?: string | null
+}>) {
    const t = useTranslations('products')
    const router = useRouter()
    const pathname = usePathname()
@@ -92,7 +105,7 @@ export function CategoriesCombobox({ categories, initialCategory }) {
                <CommandInput placeholder={t('searchCategoryPlaceholder')} />
                <CommandEmpty>{t('noCategoryFound')}</CommandEmpty>
                <CommandGroup>
-                  {categories.map((category) => (
+                  {categories.map((category: CategoryOption) => (
                      <CommandItem
                         key={category.id}
                         value={category.title}
@@ -134,7 +147,9 @@ export function CategoriesCombobox({ categories, initialCategory }) {
    )
 }
 
-export function AvailableToggle({ initialData }) {
+export function AvailableToggle({
+   initialData,
+}: Readonly<{ initialData?: string | null }>) {
    const t = useTranslations('products')
    const router = useRouter()
    const pathname = usePathname()

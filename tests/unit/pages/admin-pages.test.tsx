@@ -33,8 +33,8 @@ import { ProductGrid } from '@/components/native/Product'
 import { act, render, screen, waitFor } from '@testing-library/react'
 
 import { setCookie } from '../support/cookies'
-import { setHeaders } from '../support/headers'
 import { prismaMock } from '../support/db'
+import { setHeaders } from '../support/headers'
 import { notFound, routerMock } from '../support/navigation'
 
 vi.mock('@/lib/prisma', () =>
@@ -437,6 +437,19 @@ describe('admin detail pages', () => {
 
       expect(screen.getByText('مشخصات مشتری')).toBeInTheDocument()
       expect(screen.getByText('سوابق سفارش‌ها')).toBeInTheDocument()
+   })
+
+   it('answers a missing user with a 404 instead of throwing', async () => {
+      /* A stale admin link used to reach the render and blow up on
+         `user.orders`; the store-front pages already 404 here. */
+      prismaMock.user.findUnique.mockResolvedValue(null)
+      notFound.mockClear()
+
+      await expect(
+         UserPage({ params: Promise.resolve({ userId: 'ghost' }) })
+      ).rejects.toThrow()
+
+      expect(notFound).toHaveBeenCalled()
    })
 
    it('payment detail', async () => {

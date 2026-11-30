@@ -240,6 +240,26 @@ describe('admin UserForm', () => {
       isBanned: false,
    }
 
+   it('leaves the fields blank when the stored row has nulls', () => {
+      /* Prisma allows name/email/phone to be null on a phone-only account. */
+      render(
+         <AdminUserForm
+            initialData={
+               {
+                  id: 'u1',
+                  name: null,
+                  email: null,
+                  phone: null,
+                  isBanned: false,
+               } as never
+            }
+         />
+      )
+
+      expect(screen.queryByDisplayValue('null')).not.toBeInTheDocument()
+      expect(screen.getAllByDisplayValue('')).toHaveLength(3)
+   })
+
    it('patches the user and returns to the list', async () => {
       const fetchMock = vi.fn((_url: string, _init?: RequestInit) =>
          Promise.resolve(new Response('{}', { status: 200 }))

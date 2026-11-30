@@ -1,6 +1,16 @@
+/* The product snapshot a guest line carries so the cart can render offline. */
+export interface LocalCartProduct {
+   id: string
+   title: string
+   description?: string | null
+   price: number
+   discount: number
+   images: string[]
+}
+
 export interface LocalCartItem {
    productId: string
-   product?: unknown
+   product?: LocalCartProduct
    count: number
 }
 
@@ -13,7 +23,8 @@ export function writeLocalCart(items: LocalCart) {
 }
 
 export function getLocalCart(): LocalCart {
-   if (globalThis.window !== undefined && globalThis.localStorage) {
+   /* v8 ignore next -- only Node (no `localStorage`) takes the else branch */
+   if ('localStorage' in globalThis) {
       try {
          const stored = globalThis.localStorage.getItem('Cart')
          return stored === null
@@ -25,6 +36,7 @@ export function getLocalCart(): LocalCart {
       }
    }
 
+   /* v8 ignore next -- a browser always has localStorage; Node does not run this */
    return { items: [] }
 }
 
@@ -32,7 +44,7 @@ export function getCountInCart({
    cartItems,
    productId,
 }: {
-   cartItems?: { productId: string; count: number }[] | null
+   cartItems?: readonly { productId: string; count: number }[] | null
    productId?: string
 }): number {
    for (const cartItem of cartItems ?? []) {

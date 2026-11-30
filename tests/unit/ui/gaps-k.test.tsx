@@ -12,6 +12,7 @@ import {
 import userEvent from '@testing-library/user-event'
 
 import { widgetState } from '../../stubs/next-cloudinary'
+import { last, present } from '../support/assert'
 import { setCookie } from '../support/cookies'
 import { rejectWith } from '../support/http'
 import { noop } from '../support/noop'
@@ -47,7 +48,8 @@ describe('admin product form image list', () => {
       act(() => {
          widgetState.onSuccess?.({
             info: {
-               secure_url: 'https://res.cloudinary.com/demo/image/upload/v1/first.png',
+               secure_url:
+                  'https://res.cloudinary.com/demo/image/upload/v1/first.png',
             },
          })
       })
@@ -64,7 +66,8 @@ describe('admin product form image list', () => {
       act(() => {
          widgetState.onSuccess?.({
             info: {
-               secure_url: 'https://res.cloudinary.com/demo/image/upload/v1/second.png',
+               secure_url:
+                  'https://res.cloudinary.com/demo/image/upload/v1/second.png',
             },
          })
       })
@@ -108,9 +111,11 @@ describe('admin product form image list', () => {
          />
       )
 
-      const destructive = screen
-         .getAllByRole('button')
-         .find((button) => button.className.includes('destructive'))
+      const destructive = present(
+         screen
+            .getAllByRole('button')
+            .find((button) => button.className.includes('destructive'))
+      )
       await user().click(destructive)
       await user().click(
          await screen.findByRole('button', { name: 'تأیید و ادامه' })
@@ -151,10 +156,10 @@ describe('admin product form image list', () => {
 
       await user().click(screen.getAllByRole('combobox')[0])
       const findAllByTextResult = await screen.findAllByText('Shoes')
-      await user().click(findAllByTextResult.at(-1))
+      await user().click(last(findAllByTextResult))
       await user().click(screen.getAllByRole('combobox')[1])
       const findAllByTextResult2 = await screen.findAllByText('Nike')
-      await user().click(findAllByTextResult2.at(-1))
+      await user().click(last(findAllByTextResult2))
 
       await user().click(screen.getByRole('button', { name: 'ایجاد محصول' }))
 

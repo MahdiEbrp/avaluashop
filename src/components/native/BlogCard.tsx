@@ -8,7 +8,8 @@ export interface BlogPost {
    title: string
    image: string
    slug: string
-   author?: { name: string } | null
+   /* Prisma `User.name` is nullable; the card already renders `author?.name`. */
+   author?: { name: string | null } | null
 }
 
 export function BlogPostGrid({ blogs }: Readonly<{ blogs: BlogPost[] }>) {

@@ -1,14 +1,14 @@
-import { prismaMock } from '../support/db'
-
-vi.mock('@/lib/prisma', () =>
-   import('../support/db').then((m) => m.prismaModule())
-)
-
 import {
    DELETE as reviewsDELETE,
    GET as reviewsGET,
    POST as reviewsPOST,
 } from '@/app/api/products/[productId]/reviews/route'
+
+import { prismaMock } from '../support/db'
+
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
 
 const USER = 'user-1'
 

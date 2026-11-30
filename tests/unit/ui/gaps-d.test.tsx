@@ -17,6 +17,7 @@ import { CartContextProvider } from '@/state/Cart'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
+import { last, present } from '../support/assert'
 import { setCookie } from '../support/cookies'
 import { prismaMock } from '../support/db'
 import { stubLocation } from '../support/location'
@@ -410,7 +411,7 @@ describe('cart item storage failures', () => {
 
       render(<Item cartItem={{ productId: 'p1', product, count: 1 }} />)
 
-      await user().click(screen.getAllByRole('button').at(-1))
+      await user().click(last(screen.getAllByRole('button')))
 
       await waitFor(() => {
          expect(errorSpy).toHaveBeenCalled()
@@ -454,7 +455,7 @@ describe('product cart button failures', () => {
          />
       )
 
-      await user().click(screen.getAllByRole('button').at(-1))
+      await user().click(last(screen.getAllByRole('button')))
 
       await waitFor(() => {
          expect(errorSpy).toHaveBeenCalled()
@@ -474,7 +475,9 @@ describe('product listing search params', () => {
       const { default: Products } =
          await import('@/app/(store)/(routes)/products/page')
 
-      const element = await Products({ searchParams: undefined })
+      const element = present(
+         await Products({ searchParams: Promise.resolve(undefined) } as never)
+      )
       render(element)
 
       expect(prismaMock.product.findMany).toHaveBeenCalled()
@@ -488,7 +491,9 @@ describe('product listing search params', () => {
       const { default: Products } =
          await import('@/app/(store)/(routes)/products/page')
 
-      const element = await Products({ searchParams: Promise.resolve(null) })
+      const element = await Products({
+         searchParams: Promise.resolve(null),
+      } as never)
       render(element)
 
       expect(prismaMock.product.findMany).toHaveBeenCalled()

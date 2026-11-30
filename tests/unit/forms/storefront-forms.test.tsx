@@ -3,6 +3,7 @@ import { UserForm } from '@/app/(store)/(routes)/profile/edit/components/user-fo
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
+import { present } from '../support/assert'
 import { routerMock } from '../support/navigation'
 
 vi.mock('next/navigation', async (importOriginal) => {
@@ -90,6 +91,20 @@ describe('profile UserForm', () => {
       expect(screen.getAllByDisplayValue('---').length).toBe(3)
    })
 
+   it('leaves the fields blank when the stored row has nulls', () => {
+      /* Prisma allows all three to be null; the form must not render "null". */
+      render(
+         <UserForm
+            initialData={
+               { name: null, email: null, phone: null } as never
+            }
+         />
+      )
+
+      expect(screen.queryByDisplayValue('null')).not.toBeInTheDocument()
+      expect(screen.getAllByDisplayValue('')).toHaveLength(3)
+   })
+
    it('shows validation messages instead of submitting an empty name', async () => {
       const fetchMock = vi.fn(() => Promise.resolve(new Response('{}')))
       vi.stubGlobal('fetch', fetchMock)
@@ -104,9 +119,11 @@ describe('profile UserForm', () => {
 
       await act(() => {
          fireEvent.submit(
-            screen
-               .getByRole('button', { name: 'ذخیره تغییرات' })
-               .closest('form')
+            present(
+               screen
+                  .getByRole('button', { name: 'ذخیره تغییرات' })
+                  .closest('form')
+            )
          )
          return Promise.resolve()
       })
@@ -210,9 +227,11 @@ describe('profile AddressForm', () => {
       )
 
       /* The delete affordance is the icon-only destructive button. */
-      const trash = screen
-         .getAllByRole('button')
-         .find((button) => button.className.includes('destructive'))
+      const trash = present(
+         screen
+            .getAllByRole('button')
+            .find((button) => button.className.includes('destructive'))
+      )
       await user().click(trash)
 
       await waitFor(async () =>
@@ -252,9 +271,11 @@ describe('profile AddressForm', () => {
          />
       )
 
-      const trash = screen
-         .getAllByRole('button')
-         .find((button) => button.className.includes('destructive'))
+      const trash = present(
+         screen
+            .getAllByRole('button')
+            .find((button) => button.className.includes('destructive'))
+      )
       await user().click(trash)
       await waitFor(async () =>
          expect(
@@ -291,9 +312,11 @@ describe('profile AddressForm', () => {
          />
       )
 
-      const trash = screen
-         .getAllByRole('button')
-         .find((button) => button.className.includes('destructive'))
+      const trash = present(
+         screen
+            .getAllByRole('button')
+            .find((button) => button.className.includes('destructive'))
+      )
       await user().click(trash)
       await user().click(
          await screen.findByRole('button', { name: 'تأیید و ادامه' })

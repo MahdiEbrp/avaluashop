@@ -1,6 +1,8 @@
-import { rejectWith } from '../support/http'
 import SettingsPage from '@/app/admin/(dashboard)/settings/page'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+
+import { present } from '../support/assert'
+import { rejectWith } from '../support/http'
 
 const loaded = {
    taxEnabled: true,
@@ -24,7 +26,10 @@ function jsonResponse(body: unknown, ok = true) {
 }
 
 function stubFetch(...responses: Promise<unknown>[]) {
-   for (const r of responses) r.catch(() => {/* noop */ })
+   for (const r of responses)
+      r.catch(() => {
+         /* noop */
+      })
    const queue = [...responses]
    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => {
       const next = queue.shift()
@@ -41,9 +46,11 @@ afterEach(() => {
 
 describe('admin settings page', () => {
    it('shows the loading state before the settings arrive', () => {
-      stubFetch(new Promise<never>(() => {
-         /* never settles: keeps the in-flight state observable */
-      }))
+      stubFetch(
+         new Promise<never>(() => {
+            /* never settles: keeps the in-flight state observable */
+         })
+      )
 
       render(<SettingsPage />)
 
@@ -58,15 +65,22 @@ describe('admin settings page', () => {
       expect(await screen.findByText('تنظیمات فروشگاه')).toBeInTheDocument()
       expect(screen.getByLabelText('نرخ مالیات (درصد)')).toHaveValue(9)
       expect(screen.getByLabelText('محاسبه مالیات فعال باشد')).toBeChecked()
-      expect(screen.getByText('کلید رمزنگاری‌شده ذخیره شده است.')).toBeInTheDocument()
+      expect(
+         screen.getByText('کلید رمزنگاری‌شده ذخیره شده است.')
+      ).toBeInTheDocument()
    })
 
    it('translates a rejected read into a Persian message and offers a retry', async () => {
-      stubFetch(jsonResponse({ message: 'SETTINGS_READ_FAILED' }, false), jsonResponse(loaded))
+      stubFetch(
+         jsonResponse({ message: 'SETTINGS_READ_FAILED' }, false),
+         jsonResponse(loaded)
+      )
 
       render(<SettingsPage />)
 
-      expect(await screen.findByRole('alert')).toHaveTextContent('دریافت تنظیمات ناموفق بود.')
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+         'دریافت تنظیمات ناموفق بود.'
+      )
 
       fireEvent.click(screen.getByRole('button', { name: 'تلاش دوباره' }))
 
@@ -78,7 +92,9 @@ describe('admin settings page', () => {
 
       render(<SettingsPage />)
 
-      expect(await screen.findByRole('alert')).toHaveTextContent('دریافت تنظیمات ناموفق بود.')
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+         'دریافت تنظیمات ناموفق بود.'
+      )
    })
 
    it('saves the tax rate as a fraction and reports success', async () => {
@@ -94,10 +110,17 @@ describe('admin settings page', () => {
       fireEvent.change(rate, { target: { value: '10' } })
       fireEvent.submit(screen.getByRole('button', { name: 'ذخیره تنظیمات' }))
 
-      expect(await screen.findByText('تنظیمات با موفقیت ذخیره شد.')).toBeInTheDocument()
+      expect(
+         await screen.findByText('تنظیمات با موفقیت ذخیره شد.')
+      ).toBeInTheDocument()
 
-      const putCall = fetchMock.mock.calls[1][1]
-      const payload = JSON.parse((putCall.body as string)) as { taxRate: number; gatewayActive: boolean }
+      const putCall = present(fetchMock.mock.calls[1][1])
+      const payload = present(
+         JSON.parse(putCall.body as string) as {
+            taxRate: number
+            gatewayActive: boolean
+         }
+      )
       expect(payload.taxRate).toBeCloseTo(0.1)
       expect(payload.gatewayActive).toBe(true)
    })
@@ -111,13 +134,17 @@ describe('admin settings page', () => {
 
       render(<SettingsPage />)
 
-      const key = await screen.findByPlaceholderText('برای حفظ کلید فعلی خالی بگذارید')
+      const key = await screen.findByPlaceholderText(
+         'برای حفظ کلید فعلی خالی بگذارید'
+      )
       fireEvent.change(key, { target: { value: '  secret-key  ' } })
       fireEvent.submit(screen.getByRole('button', { name: 'ذخیره تنظیمات' }))
 
       await screen.findByText('تنظیمات با موفقیت ذخیره شد.')
 
-      const payload = JSON.parse((fetchMock.mock.calls[1][1]?.body as string)) as {
+      const payload = JSON.parse(
+         fetchMock.mock.calls[1][1]?.body as string
+      ) as {
          merchantKey?: string
       }
       expect(payload.merchantKey).toBe('secret-key')
@@ -135,7 +162,9 @@ describe('admin settings page', () => {
       render(<SettingsPage />)
 
       expect(
-         await screen.findByText(/درگاه فعال است اما کلید پذیرنده قابل خواندن نیست/)
+         await screen.findByText(
+            /درگاه فعال است اما کلید پذیرنده قابل خواندن نیست/
+         )
       ).toBeInTheDocument()
    })
 
@@ -147,7 +176,9 @@ describe('admin settings page', () => {
 
       render(<SettingsPage />)
 
-      fireEvent.click(await screen.findByLabelText('حالت آزمایشی (Sandbox) فعال باشد'))
+      fireEvent.click(
+         await screen.findByLabelText('حالت آزمایشی (Sandbox) فعال باشد')
+      )
       fireEvent.submit(screen.getByRole('button', { name: 'ذخیره تنظیمات' }))
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -158,12 +189,17 @@ describe('admin settings page', () => {
    it('explains a missing encryption key', async () => {
       stubFetch(
          jsonResponse(loaded),
-         jsonResponse({ message: 'APP_SETTINGS_ENCRYPTION_KEY_REQUIRED' }, false)
+         jsonResponse(
+            { message: 'APP_SETTINGS_ENCRYPTION_KEY_REQUIRED' },
+            false
+         )
       )
 
       render(<SettingsPage />)
 
-      fireEvent.submit(await screen.findByRole('button', { name: 'ذخیره تنظیمات' }))
+      fireEvent.submit(
+         await screen.findByRole('button', { name: 'ذخیره تنظیمات' })
+      )
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
          /کلید رمزنگاری سرور تنظیم نشده است/
@@ -171,16 +207,23 @@ describe('admin settings page', () => {
    })
 
    it('shows the saving state while the request is in flight', async () => {
-      stubFetch(jsonResponse(loaded), new Promise<never>(() => {
-         /* never settles: keeps the in-flight state observable */
-      }))
+      stubFetch(
+         jsonResponse(loaded),
+         new Promise<never>(() => {
+            /* never settles: keeps the in-flight state observable */
+         })
+      )
 
       render(<SettingsPage />)
 
-      fireEvent.submit(await screen.findByRole('button', { name: 'ذخیره تنظیمات' }))
+      fireEvent.submit(
+         await screen.findByRole('button', { name: 'ذخیره تنظیمات' })
+      )
 
       await waitFor(() =>
-         expect(screen.getByRole('button', { name: 'در حال ذخیره...' })).toBeDisabled()
+         expect(
+            screen.getByRole('button', { name: 'در حال ذخیره...' })
+         ).toBeDisabled()
       )
    })
 
@@ -189,9 +232,13 @@ describe('admin settings page', () => {
 
       render(<SettingsPage />)
 
-      fireEvent.submit(await screen.findByRole('button', { name: 'ذخیره تنظیمات' }))
+      fireEvent.submit(
+         await screen.findByRole('button', { name: 'ذخیره تنظیمات' })
+      )
 
-      expect(await screen.findByRole('alert')).toHaveTextContent('ذخیره تنظیمات ناموفق بود.')
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+         'ذخیره تنظیمات ناموفق بود.'
+      )
    })
 
    it('edits every field through its handler', async () => {
@@ -204,13 +251,19 @@ describe('admin settings page', () => {
       render(<SettingsPage />)
 
       fireEvent.click(await screen.findByLabelText('محاسبه مالیات فعال باشد'))
-      fireEvent.change(screen.getByLabelText('عنوان مالیات'), { target: { value: 'عوارض' } })
-      fireEvent.click(screen.getByLabelText('درگاه برای پرداخت‌های جدید فعال باشد'))
+      fireEvent.change(screen.getByLabelText('عنوان مالیات'), {
+         target: { value: 'عوارض' },
+      })
+      fireEvent.click(
+         screen.getByLabelText('درگاه برای پرداخت‌های جدید فعال باشد')
+      )
       fireEvent.submit(screen.getByRole('button', { name: 'ذخیره تنظیمات' }))
 
       await screen.findByText('تنظیمات با موفقیت ذخیره شد.')
 
-      const payload = JSON.parse((fetchMock.mock.calls[1][1]?.body as string)) as {
+      const payload = JSON.parse(
+         fetchMock.mock.calls[1][1]?.body as string
+      ) as {
          taxEnabled: boolean
          taxLabel: string
          gatewayActive: boolean
@@ -225,7 +278,9 @@ describe('admin settings page', () => {
 
       render(<SettingsPage />)
 
-      expect(await screen.findByRole('alert')).toHaveTextContent('دریافت تنظیمات ناموفق بود.')
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+         'دریافت تنظیمات ناموفق بود.'
+      )
    })
 
    it('survives a rejection that is not an Error', async () => {
@@ -234,7 +289,9 @@ describe('admin settings page', () => {
 
       render(<SettingsPage />)
 
-      expect(await screen.findByRole('alert')).toHaveTextContent('دریافت تنظیمات ناموفق بود.')
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+         'دریافت تنظیمات ناموفق بود.'
+      )
    })
 
    it('survives a non-Error rejection while saving', async () => {
@@ -243,9 +300,13 @@ describe('admin settings page', () => {
 
       render(<SettingsPage />)
 
-      fireEvent.submit(await screen.findByRole('button', { name: 'ذخیره تنظیمات' }))
+      fireEvent.submit(
+         await screen.findByRole('button', { name: 'ذخیره تنظیمات' })
+      )
 
-      expect(await screen.findByRole('alert')).toHaveTextContent('ذخیره تنظیمات ناموفق بود.')
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+         'ذخیره تنظیمات ناموفق بود.'
+      )
    })
 
    it('falls back to a generic code when saving fails without one', async () => {
@@ -253,9 +314,13 @@ describe('admin settings page', () => {
 
       render(<SettingsPage />)
 
-      fireEvent.submit(await screen.findByRole('button', { name: 'ذخیره تنظیمات' }))
+      fireEvent.submit(
+         await screen.findByRole('button', { name: 'ذخیره تنظیمات' })
+      )
 
-      expect(await screen.findByRole('alert')).toHaveTextContent('ذخیره تنظیمات ناموفق بود.')
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+         'ذخیره تنظیمات ناموفق بود.'
+      )
    })
 
    it('shows a neutral message when the read returns no settings at all', async () => {
@@ -263,7 +328,9 @@ describe('admin settings page', () => {
 
       render(<SettingsPage />)
 
-      expect(await screen.findByText('تنظیمات در دسترس نیست.')).toBeInTheDocument()
+      expect(
+         await screen.findByText('تنظیمات در دسترس نیست.')
+      ).toBeInTheDocument()
    })
 
    it('uses the placeholder that matches whether a key is stored', async () => {

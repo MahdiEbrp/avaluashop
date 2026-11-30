@@ -1,5 +1,6 @@
-import { routerMock } from '../unit/support/navigation'
 import { vi } from 'vitest'
+
+import { routerMock } from '../unit/support/navigation'
 
 const useRouter = vi.fn(() => routerMock)
 

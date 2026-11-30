@@ -1,8 +1,7 @@
-import { NextRequest } from 'next/server'
-
 import { JWT_AUDIENCE, JWT_ISSUER, signJWT } from '@/lib/jwt'
 import { revokeTokenJti } from '@/lib/session-store'
 import { proxy } from '@/proxy'
+import { NextRequest } from 'next/server'
 
 const statusOf = async (pending: Promise<Response>) => {
    const response = await pending

@@ -23,14 +23,21 @@ import {
 } from '@/components/admin/ui/select'
 import { Switch } from '@/components/admin/ui/switch'
 import { useSyncedState } from '@/hooks/use-synced-state'
-import { cn, isVariableValid } from '@/lib/utils'
 import { slugify } from '@/lib/slugify'
+import { cn, isVariableValid } from '@/lib/utils'
 import { Check, ChevronsUpDown } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import React from 'react'
 
-export function SortBy({ initialData }) {
+interface NamedOption {
+   id: string
+   title: string
+}
+
+export function SortBy({
+   initialData,
+}: Readonly<{ initialData?: string | null }>) {
    const t = useTranslations('adminOrders')
    const router = useRouter()
    const pathname = usePathname()
@@ -73,14 +80,20 @@ export function SortBy({ initialData }) {
    )
 }
 
-export function CategoriesCombobox({ categories, initialCategory }) {
+export function CategoriesCombobox({
+   categories,
+   initialCategory,
+}: Readonly<{
+   categories: NamedOption[]
+   initialCategory?: string | null
+}>) {
    const t = useTranslations('adminOrders')
    const router = useRouter()
    const pathname = usePathname()
    const searchParams = useSearchParams()
 
    const [open, setOpen] = React.useState(false)
-   const [value, setValue] = useSyncedState<string>(initialCategory)
+   const [value, setValue] = useSyncedState<string>(initialCategory ?? '')
 
    function getCategoryTitle() {
       for (const category of categories) {
@@ -150,14 +163,20 @@ export function CategoriesCombobox({ categories, initialCategory }) {
    )
 }
 
-export function BrandCombobox({ brands, initialBrand }) {
+export function BrandCombobox({
+   brands,
+   initialBrand,
+}: Readonly<{
+   brands: NamedOption[]
+   initialBrand?: string | null
+}>) {
    const t = useTranslations('adminOrders')
    const router = useRouter()
    const pathname = usePathname()
    const searchParams = useSearchParams()
 
    const [open, setOpen] = React.useState(false)
-   const [value, setValue] = useSyncedState<string>(initialBrand)
+   const [value, setValue] = useSyncedState<string>(initialBrand ?? '')
 
    function getBrandTitle() {
       for (const brand of brands) {
@@ -227,7 +246,9 @@ export function BrandCombobox({ brands, initialBrand }) {
    )
 }
 
-export function AvailableToggle({ initialData }) {
+export function AvailableToggle({
+   initialData,
+}: Readonly<{ initialData?: string | null }>) {
    const t = useTranslations('adminOrders')
    const router = useRouter()
    const pathname = usePathname()

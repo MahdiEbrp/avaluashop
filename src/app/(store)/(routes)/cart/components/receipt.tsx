@@ -24,9 +24,10 @@ export function Receipt() {
    const commonT = useTranslations('common')
    const { authenticated } = useAuthenticated()
    const { loading, cart } = useCartContext()
-   const items: ReceiptCartItem[] = isVariableValid(cart?.items)
-      ? (cart.items as ReceiptCartItem[])
-      : []
+   const items: ReceiptCartItem[] =
+      isVariableValid(cart) && isVariableValid(cart.items)
+         ? (cart.items as unknown as ReceiptCartItem[])
+         : []
 
    const formatPrice = (value: number) =>
       commonT('toman', { amount: toman.format(Math.round(value)) })
@@ -84,11 +85,7 @@ export function Receipt() {
          <CardFooter className="p-4">
             <Link
                /* Return the shopper straight to checkout after signing in. */
-               href={
-                  authenticated
-                     ? '/checkout'
-                     : '/login?next=%2Fcheckout'
-               }
+               href={authenticated ? '/checkout' : '/login?next=%2Fcheckout'}
                className="w-full"
             >
                <Button disabled={loading || !hasItems} className="w-full">

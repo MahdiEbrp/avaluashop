@@ -42,7 +42,10 @@ export function resolveSiteUrl(env: NodeJS.ProcessEnv = process.env): string {
          return FALLBACK_SITE_URL
       }
 
-      return trimTrailingSlashes(parsed.origin) + trimTrailingSlashes(parsed.pathname)
+      return (
+         trimTrailingSlashes(parsed.origin) +
+         trimTrailingSlashes(parsed.pathname)
+      )
    } catch {
       return FALLBACK_SITE_URL
    }

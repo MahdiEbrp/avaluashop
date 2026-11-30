@@ -3,6 +3,27 @@ import { format } from 'date-fns-jalali'
 import { useTranslations } from 'next-intl'
 import Image from 'next/image'
 
+/** One tweet as `getTweets` (and the quote-tweet recursion) hands it over. */
+export type TweetData = Readonly<{
+   id: string
+   text: string
+   created_at: string
+   public_metrics: Record<string, number>
+   author: {
+      username: string
+      name: string
+      profile_image_url: string
+      verified?: boolean
+   }
+   media?: readonly {
+      media_key: string
+      url: string
+      width: number
+      height: number
+   }[]
+   referenced_tweets?: readonly (Partial<TweetData> & { type: string })[]
+}>
+
 /**
  * Supports plain text, images, quote tweets.
  *
@@ -17,13 +38,13 @@ export default function Tweet({
    created_at,
    public_metrics,
    referenced_tweets,
-}) {
+}: TweetData) {
    const t = useTranslations('mdx')
-   const authorUrl = `https://twitter.com/${String(author.username)}`
-   const likeUrl = `https://twitter.com/intent/like?tweet_id=${String(id)}`
-   const retweetUrl = `https://twitter.com/intent/retweet?tweet_id=${String(id)}`
-   const replyUrl = `https://twitter.com/intent/tweet?in_reply_to=${String(id)}`
-   const tweetUrl = `https://twitter.com/${String(author.username)}/status/${String(id)}`
+   const authorUrl = `https://twitter.com/${author.username}`
+   const likeUrl = `https://twitter.com/intent/like?tweet_id=${id}`
+   const retweetUrl = `https://twitter.com/intent/retweet?tweet_id=${id}`
+   const replyUrl = `https://twitter.com/intent/tweet?in_reply_to=${id}`
+   const tweetUrl = `https://twitter.com/${author.username}/status/${id}`
    const createdAt = new Date(created_at)
    const formattedDate = format(createdAt, 'PPp')
 
@@ -64,7 +85,7 @@ export default function Tweet({
                </span>
                <span
                   className="text-muted-foreground"
-                  title={`@${String(author.username)}`}
+                  title={`@${author.username}`}
                >
                   @{author.username}
                </span>
@@ -111,7 +132,9 @@ export default function Tweet({
                ))}
             </div>
          ) : null}
-         {quoteTweet ? <Tweet {...quoteTweet} /> : null}
+         {quoteTweet ? (
+            <Tweet {...(quoteTweet as unknown as TweetData)} />
+         ) : null}
          <a
             className="text-sm text-muted-foreground hover:underline!"
             href={tweetUrl}
@@ -139,7 +162,7 @@ export default function Tweet({
                   />
                </svg>
                <span>
-                  {Number(public_metrics.reply_count).toLocaleString('fa-IR', {
+                  {public_metrics.reply_count.toLocaleString('fa-IR', {
                      notation: 'compact',
                   })}
                </span>
@@ -157,12 +180,9 @@ export default function Tweet({
                   />
                </svg>
                <span>
-                  {Number(public_metrics.retweet_count).toLocaleString(
-                     'fa-IR',
-                     {
-                        notation: 'compact',
-                     }
-                  )}
+                  {public_metrics.retweet_count.toLocaleString('fa-IR', {
+                     notation: 'compact',
+                  })}
                </span>
             </a>
             <a
@@ -178,7 +198,7 @@ export default function Tweet({
                   />
                </svg>
                <span>
-                  {Number(public_metrics.like_count).toLocaleString('fa-IR', {
+                  {public_metrics.like_count.toLocaleString('fa-IR', {
                      notation: 'compact',
                   })}
                </span>

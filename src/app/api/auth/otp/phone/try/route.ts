@@ -1,4 +1,5 @@
 import { digitsOf } from '@/lib/digits'
+import { deliverNotification } from '@/lib/notifications'
 import { generateOtp, isOtpCoolingDown, otpFields } from '@/lib/otp'
 import prisma from '@/lib/prisma'
 import {
@@ -11,7 +12,6 @@ import {
    limitKey,
    tooManyRequests,
 } from '@/lib/rate-limit'
-import { deliverNotification } from '@/lib/notifications'
 import { sendTransactionalSMS } from '@/lib/sms'
 import { getErrorResponse } from '@/lib/utils'
 import { isIranianPhoneNumberValid } from '@/lib/validators'
@@ -61,11 +61,11 @@ export async function POST(req: NextRequest) {
          select: { otpExpiresAt: true, isBanned: true },
       })
 
-      if (existing?.isBanned || isOtpCoolingDown(existing?.otpExpiresAt ?? null)) {
-         return NextResponse.json(
-            { status: 'success', phone },
-            { status: 200 }
-         )
+      if (
+         existing?.isBanned ||
+         isOtpCoolingDown(existing?.otpExpiresAt ?? null)
+      ) {
+         return NextResponse.json({ status: 'success', phone }, { status: 200 })
       }
 
       const OTP = generateOtp()

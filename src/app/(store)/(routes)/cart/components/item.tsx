@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { useAuthenticated } from '@/hooks/useAuthentication'
 import {
+   type LocalCartItem,
    adjustLocalCartCount,
    findLocalCartIndexById,
    getCountInCart,
@@ -20,7 +21,11 @@ import { useState } from 'react'
 
 const toman = new Intl.NumberFormat('fa-IR')
 
-export const Item = ({ cartItem }) => {
+interface ItemProps {
+   cartItem: LocalCartItem
+}
+
+export const Item = ({ cartItem }: Readonly<ItemProps>) => {
    const t = useTranslations('cart')
    const commonT = useTranslations('common')
    const carouselT = useTranslations('carousel')
@@ -67,7 +72,8 @@ export const Item = ({ cartItem }) => {
             } else if (delta > 0) {
                localCart.items.push({
                   productId,
-                  product: await getProduct(),
+                  product:
+                     (await getProduct()) as ItemProps['cartItem']['product'],
                   count: 1,
                })
             } else if (count > 1) {
@@ -86,7 +92,13 @@ export const Item = ({ cartItem }) => {
    }
 
    const count = getCountInCart({ cartItems: cart?.items, productId })
-   const price = product?.price - (product?.discount || 0)
+   /* Rendered placeholders: a cart line whose product was deleted still has to
+      draw, so every read of `product` falls back instead of asserting. */
+   const price = (product?.price ?? 0) - (product?.discount ?? 0)
+   const image = product?.images[0] ?? ''
+   const productPrice = product?.price ?? 0
+   const productDiscount = product?.discount ?? 0
+   const isDiscounted = productDiscount > 0
 
    function renderControls() {
       if (fetchingCart) {
@@ -137,7 +149,7 @@ export const Item = ({ cartItem }) => {
                <Link href={`/products/${String(product?.id)}`}>
                   <Image
                      className="rounded-t-lg object-cover"
-                     src={product?.images[0]}
+                     src={image}
                      alt={product?.title || carouselT('defaultAlt')}
                      fill
                      sizes="50vw"
@@ -150,7 +162,7 @@ export const Item = ({ cartItem }) => {
                <Link href={`/products/${String(product?.id)}`}>
                   <Image
                      className="rounded-lg object-cover"
-                     src={product?.images[0]}
+                     src={image}
                      alt={product?.title || carouselT('defaultAlt')}
                      fill
                   />
@@ -166,17 +178,17 @@ export const Item = ({ cartItem }) => {
                   </p>
                ) : null}
                <div className="flex items-center gap-2">
-                  {product?.discount > 0 ? (
+                  {isDiscounted ? (
                      <>
                         <Badge variant="destructive">
                            <span className="line-through">
-                              {formatPrice(product?.price)}
+                              {formatPrice(productPrice)}
                            </span>
                         </Badge>
                         <strong>{formatPrice(price)}</strong>
                      </>
                   ) : (
-                     <strong>{formatPrice(product?.price)}</strong>
+                     <strong>{formatPrice(productPrice)}</strong>
                   )}
                </div>
                {renderControls()}

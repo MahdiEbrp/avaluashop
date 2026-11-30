@@ -1,8 +1,8 @@
 import { PrismaPg } from '@prisma/adapter-pg'
 import { addMilliseconds, differenceInMilliseconds, subYears } from 'date-fns'
 
-import { assertToman } from '../src/lib/money'
 import { PrismaClient } from '../src/generated/prisma/client'
+import { assertToman } from '../src/lib/money'
 import seedMessages from '../src/message/seed.json'
 
 /* A seeded LCG: the demo dataset has to be reproducible, and Math.random()
@@ -98,7 +98,12 @@ async function main() {
 
    try {
       for (const product of products) {
-         const createdProduct = await prisma.product.create({
+         /* Annotated because `createdProducts.push(createdProduct)` and the
+            `createdProducts` length inside this same initializer make the type
+            self-referential, which `noImplicitAny` cannot infer. */
+         const createdProduct: Awaited<
+            ReturnType<typeof prisma.product.create>
+         > = await prisma.product.create({
             data: {
                isAvailable: createdProducts.length === 0 || getRandomBoolean(),
                title: product.title,

@@ -21,17 +21,20 @@ import {
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 
-interface DataTableProps<TData extends RowData, TValue> {
-   columns: ColumnDef<TableFeatures, TData, TValue>[]
+interface DataTableProps<TData extends RowData> {
+   /* No third type argument: the table renders cells through `flexRender` and
+      never reads a cell value itself, and pinning it to `unknown` made every
+      `ColumnDef<…, T, Row['column']>` call site incompatible. */
+   columns: ColumnDef<TableFeatures, TData>[]
    data: TData[]
    searchKey: string
 }
 
-export function DataTable<TData extends RowData, TValue>({
+export function DataTable<TData extends RowData>({
    columns,
    data,
    searchKey,
-}: Readonly<DataTableProps<TData, TValue>>) {
+}: Readonly<DataTableProps<TData>>) {
    const t = useTranslations('common')
    const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
    const table = useTable({

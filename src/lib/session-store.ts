@@ -133,7 +133,11 @@ function backend(): SessionStateBackend {
 
    activeBackend =
       url && token
-         ? createRedisSessionBackend(new Redis({ url, token }))
+         ? createRedisSessionBackend(
+              /* Upstash's client is generic over its command result types; the
+                 narrow structural interface is what this module actually uses. */
+              new Redis({ url, token }) as unknown as SessionRedisLike
+           )
          : createMemorySessionBackend(Date.now, sharedMemoryEntries())
 
    return activeBackend

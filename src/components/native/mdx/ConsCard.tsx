@@ -1,12 +1,17 @@
 import { CheckSquareIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 
-export default function ConsCard({ title, cons }) {
+type ConsCardProps = Readonly<{
+   title: string
+   cons: readonly string[]
+}>
+
+export default function ConsCard({ title, cons }: ConsCardProps) {
    const t = useTranslations('mdx')
 
    return (
       <div className="my-6 w-full rounded-xl border border-destructive/30 bg-destructive/10 p-6">
-         <span>{t('consHeading', { title: String(title) })}</span>
+         <span>{t('consHeading', { title })}</span>
          <div className="mt-4">
             {cons.map((con) => (
                <div

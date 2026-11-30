@@ -1,12 +1,3 @@
-import { render, screen } from '@testing-library/react'
-
-import {
-   DropdownMenu,
-   DropdownMenuContent,
-   DropdownMenuItem,
-   DropdownMenuLabel,
-   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import {
    DropdownMenu as AdminDropdownMenu,
    DropdownMenuContent as AdminDropdownMenuContent,
@@ -15,6 +6,14 @@ import {
    DropdownMenuTrigger as AdminDropdownMenuTrigger,
 } from '@/components/admin/ui/dropdown-menu'
 import Carousel from '@/components/native/Carousel'
+import {
+   DropdownMenu,
+   DropdownMenuContent,
+   DropdownMenuItem,
+   DropdownMenuLabel,
+   DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { render, screen } from '@testing-library/react'
 
 /* `inset` is a styling hint no page in this app happens to use yet; without it
    those two class branches stay dark even though the components ship. */
@@ -75,4 +74,3 @@ describe('prisma client in a production build', () => {
       vi.resetModules()
    })
 })
-

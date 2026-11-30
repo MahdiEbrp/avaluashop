@@ -1,9 +1,8 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
-
 import {
    UserContextProvider as RealUserContextProvider,
    useUserContext as useRealUserContext,
 } from '@/state/User'
+import { act, render, screen, waitFor } from '@testing-library/react'
 
 /* The signed-in state is driven by a cookie in the real hook; here it is a
    switch so each test can choose guest or member. */
@@ -50,9 +49,14 @@ describe('UserContextProvider', () => {
       vi.stubGlobal(
          'fetch',
          vi.fn(() =>
-            Promise.resolve(Response.json({ id: 'u1', email: 'a@b.co' }, {
-               headers: { 'content-type': 'application/json' },
-            }))
+            Promise.resolve(
+               Response.json(
+                  { id: 'u1', email: 'a@b.co' },
+                  {
+                     headers: { 'content-type': 'application/json' },
+                  }
+               )
+            )
          )
       )
 
@@ -63,7 +67,9 @@ describe('UserContextProvider', () => {
       )
 
       await waitFor(() =>
-         expect(screen.getByTestId('user')).toHaveTextContent('"email":"a@b.co"')
+         expect(screen.getByTestId('user')).toHaveTextContent(
+            '"email":"a@b.co"'
+         )
       )
       expect(screen.getByTestId('loading')).toHaveTextContent('false')
    })
@@ -71,9 +77,14 @@ describe('UserContextProvider', () => {
    it('refreshes on demand', async () => {
       authenticated.mockReturnValue({ authenticated: true })
       const fetchMock = vi.fn(() =>
-         Promise.resolve(Response.json({ id: 'u1', name: 'Ada' }, {
-            headers: { 'content-type': 'application/json' },
-         }))
+         Promise.resolve(
+            Response.json(
+               { id: 'u1', name: 'Ada' },
+               {
+                  headers: { 'content-type': 'application/json' },
+               }
+            )
+         )
       )
       vi.stubGlobal('fetch', fetchMock)
 
@@ -83,18 +94,25 @@ describe('UserContextProvider', () => {
          </RealUserContextProvider>
       )
 
-      await waitFor(() => { expect(fetchMock).toHaveBeenCalled(); })
+      await waitFor(() => {
+         expect(fetchMock).toHaveBeenCalled()
+      })
       await act(() => {
          screen.getByText('refresh').click()
-      return Promise.resolve(); })
+         return Promise.resolve()
+      })
 
-      await waitFor(() => { expect(fetchMock.mock.calls.length).toBeGreaterThanOrEqual(2); })
+      await waitFor(() => {
+         expect(fetchMock.mock.calls.length).toBeGreaterThanOrEqual(2)
+      })
    })
 
    it('logs and keeps the previous user when the profile fetch fails', async () => {
       authenticated.mockReturnValue({ authenticated: true })
       vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {/* noop */ })
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {
+         /* noop */
+      })
 
       render(
          <RealUserContextProvider>
@@ -102,7 +120,9 @@ describe('UserContextProvider', () => {
          </RealUserContextProvider>
       )
 
-      await waitFor(() => { expect(errorSpy).toHaveBeenCalled(); })
+      await waitFor(() => {
+         expect(errorSpy).toHaveBeenCalled()
+      })
       expect(screen.getByTestId('user')).toHaveTextContent('null')
    })
 })

@@ -1,9 +1,11 @@
-import { prismaMock } from '../support/db'
-
-vi.mock('@/lib/prisma', () => import('../support/db').then((m) => m.prismaModule()))
-
 import { PATCH as adminRefundPATCH } from '@/app/api/admin/orders/[orderId]/refund/route'
 import { POST as customerRefundPOST } from '@/app/api/orders/[orderId]/refund/route'
+
+import { prismaMock } from '../support/db'
+
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
 
 const USER = 'user-1'
 const ADMIN = 'admin-1'
@@ -34,9 +36,15 @@ function json(body: unknown, userId?: string): Request {
 
 describe('POST /api/orders/[orderId]/refund', () => {
    it('requires authentication and a non-empty orderId', async () => {
-      expect(await statusOf(customerRefundPOST(json({ reason: 'valid reason' }), call('o1')))).toBe(401)
       expect(
-         await statusOf(customerRefundPOST(json({ reason: 'valid reason' }, USER), call('')))
+         await statusOf(
+            customerRefundPOST(json({ reason: 'valid reason' }), call('o1'))
+         )
+      ).toBe(401)
+      expect(
+         await statusOf(
+            customerRefundPOST(json({ reason: 'valid reason' }, USER), call(''))
+         )
       ).toBe(400)
    })
 
@@ -64,10 +72,12 @@ describe('POST /api/orders/[orderId]/refund', () => {
          refund: { id: 'r1' },
       })
       expect(
-         await statusOf(customerRefundPOST(
+         await statusOf(
+            customerRefundPOST(
                json({ reason: 'کالای معیوب است' }, USER),
                call('o1')
-            ))
+            )
+         )
       ).toBe(409)
 
       prismaMock.order.findFirst.mockResolvedValueOnce({
@@ -78,10 +88,12 @@ describe('POST /api/orders/[orderId]/refund', () => {
          refund: null,
       })
       expect(
-         await statusOf(customerRefundPOST(
+         await statusOf(
+            customerRefundPOST(
                json({ reason: 'کالای معیوب است' }, USER),
                call('o1')
-            ))
+            )
+         )
       ).toBe(409)
 
       prismaMock.order.findFirst.mockResolvedValueOnce({
@@ -92,10 +104,12 @@ describe('POST /api/orders/[orderId]/refund', () => {
          refund: null,
       })
       expect(
-         await statusOf(customerRefundPOST(
+         await statusOf(
+            customerRefundPOST(
                json({ reason: 'کالای معیوب است' }, USER),
                call('o1')
-            ))
+            )
+         )
       ).toBe(409)
 
       prismaMock.order.findFirst.mockResolvedValueOnce({
@@ -106,10 +120,12 @@ describe('POST /api/orders/[orderId]/refund', () => {
          refund: null,
       })
       expect(
-         await statusOf(customerRefundPOST(
+         await statusOf(
+            customerRefundPOST(
                json({ reason: 'کالای معیوب است' }, USER),
                call('o1')
-            ))
+            )
+         )
       ).toBe(409)
 
       prismaMock.order.findFirst.mockResolvedValueOnce({
@@ -120,10 +136,12 @@ describe('POST /api/orders/[orderId]/refund', () => {
          refund: null,
       })
       expect(
-         await statusOf(customerRefundPOST(
+         await statusOf(
+            customerRefundPOST(
                json({ reason: 'کالای معیوب است' }, USER),
                call('o1')
-            ))
+            )
+         )
       ).toBe(409)
 
       prismaMock.order.findFirst.mockResolvedValueOnce({
@@ -134,10 +152,12 @@ describe('POST /api/orders/[orderId]/refund', () => {
          refund: null,
       })
       expect(
-         await statusOf(customerRefundPOST(
+         await statusOf(
+            customerRefundPOST(
                json({ reason: 'کالای معیوب است', amount: 250 }, USER),
                call('o1')
-            ))
+            )
+         )
       ).toBe(400)
    })
 
@@ -223,27 +243,36 @@ describe('POST /api/orders/[orderId]/refund', () => {
 describe('PATCH /api/admin/orders/[orderId]/refund', () => {
    it('requires authentication and validates the decision payload', async () => {
       expect(
-         await statusOf(adminRefundPATCH(
+         await statusOf(
+            adminRefundPATCH(
                json({ action: 'deny', note: 'رد شد' }),
                call('o1')
-            ))
+            )
+         )
       ).toBe(401)
 
       expect(
-         await statusOf(adminRefundPATCH(
-               json({ action: 'complete', note: 'missing confirmation' }, ADMIN),
+         await statusOf(
+            adminRefundPATCH(
+               json(
+                  { action: 'complete', note: 'missing confirmation' },
+                  ADMIN
+               ),
                call('o1')
-            ))
+            )
+         )
       ).toBe(400)
    })
 
    it('returns 404 when the order or refund is missing and 409 when not in RefundProcessing', async () => {
       prismaMock.order.findUnique.mockResolvedValueOnce(null)
       expect(
-         await statusOf(adminRefundPATCH(
+         await statusOf(
+            adminRefundPATCH(
                json({ action: 'deny', note: 'خارج از مهلت' }, ADMIN),
                call('o1')
-            ))
+            )
+         )
       ).toBe(404)
 
       prismaMock.order.findUnique.mockResolvedValueOnce({
@@ -253,10 +282,12 @@ describe('PATCH /api/admin/orders/[orderId]/refund', () => {
          refund: { id: 'r1', amount: 200, reason: 'درخواست مشتری' },
       })
       expect(
-         await statusOf(adminRefundPATCH(
+         await statusOf(
+            adminRefundPATCH(
                json({ action: 'deny', note: 'خارج از مهلت' }, ADMIN),
                call('o1')
-            ))
+            )
+         )
       ).toBe(409)
    })
 

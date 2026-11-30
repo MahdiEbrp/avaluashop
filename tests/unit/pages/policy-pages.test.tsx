@@ -1,5 +1,3 @@
-import { render, screen } from '@testing-library/react'
-
 import ContactPage, {
    generateMetadata as contactMetadata,
 } from '@/app/(store)/(routes)/contact/page'
@@ -15,6 +13,7 @@ import TermsPage, {
 import { PolicyPage, policySections } from '@/components/native/policy-page'
 import config from '@/config/site'
 import messages from '@/message/fa.json'
+import { render, screen } from '@testing-library/react'
 
 /**
  * The legal / policy surface.
@@ -177,9 +176,15 @@ describe('policy routes', () => {
             extra: shell.props.extra,
          })
       )
-      expect(screen.getByText(messages.contactPage.emailLabel)).toBeInTheDocument()
-      expect(screen.getByText(messages.contactPage.phoneLabel)).toBeInTheDocument()
-      expect(screen.getByText(messages.contactPage.hoursLabel)).toBeInTheDocument()
+      expect(
+         screen.getByText(messages.contactPage.emailLabel)
+      ).toBeInTheDocument()
+      expect(
+         screen.getByText(messages.contactPage.phoneLabel)
+      ).toBeInTheDocument()
+      expect(
+         screen.getByText(messages.contactPage.hoursLabel)
+      ).toBeInTheDocument()
       expect(
          screen.getByText(messages.contactPage.addressLabel)
       ).toBeInTheDocument()
@@ -191,10 +196,13 @@ describe('policy routes', () => {
       ['shipping', shippingMetadata, messages.shippingPolicy],
       ['returns', returnsMetadata, messages.returnsPolicy],
       ['contact', contactMetadata, messages.contactPage],
-   ] as const)('the %s page declares a title and a description', async (_name, metadata, copy) => {
-      await expect(metadata()).resolves.toEqual({
-         title: copy.title,
-         description: copy.intro,
-      })
-   })
+   ] as const)(
+      'the %s page declares a title and a description',
+      async (_name, metadata, copy) => {
+         await expect(metadata()).resolves.toEqual({
+            title: copy.title,
+            description: copy.intro,
+         })
+      }
+   )
 })

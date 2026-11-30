@@ -9,6 +9,7 @@ import { Heading } from '@/components/admin/ui/heading'
 import prisma from '@/lib/prisma'
 import { format } from 'date-fns-jalali'
 import { getTranslations } from 'next-intl/server'
+import { notFound } from 'next/navigation'
 
 import type { OrderColumn } from '../../orders/components/table'
 import { OrderTable } from '../../orders/components/table'
@@ -16,19 +17,11 @@ import { UserForm } from './components/user-form'
 
 export const dynamic = 'force-dynamic'
 
-const UserPage = async ({
-   params,
-}: {
-   params: Promise<{ userId: string }>
-}) => {
-   const [{ userId }, t, ordersT, commonT] = await Promise.all([
-      params,
-      getTranslations('adminUsers'),
-      getTranslations('adminOrders'),
-      getTranslations('common'),
-   ])
+type AdminUser = NonNullable<Awaited<ReturnType<typeof loadUser>>>
+type OrderRow = AdminUser['orders'][number]
 
-   const user = await prisma.user.findUnique({
+async function loadUser(userId: string) {
+   return prisma.user.findUnique({
       where: {
          id: userId,
       },
@@ -46,13 +39,36 @@ const UserPage = async ({
          },
       },
    })
+}
+
+const UserPage = async ({
+   params,
+}: {
+   params: Promise<{ userId: string }>
+}) => {
+   const [{ userId }, t, ordersT, commonT] = await Promise.all([
+      params,
+      getTranslations('adminUsers'),
+      getTranslations('adminOrders'),
+      getTranslations('common'),
+   ])
+
+   const loadedUser = await loadUser(userId)
+
+   /* A stale admin link (or a hand-typed id) used to reach the render and blow up
+      on `user.orders`; the store-front pages already answer this with a 404. */
+   if (!loadedUser) notFound()
+
+   /* Re-bound explicitly: the nested render helpers below read `user`, and TS
+      does not carry a narrowing of the outer variable into those closures. */
+   const user: AdminUser = loadedUser
 
    const nf = new Intl.NumberFormat('fa-IR')
 
    function OrdersCard() {
       const { orders } = user
 
-      const formattedOrders: OrderColumn[] = orders.map((order) => {
+      const formattedOrders: OrderColumn[] = orders.map((order: OrderRow) => {
          const formattedDate = format(order.createdAt, 'P')
          return {
             id: order.id,

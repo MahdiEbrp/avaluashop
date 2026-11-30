@@ -1,10 +1,12 @@
-import { noop } from '../support/noop'
-import { prismaMock } from '../support/db'
-
-vi.mock('@/lib/prisma', () => import('../support/db').then((m) => m.prismaModule()))
-
 import { POST as reconcilePOST } from '@/app/api/internal/orders/reconcile-pending/route'
 import { reconcilePendingOrders } from '@/lib/payments/reconcile-pending-orders'
+
+import { prismaMock } from '../support/db'
+import { noop } from '../support/noop'
+
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
 
 const VALID_SECRET = 'super-secret-cron-token-123456'
 
@@ -12,11 +14,14 @@ function makeRequest(
    body?: string,
    headers: Record<string, string> = {}
 ): Request {
-   return new Request('http://localhost/api/internal/orders/reconcile-pending', {
-      method: 'POST',
-      headers,
-      body,
-   })
+   return new Request(
+      'http://localhost/api/internal/orders/reconcile-pending',
+      {
+         method: 'POST',
+         headers,
+         body,
+      }
+   )
 }
 
 describe('reconcilePendingOrders & POST /api/internal/orders/reconcile-pending', () => {
@@ -288,7 +293,8 @@ describe('reconcilePendingOrders & POST /api/internal/orders/reconcile-pending',
 
 describe('GET /api/internal/orders/reconcile-pending (Vercel Cron)', () => {
    it('runs the same bearer-authenticated handler as POST', async () => {
-      const { GET: reconcileGET } = await import('@/app/api/internal/orders/reconcile-pending/route')
+      const { GET: reconcileGET } =
+         await import('@/app/api/internal/orders/reconcile-pending/route')
 
       expect(reconcileGET).toBe(reconcilePOST)
 
