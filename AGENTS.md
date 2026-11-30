@@ -96,8 +96,10 @@ the session store (revocation + rotating refresh tokens). A production boot with
 
 ## Scheduling
 
-Two schedulers run the pending-payment sweep, deliberately: `vercel.json` (`crons`, hourly) and
-`.github/workflows/reconcile.yml` (hourly, offset by 15 minutes, authenticated with `CRON_SECRET`).
+Two schedulers run the pending-payment sweep, deliberately: `vercel.json` (`crons`, daily at
+03:00 UTC — the Hobby plan rejects anything more frequent and fails the whole deployment, so keep
+it daily there and move to `0 * * * *` only on Pro) and `.github/workflows/reconcile.yml` (hourly,
+offset by 15 minutes, authenticated with `CRON_SECRET`).
 GitHub disables scheduled workflows in a public repository after 60 days without a commit, so the
 workflow alone would stop sweeping silently on a shop that simply keeps running. Running both is
 safe: `reconcilePendingOrders` takes a Postgres advisory lock, every order transition is a

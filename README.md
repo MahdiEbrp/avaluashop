@@ -180,13 +180,21 @@ limiter has the matching `REQUIRE_REDIS_RATE_LIMIT` switch.
 
 ### Scheduling
 
-Two schedulers run the pending-payment sweep, on purpose: a **Vercel cron**
-(`vercel.json`, hourly) and **GitHub Actions** (`.github/workflows/reconcile.yml`,
-hourly, offset by 15 minutes). GitHub disables scheduled workflows in a public
-repository after 60 days without a commit, so relying on it alone would let the
-sweep die silently. Overlapping runs are safe — the sweep takes a Postgres
-advisory lock and every order transition is a compare-and-set — and a run that
-loses the lock reports `skippedForConcurrentRun`.
+Two schedulers run the pending-payment sweep, on purpose:
+
+- **Vercel cron** (`vercel.json`) — daily at 03:00 UTC. That is the fastest
+  schedule a Hobby account allows, and a more frequent expression is not merely
+  ignored: it fails the **whole deployment**. On Pro, change it to `0 * * * *`
+  (hourly).
+- **GitHub Actions** (`.github/workflows/reconcile.yml`) — hourly at :15. This
+  is the scheduler that actually keeps the sweep hourly, and the reason a second
+  one exists at all: GitHub disables scheduled workflows in a public repository
+  after 60 days without a commit, and Vercel's own cron is rate-limited on the
+  free plan. Each covers the other's failure mode.
+
+Overlapping runs are safe — the sweep takes a Postgres advisory lock and every
+order transition is a compare-and-set — and a run that loses the lock reports
+`skippedForConcurrentRun`.
 
 ## 🗄 Database
 
