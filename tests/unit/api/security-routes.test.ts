@@ -1,5 +1,8 @@
 import { POST as uploadSignPOST } from '@/app/api/admin/uploads/sign/route'
-import { DELETE as adminUserDELETE, PATCH as adminUserPATCH } from '@/app/api/admin/users/[userId]/route'
+import {
+   DELETE as adminUserDELETE,
+   PATCH as adminUserPATCH,
+} from '@/app/api/admin/users/[userId]/route'
 import { POST as refreshPOST } from '@/app/api/auth/refresh/route'
 import { POST as cartPOST } from '@/app/api/cart/route'
 import { GET as healthGET } from '@/app/api/health/route'
@@ -46,7 +49,9 @@ describe('POST /api/auth/refresh', () => {
    it('rotates valid user and admin refresh cookies and rejects missing, access, revoked, reused, banned, or deleted accounts', async () => {
       /* Missing cookie */
       const noCookie = await refreshPOST(
-         new NextRequest('http://localhost/api/auth/refresh', { method: 'POST' })
+         new NextRequest('http://localhost/api/auth/refresh', {
+            method: 'POST',
+         })
       )
       expect(noCookie.status).toBe(401)
 
@@ -60,7 +65,10 @@ describe('POST /api/auth/refresh', () => {
       expect(badJwt.status).toBe(401)
 
       /* Access token presented instead of refresh token */
-      const accessOnly = await signJWT({ sub: 'u1', role: 'user' }, { exp: '5m' })
+      const accessOnly = await signJWT(
+         { sub: 'u1', role: 'user' },
+         { exp: '5m' }
+      )
       const accessRes = await refreshPOST(
          new NextRequest('http://localhost/api/auth/refresh', {
             method: 'POST',
@@ -144,7 +152,11 @@ describe('POST /api/auth/refresh', () => {
          .setAudience(JWT_AUDIENCE)
          .setSubject('owner-1')
          .setJti('admin-ref-no-exp')
-         .sign(Uint8Array.from(new TextEncoder().encode(process.env.JWT_SECRET_KEY)))
+         .sign(
+            Uint8Array.from(
+               new TextEncoder().encode(process.env.JWT_SECRET_KEY)
+            )
+         )
       await registerRefreshToken(
          'admin-ref-no-exp',
          { sub: 'owner-1', role: 'admin' },

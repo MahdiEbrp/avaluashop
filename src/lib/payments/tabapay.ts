@@ -1,6 +1,6 @@
 import prisma from '@/lib/prisma'
-import { resolveSiteUrl } from '@/lib/site-url'
 import { decryptSettingSecret } from '@/lib/settings-crypto'
+import { resolveSiteUrl } from '@/lib/site-url'
 import messages from '@/message/fa.json'
 import { createTranslator } from 'next-intl'
 

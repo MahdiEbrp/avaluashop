@@ -7,6 +7,7 @@ import { ProductForm } from '@/app/admin/(dashboard)/products/[productId]/compon
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
+import { present } from '../support/assert'
 import { rejectWith } from '../support/http'
 import { routerMock } from '../support/navigation'
 
@@ -41,9 +42,11 @@ beforeEach(() => {
 })
 
 const openDeleteModal = async () => {
-   const destructive = screen
-      .getAllByRole('button')
-      .find((button) => button.className.includes('destructive'))
+   const destructive = present(
+      screen
+         .getAllByRole('button')
+         .find((button) => button.className.includes('destructive'))
+   )
 
    await user().click(destructive)
    await screen.findByRole('button', { name: 'تأیید و ادامه' })

@@ -249,6 +249,8 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                                  disabled={loading}
                                  placeholder={t('descriptionPlaceholder')}
                                  {...field}
+                                 /* the schema allows null; the input does not */
+                                 value={field.value ?? ''}
                               />
                            </FormControl>
                            <FormMessage />

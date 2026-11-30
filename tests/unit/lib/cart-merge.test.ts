@@ -1,12 +1,25 @@
-import { parseGuestCart, mergeGuestCart, MAX_LINES, MAX_COUNT } from '@/lib/cart-merge'
+import {
+   MAX_COUNT,
+   MAX_LINES,
+   mergeGuestCart,
+   parseGuestCart,
+} from '@/lib/cart-merge'
+
 import { prismaMock } from '../support/db'
 
-vi.mock('@/lib/prisma', () => import('../support/db').then((m) => m.prismaModule()))
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
 
 describe('parseGuestCart', () => {
    it('accepts a well-formed cart and keeps both lines', () => {
       expect(
-         parseGuestCart({ items: [{ productId: 'p1', count: 2 }, { productId: 'p2', count: 1 }] })
+         parseGuestCart({
+            items: [
+               { productId: 'p1', count: 2 },
+               { productId: 'p2', count: 1 },
+            ],
+         })
       ).toEqual([
          { productId: 'p1', count: 2 },
          { productId: 'p2', count: 1 },
@@ -39,9 +52,9 @@ describe('parseGuestCart', () => {
    })
 
    it('coerces numeric strings', () => {
-      expect(parseGuestCart({ items: [{ productId: 'p1', count: '3' }] })).toEqual([
-         { productId: 'p1', count: 3 },
-      ])
+      expect(
+         parseGuestCart({ items: [{ productId: 'p1', count: '3' }] })
+      ).toEqual([{ productId: 'p1', count: 3 }])
    })
 
    it('sums duplicate product ids and clamps them at MAX_COUNT', () => {
@@ -89,7 +102,10 @@ describe('parseGuestCart', () => {
    })
 
    it('rejects an oversized items array outright (max 500)', () => {
-      const items = Array.from({ length: 501 }, () => ({ productId: 'p', count: 1 }))
+      const items = Array.from({ length: 501 }, () => ({
+         productId: 'p',
+         count: 1,
+      }))
       expect(parseGuestCart({ items })).toEqual([])
    })
 })

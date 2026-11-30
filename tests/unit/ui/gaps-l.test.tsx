@@ -4,6 +4,7 @@ import { UserNav } from '@/components/native/nav/user'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
+import { present } from '../support/assert'
 import { setCookie } from '../support/cookies'
 import { stubLocation } from '../support/location'
 import { routerMock } from '../support/navigation'
@@ -200,8 +201,12 @@ describe('compare image without a position callback', () => {
          <CompareImage leftImage="/l.png" rightImage="/r.png" />
       )
 
-      const left = container.querySelector('[data-testid="left-image"]')
-      const right = container.querySelector('[data-testid="right-image"]')
+      const left = present(
+         container.querySelector('[data-testid="left-image"]')
+      )
+      const right = present(
+         container.querySelector('[data-testid="right-image"]')
+      )
 
       await act(() => {
          fireEvent.load(left)
@@ -213,7 +218,9 @@ describe('compare image without a position callback', () => {
          return Promise.resolve()
       })
 
-      const surface = container.querySelector('[data-testid="container"]')
+      const surface = present(
+         container.querySelector('[data-testid="container"]')
+      )
       await act(() => {
          fireEvent.mouseDown(surface, { pageX: 200, pageY: 0 })
          fireEvent.mouseUp(document)

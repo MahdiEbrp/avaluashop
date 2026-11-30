@@ -46,8 +46,9 @@ interface ShippingMethod {
 }
 
 interface CartLine {
+   productId: string
    count: number
-   product: { price: number; discount: number }
+   product: { price: number; discount: number; title: string }
 }
 
 interface StoreSettings {
@@ -440,7 +441,7 @@ function CheckoutContent() {
 
    const totals = useMemo(() => {
       /* The cart API sends plain numbers; the context type is loose. */
-      const items: CartLine[] = cart?.items ?? []
+      const items = (cart?.items ?? []) as readonly CartLine[]
       const subtotal = items.reduce(
          (sum, item) => sum + item.count * item.product.price,
          0
@@ -857,7 +858,7 @@ function CheckoutContent() {
                </CardHeader>
                <CardContent className="space-y-4">
                   <div className="space-y-3">
-                     {cart.items.map((item) => (
+                     {(cart.items as readonly CartLine[]).map((item) => (
                         <div
                            key={item.productId}
                            className="flex justify-between gap-3 text-sm"

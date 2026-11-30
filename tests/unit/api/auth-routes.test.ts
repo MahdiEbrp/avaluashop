@@ -1,13 +1,10 @@
 import {
-   GET as adminLogoutGET,
    POST as adminLogout,
+   GET as adminLogoutGET,
 } from '@/app/api/admin/auth/logout/route'
 import { POST as adminEmailTry } from '@/app/api/admin/auth/otp/email/try/route'
 import { POST as adminEmailVerify } from '@/app/api/admin/auth/otp/email/verify/route'
-import {
-   GET as logoutGET,
-   POST as logout,
-} from '@/app/api/auth/logout/route'
+import { POST as logout, GET as logoutGET } from '@/app/api/auth/logout/route'
 import { POST as emailTry } from '@/app/api/auth/otp/email/try/route'
 import { POST as emailVerify } from '@/app/api/auth/otp/email/verify/route'
 import { POST as phoneTry } from '@/app/api/auth/otp/phone/try/route'
@@ -84,7 +81,9 @@ const challenge = ({
 
 const zodError = async () => {
    const { ZodError } = await import('zod')
-   return new ZodError([{ code: 'custom', message: 'bad row', path: ['email'] }])
+   return new ZodError([
+      { code: 'custom', message: 'bad row', path: ['email'] },
+   ])
 }
 
 const cookieHeader = (response: Response, name: string) =>
@@ -306,9 +305,7 @@ describe('POST /api/auth/otp/email/verify', () => {
       )
       expect(
          await statusOf(
-            emailVerify(
-               request({ email: 'buyer2@example.com', OTP: CODE })
-            )
+            emailVerify(request({ email: 'buyer2@example.com', OTP: CODE }))
          )
       ).toBe(401)
 
@@ -321,9 +318,7 @@ describe('POST /api/auth/otp/email/verify', () => {
       )
       expect(
          await statusOf(
-            emailVerify(
-               request({ email: 'buyer3@example.com', OTP: CODE })
-            )
+            emailVerify(request({ email: 'buyer3@example.com', OTP: CODE }))
          )
       ).toBe(401)
 
@@ -332,9 +327,7 @@ describe('POST /api/auth/otp/email/verify', () => {
       )
       expect(
          await statusOf(
-            emailVerify(
-               request({ email: 'buyer4@example.com', OTP: CODE })
-            )
+            emailVerify(request({ email: 'buyer4@example.com', OTP: CODE }))
          )
       ).toBe(401)
 
@@ -344,9 +337,7 @@ describe('POST /api/auth/otp/email/verify', () => {
       prismaMock.user.updateMany.mockResolvedValueOnce({ count: 0 })
       expect(
          await statusOf(
-            emailVerify(
-               request({ email: 'buyer5@example.com', OTP: CODE })
-            )
+            emailVerify(request({ email: 'buyer5@example.com', OTP: CODE }))
          )
       ).toBe(401)
    })
@@ -398,9 +389,7 @@ describe('POST /api/auth/otp/email/verify', () => {
    it('validates body before rate-limit and maps malformed/Zod/DB errors', async () => {
       expect(
          await statusOf(
-            emailVerify(
-               request({ email: 'buyer@example.com', OTP: '12345' })
-            )
+            emailVerify(request({ email: 'buyer@example.com', OTP: '12345' }))
          )
       ).toBe(400)
       expect(await statusOf(emailVerify(brokenRequest()))).toBe(500)
@@ -442,33 +431,33 @@ describe('POST /api/auth/otp/phone/try & verify', () => {
       vi.mocked(sendTransactionalSMS).mockRejectedValueOnce(
          new Error('gateway down')
       )
-      expect(
-         await statusOf(phoneTry(request({ phone: '09123456789' })))
-      ).toBe(200)
+      expect(await statusOf(phoneTry(request({ phone: '09123456789' })))).toBe(
+         200
+      )
 
       prismaMock.user.findUnique.mockResolvedValueOnce({
          isBanned: false,
          otpExpiresAt: new Date(Date.now() + 4 * 60_000 + 30_000),
       })
-      expect(
-         await statusOf(phoneTry(request({ phone: '09123456789' })))
-      ).toBe(200)
+      expect(await statusOf(phoneTry(request({ phone: '09123456789' })))).toBe(
+         200
+      )
 
       prismaMock.user.findUnique.mockResolvedValueOnce({
          isBanned: true,
          otpExpiresAt: null,
       })
-      expect(
-         await statusOf(phoneTry(request({ phone: '09123456789' })))
-      ).toBe(200)
+      expect(await statusOf(phoneTry(request({ phone: '09123456789' })))).toBe(
+         200
+      )
 
       expect(await statusOf(phoneTry(request({ phone: '12' })))).toBe(400)
       expect(await statusOf(phoneTry(brokenRequest()))).toBe(500)
 
       prismaMock.user.upsert.mockRejectedValueOnce(await zodError())
-      expect(
-         await statusOf(phoneTry(request({ phone: '09123456789' })))
-      ).toBe(400)
+      expect(await statusOf(phoneTry(request({ phone: '09123456789' })))).toBe(
+         400
+      )
    })
 
    it('rate limits repeated phone sends', async () => {
@@ -477,9 +466,9 @@ describe('POST /api/auth/otp/phone/try & verify', () => {
             await statusOf(phoneTry(request({ phone: '09123456789' })))
          ).toBe(200)
       }
-      expect(
-         await statusOf(phoneTry(request({ phone: '09123456789' })))
-      ).toBe(429)
+      expect(await statusOf(phoneTry(request({ phone: '09123456789' })))).toBe(
+         429
+      )
    })
 
    it('verifies phone OTP, blocks banned accounts, and handles errors/lockouts', async () => {
@@ -496,11 +485,15 @@ describe('POST /api/auth/otp/phone/try & verify', () => {
          challenge({ identifier: '09123456789', isBanned: true })
       )
       expect(
-         await statusOf(phoneVerify(request({ phone: '09123456789', OTP: CODE })))
+         await statusOf(
+            phoneVerify(request({ phone: '09123456789', OTP: CODE }))
+         )
       ).toBe(401)
 
       expect(
-         await statusOf(phoneVerify(request({ phone: '09129999999', OTP: CODE })))
+         await statusOf(
+            phoneVerify(request({ phone: '09129999999', OTP: CODE }))
+         )
       ).toBe(401)
 
       prismaMock.user.findUnique.mockResolvedValueOnce(
@@ -508,7 +501,9 @@ describe('POST /api/auth/otp/phone/try & verify', () => {
       )
       prismaMock.user.updateMany.mockResolvedValueOnce({ count: 0 })
       expect(
-         await statusOf(phoneVerify(request({ phone: '09123456789', OTP: CODE })))
+         await statusOf(
+            phoneVerify(request({ phone: '09123456789', OTP: CODE }))
+         )
       ).toBe(401)
 
       for (let index = 0; index < 4; index += 1) {
@@ -536,12 +531,16 @@ describe('POST /api/auth/otp/phone/try & verify', () => {
 
       prismaMock.user.findUnique.mockRejectedValueOnce('boom')
       expect(
-         await statusOf(phoneVerify(request({ phone: '09123456789', OTP: CODE })))
+         await statusOf(
+            phoneVerify(request({ phone: '09123456789', OTP: CODE }))
+         )
       ).toBe(500)
 
       prismaMock.user.findUnique.mockRejectedValueOnce(await zodError())
       expect(
-         await statusOf(phoneVerify(request({ phone: '09123456789', OTP: CODE })))
+         await statusOf(
+            phoneVerify(request({ phone: '09123456789', OTP: CODE }))
+         )
       ).toBe(400)
    })
 })
@@ -675,9 +674,7 @@ describe('POST /api/admin/auth/otp/email/{try,verify}', () => {
 
       expect(
          await statusOf(
-            adminEmailVerify(
-               request({ email: 'owner@example.com', OTP: '1' })
-            )
+            adminEmailVerify(request({ email: 'owner@example.com', OTP: '1' }))
          )
       ).toBe(400)
       expect(await statusOf(adminEmailVerify(brokenRequest()))).toBe(500)
@@ -685,9 +682,7 @@ describe('POST /api/admin/auth/otp/email/{try,verify}', () => {
       prismaMock.owner.findFirst.mockRejectedValueOnce('boom')
       expect(
          await statusOf(
-            adminEmailVerify(
-               request({ email: 'owner@example.com', OTP: CODE })
-            )
+            adminEmailVerify(request({ email: 'owner@example.com', OTP: CODE }))
          )
       ).toBe(500)
    })

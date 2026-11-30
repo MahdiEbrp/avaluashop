@@ -386,7 +386,7 @@ describe('useToast store', () => {
          return (
             <div>
                <span data-testid="count">{toasts.length}</span>
-               <span data-testid="title">{String(toasts[0]?.title ?? '')}</span>
+               <span data-testid="title">{toasts[0]?.title ?? ''}</span>
                <button onClick={() => toast({ title: 'first' })}>add</button>
                <button onClick={() => toast({ title: 'replaced' })}>
                   replace

@@ -1,8 +1,8 @@
 import {
-   canTransitionOrderStatus,
-   getNextOrderStatuses,
    ORDER_STATUSES,
    ORDER_STATUS_LABELS,
+   canTransitionOrderStatus,
+   getNextOrderStatuses,
 } from '@/lib/order-status'
 
 describe('order fulfilment status transitions', () => {
@@ -23,7 +23,13 @@ describe('order fulfilment status transitions', () => {
    })
 
    it('keeps payment, cancellation and refund states outside the admin fulfilment workflow', () => {
-      for (const status of ['PendingPayment', 'Cancelled', 'ReturnProcessing', 'RefundProcessing', 'Denied']) {
+      for (const status of [
+         'PendingPayment',
+         'Cancelled',
+         'ReturnProcessing',
+         'RefundProcessing',
+         'Denied',
+      ]) {
          expect(getNextOrderStatuses(status)).toEqual([])
       }
       expect(canTransitionOrderStatus('Processing', 'Delivered')).toBe(false)

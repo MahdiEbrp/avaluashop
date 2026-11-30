@@ -4,6 +4,7 @@ import { Spinner } from '@/components/native/icons'
 import { Button } from '@/components/ui/button'
 import { useAuthenticated } from '@/hooks/useAuthentication'
 import {
+   type LocalCartProduct,
    adjustLocalCartCount,
    findLocalCartIndexById,
    getCountInCart,
@@ -14,7 +15,12 @@ import { MinusIcon, PlusIcon, ShoppingBasketIcon, X } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 
-export default function CartButton({ product }) {
+/* The snapshot the guest cart stores and the cart page renders. */
+interface CartButtonProps {
+   product: LocalCartProduct
+}
+
+export default function CartButton({ product }: Readonly<CartButtonProps>) {
    return (
       <CartContextProvider>
          <ButtonComponent product={product} />
@@ -22,7 +28,7 @@ export default function CartButton({ product }) {
    )
 }
 
-export function ButtonComponent({ product }) {
+export function ButtonComponent({ product }: Readonly<CartButtonProps>) {
    const t = useTranslations('cart')
    const { authenticated } = useAuthenticated()
    const { cart, dispatchCart } = useCartContext()
@@ -55,7 +61,11 @@ export function ButtonComponent({ product }) {
             dispatchCart(localCart)
          }
          if (!authenticated && count < 1) {
-            localCart.items.push({ productId: product?.id, product, count: 1 })
+            localCart.items.push({
+               productId: product?.id,
+               product,
+               count: 1,
+            })
             dispatchCart(localCart)
          }
       } catch (error) {

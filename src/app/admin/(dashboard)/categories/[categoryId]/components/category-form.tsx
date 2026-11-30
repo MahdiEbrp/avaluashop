@@ -171,6 +171,8 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({ initialData }) => {
                                  disabled={loading}
                                  placeholder={t('descriptionPlaceholder')}
                                  {...field}
+                                 /* the schema allows null; the input does not */
+                                 value={field.value ?? ''}
                               />
                            </FormControl>
                            <FormMessage />

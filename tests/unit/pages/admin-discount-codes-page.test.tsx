@@ -1,6 +1,7 @@
+import DiscountCodesPage from '@/app/admin/(dashboard)/codes/page'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 
-import DiscountCodesPage from '@/app/admin/(dashboard)/codes/page'
+import { present } from '../support/assert'
 
 const sampleCodes = [
    {
@@ -80,9 +81,7 @@ describe('admin discount codes page', () => {
                { status: 409 }
             )
          )
-         .mockResolvedValueOnce(
-            Response.json({}, { status: 500 })
-         )
+         .mockResolvedValueOnce(Response.json({}, { status: 500 }))
          .mockRejectedValueOnce('offline')
       vi.stubGlobal('fetch', fetchMock)
 
@@ -117,7 +116,9 @@ describe('admin discount codes page', () => {
       )
 
       fireEvent.submit(
-         screen.getByRole('button', { name: 'ثبت کد تخفیف' }).closest('form')
+         present(
+            screen.getByRole('button', { name: 'ثبت کد تخفیف' }).closest('form')
+         )
       )
 
       await waitFor(() =>
@@ -129,7 +130,9 @@ describe('admin discount codes page', () => {
          target: { value: 'WINTER20' },
       })
       fireEvent.submit(
-         screen.getByRole('button', { name: 'ثبت کد تخفیف' }).closest('form')
+         present(
+            screen.getByRole('button', { name: 'ثبت کد تخفیف' }).closest('form')
+         )
       )
       await waitFor(() =>
          expect(screen.getByRole('status')).toHaveTextContent(
@@ -139,7 +142,9 @@ describe('admin discount codes page', () => {
 
       // Generic !response.ok without message
       fireEvent.submit(
-         screen.getByRole('button', { name: 'ثبت کد تخفیف' }).closest('form')
+         present(
+            screen.getByRole('button', { name: 'ثبت کد تخفیف' }).closest('form')
+         )
       )
       await waitFor(() =>
          expect(screen.getByRole('status')).toHaveTextContent(
@@ -149,7 +154,9 @@ describe('admin discount codes page', () => {
 
       // Non-Error rejection
       fireEvent.submit(
-         screen.getByRole('button', { name: 'ثبت کد تخفیف' }).closest('form')
+         present(
+            screen.getByRole('button', { name: 'ثبت کد تخفیف' }).closest('form')
+         )
       )
       await waitFor(() =>
          expect(screen.getByRole('status')).toHaveTextContent(
@@ -165,7 +172,9 @@ describe('admin discount codes page', () => {
          .mockRejectedValueOnce('reload down')
 
       fireEvent.submit(
-         screen.getByRole('button', { name: 'ثبت کد تخفیف' }).closest('form')
+         present(
+            screen.getByRole('button', { name: 'ثبت کد تخفیف' }).closest('form')
+         )
       )
       await waitFor(() =>
          expect(screen.getByRole('status')).toHaveTextContent(
@@ -174,7 +183,9 @@ describe('admin discount codes page', () => {
       )
 
       fireEvent.submit(
-         screen.getByRole('button', { name: 'ثبت کد تخفیف' }).closest('form')
+         present(
+            screen.getByRole('button', { name: 'ثبت کد تخفیف' }).closest('form')
+         )
       )
       await waitFor(() =>
          expect(screen.getByRole('status')).toHaveTextContent(
@@ -186,28 +197,27 @@ describe('admin discount codes page', () => {
    it('updates and deletes discount codes including failure branches', async () => {
       const fetchMock = vi
          .fn()
-         .mockResolvedValueOnce(
-            Response.json(sampleCodes, { status: 200 })
-         )
+         .mockResolvedValueOnce(Response.json(sampleCodes, { status: 200 }))
          // 1. updateCode success -> reload
          .mockResolvedValueOnce(new Response('{}', { status: 200 }))
-         .mockResolvedValueOnce(
-            Response.json(sampleCodes, { status: 200 })
-         )
+         .mockResolvedValueOnce(Response.json(sampleCodes, { status: 200 }))
          // 2. updateCode !response.ok
          .mockResolvedValueOnce(new Response('{}', { status: 500 }))
          // 3. updateCode non-Error rejection
          .mockRejectedValueOnce('save down')
          // 4. deleteCode success -> reload
-         .mockResolvedValueOnce(Response.json({ deleted: true }, { status: 200 }))
          .mockResolvedValueOnce(
-            Response.json(sampleCodes, { status: 200 })
+            Response.json({ deleted: true }, { status: 200 })
          )
+         .mockResolvedValueOnce(Response.json(sampleCodes, { status: 200 }))
          // 5. deleteCode DISCOUNT_CODE_IN_USE
          .mockResolvedValueOnce(
-            Response.json({ message: 'DISCOUNT_CODE_IN_USE' }, {
-               status: 409,
-            })
+            Response.json(
+               { message: 'DISCOUNT_CODE_IN_USE' },
+               {
+                  status: 409,
+               }
+            )
          )
          // 6. deleteCode generic !response.ok
          .mockResolvedValueOnce(new Response('{}', { status: 500 }))
@@ -215,7 +225,10 @@ describe('admin discount codes page', () => {
          .mockRejectedValueOnce('delete down')
 
       vi.stubGlobal('fetch', fetchMock)
-      const confirmMock = vi.fn().mockReturnValueOnce(false).mockReturnValue(true)
+      const confirmMock = vi
+         .fn()
+         .mockReturnValueOnce(false)
+         .mockReturnValue(true)
       vi.stubGlobal('confirm', confirmMock)
 
       render(<DiscountCodesPage />)

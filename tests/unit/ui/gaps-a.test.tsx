@@ -13,6 +13,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { widgetState } from '../../stubs/next-cloudinary'
+import { last } from '../support/assert'
 import { routerMock } from '../support/navigation'
 import { noop } from '../support/noop'
 
@@ -82,7 +83,7 @@ describe('authenticated cart mutations', () => {
       render(<Item cartItem={{ productId: 'p1', product, count: 1 }} />)
 
       await act(() => {
-         fireEvent.click(screen.getAllByRole('button').at(-1))
+         fireEvent.click(last(screen.getAllByRole('button')))
          return Promise.resolve()
       })
 
@@ -176,7 +177,7 @@ describe('authenticated cart mutations', () => {
       })
 
       expect(cartValue.dispatchCart).toHaveBeenCalled()
-      const dispatched = cartValue.dispatchCart.mock.calls.at(-1)[0]
+      const dispatched = last(cartValue.dispatchCart.mock.calls)[0]
       expect(dispatched.items).toHaveLength(1)
       expect(dispatched.items[0].productId).toBe('other')
    })
@@ -251,7 +252,7 @@ describe('cart button authenticated remove', () => {
          return Promise.resolve()
       })
 
-      expect(cartValue.dispatchCart.mock.calls.at(-1)[0].items).toHaveLength(0)
+      expect(last(cartValue.dispatchCart.mock.calls)[0].items).toHaveLength(0)
    })
 })
 
@@ -274,7 +275,7 @@ describe('admin order filter chrome', () => {
       render(<AdminSortBy initialData="newest" />)
 
       await user().click(screen.getByRole('combobox'))
-      await user().click(screen.getAllByText('جدیدترین سفارش').at(-1))
+      await user().click(last(screen.getAllByText('جدیدترین سفارش')))
 
       expect(routerMock.replace).toHaveBeenCalledWith('/admin/orders', {
          scroll: false,
@@ -348,7 +349,8 @@ describe('product form image field', () => {
       act(() => {
          widgetState.onSuccess?.({
             info: {
-               secure_url: 'https://res.cloudinary.com/demo/image/upload/v1/new.png',
+               secure_url:
+                  'https://res.cloudinary.com/demo/image/upload/v1/new.png',
             },
          })
       })

@@ -1,6 +1,6 @@
+import { MAX_TOMAN } from '@/lib/money'
 import prisma from '@/lib/prisma'
 import { adminId } from '@/lib/require-admin'
-import { MAX_TOMAN } from '@/lib/money'
 import messages from '@/message/fa.json'
 import { createTranslator } from 'next-intl'
 import { NextResponse } from 'next/server'
@@ -27,12 +27,9 @@ const patchSchema = z
          .transform((value) => new Date(value))
          .optional(),
    })
-   .refine(
-      (value) => Object.values(value).some((entry) => entry !== undefined),
-      {
-         message: apiT('discountCodeMinField'),
-      }
-   )
+   .refine((value) => Object.keys(value).length > 0, {
+      message: apiT('discountCodeMinField'),
+   })
 
 function authorized(req: Request) {
    return Boolean(adminId(req))

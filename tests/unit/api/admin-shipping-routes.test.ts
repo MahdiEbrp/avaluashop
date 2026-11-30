@@ -1,8 +1,14 @@
+import {
+   DELETE,
+   PATCH,
+} from '@/app/api/admin/shipping-methods/[methodId]/route'
 import { GET, POST } from '@/app/api/admin/shipping-methods/route'
-import { DELETE, PATCH } from '@/app/api/admin/shipping-methods/[methodId]/route'
-import { call, get, json, prismaMock, silenceConsole, ADMIN } from './helpers'
 
-vi.mock('@/lib/prisma', () => import('../support/db').then((m) => m.prismaModule()))
+import { ADMIN, call, get, json, prismaMock, silenceConsole } from './helpers'
+
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
 
 const method = {
    id: 'sm1',
@@ -38,7 +44,9 @@ describe('GET /api/admin/shipping-methods', () => {
       const response = await GET(get())
 
       expect(response.status).toBe(401)
-      await expect(response.json()).resolves.toEqual({ message: 'UNAUTHORIZED' })
+      await expect(response.json()).resolves.toEqual({
+         message: 'UNAUTHORIZED',
+      })
    })
 
    it('lists every method, active or not, with its order count', async () => {
@@ -48,7 +56,9 @@ describe('GET /api/admin/shipping-methods', () => {
       expect(response.headers.get('cache-control')).toBe('no-store')
       expect(prismaMock.shippingMethod.findMany).toHaveBeenCalledWith(
          expect.objectContaining({
-            include: expect.objectContaining({ _count: { select: { orders: true } } }),
+            include: expect.objectContaining({
+               _count: { select: { orders: true } },
+            }),
          })
       )
    })
@@ -59,7 +69,9 @@ describe('GET /api/admin/shipping-methods', () => {
       const response = await GET(get(ADMIN))
 
       expect(response.status).toBe(500)
-      await expect(response.json()).resolves.toEqual({ message: 'SHIPPING_METHODS_READ_FAILED' })
+      await expect(response.json()).resolves.toEqual({
+         message: 'SHIPPING_METHODS_READ_FAILED',
+      })
    })
 })
 
@@ -79,15 +91,20 @@ describe('POST /api/admin/shipping-methods', () => {
       const response = await POST(json({ ...validBody, ...patch }, ADMIN))
 
       expect(response.status).toBe(400)
-      await expect(response.json()).resolves.toEqual({ message: 'INVALID_SHIPPING_METHOD' })
+      await expect(response.json()).resolves.toEqual({
+         message: 'INVALID_SHIPPING_METHOD',
+      })
    })
 
    it('rejects a malformed body', async () => {
-      const request = new Request('http://localhost/api/admin/shipping-methods', {
-         method: 'POST',
-         headers: { 'content-type': 'application/json', ...ADMIN },
-         body: '{not json',
-      })
+      const request = new Request(
+         'http://localhost/api/admin/shipping-methods',
+         {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', ...ADMIN },
+            body: '{not json',
+         }
+      )
 
       const response = await POST(request)
 
@@ -95,7 +112,9 @@ describe('POST /api/admin/shipping-methods', () => {
    })
 
    it('rejects a free threshold on a type that cannot use it', async () => {
-      const response = await POST(json({ ...validBody, freeAbove: 100_000 }, ADMIN))
+      const response = await POST(
+         json({ ...validBody, freeAbove: 100_000 }, ADMIN)
+      )
 
       expect(response.status).toBe(400)
       await expect(response.json()).resolves.toEqual({
@@ -104,10 +123,14 @@ describe('POST /api/admin/shipping-methods', () => {
    })
 
    it('requires a threshold when the type is FreeAbove', async () => {
-      const response = await POST(json({ ...validBody, type: 'FreeAbove' }, ADMIN))
+      const response = await POST(
+         json({ ...validBody, type: 'FreeAbove' }, ADMIN)
+      )
 
       expect(response.status).toBe(400)
-      await expect(response.json()).resolves.toEqual({ message: 'INVALID_SHIPPING_METHOD' })
+      await expect(response.json()).resolves.toEqual({
+         message: 'INVALID_SHIPPING_METHOD',
+      })
    })
 
    it('stores a free method at zero cost', async () => {
@@ -119,16 +142,24 @@ describe('POST /api/admin/shipping-methods', () => {
    })
 
    it('stores a free-above method with its threshold', async () => {
-      await POST(json({ ...validBody, type: 'FreeAbove', freeAbove: 500_000 }, ADMIN))
+      await POST(
+         json({ ...validBody, type: 'FreeAbove', freeAbove: 500_000 }, ADMIN)
+      )
 
       expect(prismaMock.shippingMethod.create).toHaveBeenCalledWith({
-         data: expect.objectContaining({ type: 'FreeAbove', freeAbove: 500_000 }),
+         data: expect.objectContaining({
+            type: 'FreeAbove',
+            freeAbove: 500_000,
+         }),
       })
    })
 
    it('deduplicates and trims the allowed cities', async () => {
       await POST(
-         json({ ...validBody, allowedCities: [' تهران ', 'تهران', 'کرج'] }, ADMIN)
+         json(
+            { ...validBody, allowedCities: [' تهران ', 'تهران', 'کرج'] },
+            ADMIN
+         )
       )
 
       expect(prismaMock.shippingMethod.create).toHaveBeenCalledWith({
@@ -150,7 +181,9 @@ describe('POST /api/admin/shipping-methods', () => {
       const response = await POST(json(validBody, ADMIN))
 
       expect(response.status).toBe(409)
-      await expect(response.json()).resolves.toEqual({ message: 'SHIPPING_METHOD_CODE_EXISTS' })
+      await expect(response.json()).resolves.toEqual({
+         message: 'SHIPPING_METHOD_CODE_EXISTS',
+      })
    })
 
    it('answers 500 for an unexpected failure', async () => {
@@ -164,7 +197,10 @@ describe('POST /api/admin/shipping-methods', () => {
 
 describe('PATCH /api/admin/shipping-methods/[methodId]', () => {
    it('rejects a caller without the verified user header', async () => {
-      const response = await PATCH(json({ title: 'جدید' }), call({ methodId: 'sm1' }))
+      const response = await PATCH(
+         json({ title: 'جدید' }),
+         call({ methodId: 'sm1' })
+      )
 
       expect(response.status).toBe(401)
    })
@@ -173,20 +209,30 @@ describe('PATCH /api/admin/shipping-methods/[methodId]', () => {
       const response = await PATCH(json({}, ADMIN), call({ methodId: 'sm1' }))
 
       expect(response.status).toBe(400)
-      await expect(response.json()).resolves.toEqual({ message: 'INVALID_SHIPPING_METHOD' })
+      await expect(response.json()).resolves.toEqual({
+         message: 'INVALID_SHIPPING_METHOD',
+      })
    })
 
    it('answers 404 for an unknown method', async () => {
       prismaMock.shippingMethod.findUnique.mockResolvedValue(null)
 
-      const response = await PATCH(json({ title: 'جدید' }, ADMIN), call({ methodId: 'nope' }))
+      const response = await PATCH(
+         json({ title: 'جدید' }, ADMIN),
+         call({ methodId: 'nope' })
+      )
 
       expect(response.status).toBe(404)
-      await expect(response.json()).resolves.toEqual({ message: 'SHIPPING_METHOD_NOT_FOUND' })
+      await expect(response.json()).resolves.toEqual({
+         message: 'SHIPPING_METHOD_NOT_FOUND',
+      })
    })
 
    it('updates a title', async () => {
-      const response = await PATCH(json({ title: 'جدید' }, ADMIN), call({ methodId: 'sm1' }))
+      const response = await PATCH(
+         json({ title: 'جدید' }, ADMIN),
+         call({ methodId: 'sm1' })
+      )
 
       expect(response.status).toBe(200)
       expect(prismaMock.shippingMethod.update).toHaveBeenCalledWith({
@@ -202,7 +248,9 @@ describe('PATCH /api/admin/shipping-methods/[methodId]', () => {
       )
 
       expect(response.status).toBe(400)
-      await expect(response.json()).resolves.toEqual({ message: 'FREE_THRESHOLD_REQUIRED' })
+      await expect(response.json()).resolves.toEqual({
+         message: 'FREE_THRESHOLD_REQUIRED',
+      })
    })
 
    it('clears the threshold when leaving FreeAbove', async () => {
@@ -221,7 +269,10 @@ describe('PATCH /api/admin/shipping-methods/[methodId]', () => {
    })
 
    it('rejects a threshold on a type that cannot use it', async () => {
-      const response = await PATCH(json({ freeAbove: 5000 }, ADMIN), call({ methodId: 'sm1' }))
+      const response = await PATCH(
+         json({ freeAbove: 5000 }, ADMIN),
+         call({ methodId: 'sm1' })
+      )
 
       expect(response.status).toBe(400)
       await expect(response.json()).resolves.toEqual({
@@ -239,7 +290,10 @@ describe('PATCH /api/admin/shipping-methods/[methodId]', () => {
    })
 
    it('deduplicates the allowed cities', async () => {
-      await PATCH(json({ allowedCities: ['تهران', ' تهران '] }, ADMIN), call({ methodId: 'sm1' }))
+      await PATCH(
+         json({ allowedCities: ['تهران', ' تهران '] }, ADMIN),
+         call({ methodId: 'sm1' })
+      )
 
       expect(prismaMock.shippingMethod.update).toHaveBeenCalledWith({
          where: { id: 'sm1' },
@@ -250,7 +304,10 @@ describe('PATCH /api/admin/shipping-methods/[methodId]', () => {
    it('answers 409 when the new code is taken', async () => {
       prismaMock.shippingMethod.update.mockRejectedValue({ code: 'P2002' })
 
-      const response = await PATCH(json({ code: 'taken' }, ADMIN), call({ methodId: 'sm1' }))
+      const response = await PATCH(
+         json({ code: 'taken' }, ADMIN),
+         call({ methodId: 'sm1' })
+      )
 
       expect(response.status).toBe(409)
    })
@@ -258,17 +315,23 @@ describe('PATCH /api/admin/shipping-methods/[methodId]', () => {
    it('answers 500 for an unexpected failure', async () => {
       prismaMock.shippingMethod.update.mockRejectedValue(new Error('down'))
 
-      const response = await PATCH(json({ title: 'جدید' }, ADMIN), call({ methodId: 'sm1' }))
+      const response = await PATCH(
+         json({ title: 'جدید' }, ADMIN),
+         call({ methodId: 'sm1' })
+      )
 
       expect(response.status).toBe(500)
    })
 
    it('answers 400 for a malformed body', async () => {
-      const request = new Request('http://localhost/api/admin/shipping-methods/sm1', {
-         method: 'PATCH',
-         headers: { 'content-type': 'application/json', ...ADMIN },
-         body: '{not json',
-      })
+      const request = new Request(
+         'http://localhost/api/admin/shipping-methods/sm1',
+         {
+            method: 'PATCH',
+            headers: { 'content-type': 'application/json', ...ADMIN },
+            body: '{not json',
+         }
+      )
 
       const response = await PATCH(request, call({ methodId: 'sm1' }))
 
@@ -309,6 +372,8 @@ describe('DELETE /api/admin/shipping-methods/[methodId]', () => {
       const response = await DELETE(get(ADMIN), call({ methodId: 'sm1' }))
 
       expect(response.status).toBe(500)
-      await expect(response.json()).resolves.toEqual({ message: 'SHIPPING_METHOD_DELETE_FAILED' })
+      await expect(response.json()).resolves.toEqual({
+         message: 'SHIPPING_METHOD_DELETE_FAILED',
+      })
    })
 })

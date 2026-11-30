@@ -3,7 +3,17 @@ import ProsCard from '@/components/native/mdx/ProsCard'
 import Step from '@/components/native/mdx/Step'
 import Image from 'next/image'
 
-function MDXImage({ alt, src }) {
+type MDXImageProps = Readonly<{
+   alt: string
+   src: string
+}>
+
+type CalloutProps = Readonly<{
+   emoji: React.ReactNode
+   children: React.ReactNode
+}>
+
+function MDXImage({ alt, src }: MDXImageProps) {
    return (
       <div className="my-6 w-full">
          <Image
@@ -17,11 +27,11 @@ function MDXImage({ alt, src }) {
    )
 }
 
-function Callout(props) {
+function Callout({ emoji, children }: CalloutProps) {
    return (
       <div className="my-8 flex rounded-lg bg-muted p-4">
-         <div className="mr-4 flex w-4 items-center">{props.emoji}</div>
-         <div className="w-full">{props.children}</div>
+         <div className="mr-4 flex w-4 items-center">{emoji}</div>
+         <div className="w-full">{children}</div>
       </div>
    )
 }

@@ -16,8 +16,8 @@ import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { use, useCallback, useEffect, useState } from 'react'
 
-import { RefundSection } from './components/refund-section'
 import { UserCombobox } from '../../components/switcher'
+import { RefundSection } from './components/refund-section'
 
 interface OrderLineItem {
    count: number
@@ -54,7 +54,8 @@ export interface OrderTrackingView {
  * fields. Each outcome now has its own state so the customer is told what
  * happened and, when it is worth retrying, given a button that retries.
  */
-type LoadState = 'idle' | 'loading' | 'ready' | 'unauthorized' | 'not-found' | 'error'
+type LoadState =
+   'idle' | 'loading' | 'ready' | 'unauthorized' | 'not-found' | 'error'
 
 const money = new Intl.NumberFormat('fa-IR')
 
@@ -166,13 +167,20 @@ const ProductPage = ({ params }: { params: Promise<{ orderId: string }> }) => {
          )
       }
       if (state === 'unauthorized') {
-         return renderNotice(t('orderUnauthorizedTitle'), t('orderUnauthorizedDesc'))
+         return renderNotice(
+            t('orderUnauthorizedTitle'),
+            t('orderUnauthorizedDesc')
+         )
       }
       if (state === 'not-found') {
          return renderNotice(t('orderNotFoundTitle'), t('orderNotFoundDesc'))
       }
       if (state === 'error') {
-         return renderNotice(t('orderLoadErrorTitle'), t('orderLoadErrorDesc'), true)
+         return renderNotice(
+            t('orderLoadErrorTitle'),
+            t('orderLoadErrorDesc'),
+            true
+         )
       }
       if (state === 'loading' || state === 'idle' || !order) {
          return (
@@ -344,7 +352,7 @@ const ProductPage = ({ params }: { params: Promise<{ orderId: string }> }) => {
                order={{
                   id: order.id,
                   status: order.status,
-                  isPaid: order.isPaid,
+                  isPaid: order.isPaid ?? false,
                   payable: order.payable ?? 0,
                   refund: order.refund ?? null,
                }}

@@ -3,14 +3,21 @@
 import { Spinner } from '@/components/native/icons'
 import { Button } from '@/components/ui/button'
 import { useAuthenticated } from '@/hooks/useAuthentication'
+import { isVariableValid } from '@/lib/utils'
 import { HeartIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useEffect, useState } from 'react'
 
-export default function WishlistButton({ product }) {
+interface WishlistButtonProps {
+   product: { id: string } | null | undefined
+}
+
+export default function WishlistButton({
+   product,
+}: Readonly<WishlistButtonProps>) {
    const t = useTranslations('productDetail')
    const { authenticated } = useAuthenticated()
-   const [wishlist, setWishlist] = useState(null)
+   const [wishlist, setWishlist] = useState<{ id: string }[] | null>(null)
    const [fetchingWishlist, setFetchingWishlist] = useState(true)
 
    useEffect(() => {
@@ -30,10 +37,8 @@ export default function WishlistButton({ product }) {
    }, [authenticated])
 
    function isProductInWishlist() {
-      for (let i = 0; i < wishlist?.length; i++) {
-         if (wishlist[i]?.id === product?.id) return true
-      }
-      return false
+      if (!isVariableValid(wishlist)) return false
+      return wishlist.some((entry) => entry.id === product?.id)
    }
 
    async function updateWishlist(connect: boolean) {

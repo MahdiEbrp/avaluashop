@@ -54,6 +54,7 @@ import {
 import userEvent from '@testing-library/user-event'
 import { renderToString } from 'react-dom/server'
 
+import { present } from '../support/assert'
 import { setCookie } from '../support/cookies'
 
 vi.mock('react-hot-toast', () => ({
@@ -250,6 +251,8 @@ describe('default contexts without a provider', () => {
                      title: 'Shoe',
                      images: ['/a.png'],
                      description: 'Blue',
+                     price: 100,
+                     discount: 0,
                   },
                },
             ],
@@ -257,7 +260,7 @@ describe('default contexts without a provider', () => {
          return Promise.resolve()
       })
 
-      expect(JSON.parse(localStorage.getItem('Cart'))).toMatchObject({
+      expect(JSON.parse(present(localStorage.getItem('Cart')))).toMatchObject({
          items: [expect.objectContaining({ productId: 'p1', count: 2 })],
       })
    })

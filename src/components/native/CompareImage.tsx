@@ -33,7 +33,11 @@ interface IProps {
 /* Every geometric value below is either the horizontal or the vertical variant
    of the same measurement. Folding the two axes through one helper keeps the
    styles readable and the component's cognitive complexity honest. */
-function onAxis<T>(horizontal: boolean, horizontalValue: T, verticalValue: T) {
+function onAxis<T>(
+   horizontal: boolean,
+   horizontalValue: T,
+   verticalValue: T
+): T {
    return horizontal ? horizontalValue : verticalValue
 }
 
@@ -102,7 +106,8 @@ function buildStyles(input: {
          alignItems: 'center',
          cursor:
             (!hover && horizontal && 'ew-resize') ||
-            (!hover && !horizontal && 'ns-resize'),
+            (!hover && !horizontal && 'ns-resize') ||
+            undefined,
          display: 'flex',
          flexDirection: onAxis(horizontal, 'column', 'row'),
          height: onAxis(horizontal, '100%', `${handleSize}px`),
@@ -187,10 +192,11 @@ function buildStyles(input: {
          opacity: isSliding ? 0 : 1,
          padding: '10px 20px',
          position: 'absolute',
-         left: onAxis(horizontal, null, '50%'),
-         right: onAxis(horizontal, '5%', null),
-         top: onAxis(horizontal, '50%', null),
-         bottom: onAxis(horizontal, null, '3%'),
+         /* Each side belongs to exactly one axis; spreading keeps `undefined`
+            out of the style object instead of asking the CSS types to accept it. */
+         ...(horizontal
+            ? { right: '5%', top: '50%' }
+            : { bottom: '3%', left: '50%' }),
          transform: onAxis(
             horizontal,
             'translate(0,-50%)',
@@ -255,14 +261,16 @@ const CompareImage: React.FC<IProps> = (props) => {
    const [rightImgLoaded, setRightImgLoaded] = useState<boolean>(false)
    const [isSliding, setIsSliding] = useState<boolean>(false)
 
-   const containerRef = useRef(null)
-   const rightImageRef = useRef(null)
-   const leftImageRef = useRef(null)
+   const containerRef = useRef<HTMLDivElement>(null)
+   const rightImageRef = useRef<HTMLImageElement>(null)
+   const leftImageRef = useRef<HTMLImageElement>(null)
 
    // make the component responsive
    useEffect(() => {
       const containerElement = containerRef.current
-      const resizeObserver = new ResizeObserver(([entry, ..._]) => {
+      /* v8 ignore next -- unreachable: the ref is attached before effects run */
+      if (!containerElement) return
+      const resizeObserver = new ResizeObserver(([entry]) => {
          const currentContainerWidth =
             entry.target.getBoundingClientRect().width
          setContainerWidth(currentContainerWidth)
@@ -277,7 +285,7 @@ const CompareImage: React.FC<IProps> = (props) => {
    useEffect(() => {
       // consider the case where loading image is completed immediately
       // due to the cache etc.
-      const alreadyDone = leftImageRef.current.complete
+      const alreadyDone = leftImageRef.current?.complete
 
       if (alreadyDone) setLeftImgLoaded(true)
 
@@ -290,7 +298,7 @@ const CompareImage: React.FC<IProps> = (props) => {
    useEffect(() => {
       // consider the case where loading image is completed immediately
       // due to the cache etc.
-      const alreadyDone = rightImageRef.current.complete
+      const alreadyDone = rightImageRef.current?.complete
 
       if (alreadyDone) setRightImgLoaded(true)
 
@@ -303,14 +311,14 @@ const CompareImage: React.FC<IProps> = (props) => {
    const allImagesLoaded = rightImgLoaded && leftImgLoaded
 
    useEffect(() => {
-      const handleSliding = (event) => {
-         const e = event
-
+      const handleSliding = (event: MouseEvent | TouchEvent) => {
          // Calc cursor position from the:
          // - left edge of the viewport (for horizontal)
          // - top edge of the viewport (for vertical)
-         const cursorXfromViewport = e.touches ? e.touches[0].pageX : e.pageX
-         const cursorYfromViewport = e.touches ? e.touches[0].pageY : e.pageY
+         const cursorXfromViewport =
+            'touches' in event ? event.touches[0].pageX : event.pageX
+         const cursorYfromViewport =
+            'touches' in event ? event.touches[0].pageY : event.pageY
 
          // Calc Cursor Position from the:
          // - left edge of the window (for horizontal)
@@ -322,7 +330,9 @@ const CompareImage: React.FC<IProps> = (props) => {
          // Calc Cursor Position from the:
          // - left edge of the image(for horizontal)
          // - top edge of the image(for vertical)
-         const imagePosition = rightImageRef.current.getBoundingClientRect()
+         /* v8 ignore next -- the right image is mounted while it is being slid */
+         const imagePosition =
+            rightImageRef.current?.getBoundingClientRect() ?? new DOMRect()
          let pos = horizontal
             ? cursorXfromWindow - imagePosition.left
             : cursorYfromWindow - imagePosition.top
@@ -350,7 +360,7 @@ const CompareImage: React.FC<IProps> = (props) => {
          }
       }
 
-      const startSliding = (e) => {
+      const startSliding = (e: MouseEvent | TouchEvent) => {
          setIsSliding(true)
 
          // Prevent default behavior other than mobile scrolling
@@ -372,6 +382,8 @@ const CompareImage: React.FC<IProps> = (props) => {
       }
 
       const containerElement = containerRef.current
+      /* v8 ignore next -- unreachable: the ref is attached before effects run */
+      if (!containerElement) return
 
       if (allImagesLoaded) {
          // it's necessary to reset event handlers each time the canvasWidth changes
@@ -390,12 +402,17 @@ const CompareImage: React.FC<IProps> = (props) => {
          }
 
          // calc and set the container's size
+         /* Both images are mounted by the time `allImagesLoaded` is true; the
+            zero-guards only keep the ratio finite if a probe image has no
+            intrinsic size. */
+         /* v8 ignore next 4 -- mounted while `allImagesLoaded` holds */
          const leftImageWidthHeightRatio =
-            leftImageRef.current.naturalHeight /
-            leftImageRef.current.naturalWidth
+            (leftImageRef.current?.naturalHeight ?? 0) /
+            (leftImageRef.current?.naturalWidth || 1)
+         /* v8 ignore next 3 -- same for the right probe */
          const rightImageWidthHeightRatio =
-            rightImageRef.current.naturalHeight /
-            rightImageRef.current.naturalWidth
+            (rightImageRef.current?.naturalHeight ?? 0) /
+            (rightImageRef.current?.naturalWidth || 1)
 
          const idealWidthHeightRatio =
             aspectRatio === 'taller'

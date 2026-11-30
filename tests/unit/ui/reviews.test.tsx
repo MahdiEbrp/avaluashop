@@ -1,8 +1,9 @@
 import { ProductReviews } from '@/app/(store)/(routes)/products/[productId]/components/reviews'
 import messages from '@/message/fa.json'
-import { setCookie } from '../support/cookies'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+
+import { setCookie } from '../support/cookies'
 
 /* A toast is a DOM-free side effect, so it is replaced by spies. */
 const { toast } = await import('react-hot-toast')
@@ -46,7 +47,9 @@ function signOut() {
    setCookie('logged-in=; expires=Thu, 01 Jan 1970 00:00:00 GMT')
 }
 
-function listBody(overrides: Partial<{ reviews: unknown[]; summary: unknown }> = {}) {
+function listBody(
+   overrides: Partial<{ reviews: unknown[]; summary: unknown }> = {}
+) {
    return {
       reviews: [review],
       summary: { count: 3, averageRating: 4.5 },
@@ -60,7 +63,10 @@ beforeEach(() => {
 
 describe('product reviews', () => {
    it('summarises the ratings and lists each review with its stars', async () => {
-      vi.stubGlobal('fetch', vi.fn(() => respond(200, listBody())))
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => respond(200, listBody()))
+      )
 
       render(<ProductReviews productId="p1" />)
 
@@ -70,9 +76,13 @@ describe('product reviews', () => {
          the interpolation value, so it stays Latin. */
       expect(screen.getByText('۴٫۵ از ۵ — از 3 نظر')).toBeInTheDocument()
       expect(
-         screen.getByLabelText(messages.reviews.ratingAria.replace('{rating}', '4'))
+         screen.getByLabelText(
+            messages.reviews.ratingAria.replace('{rating}', '4')
+         )
       ).toBeInTheDocument()
-      expect(screen.getByText(messages.reviews.verifiedBadge)).toBeInTheDocument()
+      expect(
+         screen.getByText(messages.reviews.verifiedBadge)
+      ).toBeInTheDocument()
    })
 
    it('names an anonymous reviewer when the account has no name', async () => {
@@ -97,7 +107,10 @@ describe('product reviews', () => {
    })
 
    it('tolerates a response without reviews or summary and reports no ratings yet', async () => {
-      vi.stubGlobal('fetch', vi.fn(() => respond(200, {})))
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => respond(200, {}))
+      )
 
       render(<ProductReviews productId="p1" />)
 
@@ -142,7 +155,10 @@ describe('product reviews', () => {
    })
 
    it('asks a guest to sign in instead of showing the composer', async () => {
-      vi.stubGlobal('fetch', vi.fn(() => respond(200, listBody())))
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => respond(200, listBody()))
+      )
 
       render(<ProductReviews productId="p1" />)
 
@@ -196,14 +212,15 @@ describe('product reviews', () => {
          text: 'ارسال سریع بود.',
       })
       /* The composer resets after a successful submit. */
-      expect(
-         screen.getByLabelText(messages.reviews.textLabel)
-      ).toHaveValue('')
+      expect(screen.getByLabelText(messages.reviews.textLabel)).toHaveValue('')
    })
 
    it('keeps the submit button disabled until the review is long enough', async () => {
       signIn()
-      vi.stubGlobal('fetch', vi.fn(() => respond(200, listBody())))
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => respond(200, listBody()))
+      )
 
       render(<ProductReviews productId="p1" />)
       await screen.findByText('سارا')
@@ -280,7 +297,10 @@ describe('product reviews', () => {
          .mockImplementationOnce(() => respond(200, listBody()))
          .mockImplementationOnce(() => respond(200, { ok: true }))
          .mockImplementationOnce(() =>
-            respond(200, { reviews: [], summary: { count: 0, averageRating: 0 } })
+            respond(200, {
+               reviews: [],
+               summary: { count: 0, averageRating: 0 },
+            })
          )
       vi.stubGlobal('fetch', fetchMock)
 

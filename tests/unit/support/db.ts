@@ -97,15 +97,19 @@ const CRUD = [
 export function createPrismaMock(): PrismaMock {
    const mock = {
       $queryRaw: vi.fn(() => Promise.resolve([{ '?column?': 1 }])),
-      $connect: vi.fn(() => {return Promise.resolve(); }),
-      $disconnect: vi.fn(() => {return Promise.resolve(); }),
+      $connect: vi.fn(() => {
+         return Promise.resolve()
+      }),
+      $disconnect: vi.fn(() => {
+         return Promise.resolve()
+      }),
    } as PrismaMock
 
    mock.$transaction = vi.fn(async (arg: unknown) => {
-      if (typeof arg === 'function') return await (arg as (tx: unknown) => unknown)(mock)
+      if (typeof arg === 'function')
+         return await (arg as (tx: unknown) => unknown)(mock)
 
       if (Array.isArray(arg)) return await Promise.all(arg)
-
    })
 
    for (const table of TABLES) {

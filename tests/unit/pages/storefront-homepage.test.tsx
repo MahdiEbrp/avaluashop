@@ -1,9 +1,11 @@
+import HomePage from '@/app/(store)/(routes)/page'
 import { render, screen } from '@testing-library/react'
 
-import HomePage from '@/app/(store)/(routes)/page'
 import { prismaMock } from '../support/db'
 
-vi.mock('@/lib/prisma', () => import('../support/db').then((m) => m.prismaModule()))
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
 
 describe('storefront homepage discovery', () => {
    it('loads available featured products, relevant categories and published banners', async () => {
@@ -12,13 +14,25 @@ describe('storefront homepage discovery', () => {
          { id: 'category-1', title: 'زیورآلات', _count: { products: 3 } },
       ])
       prismaMock.banner.findMany.mockResolvedValue([
-         { id: 'b1', image: '/banner-1.png', label: 'فروش ویژه', categories: [{ title: 'کیف' }] },
-         { id: 'b2', image: '/banner-2.png', label: 'تخفیف فصلی', categories: [] },
+         {
+            id: 'b1',
+            image: '/banner-1.png',
+            label: 'فروش ویژه',
+            categories: [{ title: 'کیف' }],
+         },
+         {
+            id: 'b2',
+            image: '/banner-2.png',
+            label: 'تخفیف فصلی',
+            categories: [],
+         },
       ])
 
       render(await HomePage())
 
-      expect(screen.getByRole('heading', { name: 'جزئیات کوچک، زیبایی ماندگار' })).toBeInTheDocument()
+      expect(
+         screen.getByRole('heading', { name: 'جزئیات کوچک، زیبایی ماندگار' })
+      ).toBeInTheDocument()
       expect(screen.getByRole('link', { name: /زیورآلات/ })).toHaveAttribute(
          'href',
          `/products?category=${encodeURIComponent('زیورآلات')}`
@@ -46,7 +60,11 @@ describe('storefront homepage discovery', () => {
 
       render(await HomePage())
 
-      expect(screen.getByText('مجموعه آوالونا شاپ در حال تکمیل است')).toBeInTheDocument()
-      expect(screen.getByRole('link', { name: 'مشاهده فروشگاه' })).toHaveAttribute('href', '/products')
+      expect(
+         screen.getByText('مجموعه آوالونا شاپ در حال تکمیل است')
+      ).toBeInTheDocument()
+      expect(
+         screen.getByRole('link', { name: 'مشاهده فروشگاه' })
+      ).toHaveAttribute('href', '/products')
    })
 })

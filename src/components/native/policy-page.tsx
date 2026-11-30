@@ -8,10 +8,7 @@ export interface PolicySectionData {
 }
 
 export type PolicyNamespace =
-   | 'terms'
-   | 'shippingPolicy'
-   | 'returnsPolicy'
-   | 'contactPage'
+   'terms' | 'shippingPolicy' | 'returnsPolicy' | 'contactPage'
 
 /**
  * Shared shell for the storefront policy pages (terms, shipping, returns,

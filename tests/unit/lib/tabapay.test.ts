@@ -6,10 +6,13 @@ import {
    verifyTabapayPayment,
 } from '@/lib/payments/tabapay'
 import { encryptSettingSecret } from '@/lib/settings-crypto'
+
 import { prismaMock, resetPrismaMock } from '../support/db'
 import { requestInit } from '../support/http'
 
-vi.mock('@/lib/prisma', () => import('../support/db').then((m) => m.prismaModule()))
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
 
 const merchantKey = 'test-merchant-key'
 
@@ -27,7 +30,9 @@ function gatewayResponse(body: unknown) {
 }
 
 beforeEach(() => {
-   process.env.APP_SETTINGS_ENCRYPTION_KEY = Buffer.alloc(32, 5).toString('base64')
+   process.env.APP_SETTINGS_ENCRYPTION_KEY = Buffer.alloc(32, 5).toString(
+      'base64'
+   )
    process.env.APP_URL = 'https://avaluashop.vercel.app'
    resetPrismaMock()
    prismaMock.paymentProvider.findUnique.mockResolvedValue(providerRow())
@@ -194,7 +199,9 @@ describe('Tabapay adapter configuration', () => {
 
       await createTabapayPayment({ amountRial: 250_000, orderNumber: 1 })
 
-      expect(fetchMock.mock.calls[0][0]).toBe('https://api.tabapay.ir/v1/create')
+      expect(fetchMock.mock.calls[0][0]).toBe(
+         'https://api.tabapay.ir/v1/create'
+      )
    })
 
    it.each([
@@ -243,7 +250,11 @@ describe('Tabapay adapter', () => {
       vi.stubGlobal('fetch', fetchMock)
 
       await expect(
-         createTabapayPayment({ amountRial: 250_000, orderNumber: 42, mobile: '09120000000' })
+         createTabapayPayment({
+            amountRial: 250_000,
+            orderNumber: 42,
+            mobile: '09120000000',
+         })
       ).resolves.toEqual({
          token: 'tabapay-token-1',
          paymentUrl: 'https://api.tabapay.ir/sandbox/pay/tabapay-token-1',
@@ -275,14 +286,21 @@ describe('Tabapay adapter', () => {
       )
       vi.stubGlobal('fetch', fetchMock)
 
-      await createTabapayPayment({ amountRial: 250_000, orderNumber: 1, mobile: '+1 555 0100' })
+      await createTabapayPayment({
+         amountRial: 250_000,
+         orderNumber: 1,
+         mobile: '+1 555 0100',
+      })
 
       const form = requestInit(fetchMock).body as FormData
       expect(form.get('mobile')).toBeNull()
    })
 
    it('surfaces a non-2xx gateway response', async () => {
-      vi.stubGlobal('fetch', vi.fn(() => Response.json({ message: 'boom' }, { status: 500 })))
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => Response.json({ message: 'boom' }, { status: 500 }))
+      )
 
       await expect(
          createTabapayPayment({ amountRial: 250_000, orderNumber: 1 })
@@ -292,7 +310,9 @@ describe('Tabapay adapter', () => {
    it('reports the gateway message when creation fails', async () => {
       vi.stubGlobal(
          'fetch',
-         vi.fn(() => gatewayResponse({ status: 'failed', message: 'MERCHANT_INACTIVE' }))
+         vi.fn(() =>
+            gatewayResponse({ status: 'failed', message: 'MERCHANT_INACTIVE' })
+         )
       )
 
       await expect(
@@ -301,7 +321,10 @@ describe('Tabapay adapter', () => {
    })
 
    it('falls back to a generic message when creation fails without one', async () => {
-      vi.stubGlobal('fetch', vi.fn(() => gatewayResponse({ status: 'failed' })))
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => gatewayResponse({ status: 'failed' }))
+      )
 
       await expect(
          createTabapayPayment({ amountRial: 250_000, orderNumber: 1 })
@@ -340,7 +363,12 @@ describe('Tabapay adapter', () => {
       vi.stubGlobal(
          'fetch',
          vi.fn(() =>
-            gatewayResponse({ responseCode: 1, status: 'success', token: 't1', url })
+            gatewayResponse({
+               responseCode: 1,
+               status: 'success',
+               token: 't1',
+               url,
+            })
          )
       )
 

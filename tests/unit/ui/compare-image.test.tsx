@@ -1,6 +1,7 @@
+import CompareImage from '@/components/native/CompareImage'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 
-import CompareImage from '@/components/native/CompareImage'
+import { last } from '../support/assert'
 
 /**
  * jsdom lays nothing out, so the component's ResizeObserver never fires and the
@@ -15,15 +16,27 @@ class ManualResizeObserver {
       ManualResizeObserver.instances.push(this)
    }
 
-   observe() {/* noop */ }
+   observe() {
+      /* noop */
+   }
 
-   unobserve() {/* noop */ }
+   unobserve() {
+      /* noop */
+   }
 
-   disconnect() {/* noop */ }
+   disconnect() {
+      /* noop */
+   }
 
    trigger(width: number) {
       this.callback(
-         [{ target: { getBoundingClientRect: () => ({ width, height: width }) } }] as never,
+         [
+            {
+               target: {
+                  getBoundingClientRect: () => ({ width, height: width }),
+               },
+            },
+         ] as never,
          this
       )
    }
@@ -53,7 +66,9 @@ afterEach(() => {
    vi.unstubAllGlobals()
 })
 
-const renderLoaded = async (props: Partial<Parameters<typeof CompareImage>[0]> = {}) => {
+const renderLoaded = async (
+   props: Partial<Parameters<typeof CompareImage>[0]> = {}
+) => {
    const onSliderPositionChange = vi.fn()
    const view = render(
       <CompareImage
@@ -69,11 +84,14 @@ const renderLoaded = async (props: Partial<Parameters<typeof CompareImage>[0]> =
    await act(() => {
       fireEvent.load(screen.getByTestId('left-image'))
       fireEvent.load(screen.getByTestId('right-image'))
-   return Promise.resolve(); })
+      return Promise.resolve()
+   })
 
    await act(() => {
-      for (const observer of ManualResizeObserver.instances) observer.trigger(500)
-   return Promise.resolve(); })
+      for (const observer of ManualResizeObserver.instances)
+         observer.trigger(500)
+      return Promise.resolve()
+   })
 
    return { ...view, onSliderPositionChange }
 }
@@ -104,13 +122,18 @@ describe('CompareImage', () => {
    })
 
    it('renders the labels and the default handle', async () => {
-      await renderLoaded({ leftImageRightLabel: undefined, leftImageLabel: 'Before' } as never)
+      await renderLoaded({
+         leftImageRightLabel: undefined,
+         leftImageLabel: 'Before',
+      } as never)
 
       expect(screen.getByText('Before')).toBeInTheDocument()
    })
 
    it('accepts a custom handle', async () => {
-      await renderLoaded({ handle: <span data-testid="custom-handle">grip</span> })
+      await renderLoaded({
+         handle: <span data-testid="custom-handle">grip</span>,
+      })
 
       expect(screen.getByTestId('custom-handle')).toBeInTheDocument()
    })
@@ -121,7 +144,8 @@ describe('CompareImage', () => {
       const container = screen.getByTestId('container')
       await act(() => {
          fireEvent.mouseDown(container, { pageX: 250, pageY: 10 })
-      return Promise.resolve(); })
+         return Promise.resolve()
+      })
 
       expect(onSliderPositionChange).toHaveBeenCalled()
       const [position] = onSliderPositionChange.mock.calls[0]
@@ -136,9 +160,12 @@ describe('CompareImage', () => {
       await act(() => {
          fireEvent.mouseDown(container, { pageX: -10_000, pageY: 0 })
          fireEvent.mouseMove(document, { pageX: 10_000, pageY: 0 })
-      return Promise.resolve(); })
+         return Promise.resolve()
+      })
 
-      const positions = onSliderPositionChange.mock.calls.map(([value]) => value as number)
+      const positions = onSliderPositionChange.mock.calls.map(
+         ([value]) => value as number
+      )
       expect(Math.min(...positions)).toBeGreaterThanOrEqual(0)
       expect(Math.max(...positions)).toBeLessThanOrEqual(1)
    })
@@ -149,13 +176,15 @@ describe('CompareImage', () => {
       const container = screen.getByTestId('container')
       await act(() => {
          fireEvent.mouseDown(container, { pageX: 100, pageY: 0 })
-      return Promise.resolve(); })
+         return Promise.resolve()
+      })
       const afterDown = onSliderPositionChange.mock.calls.length
 
       await act(() => {
          fireEvent.mouseUp(document)
          fireEvent.mouseMove(document, { pageX: 400, pageY: 0 })
-      return Promise.resolve(); })
+         return Promise.resolve()
+      })
 
       expect(onSliderPositionChange.mock.calls.length).toBe(afterDown)
    })
@@ -166,7 +195,8 @@ describe('CompareImage', () => {
       const container = screen.getByTestId('container')
       await act(() => {
          fireEvent.mouseMove(container, { pageX: 300, pageY: 0 })
-      return Promise.resolve(); })
+         return Promise.resolve()
+      })
 
       expect(onSliderPositionChange).toHaveBeenCalled()
    })
@@ -177,7 +207,8 @@ describe('CompareImage', () => {
       const container = screen.getByTestId('container')
       await act(() => {
          fireEvent.mouseDown(container, { pageX: 0, pageY: 250 })
-      return Promise.resolve(); })
+         return Promise.resolve()
+      })
 
       expect(onSliderPositionChange).toHaveBeenCalled()
    })
@@ -187,10 +218,13 @@ describe('CompareImage', () => {
 
       const container = screen.getByTestId('container')
       await act(() => {
-         fireEvent.touchStart(container, { touches: [{ pageX: 120, pageY: 0 }] })
+         fireEvent.touchStart(container, {
+            touches: [{ pageX: 120, pageY: 0 }],
+         })
          fireEvent.touchMove(document, { touches: [{ pageX: 200, pageY: 0 }] })
          fireEvent.touchEnd(document)
-      return Promise.resolve(); })
+         return Promise.resolve()
+      })
 
       expect(onSliderPositionChange).toHaveBeenCalled()
    })
@@ -205,8 +239,11 @@ describe('CompareImage', () => {
       const { rerender } = await renderLoaded()
 
       await act(() => {
-         rerender(<CompareImage leftImage="/next.png" rightImage="/right.png" />)
-      return Promise.resolve(); })
+         rerender(
+            <CompareImage leftImage="/next.png" rightImage="/right.png" />
+         )
+         return Promise.resolve()
+      })
 
       expect(screen.getByTestId('container')).toHaveStyle({ display: 'none' })
    })
@@ -216,7 +253,8 @@ describe('CompareImage', () => {
 
       await act(() => {
          rerender(<CompareImage leftImage="/left.png" rightImage="/next.png" />)
-      return Promise.resolve(); })
+         return Promise.resolve()
+      })
 
       expect(screen.getByTestId('container')).toHaveStyle({ display: 'none' })
    })
@@ -274,22 +312,27 @@ describe('CompareImage with a container narrower than the cursor offset', () => 
       await act(() => {
          fireEvent.load(screen.getByTestId('left-image'))
          fireEvent.load(screen.getByTestId('right-image'))
-      return Promise.resolve(); })
+         return Promise.resolve()
+      })
       await act(() => {
-         for (const observer of ManualResizeObserver.instances) observer.trigger(10)
-      return Promise.resolve(); })
+         for (const observer of ManualResizeObserver.instances)
+            observer.trigger(10)
+         return Promise.resolve()
+      })
 
       const container = screen.getByTestId('container')
       await act(() => {
          container.dispatchEvent(mouseAt('mousedown', 0))
-      return Promise.resolve(); })
+         return Promise.resolve()
+      })
       onSliderPositionChange.mockClear()
 
       await act(() => {
          document.dispatchEvent(mouseAt('mousemove', 4000))
-      return Promise.resolve(); })
+         return Promise.resolve()
+      })
 
-      const [position] = onSliderPositionChange.mock.calls.at(-1)
+      const [position] = last(onSliderPositionChange.mock.calls)
       expect(position).toBeLessThan(1)
       expect(position).toBeGreaterThan(0)
    })
@@ -310,24 +353,31 @@ describe('CompareImage clamped movement', () => {
       await act(() => {
          fireEvent.load(screen.getByTestId('left-image'))
          fireEvent.load(screen.getByTestId('right-image'))
-      return Promise.resolve(); })
+         return Promise.resolve()
+      })
       await act(() => {
-         for (const observer of ManualResizeObserver.instances) observer.trigger(500)
-      return Promise.resolve(); })
+         for (const observer of ManualResizeObserver.instances)
+            observer.trigger(500)
+         return Promise.resolve()
+      })
 
       const container = screen.getByTestId('container')
       await act(() => {
          fireEvent.mouseDown(container, { pageX: 100, pageY: 0 })
-      return Promise.resolve(); })
+         return Promise.resolve()
+      })
       onSliderPositionChange.mockClear()
 
       /* jsdom reports a zero rect, so a huge pageX is what pushes the cursor
          past the right edge of the image. */
       await act(() => {
          fireEvent.mouseMove(document, { pageX: 4000, pageY: 0 })
-      return Promise.resolve(); })
+         return Promise.resolve()
+      })
 
-      const positions = onSliderPositionChange.mock.calls.map(([value]) => value as number)
+      const positions = onSliderPositionChange.mock.calls.map(
+         ([value]) => value as number
+      )
       expect(positions.length).toBeGreaterThan(0)
       expect(Math.max(...positions)).toBeLessThanOrEqual(1)
    })

@@ -16,12 +16,9 @@ const brandPatchSchema = z
       description: z.string().trim().max(500).nullable().optional(),
       logo: mediaUrlSchema.nullable().optional(),
    })
-   .refine(
-      (value) => Object.values(value).some((entry) => entry !== undefined),
-      {
-         message: 'At least one field is required',
-      }
-   )
+   .refine((value) => Object.keys(value).length > 0, {
+      message: 'At least one field is required',
+   })
 
 function unauthorized() {
    return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })

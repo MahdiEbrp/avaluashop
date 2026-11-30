@@ -15,6 +15,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { widgetState } from '../../stubs/next-cloudinary'
+import { last } from '../support/assert'
 import { setCookie } from '../support/cookies'
 import { routerMock } from '../support/navigation'
 
@@ -126,7 +127,7 @@ describe('catalog filter controls', () => {
       )
 
       await user().click(screen.getByRole('combobox'))
-      await user().click(screen.getAllByText('shoes').at(-1))
+      await user().click(last(screen.getAllByText('shoes')))
 
       expect(routerMock.replace).toHaveBeenCalledWith('/products', {
          scroll: false,
@@ -522,7 +523,8 @@ describe('storefront image upload remove', () => {
       act(() => {
          widgetState.onSuccess?.({
             info: {
-               secure_url: 'https://res.cloudinary.com/demo/image/upload/v1/b.png',
+               secure_url:
+                  'https://res.cloudinary.com/demo/image/upload/v1/b.png',
             },
          })
       })

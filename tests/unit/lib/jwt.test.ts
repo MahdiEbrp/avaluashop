@@ -1,5 +1,3 @@
-import { SignJWT } from 'jose'
-
 import {
    JWT_AUDIENCE,
    JWT_ISSUER,
@@ -8,6 +6,7 @@ import {
    signJWT,
    verifyJWT,
 } from '@/lib/jwt'
+import { SignJWT } from 'jose'
 
 const encoder = () => new TextEncoder().encode(process.env.JWT_SECRET_KEY)
 
@@ -96,11 +95,11 @@ describe('jwt', () => {
       vi.stubEnv('JWT_SECRET_KEY_PREVIOUS', oldSecret)
 
       expect(jwtVerificationSecrets()).toHaveLength(2)
-      await expect(
-         verifyJWT<{ sub: string }>(oldToken)
-      ).resolves.toMatchObject({
-         sub: 'rotated-user',
-      })
+      await expect(verifyJWT<{ sub: string }>(oldToken)).resolves.toMatchObject(
+         {
+            sub: 'rotated-user',
+         }
+      )
    })
 
    it('validates JWT_SECRET_KEY_PREVIOUS length when set', () => {

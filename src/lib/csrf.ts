@@ -36,7 +36,11 @@ function hasAcceptableContentType(req: NextRequest): boolean {
       text/plain is rejected so HTML <form> CSRF cannot reach JSON handlers. */
    if (!contentType) {
       const contentLength = req.headers.get('content-length')
-      return req.method === 'DELETE' || contentLength === '0' || contentLength === null
+      return (
+         req.method === 'DELETE' ||
+         contentLength === '0' ||
+         contentLength === null
+      )
    }
 
    return contentType.toLowerCase().startsWith('application/json')

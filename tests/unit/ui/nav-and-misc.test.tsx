@@ -21,6 +21,7 @@ import { ModalProvider } from '@/providers/modal-provider'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
+import { present } from '../support/assert'
 import { setCookie } from '../support/cookies'
 import { stubLocation } from '../support/location'
 import { routerMock } from '../support/navigation'
@@ -248,7 +249,9 @@ describe('storefront shell navigation', () => {
       /* Radix locks body pointer events while the sheet is open, which jsdom
          cannot recompute, and next/link swallows nothing under fireEvent. */
       fireEvent.click(screen.getByRole('button', { name: /باز کردن منو/i }))
-      const link = await screen.findByRole('link', { name: 'فروشگاه اکسسوری' })
+      const link = present(
+         await screen.findByRole('link', { name: 'فروشگاه اکسسوری' })
+      )
       fireEvent.click(link)
 
       /* Choosing a link closes the sheet. */
@@ -418,8 +421,9 @@ describe('MDX components', () => {
       expect(
          screen
             .getAllByRole('link')
-            .filter((link) => link.getAttribute('href').includes('tweet_id=1'))
-            .length
+            .filter((link) =>
+               present(link.getAttribute('href')).includes('tweet_id=1')
+            ).length
       ).toBeGreaterThan(0)
    })
 })
@@ -490,7 +494,7 @@ describe('compare image slider', () => {
          />
       )
 
-      const slider = container.firstElementChild
+      const slider = present(container.firstElementChild)
       fireEvent.mouseMove(slider, { clientX: 50, buttons: 1 })
       fireEvent.mouseDown(slider)
       act(() => {

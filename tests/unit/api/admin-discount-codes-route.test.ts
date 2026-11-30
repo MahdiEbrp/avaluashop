@@ -1,6 +1,7 @@
 import { DELETE, PATCH } from '@/app/api/admin/codes/[codeId]/route'
 import { GET, POST } from '@/app/api/admin/codes/route'
-import { call, get, json, prismaMock, silenceConsole, ADMIN } from './helpers'
+
+import { ADMIN, call, get, json, prismaMock, silenceConsole } from './helpers'
 
 vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
@@ -75,7 +76,10 @@ describe('/api/admin/codes', () => {
       ['percent above 100', { percent: 101 }],
       ['negative stock', { stock: -1 }],
       ['invalid code characters', { code: 'winter sale' }],
-      ['end date before start date', { startDate: endDate, endDate: startDate }],
+      [
+         'end date before start date',
+         { startDate: endDate, endDate: startDate },
+      ],
       ['zero maximum discount', { maxDiscountAmount: 0 }],
    ])('rejects %s', async (_label, patch) => {
       const response = await POST(json({ ...validCode, ...patch }, ADMIN))
@@ -208,7 +212,9 @@ describe('/api/admin/codes/[codeId]', () => {
       )
       expect(updatedEnd.status).toBe(200)
 
-      prismaMock.discountCode.findUnique.mockRejectedValueOnce(new Error('down'))
+      prismaMock.discountCode.findUnique.mockRejectedValueOnce(
+         new Error('down')
+      )
       const failedPatch = await PATCH(
          json({ stock: 5 }, ADMIN),
          call({ codeId: 'code-1' })
@@ -225,7 +231,9 @@ describe('/api/admin/codes/[codeId]', () => {
       )
       expect(missingDelete.status).toBe(404)
 
-      prismaMock.discountCode.findUnique.mockRejectedValueOnce(new Error('down'))
+      prismaMock.discountCode.findUnique.mockRejectedValueOnce(
+         new Error('down')
+      )
       const failedDelete = await DELETE(get(ADMIN), call({ codeId: 'code-1' }))
       expect(failedDelete.status).toBe(500)
    })

@@ -1,7 +1,7 @@
 import {
    ADDRESS_FIELD_ERRORS,
-   addressFieldIssues,
    MAX_ADDRESSES_PER_USER,
+   addressFieldIssues,
    addressInputSchema,
    normalizeIranianMobile,
    normalizeIranianPostalCode,
@@ -27,13 +27,14 @@ import {
    reportNotificationFailure,
 } from '@/lib/notifications'
 import { canOfferCarrierRate } from '@/lib/shipping'
-import { noop } from '../support/noop'
 import {
    FALLBACK_SITE_URL,
    absoluteUrl,
    resolveSiteUrl,
    safeNextPath,
 } from '@/lib/site-url'
+
+import { noop } from '../support/noop'
 
 /**
  * The four `src/lib` modules that back the P0/P1 fixes: canonical URLs,
@@ -83,9 +84,9 @@ describe('resolveSiteUrl', () => {
    })
 
    it('strips trailing slashes after the origin', () => {
-      expect(resolveSiteUrl(env({ NEXT_PUBLIC_URL: 'https://shop.example/' }))).toBe(
-         'https://shop.example'
-      )
+      expect(
+         resolveSiteUrl(env({ NEXT_PUBLIC_URL: 'https://shop.example/' }))
+      ).toBe('https://shop.example')
    })
 
    it('rejects a non-http protocol and an unparseable value', () => {
@@ -336,9 +337,9 @@ describe('Iranian address normalization', () => {
    it('reports a root-level issue with an empty field name', () => {
       /* Defensive: the schema raises no root issue today, but a future one must
          not print `undefined` in the API response. */
-      expect(
-         addressFieldIssues([{ path: [], message: 'INVALID' }])
-      ).toEqual([{ field: '', message: 'INVALID' }])
+      expect(addressFieldIssues([{ path: [], message: 'INVALID' }])).toEqual([
+         { field: '', message: 'INVALID' },
+      ])
    })
 
    it('bounds a city at 80 characters and the raw inputs at their limits', () => {
@@ -364,9 +365,11 @@ describe('Iranian address normalization', () => {
 
 /** Silence the structured log line while still being able to read it. */
 const errorSpy = () =>
-   vi.spyOn(console, 'error').mockImplementation(
-      /* the point of the spy is to swallow the line */ noop
-   )
+   vi
+      .spyOn(console, 'error')
+      .mockImplementation(
+         /* the point of the spy is to swallow the line */ noop
+      )
 
 describe('carrier rate availability', () => {
    it.each([
@@ -374,11 +377,14 @@ describe('carrier rate availability', () => {
       [true, false, false],
       [false, true, false],
       [false, false, false],
-   ])('active=%s configured=%s offers=%s', (carrierIsActive, carrierConfigured, offered) => {
-      expect(canOfferCarrierRate({ carrierIsActive, carrierConfigured })).toBe(
-         offered
-      )
-   })
+   ])(
+      'active=%s configured=%s offers=%s',
+      (carrierIsActive, carrierConfigured, offered) => {
+         expect(
+            canOfferCarrierRate({ carrierIsActive, carrierConfigured })
+         ).toBe(offered)
+      }
+   )
 })
 
 describe('notification failure reporting', () => {
@@ -390,7 +396,9 @@ describe('notification failure reporting', () => {
    })
 
    it('redacts an email down to the first letter and the domain', () => {
-      expect(redactRecipient('email', 'sara@example.com')).toBe('s***@example.com')
+      expect(redactRecipient('email', 'sara@example.com')).toBe(
+         's***@example.com'
+      )
       expect(redactRecipient('email', 'no-at-sign')).toBe('***')
    })
 
@@ -472,7 +480,8 @@ describe('notification failure reporting', () => {
    it('treats an empty Error message as unknown', () => {
       const spy = errorSpy()
       expect(
-         reportNotificationFailure('email', 't', 'a@b.com', new Error(' ')).errorCode
+         reportNotificationFailure('email', 't', 'a@b.com', new Error(' '))
+            .errorCode
       ).toBe(' ')
       spy.mockRestore()
    })

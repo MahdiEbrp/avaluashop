@@ -1,10 +1,11 @@
-import { noop } from '../support/noop'
-import { jsonBody, rejectWith } from '../support/http'
+import CheckoutPage from '@/app/(store)/(routes)/checkout/page'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderToString } from 'react-dom/server'
 
-import CheckoutPage from '@/app/(store)/(routes)/checkout/page'
+import { present } from '../support/assert'
+import { jsonBody, rejectWith } from '../support/http'
+import { noop } from '../support/noop'
 
 /* Rejection reasons that are deliberately not Error instances (the app must cope with them). */
 const NON_ERROR_REASON = 'plain string failure'
@@ -32,14 +33,16 @@ const cartState = {
 }
 
 vi.mock('@/state/User', () => ({
-   UserContextProvider: ({ children }: { children: React.ReactNode }) => children,
+   UserContextProvider: ({ children }: { children: React.ReactNode }) =>
+      children,
    useUserContext: () => ({ ...userState, refreshUser: vi.fn() }),
 }))
 
 const dispatchCart = vi.fn()
 
 vi.mock('@/state/Cart', () => ({
-   CartContextProvider: ({ children }: { children: React.ReactNode }) => children,
+   CartContextProvider: ({ children }: { children: React.ReactNode }) =>
+      children,
    useCartContext: () => ({ ...cartState, dispatchCart, refreshCart: vi.fn() }),
 }))
 
@@ -56,8 +59,16 @@ const user = () => userEvent.setup({ pointerEventsCheck: 0 })
 
 const cartWithItems = {
    items: [
-      { productId: 'p1', count: 2, product: { title: 'گردنبند', price: 100, discount: 5 } },
-      { productId: 'p2', count: 1, product: { title: 'شال', price: 50, discount: 0 } },
+      {
+         productId: 'p1',
+         count: 2,
+         product: { title: 'گردنبند', price: 100, discount: 5 },
+      },
+      {
+         productId: 'p2',
+         count: 1,
+         product: { title: 'شال', price: 50, discount: 0 },
+      },
    ],
 }
 
@@ -75,8 +86,9 @@ const jsonResponse = (body: unknown, status = 200) =>
       headers: { 'content-type': 'application/json' },
    })
 
-const stubFetch = (handler: (url: string, init?: RequestInit) => Promise<Response>) =>
-   vi.stubGlobal('fetch', vi.fn(handler))
+const stubFetch = (
+   handler: (url: string, init?: RequestInit) => Promise<Response>
+) => vi.stubGlobal('fetch', vi.fn(handler))
 
 beforeEach(() => {
    dispatchCart.mockClear()
@@ -117,7 +129,9 @@ describe('checkout — gating states', () => {
 
       render(<CheckoutPage />)
 
-      expect(screen.getByText('در حال بارگذاری اطلاعات خرید...')).toBeInTheDocument()
+      expect(
+         screen.getByText('در حال بارگذاری اطلاعات خرید...')
+      ).toBeInTheDocument()
    })
 
    it('asks a signed-out visitor to log in', async () => {
@@ -135,7 +149,9 @@ describe('checkout — gating states', () => {
 
       render(<CheckoutPage />)
 
-      expect(await screen.findByText('سبد خرید شما خالی است')).toBeInTheDocument()
+      expect(
+         await screen.findByText('سبد خرید شما خالی است')
+      ).toBeInTheDocument()
    })
 
    it('treats a missing cart the same as an empty one', async () => {
@@ -143,7 +159,9 @@ describe('checkout — gating states', () => {
 
       render(<CheckoutPage />)
 
-      expect(await screen.findByText('سبد خرید شما خالی است')).toBeInTheDocument()
+      expect(
+         await screen.findByText('سبد خرید شما خالی است')
+      ).toBeInTheDocument()
    })
 })
 
@@ -161,9 +179,13 @@ describe('checkout — address selection', () => {
    it('renders the empty-address hint when the customer has none', async () => {
       render(<CheckoutPage />)
 
-      expect(await screen.findByText('هنوز نشانی‌ای ثبت نکرده‌اید.')).toBeInTheDocument()
+      expect(
+         await screen.findByText('هنوز نشانی‌ای ثبت نکرده‌اید.')
+      ).toBeInTheDocument()
       /* With no address there is nothing to submit against. */
-      expect(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })).toBeDisabled()
+      expect(
+         screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+      ).toBeDisabled()
    })
 
    it('surfaces a failed address lookup', async () => {
@@ -188,14 +210,17 @@ describe('checkout — address selection', () => {
       render(<CheckoutPage />)
       await screen.findByText('هنوز نشانی‌ای ثبت نکرده‌اید.')
 
-      await user().click(screen.getByRole('button', { name: 'افزودن نشانی جدید' }))
+      await user().click(
+         screen.getByRole('button', { name: 'افزودن نشانی جدید' })
+      )
       await user().type(screen.getByLabelText('شهر'), 'تهران')
       await user().type(screen.getByLabelText('نشانی کامل'), 'خیابان ولیعصر')
       await user().type(screen.getByLabelText('شماره تماس'), '09120000000')
       await user().type(screen.getByLabelText('کد پستی'), '1234567890')
       await user().click(screen.getByRole('button', { name: 'ذخیره نشانی' }))
 
-      await waitFor(() => { expect(fetchMock).toHaveBeenCalledWith(
+      await waitFor(() => {
+         expect(fetchMock).toHaveBeenCalledWith(
             '/api/addresses',
             expect.objectContaining({
                method: 'POST',
@@ -206,17 +231,24 @@ describe('checkout — address selection', () => {
                   postalCode: '1234567890',
                }),
             })
-         ); }
-      )
+         )
+      })
       /* The saved address is appended and becomes the selection. */
       await waitFor(() => expect(screen.getByRole('radio')).toBeChecked())
-      await waitFor(() => expect(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })).toBeEnabled())
-      expect(screen.queryByText('هنوز نشانی‌ای ثبت نکرده‌اید.')).not.toBeInTheDocument()
+      await waitFor(() =>
+         expect(
+            screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+         ).toBeEnabled()
+      )
+      expect(
+         screen.queryByText('هنوز نشانی‌ای ثبت نکرده‌اید.')
+      ).not.toBeInTheDocument()
    })
 
    it('reports a rejected address save and keeps the form open', async () => {
       const fetchMock = vi.fn((url: string, _init?: RequestInit) => {
-         if (_init?.method === 'POST') return Promise.resolve(new Response('bad', { status: 400 }))
+         if (_init?.method === 'POST')
+            return Promise.resolve(new Response('bad', { status: 400 }))
          return Promise.resolve(jsonResponse([]))
       })
       vi.stubGlobal('fetch', fetchMock)
@@ -224,7 +256,9 @@ describe('checkout — address selection', () => {
       render(<CheckoutPage />)
       await screen.findByText('هنوز نشانی‌ای ثبت نکرده‌اید.')
 
-      await user().click(screen.getByRole('button', { name: 'افزودن نشانی جدید' }))
+      await user().click(
+         screen.getByRole('button', { name: 'افزودن نشانی جدید' })
+      )
       /* The form validates Iranian formats before calling the API, so a
          well-formed address is needed to reach the rejected-save branch. */
       await user().type(screen.getByLabelText('شهر'), 'تهران')
@@ -239,14 +273,18 @@ describe('checkout — address selection', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent(
          'ذخیره نشانی انجام نشد. اطلاعات را بررسی کنید.'
       )
-      expect(screen.getByRole('button', { name: 'ذخیره نشانی' })).toBeInTheDocument()
+      expect(
+         screen.getByRole('button', { name: 'ذخیره نشانی' })
+      ).toBeInTheDocument()
    })
 
    it('toggles the new-address form closed again', async () => {
       render(<CheckoutPage />)
       await screen.findByText('هنوز نشانی‌ای ثبت نکرده‌اید.')
 
-      await user().click(screen.getByRole('button', { name: 'افزودن نشانی جدید' }))
+      await user().click(
+         screen.getByRole('button', { name: 'افزودن نشانی جدید' })
+      )
       expect(screen.getByLabelText('شهر')).toBeInTheDocument()
 
       await user().click(screen.getByRole('button', { name: 'بستن فرم نشانی' }))
@@ -277,15 +315,23 @@ describe('checkout — order summary', () => {
       await screen.findByRole('radio')
 
       expect(
-         screen.getByText(/پس از پرداخت، نتیجه تراکنش از طریق استعلام امن سرور بررسی می‌شود/)
+         screen.getByText(
+            /پس از پرداخت، نتیجه تراکنش از طریق استعلام امن سرور بررسی می‌شود/
+         )
       ).toBeInTheDocument()
    })
 
    it('shows payment success only after the authenticated orders API confirms it', async () => {
-      globalThis.history.replaceState({}, '', '/checkout?payment=success&orderId=o1')
+      globalThis.history.replaceState(
+         {},
+         '',
+         '/checkout?payment=success&orderId=o1'
+      )
       const fetchMock = vi.fn((url: string) => {
          if (url === '/api/orders') {
-            return Promise.resolve(jsonResponse([{ id: 'o1', number: 42, isPaid: true }]))
+            return Promise.resolve(
+               jsonResponse([{ id: 'o1', number: 42, isPaid: true }])
+            )
          }
          return Promise.resolve(jsonResponse([address]))
       })
@@ -293,17 +339,27 @@ describe('checkout — order summary', () => {
 
       render(<CheckoutPage />)
 
-      expect(await screen.findByText(/پرداخت سفارش شماره ۴۲ با موفقیت تأیید شد/)).toBeInTheDocument()
-      expect(fetchMock).toHaveBeenCalledWith('/api/orders', { cache: 'no-store' })
+      expect(
+         await screen.findByText(/پرداخت سفارش شماره ۴۲ با موفقیت تأیید شد/)
+      ).toBeInTheDocument()
+      expect(fetchMock).toHaveBeenCalledWith('/api/orders', {
+         cache: 'no-store',
+      })
    })
 
    it('does not trust a success query when the order is still unpaid', async () => {
-      globalThis.history.replaceState({}, '', '/checkout?payment=success&orderId=o1')
+      globalThis.history.replaceState(
+         {},
+         '',
+         '/checkout?payment=success&orderId=o1'
+      )
       vi.stubGlobal(
          'fetch',
          vi.fn((url: string) => {
             if (url === '/api/orders') {
-               return Promise.resolve(jsonResponse([{ id: 'o1', number: 42, isPaid: false }]))
+               return Promise.resolve(
+                  jsonResponse([{ id: 'o1', number: 42, isPaid: false }])
+               )
             }
             return Promise.resolve(jsonResponse([address]))
          })
@@ -321,9 +377,14 @@ describe('checkout — order summary', () => {
 describe('checkout — submitting the order', () => {
    it('creates the order, initializes Tabapay, and redirects to the payment page', async () => {
       const fetchMock = vi.fn((url: string, _init?: RequestInit) => {
-         if (url === '/api/orders') return Promise.resolve(jsonResponse({ id: 'o1', number: 42 }))
+         if (url === '/api/orders')
+            return Promise.resolve(jsonResponse({ id: 'o1', number: 42 }))
          if (url === '/api/payments/tabapay') {
-            return Promise.resolve(jsonResponse({ paymentUrl: 'https://api.tabapay.ir/sandbox/pay/token' }))
+            return Promise.resolve(
+               jsonResponse({
+                  paymentUrl: 'https://api.tabapay.ir/sandbox/pay/token',
+               })
+            )
          }
          return Promise.resolve(jsonResponse([address]))
       })
@@ -331,9 +392,15 @@ describe('checkout — submitting the order', () => {
 
       render(<CheckoutPage />)
       await waitFor(() => expect(screen.getByRole('radio')).toBeChecked())
-      await waitFor(() => expect(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })).toBeEnabled())
+      await waitFor(() =>
+         expect(
+            screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+         ).toBeEnabled()
+      )
 
-      await user().click(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' }))
+      await user().click(
+         screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+      )
 
       await waitFor(() => {
          expect(fetchMock).toHaveBeenCalledWith(
@@ -350,7 +417,9 @@ describe('checkout — submitting the order', () => {
                body: JSON.stringify({ orderId: 'o1' }),
             })
          )
-         expect(redirectToPayment).toHaveBeenCalledWith('https://api.tabapay.ir/sandbox/pay/token')
+         expect(redirectToPayment).toHaveBeenCalledWith(
+            'https://api.tabapay.ir/sandbox/pay/token'
+         )
       })
       expect(screen.queryByText('پرداخت تأیید شد')).not.toBeInTheDocument()
       expect(dispatchCart).not.toHaveBeenCalled()
@@ -359,9 +428,14 @@ describe('checkout — submitting the order', () => {
    it('explains a stock conflict in plain Persian', async () => {
       const fetchMock = vi.fn((url: string, _init?: RequestInit) => {
          if (url === '/api/orders') {
-            return Promise.resolve(new Response('One or more products no longer have enough stock', {
-               status: 409,
-            }))
+            return Promise.resolve(
+               new Response(
+                  'One or more products no longer have enough stock',
+                  {
+                     status: 409,
+                  }
+               )
+            )
          }
          return Promise.resolve(jsonResponse([address]))
       })
@@ -369,9 +443,15 @@ describe('checkout — submitting the order', () => {
 
       render(<CheckoutPage />)
       await waitFor(() => expect(screen.getByRole('radio')).toBeChecked())
-      await waitFor(() => expect(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })).toBeEnabled())
+      await waitFor(() =>
+         expect(
+            screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+         ).toBeEnabled()
+      )
 
-      await user().click(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' }))
+      await user().click(
+         screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+      )
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
          'موجودی یکی از محصولات تغییر کرده است. سبد خرید را بررسی کنید.'
@@ -383,25 +463,41 @@ describe('checkout — submitting the order', () => {
 
    it('falls back to the server message for other failures', async () => {
       const fetchMock = vi.fn((url: string, _init?: RequestInit) => {
-         if (url === '/api/orders') return Promise.resolve(new Response('Internal error', { status: 500 }))
+         if (url === '/api/orders')
+            return Promise.resolve(
+               new Response('Internal error', { status: 500 })
+            )
          return Promise.resolve(jsonResponse([address]))
       })
       vi.stubGlobal('fetch', fetchMock)
 
       render(<CheckoutPage />)
       await waitFor(() => expect(screen.getByRole('radio')).toBeChecked())
-      await waitFor(() => expect(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })).toBeEnabled())
+      await waitFor(() =>
+         expect(
+            screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+         ).toBeEnabled()
+      )
 
-      await user().click(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' }))
+      await user().click(
+         screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+      )
 
-      expect(await screen.findByRole('alert')).toHaveTextContent('Internal error')
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+         'Internal error'
+      )
    })
 })
 
 describe('checkout — switching the selected address', () => {
    it('lets the shopper pick a different stored address', async () => {
       stubFetch(() =>
-         Promise.resolve(jsonResponse([address, { ...address, id: 'ad2', city: 'شیراز', address: 'زندیه' }]))
+         Promise.resolve(
+            jsonResponse([
+               address,
+               { ...address, id: 'ad2', city: 'شیراز', address: 'زندیه' },
+            ])
+         )
       )
 
       render(<CheckoutPage />)
@@ -415,7 +511,8 @@ describe('checkout — switching the selected address', () => {
 
    it('refuses to submit when no address is selected', async () => {
       const fetchMock = vi.fn((url: string) => {
-         if (url === '/api/orders') return Promise.resolve(jsonResponse({ id: 'o1', number: 1 }))
+         if (url === '/api/orders')
+            return Promise.resolve(jsonResponse({ id: 'o1', number: 1 }))
          return Promise.resolve(jsonResponse([]))
       })
       vi.stubGlobal('fetch', fetchMock)
@@ -425,9 +522,14 @@ describe('checkout — switching the selected address', () => {
 
       /* The button is disabled without an address, so the guard is only
          reachable by invoking the handler directly. Submit the form region. */
-      fireEvent.click(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' }))
+      fireEvent.click(
+         screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+      )
 
-      expect(fetchMock).not.toHaveBeenCalledWith('/api/orders', expect.anything())
+      expect(fetchMock).not.toHaveBeenCalledWith(
+         '/api/orders',
+         expect.anything()
+      )
       expect(screen.queryByText('سفارش شما ثبت شد')).not.toBeInTheDocument()
    })
 })
@@ -438,10 +540,16 @@ describe('checkout — returning from the gateway', () => {
    })
 
    it('confirms a verified payment through the authenticated orders API', async () => {
-      globalThis.history.replaceState({}, '', '/checkout?payment=success&orderId=o1')
+      globalThis.history.replaceState(
+         {},
+         '',
+         '/checkout?payment=success&orderId=o1'
+      )
       stubFetch((url) => {
          if (url === '/api/orders') {
-            return Promise.resolve(jsonResponse([{ id: 'o1', number: 42, isPaid: true }]))
+            return Promise.resolve(
+               jsonResponse([{ id: 'o1', number: 42, isPaid: true }])
+            )
          }
          return Promise.resolve(jsonResponse([]))
       })
@@ -466,10 +574,16 @@ describe('checkout — returning from the gateway', () => {
    })
 
    it('does not claim success when the order is still unpaid', async () => {
-      globalThis.history.replaceState({}, '', '/checkout?payment=success&orderId=o1')
+      globalThis.history.replaceState(
+         {},
+         '',
+         '/checkout?payment=success&orderId=o1'
+      )
       stubFetch((url) => {
          if (url === '/api/orders') {
-            return Promise.resolve(jsonResponse([{ id: 'o1', number: 42, isPaid: false }]))
+            return Promise.resolve(
+               jsonResponse([{ id: 'o1', number: 42, isPaid: false }])
+            )
          }
          return Promise.resolve(jsonResponse([]))
       })
@@ -482,9 +596,14 @@ describe('checkout — returning from the gateway', () => {
    })
 
    it('reports a failed order lookup after the redirect', async () => {
-      globalThis.history.replaceState({}, '', '/checkout?payment=success&orderId=o1')
+      globalThis.history.replaceState(
+         {},
+         '',
+         '/checkout?payment=success&orderId=o1'
+      )
       stubFetch((url) => {
-         if (url === '/api/orders') return Promise.resolve(new Response('nope', { status: 500 }))
+         if (url === '/api/orders')
+            return Promise.resolve(new Response('nope', { status: 500 }))
          return Promise.resolve(jsonResponse([]))
       })
 
@@ -496,9 +615,13 @@ describe('checkout — returning from the gateway', () => {
    })
 
    it('ignores a non-Error rejection while confirming the payment', async () => {
-      globalThis.history.replaceState({}, '', '/checkout?payment=success&orderId=o1')
+      globalThis.history.replaceState(
+         {},
+         '',
+         '/checkout?payment=success&orderId=o1'
+      )
       stubFetch((url) => {
-         if (url === '/api/orders') return rejectWith(NON_ERROR_REASON);
+         if (url === '/api/orders') return rejectWith(NON_ERROR_REASON)
          return Promise.resolve(jsonResponse([]))
       })
 
@@ -510,7 +633,11 @@ describe('checkout — returning from the gateway', () => {
    })
 
    it('ignores a payment check that rejects after unmount', async () => {
-      globalThis.history.replaceState({}, '', '/checkout?payment=success&orderId=o1')
+      globalThis.history.replaceState(
+         {},
+         '',
+         '/checkout?payment=success&orderId=o1'
+      )
       let reject: (reason: Error) => void = noop
       const pending = new Promise<Response>((_resolve, rejectFn) => {
          reject = rejectFn
@@ -528,7 +655,9 @@ describe('checkout — returning from the gateway', () => {
 
       await act(async () => {
          reject(new Error('late failure'))
-         await pending.catch(() => { /* rejection already asserted */ })
+         await pending.catch(() => {
+            /* rejection already asserted */
+         })
       })
 
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -557,7 +686,11 @@ describe('checkout — returning from the gateway', () => {
    })
 
    it('does not update state when the payment check resolves after unmount', async () => {
-      globalThis.history.replaceState({}, '', '/checkout?payment=success&orderId=o1')
+      globalThis.history.replaceState(
+         {},
+         '',
+         '/checkout?payment=success&orderId=o1'
+      )
       let release: (value: Response) => void = noop
       const pending = new Promise<Response>((resolve) => {
          release = resolve
@@ -585,9 +718,12 @@ describe('checkout — returning from the gateway', () => {
 describe('checkout — gateway initialization', () => {
    it('creates the order then hands the shopper to the gateway', async () => {
       const fetchMock = vi.fn((url: string) => {
-         if (url === '/api/orders') return Promise.resolve(jsonResponse({ id: 'o1', number: 42 }))
+         if (url === '/api/orders')
+            return Promise.resolve(jsonResponse({ id: 'o1', number: 42 }))
          if (url === '/api/payments/tabapay') {
-            return Promise.resolve(jsonResponse({ paymentUrl: 'https://api.tabapay.ir/pay/abc' }))
+            return Promise.resolve(
+               jsonResponse({ paymentUrl: 'https://api.tabapay.ir/pay/abc' })
+            )
          }
          return Promise.resolve(jsonResponse([address]))
       })
@@ -595,14 +731,21 @@ describe('checkout — gateway initialization', () => {
 
       render(<CheckoutPage />)
       await waitFor(() => expect(screen.getByRole('radio')).toBeChecked())
-      await waitFor(() => expect(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })).toBeEnabled())
-
-      await user().click(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' }))
-
-      await waitFor(() => { expect(redirectToPayment).toHaveBeenCalledWith(
-            'https://api.tabapay.ir/pay/abc'
-         ); }
+      await waitFor(() =>
+         expect(
+            screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+         ).toBeEnabled()
       )
+
+      await user().click(
+         screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+      )
+
+      await waitFor(() => {
+         expect(redirectToPayment).toHaveBeenCalledWith(
+            'https://api.tabapay.ir/pay/abc'
+         )
+      })
       /* The order is created first, then the gateway session for it. */
       expect(fetchMock).toHaveBeenCalledWith(
          '/api/payments/tabapay',
@@ -614,9 +757,12 @@ describe('checkout — gateway initialization', () => {
 
    it('submits the entered discount code for server-side validation', async () => {
       const fetchMock = vi.fn((url: string) => {
-         if (url === '/api/orders') return Promise.resolve(jsonResponse({ id: 'o1', number: 42 }))
+         if (url === '/api/orders')
+            return Promise.resolve(jsonResponse({ id: 'o1', number: 42 }))
          if (url === '/api/payments/tabapay') {
-            return Promise.resolve(jsonResponse({ paymentUrl: 'https://api.tabapay.ir/pay/abc' }))
+            return Promise.resolve(
+               jsonResponse({ paymentUrl: 'https://api.tabapay.ir/pay/abc' })
+            )
          }
          return Promise.resolve(jsonResponse([address]))
       })
@@ -624,24 +770,35 @@ describe('checkout — gateway initialization', () => {
 
       render(<CheckoutPage />)
       await waitFor(() => expect(screen.getByRole('radio')).toBeChecked())
-      await waitFor(() => expect(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })).toBeEnabled())
+      await waitFor(() =>
+         expect(
+            screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+         ).toBeEnabled()
+      )
       await user().type(screen.getByLabelText('کد تخفیف'), 'SAVE10')
-      await user().click(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' }))
+      await user().click(
+         screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+      )
 
-      await waitFor(() => { expect(fetchMock).toHaveBeenCalledWith(
-         '/api/orders',
-         expect.objectContaining({
-            method: 'POST',
-            body: expect.stringContaining('"discountCode":"SAVE10"'),
-         })
-      ); })
+      await waitFor(() => {
+         expect(fetchMock).toHaveBeenCalledWith(
+            '/api/orders',
+            expect.objectContaining({
+               method: 'POST',
+               body: expect.stringContaining('"discountCode":"SAVE10"'),
+            })
+         )
+      })
    })
 
    it('explains an amount outside the gateway range', async () => {
       const fetchMock = vi.fn((url: string) => {
-         if (url === '/api/orders') return Promise.resolve(jsonResponse({ id: 'o1', number: 42 }))
+         if (url === '/api/orders')
+            return Promise.resolve(jsonResponse({ id: 'o1', number: 42 }))
          if (url === '/api/payments/tabapay') {
-            return Promise.resolve(jsonResponse({ message: 'TABAPAY_AMOUNT_OUT_OF_RANGE' }, 400))
+            return Promise.resolve(
+               jsonResponse({ message: 'TABAPAY_AMOUNT_OUT_OF_RANGE' }, 400)
+            )
          }
          return Promise.resolve(jsonResponse([address]))
       })
@@ -649,9 +806,15 @@ describe('checkout — gateway initialization', () => {
 
       render(<CheckoutPage />)
       await waitFor(() => expect(screen.getByRole('radio')).toBeChecked())
-      await waitFor(() => expect(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })).toBeEnabled())
+      await waitFor(() =>
+         expect(
+            screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+         ).toBeEnabled()
+      )
 
-      await user().click(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' }))
+      await user().click(
+         screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+      )
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
          'مبلغ سفارش خارج از محدوده مجاز درگاه است.'
@@ -661,9 +824,15 @@ describe('checkout — gateway initialization', () => {
 
    it('blocks a second order when gateway initialization needs reconciliation', async () => {
       const fetchMock = vi.fn((url: string) => {
-         if (url === '/api/orders') return Promise.resolve(jsonResponse({ id: 'o1', number: 42 }))
+         if (url === '/api/orders')
+            return Promise.resolve(jsonResponse({ id: 'o1', number: 42 }))
          if (url === '/api/payments/tabapay') {
-            return Promise.resolve(jsonResponse({ message: 'PAYMENT_INITIALIZATION_PENDING_RECONCILIATION' }, 202))
+            return Promise.resolve(
+               jsonResponse(
+                  { message: 'PAYMENT_INITIALIZATION_PENDING_RECONCILIATION' },
+                  202
+               )
+            )
          }
          return Promise.resolve(jsonResponse([address]))
       })
@@ -671,27 +840,45 @@ describe('checkout — gateway initialization', () => {
 
       render(<CheckoutPage />)
       await waitFor(() => expect(screen.getByRole('radio')).toBeChecked())
-      await waitFor(() => expect(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })).toBeEnabled())
-      await user().click(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' }))
+      await waitFor(() =>
+         expect(
+            screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+         ).toBeEnabled()
+      )
+      await user().click(
+         screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+      )
 
-      expect(await screen.findByRole('alert')).toHaveTextContent(/وضعیت ایجاد تراکنش هنوز مشخص نیست/)
-      expect(screen.getByRole('button', { name: 'در انتظار بررسی تراکنش' })).toBeDisabled()
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+         /وضعیت ایجاد تراکنش هنوز مشخص نیست/
+      )
+      expect(
+         screen.getByRole('button', { name: 'در انتظار بررسی تراکنش' })
+      ).toBeDisabled()
       expect(redirectToPayment).not.toHaveBeenCalled()
    })
 
    it('reports a gateway that cannot be reached', async () => {
       const fetchMock = vi.fn((url: string) => {
-         if (url === '/api/orders') return Promise.resolve(jsonResponse({ id: 'o1', number: 42 }))
-         if (url === '/api/payments/tabapay') return Promise.resolve(new Response('down', { status: 502 }))
+         if (url === '/api/orders')
+            return Promise.resolve(jsonResponse({ id: 'o1', number: 42 }))
+         if (url === '/api/payments/tabapay')
+            return Promise.resolve(new Response('down', { status: 502 }))
          return Promise.resolve(jsonResponse([address]))
       })
       vi.stubGlobal('fetch', fetchMock)
 
       render(<CheckoutPage />)
       await waitFor(() => expect(screen.getByRole('radio')).toBeChecked())
-      await waitFor(() => expect(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })).toBeEnabled())
+      await waitFor(() =>
+         expect(
+            screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+         ).toBeEnabled()
+      )
 
-      await user().click(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' }))
+      await user().click(
+         screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+      )
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
          'اتصال به درگاه پرداخت انجام نشد. اگر سفارش ثبت شده، پیش از تلاش مجدد وضعیت آن را بررسی کنید.'
@@ -700,26 +887,40 @@ describe('checkout — gateway initialization', () => {
 
    it('rejects a gateway response without a usable URL', async () => {
       const fetchMock = vi.fn((url: string) => {
-         if (url === '/api/orders') return Promise.resolve(jsonResponse({ id: 'o1', number: 42 }))
-         if (url === '/api/payments/tabapay') return Promise.resolve(jsonResponse({}))
+         if (url === '/api/orders')
+            return Promise.resolve(jsonResponse({ id: 'o1', number: 42 }))
+         if (url === '/api/payments/tabapay')
+            return Promise.resolve(jsonResponse({}))
          return Promise.resolve(jsonResponse([address]))
       })
       vi.stubGlobal('fetch', fetchMock)
 
       render(<CheckoutPage />)
       await waitFor(() => expect(screen.getByRole('radio')).toBeChecked())
-      await waitFor(() => expect(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })).toBeEnabled())
+      await waitFor(() =>
+         expect(
+            screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+         ).toBeEnabled()
+      )
 
-      await user().click(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' }))
+      await user().click(
+         screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+      )
 
-      expect(await screen.findByRole('alert')).toHaveTextContent('نشانی درگاه نامعتبر است.')
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+         'نشانی درگاه نامعتبر است.'
+      )
       expect(redirectToPayment).not.toHaveBeenCalled()
    })
 
    it('tells the shopper when a coupon is invalid or exhausted', async () => {
       const fetchMock = vi.fn((url: string) => {
          if (url === '/api/orders') {
-            return Promise.resolve(new Response('Discount code is invalid or expired', { status: 400 }))
+            return Promise.resolve(
+               new Response('Discount code is invalid or expired', {
+                  status: 400,
+               })
+            )
          }
          return Promise.resolve(jsonResponse([address]))
       })
@@ -727,9 +928,15 @@ describe('checkout — gateway initialization', () => {
 
       render(<CheckoutPage />)
       await waitFor(() => expect(screen.getByRole('radio')).toBeChecked())
-      await waitFor(() => expect(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })).toBeEnabled())
+      await waitFor(() =>
+         expect(
+            screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+         ).toBeEnabled()
+      )
 
-      await user().click(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' }))
+      await user().click(
+         screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+      )
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
          'کد تخفیف نامعتبر یا منقضی شده است.'
@@ -741,9 +948,12 @@ describe('checkout — gateway initialization', () => {
       /* A 202 means a transaction may exist. Submitting again could create a
          second order for the same cart, so the button must be locked. */
       const fetchMock = vi.fn((url: string) => {
-         if (url === '/api/orders') return Promise.resolve(jsonResponse({ id: 'o1', number: 42 }))
+         if (url === '/api/orders')
+            return Promise.resolve(jsonResponse({ id: 'o1', number: 42 }))
          if (url === '/api/payments/tabapay') {
-            return Promise.resolve(jsonResponse({ message: 'PAYMENT_ALREADY_INITIALIZED' }, 202))
+            return Promise.resolve(
+               jsonResponse({ message: 'PAYMENT_ALREADY_INITIALIZED' }, 202)
+            )
          }
          return Promise.resolve(jsonResponse([address]))
       })
@@ -751,9 +961,15 @@ describe('checkout — gateway initialization', () => {
 
       render(<CheckoutPage />)
       await waitFor(() => expect(screen.getByRole('radio')).toBeChecked())
-      await waitFor(() => expect(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })).toBeEnabled())
+      await waitFor(() =>
+         expect(
+            screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+         ).toBeEnabled()
+      )
 
-      await user().click(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' }))
+      await user().click(
+         screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+      )
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
          /وضعیت ایجاد تراکنش هنوز مشخص نیست/
@@ -766,9 +982,12 @@ describe('checkout — gateway initialization', () => {
 
    it('explains a gateway that is temporarily not configured', async () => {
       const fetchMock = vi.fn((url: string) => {
-         if (url === '/api/orders') return Promise.resolve(jsonResponse({ id: 'o1', number: 42 }))
+         if (url === '/api/orders')
+            return Promise.resolve(jsonResponse({ id: 'o1', number: 42 }))
          if (url === '/api/payments/tabapay') {
-            return Promise.resolve(jsonResponse({ message: 'TABAPAY_NOT_CONFIGURED' }, 503))
+            return Promise.resolve(
+               jsonResponse({ message: 'TABAPAY_NOT_CONFIGURED' }, 503)
+            )
          }
          return Promise.resolve(jsonResponse([address]))
       })
@@ -776,9 +995,15 @@ describe('checkout — gateway initialization', () => {
 
       render(<CheckoutPage />)
       await waitFor(() => expect(screen.getByRole('radio')).toBeChecked())
-      await waitFor(() => expect(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })).toBeEnabled())
+      await waitFor(() =>
+         expect(
+            screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+         ).toBeEnabled()
+      )
 
-      await user().click(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' }))
+      await user().click(
+         screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+      )
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
          'درگاه پرداخت موقتاً آماده نیست. سفارش لغو شده و می‌توانید بعداً دوباره تلاش کنید.'
@@ -787,9 +1012,12 @@ describe('checkout — gateway initialization', () => {
 
    it('tolerates a gateway error body that is not JSON', async () => {
       const fetchMock = vi.fn((url: string) => {
-         if (url === '/api/orders') return Promise.resolve(jsonResponse({ id: 'o1', number: 42 }))
+         if (url === '/api/orders')
+            return Promise.resolve(jsonResponse({ id: 'o1', number: 42 }))
          if (url === '/api/payments/tabapay') {
-            return Promise.resolve(new Response('<html>bad gateway</html>', { status: 502 }))
+            return Promise.resolve(
+               new Response('<html>bad gateway</html>', { status: 502 })
+            )
          }
          return Promise.resolve(jsonResponse([address]))
       })
@@ -797,9 +1025,15 @@ describe('checkout — gateway initialization', () => {
 
       render(<CheckoutPage />)
       await waitFor(() => expect(screen.getByRole('radio')).toBeChecked())
-      await waitFor(() => expect(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })).toBeEnabled())
+      await waitFor(() =>
+         expect(
+            screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+         ).toBeEnabled()
+      )
 
-      await user().click(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' }))
+      await user().click(
+         screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+      )
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
          'اتصال به درگاه پرداخت انجام نشد. اگر سفارش ثبت شده، پیش از تلاش مجدد وضعیت آن را بررسی کنید.'
@@ -813,7 +1047,10 @@ describe('checkout — defensive branches', () => {
       const pending = new Promise<Response>((resolve) => {
          release = resolve
       })
-      vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(pending)))
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => Promise.resolve(pending))
+      )
 
       const { unmount } = render(<CheckoutPage />)
       unmount()
@@ -829,34 +1066,51 @@ describe('checkout — defensive branches', () => {
 
    it('falls back to a generic message when the API sends an empty body', async () => {
       const fetchMock = vi.fn((url: string) => {
-         if (url === '/api/orders') return Promise.resolve(new Response('', { status: 500 }))
+         if (url === '/api/orders')
+            return Promise.resolve(new Response('', { status: 500 }))
          return Promise.resolve(jsonResponse([address]))
       })
       vi.stubGlobal('fetch', fetchMock)
 
       render(<CheckoutPage />)
       await waitFor(() => expect(screen.getByRole('radio')).toBeChecked())
-      await waitFor(() => expect(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })).toBeEnabled())
+      await waitFor(() =>
+         expect(
+            screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+         ).toBeEnabled()
+      )
 
-      await user().click(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' }))
+      await user().click(
+         screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+      )
 
-      expect(await screen.findByRole('alert')).toHaveTextContent('ثبت سفارش انجام نشد.')
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+         'ثبت سفارش انجام نشد.'
+      )
    })
 
    it('falls back to a generic message when the order fetch rejects with a non-Error', async () => {
       const fetchMock = vi.fn((url: string) => {
-         if (url === '/api/orders') return rejectWith(NON_ERROR_REASON);
+         if (url === '/api/orders') return rejectWith(NON_ERROR_REASON)
          return Promise.resolve(jsonResponse([address]))
       })
       vi.stubGlobal('fetch', fetchMock)
 
       render(<CheckoutPage />)
       await waitFor(() => expect(screen.getByRole('radio')).toBeChecked())
-      await waitFor(() => expect(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })).toBeEnabled())
+      await waitFor(() =>
+         expect(
+            screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+         ).toBeEnabled()
+      )
 
-      await user().click(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' }))
+      await user().click(
+         screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+      )
 
-      expect(await screen.findByRole('alert')).toHaveTextContent('خطا در ثبت سفارش')
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+         'خطا در ثبت سفارش'
+      )
    })
 
    it('ignores an address rejection that arrives after unmount', async () => {
@@ -864,14 +1118,19 @@ describe('checkout — defensive branches', () => {
       const pending = new Promise<Response>((_resolve, rejectFn) => {
          reject = rejectFn
       })
-      vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(pending)))
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => Promise.resolve(pending))
+      )
 
       const { unmount } = render(<CheckoutPage />)
       unmount()
 
       await act(async () => {
          reject(new Error('late failure'))
-         await pending.catch(() => {/* noop */ })
+         await pending.catch(() => {
+            /* noop */
+         })
       })
 
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -881,13 +1140,15 @@ describe('checkout — defensive branches', () => {
       vi.stubGlobal(
          'fetch',
          vi.fn(() => {
-            return rejectWith(NON_ERROR_REASON);
+            return rejectWith(NON_ERROR_REASON)
          })
       )
 
       render(<CheckoutPage />)
 
-      expect(await screen.findByRole('alert')).toHaveTextContent('خطا در دریافت نشانی‌ها')
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+         'خطا در دریافت نشانی‌ها'
+      )
    })
 
    it('rejects a malformed phone or postal code before calling the API', async () => {
@@ -900,14 +1161,26 @@ describe('checkout — defensive branches', () => {
       render(<CheckoutPage />)
       await screen.findByText('هنوز نشانی‌ای ثبت نکرده‌اید.')
 
-      await user().click(screen.getByRole('button', { name: 'افزودن نشانی جدید' }))
-      fireEvent.change(screen.getByLabelText('شهر'), { target: { value: 'تهران' } })
+      await user().click(
+         screen.getByRole('button', { name: 'افزودن نشانی جدید' })
+      )
+      fireEvent.change(screen.getByLabelText('شهر'), {
+         target: { value: 'تهران' },
+      })
       fireEvent.change(screen.getByLabelText('نشانی کامل'), {
          target: { value: 'خیابان ولیعصر، پلاک ۱۲' },
       })
-      fireEvent.change(screen.getByLabelText('شماره تماس'), { target: { value: '0912' } })
-      fireEvent.change(screen.getByLabelText('کد پستی'), { target: { value: '12' } })
-      fireEvent.submit(screen.getByRole('button', { name: 'ذخیره نشانی' }).closest('form'))
+      fireEvent.change(screen.getByLabelText('شماره تماس'), {
+         target: { value: '0912' },
+      })
+      fireEvent.change(screen.getByLabelText('کد پستی'), {
+         target: { value: '12' },
+      })
+      fireEvent.submit(
+         present(
+            screen.getByRole('button', { name: 'ذخیره نشانی' }).closest('form')
+         )
+      )
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
          'شماره موبایل معتبر نیست؛ باید با ۰۹ شروع شود و ۱۱ رقم باشد.'
@@ -927,16 +1200,26 @@ describe('checkout — defensive branches', () => {
       render(<CheckoutPage />)
       await screen.findByText('هنوز نشانی‌ای ثبت نکرده‌اید.')
 
-      await user().click(screen.getByRole('button', { name: 'افزودن نشانی جدید' }))
-      fireEvent.change(screen.getByLabelText('شهر'), { target: { value: 'تهران' } })
+      await user().click(
+         screen.getByRole('button', { name: 'افزودن نشانی جدید' })
+      )
+      fireEvent.change(screen.getByLabelText('شهر'), {
+         target: { value: 'تهران' },
+      })
       fireEvent.change(screen.getByLabelText('نشانی کامل'), {
          target: { value: 'خیابان ولیعصر، پلاک ۱۲' },
       })
       fireEvent.change(screen.getByLabelText('شماره تماس'), {
          target: { value: '09121234567' },
       })
-      fireEvent.change(screen.getByLabelText('کد پستی'), { target: { value: '12' } })
-      fireEvent.submit(screen.getByRole('button', { name: 'ذخیره نشانی' }).closest('form'))
+      fireEvent.change(screen.getByLabelText('کد پستی'), {
+         target: { value: '12' },
+      })
+      fireEvent.submit(
+         present(
+            screen.getByRole('button', { name: 'ذخیره نشانی' }).closest('form')
+         )
+      )
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
          'کد پستی باید دقیقاً ۱۰ رقم باشد.'
@@ -966,8 +1249,12 @@ describe('checkout — defensive branches', () => {
       render(<CheckoutPage />)
       await screen.findByText('هنوز نشانی‌ای ثبت نکرده‌اید.')
 
-      await user().click(screen.getByRole('button', { name: 'افزودن نشانی جدید' }))
-      fireEvent.change(screen.getByLabelText('شهر'), { target: { value: 'تهران' } })
+      await user().click(
+         screen.getByRole('button', { name: 'افزودن نشانی جدید' })
+      )
+      fireEvent.change(screen.getByLabelText('شهر'), {
+         target: { value: 'تهران' },
+      })
       fireEvent.change(screen.getByLabelText('نشانی کامل'), {
          target: { value: 'خیابان ولیعصر، پلاک ۱۲' },
       })
@@ -977,14 +1264,20 @@ describe('checkout — defensive branches', () => {
       fireEvent.change(screen.getByLabelText('کد پستی'), {
          target: { value: '۱۲۳۴۵۶۷۸۹۰' },
       })
-      fireEvent.submit(screen.getByRole('button', { name: 'ذخیره نشانی' }).closest('form'))
+      fireEvent.submit(
+         present(
+            screen.getByRole('button', { name: 'ذخیره نشانی' }).closest('form')
+         )
+      )
 
       await waitFor(() => {
          expect(
             fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')
          ).toBe(true)
       })
-      const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')
+      const post = fetchMock.mock.calls.find(
+         ([, init]) => init?.method === 'POST'
+      )
       const body = post?.[1]?.body
       expect(typeof body).toBe('string')
       expect(JSON.parse(body as string)).toMatchObject({
@@ -997,7 +1290,7 @@ describe('checkout — defensive branches', () => {
       vi.stubGlobal(
          'fetch',
          vi.fn((_url: string, init?: RequestInit) => {
-            if (init?.method === 'POST') return rejectWith(NON_ERROR_REASON);
+            if (init?.method === 'POST') return rejectWith(NON_ERROR_REASON)
             return Promise.resolve(jsonResponse([]))
          })
       )
@@ -1005,8 +1298,12 @@ describe('checkout — defensive branches', () => {
       render(<CheckoutPage />)
       await screen.findByText('هنوز نشانی‌ای ثبت نکرده‌اید.')
 
-      await user().click(screen.getByRole('button', { name: 'افزودن نشانی جدید' }))
-      fireEvent.change(screen.getByLabelText('شهر'), { target: { value: 'تهران' } })
+      await user().click(
+         screen.getByRole('button', { name: 'افزودن نشانی جدید' })
+      )
+      fireEvent.change(screen.getByLabelText('شهر'), {
+         target: { value: 'تهران' },
+      })
       fireEvent.change(screen.getByLabelText('نشانی کامل'), {
          target: { value: 'خیابان ولیعصر، پلاک ۱۲' },
       })
@@ -1016,9 +1313,15 @@ describe('checkout — defensive branches', () => {
       fireEvent.change(screen.getByLabelText('کد پستی'), {
          target: { value: '1234567890' },
       })
-      fireEvent.submit(screen.getByRole('button', { name: 'ذخیره نشانی' }).closest('form'))
+      fireEvent.submit(
+         present(
+            screen.getByRole('button', { name: 'ذخیره نشانی' }).closest('form')
+         )
+      )
 
-      expect(await screen.findByRole('alert')).toHaveTextContent('خطا در ذخیره نشانی')
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+         'خطا در ذخیره نشانی'
+      )
    })
 })
 
@@ -1031,14 +1334,20 @@ function summary(label: string) {
 
 async function ready() {
    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })).toBeEnabled()
+      expect(
+         screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+      ).toBeEnabled()
    )
 }
 
 describe('checkout — shipping methods', () => {
-   const settings = { taxEnabled: true, taxRate: 0.09, taxLabel: 'مالیات بر ارزش افزوده' }
+   const settings = {
+      taxEnabled: true,
+      taxRate: 0.09,
+      taxLabel: 'مالیات بر ارزش افزوده',
+   }
 
-   const flat = {
+   const flat = present({
       id: 'sm1',
       code: 'post-pishtaz',
       title: 'پست پیشتاز',
@@ -1048,7 +1357,7 @@ describe('checkout — shipping methods', () => {
       freeAbove: null,
       available: true,
       unavailableReason: null,
-   }
+   })
 
    const freeAbove = {
       ...flat,
@@ -1081,7 +1390,11 @@ describe('checkout — shipping methods', () => {
 
    function stubShipping(
       methods: unknown,
-      options: { settingsBody?: unknown; shippingStatus?: number; orders?: () => Promise<Response> } = {}
+      options: {
+         settingsBody?: unknown
+         shippingStatus?: number
+         orders?: () => Promise<Response>
+      } = {}
    ) {
       const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
          if (url.startsWith('/api/shipping-methods')) {
@@ -1089,10 +1402,16 @@ describe('checkout — shipping methods', () => {
                ? new Response('down', { status: options.shippingStatus })
                : jsonResponse(methods)
          }
-         if (url === '/api/store-settings') return jsonResponse(options.settingsBody ?? settings)
-         if (url === '/api/orders') return options.orders ? await options.orders() : jsonResponse({ id: 'o1', number: 42 })
+         if (url === '/api/store-settings')
+            return jsonResponse(options.settingsBody ?? settings)
+         if (url === '/api/orders')
+            return options.orders
+               ? await options.orders()
+               : jsonResponse({ id: 'o1', number: 42 })
          if (url === '/api/payments/tabapay') {
-            return jsonResponse({ paymentUrl: 'https://api.tabapay.ir/sandbox/pay/token' })
+            return jsonResponse({
+               paymentUrl: 'https://api.tabapay.ir/sandbox/pay/token',
+            })
          }
          return jsonResponse([address])
       })
@@ -1100,16 +1419,23 @@ describe('checkout — shipping methods', () => {
       return fetchMock
    }
 
-
    it('lists the methods for the selected city and preselects the first usable one', async () => {
       stubShipping([flat, freeAbove, cityBlocked, carrier])
 
       render(<CheckoutPage />)
 
-      expect(await screen.findByRole('radio', { name: /پست پیشتاز/ })).toBeChecked()
-      expect(screen.getByRole('radio', { name: /ارسال رایگان بالای ۲۰۰/ })).not.toBeChecked()
-      expect(screen.getByText('برای شهر انتخاب‌شده ارائه نمی‌شود.')).toBeInTheDocument()
-      expect(screen.getByText('استعلام آنلاین این شرکت هنوز متصل نشده است.')).toBeInTheDocument()
+      expect(
+         await screen.findByRole('radio', { name: /پست پیشتاز/ })
+      ).toBeChecked()
+      expect(
+         screen.getByRole('radio', { name: /ارسال رایگان بالای ۲۰۰/ })
+      ).not.toBeChecked()
+      expect(
+         screen.getByText('برای شهر انتخاب‌شده ارائه نمی‌شود.')
+      ).toBeInTheDocument()
+      expect(
+         screen.getByText('استعلام آنلاین این شرکت هنوز متصل نشده است.')
+      ).toBeInTheDocument()
       expect(screen.getByRole('radio', { name: /فقط تهران/ })).toBeDisabled()
    })
 
@@ -1120,7 +1446,9 @@ describe('checkout — shipping methods', () => {
 
       await ready()
 
-      await waitFor(() => { expect(summary('هزینه ارسال')).toContain('۴۵٬۰۰۰'); })
+      await waitFor(() => {
+         expect(summary('هزینه ارسال')).toContain('۴۵٬۰۰۰')
+      })
       /* 250 - 10 = 240 taxable; tax 9% = 21.6; payable 240 + 21.6 + 45,000. */
       expect(summary('مالیات بر ارزش افزوده')).toContain('۲۲')
       expect(summary('مبلغ نهایی تقریبی')).toContain('۴۵٬۲۶۲')
@@ -1136,21 +1464,37 @@ describe('checkout — shipping methods', () => {
       expect(
          await screen.findByRole('radio', { name: /ارسال رایگان بالای ۲۰۰/ })
       ).toBeChecked()
-      await waitFor(() => { expect(summary('هزینه ارسال')).toContain('۰'); })
+      await waitFor(() => {
+         expect(summary('هزینه ارسال')).toContain('۰')
+      })
       expect(summary('مبلغ نهایی تقریبی')).toContain('۲۶۲')
    })
 
    it('re-quotes when another method is selected', async () => {
-      stubShipping([flat, { ...flat, id: 'sm9', code: 'free', title: 'رایگان', type: 'Free', amount: 0 }])
+      stubShipping([
+         flat,
+         {
+            ...flat,
+            id: 'sm9',
+            code: 'free',
+            title: 'رایگان',
+            type: 'Free',
+            amount: 0,
+         },
+      ])
 
       render(<CheckoutPage />)
 
       await ready()
-      await waitFor(() => { expect(summary('هزینه ارسال')).toContain('۴۵٬۰۰۰'); })
+      await waitFor(() => {
+         expect(summary('هزینه ارسال')).toContain('۴۵٬۰۰۰')
+      })
 
       fireEvent.click(screen.getByRole('radio', { name: /رایگان/ }))
 
-      await waitFor(() => { expect(summary('مبلغ نهایی تقریبی')).toContain('۲۶۲'); })
+      await waitFor(() => {
+         expect(summary('مبلغ نهایی تقریبی')).toContain('۲۶۲')
+      })
    })
 
    it('sends the selected method id with the order', async () => {
@@ -1159,37 +1503,66 @@ describe('checkout — shipping methods', () => {
       render(<CheckoutPage />)
 
       await ready()
-      await user().click(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' }))
+      await user().click(
+         screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+      )
 
-      await waitFor(() => { expect(redirectToPayment).toHaveBeenCalled(); })
-      const orderCall = fetchMock.mock.calls.find(([url]) => url === '/api/orders')
+      await waitFor(() => {
+         expect(redirectToPayment).toHaveBeenCalled()
+      })
+      const orderCall = fetchMock.mock.calls.find(
+         ([url]) => url === '/api/orders'
+      )
       const payload = jsonBody(orderCall?.[1]?.body)
       expect(payload.shippingMethodId).toBe('sm1')
-      expect(payload.idempotencyKey).toEqual(expect.stringMatching(/^[a-f0-9-]{36}$/i))
+      expect(payload.idempotencyKey).toEqual(
+         expect.stringMatching(/^[a-f0-9-]{36}$/i)
+      )
    })
 
    it('reuses the same idempotency key when retrying after a failed gateway call', async () => {
       let gatewayAttempt = 0
       const fetchMock = vi.fn((url: string, _init?: RequestInit) => {
-         if (url === '/api/shipping/methods') return Promise.resolve(jsonResponse([flat]))
-         if (url === '/api/orders') return Promise.resolve(jsonResponse({ id: 'o1', number: 42 }))
+         if (url === '/api/shipping/methods')
+            return Promise.resolve(jsonResponse([flat]))
+         if (url === '/api/orders')
+            return Promise.resolve(jsonResponse({ id: 'o1', number: 42 }))
          if (url === '/api/payments/tabapay') {
             gatewayAttempt += 1
-            if (gatewayAttempt === 1) return Promise.resolve(jsonResponse({ message: 'GATEWAY_DOWN' }, 502))
-            return Promise.resolve(jsonResponse({ paymentUrl: 'https://api.tabapay.ir/pay/retry' }))
+            if (gatewayAttempt === 1)
+               return Promise.resolve(
+                  jsonResponse({ message: 'GATEWAY_DOWN' }, 502)
+               )
+            return Promise.resolve(
+               jsonResponse({ paymentUrl: 'https://api.tabapay.ir/pay/retry' })
+            )
          }
          return Promise.resolve(jsonResponse([address]))
       })
       vi.stubGlobal('fetch', fetchMock)
 
       render(<CheckoutPage />)
-      await waitFor(() => expect(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })).toBeEnabled())
+      await waitFor(() =>
+         expect(
+            screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+         ).toBeEnabled()
+      )
 
-      await user().click(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' }))
-      await waitFor(() => { expect(gatewayAttempt).toBe(1); })
+      await user().click(
+         screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+      )
+      await waitFor(() => {
+         expect(gatewayAttempt).toBe(1)
+      })
 
-      await user().click(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' }))
-      await waitFor(() => { expect(redirectToPayment).toHaveBeenCalledWith('https://api.tabapay.ir/pay/retry'); })
+      await user().click(
+         screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+      )
+      await waitFor(() => {
+         expect(redirectToPayment).toHaveBeenCalledWith(
+            'https://api.tabapay.ir/pay/retry'
+         )
+      })
 
       const keys = fetchMock.mock.calls
          .filter(([url]) => url === '/api/orders')
@@ -1215,8 +1588,12 @@ describe('checkout — shipping methods', () => {
 
       render(<CheckoutPage />)
 
-      expect(await screen.findByText(/روش ارسال فعالی وجود ندارد/)).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })).toBeDisabled()
+      expect(
+         await screen.findByText(/روش ارسال فعالی وجود ندارد/)
+      ).toBeInTheDocument()
+      expect(
+         screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+      ).toBeDisabled()
    })
 
    it('stops checkout when the shipping quote itself cannot be fetched', async () => {
@@ -1227,9 +1604,13 @@ describe('checkout — shipping methods', () => {
       expect(await screen.findByText(/در دسترس نیستند/)).toBeInTheDocument()
       const alerts = await screen.findAllByRole('alert')
       expect(
-         alerts.some((alert) => alert.textContent?.includes('هزینه ارسال یا تنظیمات مالیات'))
+         alerts.some((alert) =>
+            alert.textContent?.includes('هزینه ارسال یا تنظیمات مالیات')
+         )
       ).toBe(true)
-      expect(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })).toBeDisabled()
+      expect(
+         screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+      ).toBeDisabled()
    })
 
    it('treats a non-array shipping payload as no methods', async () => {
@@ -1237,7 +1618,9 @@ describe('checkout — shipping methods', () => {
 
       render(<CheckoutPage />)
 
-      expect(await screen.findByText(/روش ارسالی تعریف نشده است/)).toBeInTheDocument()
+      expect(
+         await screen.findByText(/روش ارسالی تعریف نشده است/)
+      ).toBeInTheDocument()
    })
 
    it('ignores malformed entries in the shipping payload', async () => {
@@ -1245,11 +1628,15 @@ describe('checkout — shipping methods', () => {
 
       render(<CheckoutPage />)
 
-      expect(await screen.findByRole('radio', { name: /پست پیشتاز/ })).toBeChecked()
+      expect(
+         await screen.findByRole('radio', { name: /پست پیشتاز/ })
+      ).toBeChecked()
    })
 
    it('falls back to the default tax settings when the payload is unusable', async () => {
-      stubShipping([flat], { settingsBody: { taxEnabled: 'yes', taxRate: 'nine', taxLabel: 7 } })
+      stubShipping([flat], {
+         settingsBody: { taxEnabled: 'yes', taxRate: 'nine', taxLabel: 7 },
+      })
 
       render(<CheckoutPage />)
 
@@ -1276,16 +1663,27 @@ describe('checkout — shipping methods', () => {
          'SHIPPING_METHOD_UNAVAILABLE',
          'روش ارسال انتخاب‌شده برای این نشانی در دسترس نیست. دوباره انتخاب کنید.',
       ],
-      ['SHIPPING_NOT_AVAILABLE_FOR_CITY', 'به این نشانی ارسال نداریم. نشانی دیگری انتخاب کنید.'],
+      [
+         'SHIPPING_NOT_AVAILABLE_FOR_CITY',
+         'به این نشانی ارسال نداریم. نشانی دیگری انتخاب کنید.',
+      ],
    ])('explains %s from a JSON body', async (code, text) => {
       stubShipping([flat], {
-         orders: () => Promise.resolve(jsonResponse({ message: code }, code === 'SHIPPING_METHOD_REQUIRED' ? 400 : 409)),
+         orders: () =>
+            Promise.resolve(
+               jsonResponse(
+                  { message: code },
+                  code === 'SHIPPING_METHOD_REQUIRED' ? 400 : 409
+               )
+            ),
       })
 
       render(<CheckoutPage />)
 
       await ready()
-      await user().click(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' }))
+      await user().click(
+         screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+      )
 
       const alert = await screen.findByRole('alert')
       expect(alert).toHaveTextContent(text)
@@ -1295,32 +1693,52 @@ describe('checkout — shipping methods', () => {
 
    it('does not mistake a shipping conflict for a stock conflict', async () => {
       stubShipping([flat], {
-         orders: () => Promise.resolve(jsonResponse({ message: 'SHIPPING_METHOD_UNAVAILABLE' }, 409)),
+         orders: () =>
+            Promise.resolve(
+               jsonResponse({ message: 'SHIPPING_METHOD_UNAVAILABLE' }, 409)
+            ),
       })
 
       render(<CheckoutPage />)
 
       await ready()
-      await user().click(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' }))
+      await user().click(
+         screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+      )
 
       const alert = await screen.findByRole('alert')
-      expect(alert).not.toHaveTextContent('موجودی یکی از محصولات تغییر کرده است.')
+      expect(alert).not.toHaveTextContent(
+         'موجودی یکی از محصولات تغییر کرده است.'
+      )
    })
 
    it('reports a malformed order payload in Persian', async () => {
-      stubShipping([flat], { orders: () => Promise.resolve(jsonResponse({ message: 'INVALID_ORDER_REQUEST' }, 400)) })
+      stubShipping([flat], {
+         orders: () =>
+            Promise.resolve(
+               jsonResponse({ message: 'INVALID_ORDER_REQUEST' }, 400)
+            ),
+      })
 
       render(<CheckoutPage />)
 
       await ready()
-      await user().click(screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' }))
+      await user().click(
+         screen.getByRole('button', { name: 'پرداخت و ثبت سفارش' })
+      )
 
-      expect(await screen.findByRole('alert')).toHaveTextContent('اطلاعات سفارش کامل نیست.')
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+         'اطلاعات سفارش کامل نیست.'
+      )
    })
 })
 
 describe('checkout — shipping edge cases', () => {
-   const settings = { taxEnabled: true, taxRate: 0.09, taxLabel: 'مالیات بر ارزش افزوده' }
+   const settings = {
+      taxEnabled: true,
+      taxRate: 0.09,
+      taxLabel: 'مالیات بر ارزش افزوده',
+   }
 
    const flat = {
       id: 'sm1',
@@ -1334,13 +1752,20 @@ describe('checkout — shipping edge cases', () => {
       unavailableReason: null,
    }
 
-   function stub(methods: unknown, extra: { settingsBody?: unknown; pendingShipping?: boolean } = {}) {
+   function stub(
+      methods: unknown,
+      extra: { settingsBody?: unknown; pendingShipping?: boolean } = {}
+   ) {
       const fetchMock = vi.fn(async (url: string) => {
          if (url.startsWith('/api/shipping-methods')) {
-            if (extra.pendingShipping) return await new Promise<Response>(() => { /* never settles */ })
+            if (extra.pendingShipping)
+               return await new Promise<Response>(() => {
+                  /* never settles */
+               })
             return jsonResponse(methods)
          }
-         if (url === '/api/store-settings') return jsonResponse(extra.settingsBody ?? settings)
+         if (url === '/api/store-settings')
+            return jsonResponse(extra.settingsBody ?? settings)
          return jsonResponse([address])
       })
       vi.stubGlobal('fetch', fetchMock)
@@ -1350,7 +1775,14 @@ describe('checkout — shipping edge cases', () => {
    it('renders a method description and an unset free-above threshold', async () => {
       stub([
          flat,
-         { ...flat, id: 'sm2', code: 'above', title: 'آستانه‌دار', type: 'FreeAbove', freeAbove: null },
+         {
+            ...flat,
+            id: 'sm2',
+            code: 'above',
+            title: 'آستانه‌دار',
+            type: 'FreeAbove',
+            freeAbove: null,
+         },
       ])
 
       render(<CheckoutPage />)
@@ -1362,7 +1794,9 @@ describe('checkout — shipping edge cases', () => {
       /* Without a threshold the method never becomes free on its own. */
       fireEvent.click(screen.getByRole('radio', { name: /آستانه‌دار/ }))
 
-      await waitFor(() => { expect(summaryRow('هزینه ارسال')).toContain('۴۵٬۰۰۰'); })
+      await waitFor(() => {
+         expect(summaryRow('هزینه ارسال')).toContain('۴۵٬۰۰۰')
+      })
    })
 
    it('ignores malformed entries in the quote payload', async () => {
@@ -1371,8 +1805,12 @@ describe('checkout — shipping edge cases', () => {
       render(<CheckoutPage />)
 
       /* Only the well-formed method survives the filter. */
-      expect(await screen.findByRole('radio', { name: /پست پیشتاز/ })).toBeInTheDocument()
-      expect(screen.queryAllByRole('radio', { name: /ناقص|no-flag/ })).toHaveLength(0)
+      expect(
+         await screen.findByRole('radio', { name: /پست پیشتاز/ })
+      ).toBeInTheDocument()
+      expect(
+         screen.queryAllByRole('radio', { name: /ناقص|no-flag/ })
+      ).toHaveLength(0)
       /* One address plus one shipping method: the junk entries are gone. */
       expect(screen.getAllByRole('radio')).toHaveLength(2)
    })
@@ -1380,8 +1818,10 @@ describe('checkout — shipping edge cases', () => {
    it('keeps the chosen method when the address changes but the quote is still valid', async () => {
       const other = { ...address, id: 'ad2', address: 'خیابان دوم' }
       const fetchMock = vi.fn((url: string) => {
-         if (url.startsWith('/api/shipping-methods')) return Promise.resolve(jsonResponse([flat]))
-         if (url === '/api/store-settings') return Promise.resolve(jsonResponse(settings))
+         if (url.startsWith('/api/shipping-methods'))
+            return Promise.resolve(jsonResponse([flat]))
+         if (url === '/api/store-settings')
+            return Promise.resolve(jsonResponse(settings))
          return Promise.resolve(jsonResponse([address, other]))
       })
       vi.stubGlobal('fetch', fetchMock)
@@ -1397,12 +1837,16 @@ describe('checkout — shipping edge cases', () => {
    })
 
    it('applies each documented fallback when the settings payload is unusable', async () => {
-      stub([flat], { settingsBody: { taxEnabled: 'yes', taxRate: 'nine', taxLabel: 7 } })
+      stub([flat], {
+         settingsBody: { taxEnabled: 'yes', taxRate: 'nine', taxLabel: 7 },
+      })
 
       render(<CheckoutPage />)
 
       /* The default label proves the fallback ran, not just the initial state. */
-      expect(await screen.findByText('مالیات بر ارزش افزوده')).toBeInTheDocument()
+      expect(
+         await screen.findByText('مالیات بر ارزش افزوده')
+      ).toBeInTheDocument()
       expect(screen.getByText('۲۲ تومان')).toBeInTheDocument()
    })
 
@@ -1422,7 +1866,9 @@ describe('checkout — shipping edge cases', () => {
       await screen.findByText('نشانی تحویل سفارش')
 
       unmount()
-      release?.(Response.json([flat]))
+      /* explicit type argument: control flow has narrowed `release` to `null`
+         at this point, so inference alone gives `never`. */
+      present<(value: Response) => void>(release)(Response.json([flat]))
       await pending
 
       /* The effect bails out quietly instead of touching unmounted state. */
@@ -1445,7 +1891,7 @@ describe('checkout — shipping edge cases', () => {
       await screen.findByText('نشانی تحویل سفارش')
 
       unmount()
-      reject?.(new Error('شبکه قطع است'))
+      present<(reason: unknown) => void>(reject)(new Error('شبکه قطع است'))
       await pending.catch(() => {
          /* the rejection itself is the point */
       })
@@ -1455,8 +1901,10 @@ describe('checkout — shipping edge cases', () => {
 
    it('reports a non-Error quote failure with a generic message', async () => {
       const fetchMock = vi.fn((url: string) => {
-         if (url.startsWith('/api/shipping-methods')) return rejectWith(NON_ERROR_QUOTE);
-         if (url === '/api/store-settings') return Promise.resolve(jsonResponse(settings))
+         if (url.startsWith('/api/shipping-methods'))
+            return rejectWith(NON_ERROR_QUOTE)
+         if (url === '/api/store-settings')
+            return Promise.resolve(jsonResponse(settings))
          return Promise.resolve(jsonResponse([address]))
       })
       vi.stubGlobal('fetch', fetchMock)
@@ -1465,21 +1913,34 @@ describe('checkout — shipping edge cases', () => {
 
       const alerts = await screen.findAllByRole('alert')
       expect(
-         alerts.some((alert) => alert.textContent?.includes('دریافت تنظیمات خرید انجام نشد.'))
+         alerts.some((alert) =>
+            alert.textContent?.includes('دریافت تنظیمات خرید انجام نشد.')
+         )
       ).toBe(true)
    })
 
    it('charges the flat amount when a free-above threshold is not reached', async () => {
       stub([
          flat,
-         { ...flat, id: 'sm3', code: 'above-big', title: 'بالای یک میلیون', type: 'FreeAbove', freeAbove: 1_000_000 },
+         {
+            ...flat,
+            id: 'sm3',
+            code: 'above-big',
+            title: 'بالای یک میلیون',
+            type: 'FreeAbove',
+            freeAbove: 1_000_000,
+         },
       ])
 
       render(<CheckoutPage />)
 
-      fireEvent.click(await screen.findByRole('radio', { name: /بالای یک میلیون/ }))
+      fireEvent.click(
+         await screen.findByRole('radio', { name: /بالای یک میلیون/ })
+      )
 
-      await waitFor(() => { expect(summaryRow('هزینه ارسال')).toContain('۴۵٬۰۰۰'); })
+      await waitFor(() => {
+         expect(summaryRow('هزینه ارسال')).toContain('۴۵٬۰۰۰')
+      })
       expect(summaryRow('مبلغ نهایی تقریبی')).toContain('۴۵٬۲۶۲')
    })
 })

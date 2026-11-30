@@ -1,7 +1,6 @@
+import { ThemeProvider } from '@/providers/theme-provider'
 import { type RenderOptions, render } from '@testing-library/react'
 import { type ReactElement, type ReactNode } from 'react'
-
-import { ThemeProvider } from '@/providers/theme-provider'
 
 /** Renders with the same providers the root layout installs. */
 export function renderWithProviders(
@@ -10,7 +9,11 @@ export function renderWithProviders(
 ) {
    function Wrapper({ children }: Readonly<{ children: ReactNode }>) {
       return (
-         <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
+         <ThemeProvider
+            attribute="class"
+            defaultTheme="light"
+            enableSystem={false}
+         >
             {children}
          </ThemeProvider>
       )

@@ -7,7 +7,10 @@ import { vi } from 'vitest'
  * test can simulate a finished upload.
  */
 export const uploadWidget = vi.fn()
-export const widgetState: { onSuccess?: (result?: unknown) => void; opens: number } = {
+export const widgetState: {
+   onSuccess?: (result?: unknown) => void
+   opens: number
+} = {
    opens: 0,
 }
 

@@ -1,22 +1,36 @@
-import { GET as healthGET } from '@/app/api/health/route'
-import { GET as productsGET } from '@/app/api/products/route'
-import { GET as productGET } from '@/app/api/products/[productId]/route'
 import { GET as cartGET, POST as cartPOST } from '@/app/api/cart/route'
-import { GET as ordersGET, POST as ordersPOST } from '@/app/api/orders/route'
+import { GET as healthGET } from '@/app/api/health/route'
 import { GET as orderGET } from '@/app/api/orders/[orderId]/route'
-import { call, get, json, prismaMock, silenceConsole, USER, bodyOf } from './helpers'
+import { GET as ordersGET, POST as ordersPOST } from '@/app/api/orders/route'
+import { GET as productGET } from '@/app/api/products/[productId]/route'
+import { GET as productsGET } from '@/app/api/products/route'
 
-vi.mock('@/lib/prisma', () => import('../support/db').then((m) => m.prismaModule()))
+import {
+   USER,
+   bodyOf,
+   call,
+   get,
+   json,
+   prismaMock,
+   silenceConsole,
+} from './helpers'
+
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
 
 const cachedProducts = vi.fn(() => Promise.resolve('[]'))
 
 vi.mock('@/lib/catalog', async () => {
-   const actual = await vi.importActual<typeof import('@/lib/catalog')>('@/lib/catalog')
+   const actual =
+      await vi.importActual<typeof import('@/lib/catalog')>('@/lib/catalog')
 
    return { ...actual, getProductsJson: () => cachedProducts() }
 })
 
-beforeEach(() => { silenceConsole(); })
+beforeEach(() => {
+   silenceConsole()
+})
 
 describe('GET /api/health', () => {
    it('reports reachable with no cache headers', async () => {
@@ -106,11 +120,17 @@ describe('/api/cart', () => {
    })
 
    it('GET returns the cart', async () => {
-      prismaMock.cart.findUnique.mockResolvedValue({ userId: 'user-1', items: [] })
+      prismaMock.cart.findUnique.mockResolvedValue({
+         userId: 'user-1',
+         items: [],
+      })
 
       const response = await cartGET(get(USER))
 
-      await expect(response.json()).resolves.toEqual({ userId: 'user-1', items: [] })
+      await expect(response.json()).resolves.toEqual({
+         userId: 'user-1',
+         items: [],
+      })
    })
 
    it('GET synthesises an empty cart for a first-time visitor', async () => {
@@ -118,7 +138,10 @@ describe('/api/cart', () => {
 
       const response = await cartGET(get(USER))
 
-      await expect(response.json()).resolves.toEqual({ userId: 'user-1', items: [] })
+      await expect(response.json()).resolves.toEqual({
+         userId: 'user-1',
+         items: [],
+      })
    })
 
    it('GET answers 500 on a database failure', async () => {
@@ -137,12 +160,17 @@ describe('/api/cart', () => {
       const response = await cartPOST(json({ productId: '', count: -1 }, USER))
 
       expect(response.status).toBe(400)
-      await expect(response.json()).resolves.toMatchObject({ message: 'INVALID CART LINE' })
+      await expect(response.json()).resolves.toMatchObject({
+         message: 'INVALID CART LINE',
+      })
    })
 
    it('POST removes the line when count is zero', async () => {
       prismaMock.cartItem.deleteMany.mockResolvedValue({ count: 1 })
-      prismaMock.cart.findUnique.mockResolvedValue({ userId: 'user-1', items: [] })
+      prismaMock.cart.findUnique.mockResolvedValue({
+         userId: 'user-1',
+         items: [],
+      })
 
       const response = await cartPOST(json({ productId: 'p1', count: 0 }, USER))
 
@@ -186,7 +214,9 @@ describe('/api/cart', () => {
          update: {
             items: {
                upsert: {
-                  where: { UniqueCartItem: { cartId: 'user-1', productId: 'p1' } },
+                  where: {
+                     UniqueCartItem: { cartId: 'user-1', productId: 'p1' },
+                  },
                   update: { count: 2 },
                   create: { productId: 'p1', count: 2 },
                },
@@ -201,13 +231,18 @@ describe('/api/cart', () => {
 
       const response = await cartPOST(json({ productId: 'p1', count: 1 }, USER))
 
-      await expect(response.json()).resolves.toEqual({ userId: 'user-1', items: [] })
+      await expect(response.json()).resolves.toEqual({
+         userId: 'user-1',
+         items: [],
+      })
    })
 
    it('POST answers 500 on a database failure', async () => {
       prismaMock.product.findFirst.mockRejectedValue(new Error('down'))
 
-      const cartPOSTResult2 = await cartPOST(json({ productId: 'p1', count: 1 }, USER))
+      const cartPOSTResult2 = await cartPOST(
+         json({ productId: 'p1', count: 1 }, USER)
+      )
       expect(cartPOSTResult2.status).toBe(500)
    })
 })
@@ -287,22 +322,36 @@ describe('POST /api/orders', () => {
    it('rejects a JSON null body with 400', async () => {
       const response = await ordersPOST(json(null, USER))
       expect(response.status).toBe(400)
-      await expect(response.json()).resolves.toEqual({ message: 'INVALID_ORDER_REQUEST' })
+      await expect(response.json()).resolves.toEqual({
+         message: 'INVALID_ORDER_REQUEST',
+      })
    })
 
    it('returns the existing order for a repeated idempotency key without reserving stock again', async () => {
-      const existingOrder = { id: 'o-existing', number: 41, status: 'PendingPayment' }
+      const existingOrder = {
+         id: 'o-existing',
+         number: 41,
+         status: 'PendingPayment',
+      }
       prismaMock.order.findFirst.mockResolvedValue(existingOrder)
 
-      const response = await ordersPOST(json({
-         addressId: 'ad1',
-         idempotencyKey: 'checkout-request-1234567890',
-      }, USER))
+      const response = await ordersPOST(
+         json(
+            {
+               addressId: 'ad1',
+               idempotencyKey: 'checkout-request-1234567890',
+            },
+            USER
+         )
+      )
 
       expect(response.status).toBe(200)
       await expect(response.json()).resolves.toEqual(existingOrder)
       expect(prismaMock.order.findFirst).toHaveBeenCalledWith({
-         where: { userId: 'user-1', idempotencyKey: 'checkout-request-1234567890' },
+         where: {
+            userId: 'user-1',
+            idempotencyKey: 'checkout-request-1234567890',
+         },
       })
       expect(prismaMock.$transaction).not.toHaveBeenCalled()
       expect(prismaMock.product.updateMany).not.toHaveBeenCalled()
@@ -310,7 +359,11 @@ describe('POST /api/orders', () => {
    })
 
    it('returns the committed order when concurrent requests race on the unique key', async () => {
-      const existingOrder = { id: 'o-race-winner', number: 43, status: 'PendingPayment' }
+      const existingOrder = {
+         id: 'o-race-winner',
+         number: 43,
+         status: 'PendingPayment',
+      }
       stubSuccess()
       prismaMock.order.findFirst
          .mockResolvedValueOnce(null)
@@ -319,29 +372,47 @@ describe('POST /api/orders', () => {
          Object.assign(new Error('unique constraint'), { code: 'P2002' })
       )
 
-      const response = await ordersPOST(json({
-         addressId: 'ad1',
-         idempotencyKey: 'checkout-race-1234567890',
-      }, USER))
+      const response = await ordersPOST(
+         json(
+            {
+               addressId: 'ad1',
+               idempotencyKey: 'checkout-race-1234567890',
+            },
+            USER
+         )
+      )
 
       expect(response.status).toBe(200)
       await expect(response.json()).resolves.toEqual(existingOrder)
       expect(prismaMock.order.findFirst).toHaveBeenNthCalledWith(1, {
-         where: { userId: 'user-1', idempotencyKey: 'checkout-race-1234567890' },
+         where: {
+            userId: 'user-1',
+            idempotencyKey: 'checkout-race-1234567890',
+         },
       })
       expect(prismaMock.order.findFirst).toHaveBeenNthCalledWith(2, {
-         where: { userId: 'user-1', idempotencyKey: 'checkout-race-1234567890' },
+         where: {
+            userId: 'user-1',
+            idempotencyKey: 'checkout-race-1234567890',
+         },
       })
    })
 
    it('rejects a malformed idempotency key', async () => {
-      const response = await ordersPOST(json({
-         addressId: 'ad1',
-         idempotencyKey: 'short',
-      }, USER))
+      const response = await ordersPOST(
+         json(
+            {
+               addressId: 'ad1',
+               idempotencyKey: 'short',
+            },
+            USER
+         )
+      )
 
       expect(response.status).toBe(400)
-      await expect(response.json()).resolves.toEqual({ message: 'INVALID_ORDER_REQUEST' })
+      await expect(response.json()).resolves.toEqual({
+         message: 'INVALID_ORDER_REQUEST',
+      })
       expect(prismaMock.order.findFirst).not.toHaveBeenCalled()
    })
 
@@ -349,13 +420,20 @@ describe('POST /api/orders', () => {
       stubSuccess()
       prismaMock.order.findFirst.mockResolvedValue(null)
       prismaMock.order.create.mockRejectedValue(
-         Object.assign(new Error('unique constraint on number'), { code: 'P2002' })
+         Object.assign(new Error('unique constraint on number'), {
+            code: 'P2002',
+         })
       )
 
-      const response = await ordersPOST(json({
-         addressId: 'ad1',
-         idempotencyKey: 'checkout-race-1234567890',
-      }, USER))
+      const response = await ordersPOST(
+         json(
+            {
+               addressId: 'ad1',
+               idempotencyKey: 'checkout-race-1234567890',
+            },
+            USER
+         )
+      )
 
       expect(response.status).toBe(500)
    })
@@ -364,13 +442,17 @@ describe('POST /api/orders', () => {
       const response = await ordersPOST(json({}, USER))
 
       expect(response.status).toBe(400)
-      await expect(response.text()).resolves.toBe('A valid shipping address is required')
+      await expect(response.text()).resolves.toBe(
+         'A valid shipping address is required'
+      )
    })
 
    it('refuses an address that belongs to another customer', async () => {
       prismaMock.address.findFirst.mockResolvedValue(null)
 
-      const response = await ordersPOST(json({ addressId: 'someone-elses' }, USER))
+      const response = await ordersPOST(
+         json({ addressId: 'someone-elses' }, USER)
+      )
 
       expect(response.status).toBe(404)
       await expect(response.text()).resolves.toBe('Shipping address not found')
@@ -424,13 +506,20 @@ describe('POST /api/orders', () => {
       /* A method that could serve this address, so the customer only forgot
          to choose one. */
       prismaMock.shippingMethod.findMany.mockResolvedValue([
-         { type: 'FlatRate', amount: 30_000, freeAbove: null, allowedCities: [] },
+         {
+            type: 'FlatRate',
+            amount: 30_000,
+            freeAbove: null,
+            allowedCities: [],
+         },
       ])
 
       const response = await ordersPOST(json({ addressId: 'ad1' }, USER))
 
       expect(response.status).toBe(400)
-      await expect(response.json()).resolves.toEqual({ message: 'SHIPPING_METHOD_REQUIRED' })
+      await expect(response.json()).resolves.toEqual({
+         message: 'SHIPPING_METHOD_REQUIRED',
+      })
       expect(prismaMock.order.create).not.toHaveBeenCalled()
    })
 
@@ -443,7 +532,9 @@ describe('POST /api/orders', () => {
       )
 
       expect(response.status).toBe(409)
-      await expect(response.json()).resolves.toEqual({ message: 'SHIPPING_METHOD_UNAVAILABLE' })
+      await expect(response.json()).resolves.toEqual({
+         message: 'SHIPPING_METHOD_UNAVAILABLE',
+      })
       expect(prismaMock.order.create).not.toHaveBeenCalled()
    })
 
@@ -465,14 +556,21 @@ describe('POST /api/orders', () => {
       )
 
       expect(response.status).toBe(409)
-      await expect(response.json()).resolves.toEqual({ message: 'SHIPPING_METHOD_UNAVAILABLE' })
+      await expect(response.json()).resolves.toEqual({
+         message: 'SHIPPING_METHOD_UNAVAILABLE',
+      })
    })
 
    it('reports an undeliverable city separately from a missing selection', async () => {
       stubSuccess()
       prismaMock.shippingMethod.count.mockResolvedValue(1)
       prismaMock.shippingMethod.findMany.mockResolvedValue([
-         { type: 'FlatRate', amount: 30_000, freeAbove: null, allowedCities: ['تهران'] },
+         {
+            type: 'FlatRate',
+            amount: 30_000,
+            freeAbove: null,
+            allowedCities: ['تهران'],
+         },
       ])
 
       const response = await ordersPOST(json({ addressId: 'ad1' }, USER))
@@ -498,7 +596,10 @@ describe('POST /api/orders', () => {
 
    it('uses the selected shipping quote and database tax settings', async () => {
       stubSuccess()
-      prismaMock.address.findFirst.mockResolvedValue({ id: 'ad1', city: 'تهران' })
+      prismaMock.address.findFirst.mockResolvedValue({
+         id: 'ad1',
+         city: 'تهران',
+      })
       prismaMock.shippingMethod.count.mockResolvedValue(1)
       prismaMock.shippingMethod.findFirst.mockResolvedValue({
          id: 'sm1',
@@ -510,12 +611,20 @@ describe('POST /api/orders', () => {
          carrierId: null,
          carrier: null,
       })
-      prismaMock.storeSetting.findUnique.mockResolvedValue({ taxEnabled: true, taxRate: 0.1 })
+      prismaMock.storeSetting.findUnique.mockResolvedValue({
+         taxEnabled: true,
+         taxRate: 0.1,
+      })
 
-      const response = await ordersPOST(json({
-         addressId: 'ad1',
-         shippingMethodId: 'sm1',
-      }, USER))
+      const response = await ordersPOST(
+         json(
+            {
+               addressId: 'ad1',
+               shippingMethodId: 'sm1',
+            },
+            USER
+         )
+      )
 
       expect(response.status).toBe(201)
       expect(prismaMock.order.create).toHaveBeenCalledWith({
@@ -545,13 +654,20 @@ describe('POST /api/orders', () => {
          carrier: null,
       })
 
-      const response = await ordersPOST(json({
-         addressId: 'ad1',
-         shippingMethodId: 'sm1',
-      }, USER))
+      const response = await ordersPOST(
+         json(
+            {
+               addressId: 'ad1',
+               shippingMethodId: 'sm1',
+            },
+            USER
+         )
+      )
 
       expect(response.status).toBe(409)
-      await expect(response.json()).resolves.toEqual({ message: 'SHIPPING_METHOD_UNAVAILABLE' })
+      await expect(response.json()).resolves.toEqual({
+         message: 'SHIPPING_METHOD_UNAVAILABLE',
+      })
       expect(prismaMock.order.create).not.toHaveBeenCalled()
    })
 
@@ -591,7 +707,12 @@ describe('POST /api/orders', () => {
             {
                count: 99,
                productId: 'p1',
-               product: { price: 100, discount: 0, stock: 2, isAvailable: true },
+               product: {
+                  price: 100,
+                  discount: 0,
+                  stock: 2,
+                  isAvailable: true,
+               },
             },
          ],
       })
@@ -610,18 +731,29 @@ describe('POST /api/orders', () => {
             {
                count: 1,
                productId: 'p1',
-               product: { price: 100, discount: 0, stock: 5, isAvailable: false },
+               product: {
+                  price: 100,
+                  discount: 0,
+                  stock: 5,
+                  isAvailable: false,
+               },
             },
          ],
       })
 
-      const ordersPOSTResult3 = await ordersPOST(json({ addressId: 'ad1' }, USER))
+      const ordersPOSTResult3 = await ordersPOST(
+         json({ addressId: 'ad1' }, USER)
+      )
       expect(ordersPOSTResult3.status).toBe(409)
    })
 
    it('checks a discount code when one is supplied', async () => {
       stubSuccess()
-      prismaMock.discountCode.findFirst.mockResolvedValue({ id: 'd1', percent: 10, maxDiscountAmount: 20 })
+      prismaMock.discountCode.findFirst.mockResolvedValue({
+         id: 'd1',
+         percent: 10,
+         maxDiscountAmount: 20,
+      })
       prismaMock.discountCode.updateMany.mockResolvedValue({ count: 1 })
 
       await ordersPOST(json({ addressId: 'ad1', discountCode: 'SAVE10' }, USER))
@@ -665,7 +797,9 @@ describe('POST /api/orders', () => {
       )
 
       expect(response.status).toBe(400)
-      await expect(response.text()).resolves.toBe('Discount code is invalid or expired')
+      await expect(response.text()).resolves.toBe(
+         'Discount code is invalid or expired'
+      )
       expect(prismaMock.order.create).not.toHaveBeenCalled()
    })
 
@@ -686,7 +820,9 @@ describe('POST /api/orders', () => {
       )
 
       expect(response.status).toBe(400)
-      await expect(response.text()).resolves.toBe('Discount code is invalid or expired')
+      await expect(response.text()).resolves.toBe(
+         'Discount code is invalid or expired'
+      )
       expect(prismaMock.order.create).not.toHaveBeenCalled()
       /* Stock reserved for the abandoned attempt must not leak. */
       expect(prismaMock.product.updateMany).not.toHaveBeenCalled()
@@ -740,7 +876,9 @@ describe('POST /api/orders', () => {
       prismaMock.address.findFirst.mockResolvedValue({ id: 'ad1' })
       prismaMock.cart.findUnique.mockResolvedValue({ items: [] })
 
-      const ordersPOSTResult4 = await ordersPOST(json({ addressId: 'ad1' }, USER))
+      const ordersPOSTResult4 = await ordersPOST(
+         json({ addressId: 'ad1' }, USER)
+      )
       expect(ordersPOSTResult4.status).toBe(400)
    })
 

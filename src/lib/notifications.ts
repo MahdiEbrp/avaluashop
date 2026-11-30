@@ -1,6 +1,6 @@
 import { sendMail } from '@/lib/mail'
-import messages from '@/message/fa.json'
 import { sendTransactionalSMS } from '@/lib/sms'
+import messages from '@/message/fa.json'
 import { createTranslator } from 'next-intl'
 
 /**
@@ -38,7 +38,11 @@ export interface NotificationContext {
    userId?: string
 }
 
-const faT = createTranslator({ locale: 'fa', messages, namespace: 'notifications' })
+const faT = createTranslator({
+   locale: 'fa',
+   messages,
+   namespace: 'notifications',
+})
 
 /** Anything that must not end up in a log: a code or a full phone number. */
 export function redactRecipient(channel: NotificationChannel, value: string) {
@@ -108,9 +112,7 @@ export function reportNotificationFailure(
       at: new Date().toISOString(),
    }
 
-   console.error(
-      JSON.stringify({ ...failure, ...context, severity: 'error' })
-   )
+   console.error(JSON.stringify({ ...failure, ...context, severity: 'error' }))
 
    return failure
 }
@@ -163,15 +165,19 @@ export async function notifyOrderPaid(input: {
 }) {
    const amount = new Intl.NumberFormat('fa-IR').format(input.payable)
 
-   const sms = input.mobile
+   /* Captured in a `const`: TypeScript does not carry the truthiness narrowing of
+      `input.mobile` into a closure that runs later, and `send` is exactly that. */
+   const mobile = input.mobile
+
+   const sms = mobile
       ? await deliverNotification({
            channel: 'sms',
            template: 'order_paid',
-           recipient: input.mobile,
+           recipient: mobile,
            context: input.context,
            send: () =>
               sendTransactionalSMS({
-                 Mobile: input.mobile,
+                 Mobile: mobile,
                  TemplateId: 100_002,
                  Parameters: [
                     { name: 'OrderNumber', value: String(input.orderNumber) },
@@ -201,15 +207,18 @@ async function notifyOrderPaidEmail(input: {
 }) {
    if (!input.email || input.emailVerified === false) return null
 
+   /* Narrowed for the deferred `send` closure below. */
+   const email = input.email
+
    return deliverNotification({
       channel: 'email',
       template: 'order_paid',
-      recipient: input.email,
+      recipient: email,
       context: input.context,
       send: () =>
          sendMail({
             name: faT('brandName'),
-            to: input.email,
+            to: email,
             subject: faT('orderPaidSubject', {
                orderNumber: String(input.orderNumber),
             }),
@@ -229,7 +238,11 @@ export async function notifyRefundDecision(input: {
    approved: boolean
    context?: NotificationContext
 }) {
-   if (!input.email) return { delivered: false as const, skipped: true as const }
+   if (!input.email)
+      return { delivered: false as const, skipped: true as const }
+
+   /* Narrowed for the deferred `send` closure below. */
+   const email = input.email
 
    const amount = new Intl.NumberFormat('fa-IR').format(input.amount)
    const subject = faT(
@@ -244,12 +257,12 @@ export async function notifyRefundDecision(input: {
    return deliverNotification({
       channel: 'email',
       template: input.approved ? 'refund_approved' : 'refund_denied',
-      recipient: input.email,
+      recipient: email,
       context: input.context,
       send: () =>
          sendMail({
             name: faT('brandName'),
-            to: input.email,
+            to: email,
             subject,
             html: `<div dir="rtl" style="font-family:sans-serif;line-height:1.9">${body}</div>`,
          }),
@@ -263,19 +276,23 @@ export async function notifyRefundReceived(input: {
    amount: number
    context?: NotificationContext
 }) {
-   if (!input.email) return { delivered: false as const, skipped: true as const }
+   if (!input.email)
+      return { delivered: false as const, skipped: true as const }
+
+   /* Narrowed for the deferred `send` closure below. */
+   const email = input.email
 
    const amount = new Intl.NumberFormat('fa-IR').format(input.amount)
 
    return deliverNotification({
       channel: 'email',
       template: 'refund_received',
-      recipient: input.email,
+      recipient: email,
       context: input.context,
       send: () =>
          sendMail({
             name: faT('brandName'),
-            to: input.email,
+            to: email,
             subject: faT('refundReceivedSubject', {
                orderNumber: String(input.orderNumber),
             }),
@@ -294,17 +311,21 @@ export async function notifyOrderShipped(input: {
    trackingNumber: string | null
    context?: NotificationContext
 }) {
-   if (!input.email) return { delivered: false as const, skipped: true as const }
+   if (!input.email)
+      return { delivered: false as const, skipped: true as const }
+
+   /* Narrowed for the deferred `send` closure below. */
+   const email = input.email
 
    return deliverNotification({
       channel: 'email',
       template: 'order_shipped',
-      recipient: input.email,
+      recipient: email,
       context: input.context,
       send: () =>
          sendMail({
             name: faT('brandName'),
-            to: input.email,
+            to: email,
             subject: faT('orderShippedSubject', {
                orderNumber: String(input.orderNumber),
             }),

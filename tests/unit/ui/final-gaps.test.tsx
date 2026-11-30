@@ -19,6 +19,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { widgetState } from '../../stubs/next-cloudinary'
+import { last, present } from '../support/assert'
 import { stubLocation } from '../support/location'
 import { routerMock } from '../support/navigation'
 import { noop } from '../support/noop'
@@ -100,12 +101,12 @@ describe('guest cart line APIs', () => {
             expect.objectContaining({ method: 'POST' })
          )
       })
-      expect(
-         cartValue.dispatchCart.mock.calls.at(-1)[0].items[0]
-      ).toMatchObject({
-         productId: 'p1',
-         count: 1,
-      })
+      expect(last(cartValue.dispatchCart.mock.calls)[0].items[0]).toMatchObject(
+         {
+            productId: 'p1',
+            count: 1,
+         }
+      )
       vi.unstubAllGlobals()
    })
 
@@ -160,7 +161,7 @@ describe('guest cart line APIs', () => {
          return Promise.resolve()
       })
 
-      expect(cartValue.dispatchCart.mock.calls.at(-1)[0].items).toHaveLength(0)
+      expect(last(cartValue.dispatchCart.mock.calls)[0].items).toHaveLength(0)
    })
 
    it('increments from the quantity controls', async () => {
@@ -175,11 +176,11 @@ describe('guest cart line APIs', () => {
       render(<Item cartItem={{ productId: 'p1', product, count: 1 }} />)
 
       await act(() => {
-         fireEvent.click(screen.getAllByRole('button').at(-1))
+         fireEvent.click(last(screen.getAllByRole('button')))
          return Promise.resolve()
       })
 
-      expect(cartValue.dispatchCart.mock.calls.at(-1)[0].items[0].count).toBe(2)
+      expect(last(cartValue.dispatchCart.mock.calls)[0].items[0].count).toBe(2)
    })
 
    it('falls back to the plain price when there is no discount', () => {
@@ -209,7 +210,7 @@ describe('product page cart button', () => {
 
       /* The count badge is disabled; the trailing + control is the increment. */
       await act(() => {
-         fireEvent.click(screen.getAllByRole('button').at(-1))
+         fireEvent.click(last(screen.getAllByRole('button')))
          return Promise.resolve()
       })
 
@@ -230,7 +231,7 @@ describe('product page cart button', () => {
          return Promise.resolve()
       })
 
-      expect(cartValue.dispatchCart.mock.calls.at(-1)[0].items[0].count).toBe(1)
+      expect(last(cartValue.dispatchCart.mock.calls)[0].items[0].count).toBe(1)
    })
 
    it('posts the increment when signed in', async () => {
@@ -244,7 +245,7 @@ describe('product page cart button', () => {
       render(<ButtonComponent product={product} />)
 
       await act(() => {
-         fireEvent.click(screen.getAllByRole('button').at(-1))
+         fireEvent.click(last(screen.getAllByRole('button')))
          return Promise.resolve()
       })
 
@@ -273,7 +274,7 @@ describe('product page cart button', () => {
 
       render(<ButtonComponent product={product} />)
       await act(() => {
-         fireEvent.click(screen.getAllByRole('button').at(-1))
+         fireEvent.click(last(screen.getAllByRole('button')))
          return Promise.resolve()
       })
 
@@ -445,9 +446,11 @@ describe('admin forms request failures', () => {
          />
       )
 
-      const destructive = screen
-         .getAllByRole('button')
-         .find((button) => button.className.includes('destructive'))
+      const destructive = present(
+         screen
+            .getAllByRole('button')
+            .find((button) => button.className.includes('destructive'))
+      )
       await user().click(destructive)
       await waitFor(() =>
          expect(
@@ -496,9 +499,11 @@ describe('admin forms request failures', () => {
          />
       )
 
-      const destructive = screen
-         .getAllByRole('button')
-         .find((button) => button.className.includes('destructive'))
+      const destructive = present(
+         screen
+            .getAllByRole('button')
+            .find((button) => button.className.includes('destructive'))
+      )
       await user().click(destructive)
       await waitFor(() =>
          expect(
@@ -753,6 +758,8 @@ describe('logout failure paths', () => {
 
 function widgetStateSuccess() {
    widgetState.onSuccess?.({
-      info: { secure_url: 'https://res.cloudinary.com/demo/image/upload/v1/x.png' },
+      info: {
+         secure_url: 'https://res.cloudinary.com/demo/image/upload/v1/x.png',
+      },
    })
 }

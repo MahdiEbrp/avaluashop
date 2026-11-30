@@ -1,9 +1,11 @@
+import ProductsPage from '@/app/(store)/(routes)/products/page'
 import { render, screen } from '@testing-library/react'
 
-import ProductsPage from '@/app/(store)/(routes)/products/page'
 import { prismaMock } from '../support/db'
 
-vi.mock('@/lib/prisma', () => import('../support/db').then((m) => m.prismaModule()))
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
 vi.mock('next/navigation', () => import('../support/navigation'))
 
 describe('storefront product discovery', () => {
@@ -12,17 +14,28 @@ describe('storefront product discovery', () => {
       prismaMock.product.findMany.mockResolvedValue([])
 
       const page = await ProductsPage({
-         searchParams: Promise.resolve({ q: 'گردنبند', sort: 'least_expensive' }),
+         searchParams: Promise.resolve({
+            q: 'گردنبند',
+            sort: 'least_expensive',
+         }),
       })
       render(page)
 
-      expect(screen.getByRole('searchbox', { name: 'جستجوی محصولات' })).toHaveValue('گردنبند')
+      expect(
+         screen.getByRole('searchbox', { name: 'جستجوی محصولات' })
+      ).toHaveValue('گردنبند')
       expect(prismaMock.product.count).toHaveBeenCalledWith({
          where: expect.objectContaining({
             OR: [
                { title: { contains: 'گردنبند', mode: 'insensitive' } },
                { description: { contains: 'گردنبند', mode: 'insensitive' } },
-               { brand: { is: { title: { contains: 'گردنبند', mode: 'insensitive' } } } },
+               {
+                  brand: {
+                     is: {
+                        title: { contains: 'گردنبند', mode: 'insensitive' },
+                     },
+                  },
+               },
                { keywords: { has: 'گردنبند' } },
             ],
          }),
@@ -61,7 +74,9 @@ describe('storefront product discovery', () => {
       prismaMock.product.count.mockResolvedValue(25)
       prismaMock.product.findMany.mockResolvedValue([])
 
-      const firstPage = await ProductsPage({ searchParams: Promise.resolve({ page: '1' }) })
+      const firstPage = await ProductsPage({
+         searchParams: Promise.resolve({ page: '1' }),
+      })
       const { unmount } = render(firstPage)
       expect(screen.getByText('قبلی')).toHaveAttribute('aria-disabled', 'true')
       expect(screen.getByRole('link', { name: 'بعدی' })).toBeInTheDocument()
@@ -69,7 +84,9 @@ describe('storefront product discovery', () => {
 
       prismaMock.product.count.mockResolvedValue(25)
       prismaMock.product.findMany.mockResolvedValue([])
-      const lastPage = await ProductsPage({ searchParams: Promise.resolve({ page: '3' }) })
+      const lastPage = await ProductsPage({
+         searchParams: Promise.resolve({ page: '3' }),
+      })
       render(lastPage)
       expect(screen.getByRole('link', { name: 'قبلی' })).toBeInTheDocument()
       expect(screen.getByText('بعدی')).toHaveAttribute('aria-disabled', 'true')
@@ -79,7 +96,9 @@ describe('storefront product discovery', () => {
       prismaMock.product.count.mockResolvedValue(0)
       prismaMock.product.findMany.mockResolvedValue([])
 
-      render(await ProductsPage({ searchParams: Promise.resolve({ q: 'ناموجود' }) }))
+      render(
+         await ProductsPage({ searchParams: Promise.resolve({ q: 'ناموجود' }) })
+      )
 
       expect(screen.getByText('محصولی پیدا نشد')).toBeInTheDocument()
       expect(screen.getByText('۰ محصول پیدا شد')).toBeInTheDocument()

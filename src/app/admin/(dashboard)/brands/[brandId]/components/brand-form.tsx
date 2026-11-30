@@ -176,6 +176,8 @@ export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
                                  disabled={loading}
                                  placeholder={t('descriptionPlaceholder')}
                                  {...field}
+                                 /* the schema allows null; the input does not */
+                                 value={field.value ?? ''}
                               />
                            </FormControl>
                            <FormMessage />
@@ -193,6 +195,8 @@ export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
                                  disabled={loading}
                                  placeholder="https://example.com/logo.png"
                                  {...field}
+                                 /* the schema allows null; the input does not */
+                                 value={field.value ?? ''}
                               />
                            </FormControl>
                            <FormMessage />

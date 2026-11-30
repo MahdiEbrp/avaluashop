@@ -10,12 +10,16 @@ export interface CookieJar {
    toString: () => string
 }
 
-export function createCookieJar(initial: Record<string, string> = {}): CookieJar {
+export function createCookieJar(
+   initial: Record<string, string> = {}
+): CookieJar {
    const jar = new Map(Object.entries(initial))
 
    return {
-      get: (name: string) =>
-         jar.has(name) ? { name, value: jar.get(name) } : undefined,
+      get: (name: string) => {
+         const value = jar.get(name)
+         return value === undefined ? undefined : { name, value }
+      },
       getAll: () => [...jar].map(([name, value]) => ({ name, value })),
       has: (name: string) => jar.has(name),
       set: vi.fn((name: string, value: string) => {
@@ -33,21 +37,26 @@ export const headersState = { value: new Map<string, string>() }
 
 export const cookies = vi.fn(() => Promise.resolve(currentCookies))
 
-export const headers = vi.fn(() => Promise.resolve(({
-   get: (name: string) => headersState.value.get(name.toLowerCase()) ?? null,
-   has: (name: string) => headersState.value.has(name.toLowerCase()),
-   entries: () => headersState.value.entries(),
-   keys: () => headersState.value.keys(),
-   values: () => headersState.value.values(),
-   forEach: (cb: (value: string, key: string) => void) =>
-      { for (const [key, value] of headersState.value.entries()) cb(value, key) },
-})))
+export const headers = vi.fn(() =>
+   Promise.resolve({
+      get: (name: string) => headersState.value.get(name.toLowerCase()) ?? null,
+      has: (name: string) => headersState.value.has(name.toLowerCase()),
+      entries: () => headersState.value.entries(),
+      keys: () => headersState.value.keys(),
+      values: () => headersState.value.values(),
+      forEach: (cb: (value: string, key: string) => void) => {
+         for (const [key, value] of headersState.value.entries()) cb(value, key)
+      },
+   })
+)
 
-export const draftMode = vi.fn(() => Promise.resolve(({
-   isEnabled: false,
-   enable: vi.fn(),
-   disable: vi.fn(),
-})))
+export const draftMode = vi.fn(() =>
+   Promise.resolve({
+      isEnabled: false,
+      enable: vi.fn(),
+      disable: vi.fn(),
+   })
+)
 
 let currentCookies = createCookieJar()
 

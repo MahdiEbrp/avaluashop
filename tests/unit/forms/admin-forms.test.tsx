@@ -8,6 +8,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { widgetState } from '../../stubs/next-cloudinary'
+import { last, present } from '../support/assert'
 
 vi.mock('next/navigation', async (importOriginal) => {
    const actual = await importOriginal<typeof import('next/navigation')>()
@@ -45,7 +46,7 @@ beforeEach(() => {
 
 describe('admin BannerForm', () => {
    it('creates a banner and returns to the list', async () => {
-      const fetchMock = fetchSpy()
+      const fetchMock = present(fetchSpy())
       vi.stubGlobal('fetch', fetchMock)
       const { toast } = await import('react-hot-toast')
 
@@ -115,9 +116,11 @@ describe('admin BannerForm', () => {
          />
       )
 
-      const destructive = screen
-         .getAllByRole('button')
-         .find((button) => button.className.includes('destructive'))
+      const destructive = present(
+         screen
+            .getAllByRole('button')
+            .find((button) => button.className.includes('destructive'))
+      )
       await user().click(destructive)
 
       await waitFor(() =>
@@ -157,9 +160,11 @@ describe('admin BannerForm', () => {
          />
       )
 
-      const destructive = screen
-         .getAllByRole('button')
-         .find((button) => button.className.includes('destructive'))
+      const destructive = present(
+         screen
+            .getAllByRole('button')
+            .find((button) => button.className.includes('destructive'))
+      )
       await user().click(destructive)
       await waitFor(() =>
          expect(
@@ -254,9 +259,11 @@ describe('admin BrandForm', () => {
          )
       })
 
-      const destructive = screen
-         .getAllByRole('button')
-         .find((button) => button.className.includes('destructive'))
+      const destructive = present(
+         screen
+            .getAllByRole('button')
+            .find((button) => button.className.includes('destructive'))
+      )
       await user().click(destructive)
       await user().click(
          await screen.findByRole('button', { name: 'تأیید و ادامه' })
@@ -284,9 +291,11 @@ describe('admin BrandForm', () => {
          />
       )
 
-      const destructive = screen
-         .getAllByRole('button')
-         .find((button) => button.className.includes('destructive'))
+      const destructive = present(
+         screen
+            .getAllByRole('button')
+            .find((button) => button.className.includes('destructive'))
+      )
       await user().click(destructive)
       await waitFor(() =>
          expect(
@@ -331,12 +340,25 @@ describe('admin CategoryForm', () => {
       })
       expect(fetchMock.mock.calls[0][0]).toBe('/api/admin/categories')
       expect(
-         JSON.parse(fetchMock.mock.calls[0][1].body as string)
+         JSON.parse(present(fetchMock.mock.calls[0][1]).body as string)
       ).toMatchObject({
          title: 'Shoes',
          description: 'Everyday shoes',
       })
       vi.unstubAllGlobals()
+   })
+
+   it('renders an empty description when the category stores null', () => {
+      /* `description` is nullable in the schema; the input is not. */
+      render(
+         <CategoryForm
+            initialData={
+               { id: 'c1', title: 'Shoes', description: null } as never
+            }
+         />
+      )
+
+      expect(screen.queryByDisplayValue('null')).not.toBeInTheDocument()
    })
 
    it('patches an existing category', async () => {
@@ -383,9 +405,11 @@ describe('admin CategoryForm', () => {
          )
       })
 
-      const destructive = screen
-         .getAllByRole('button')
-         .find((button) => button.className.includes('destructive'))
+      const destructive = present(
+         screen
+            .getAllByRole('button')
+            .find((button) => button.className.includes('destructive'))
+      )
       await user().click(destructive)
       await user().click(
          await screen.findByRole('button', { name: 'تأیید و ادامه' })
@@ -410,9 +434,11 @@ describe('admin CategoryForm', () => {
          />
       )
 
-      const destructive = screen
-         .getAllByRole('button')
-         .find((button) => button.className.includes('destructive'))
+      const destructive = present(
+         screen
+            .getAllByRole('button')
+            .find((button) => button.className.includes('destructive'))
+      )
       await user().click(destructive)
       await waitFor(() =>
          expect(
@@ -457,9 +483,9 @@ describe('admin ProductForm', () => {
       await user().clear(screen.getByPlaceholderText('۲۵۰۰۰۰'))
       await user().type(screen.getByPlaceholderText('۲۵۰۰۰۰'), '20')
       await user().click(screen.getAllByRole('combobox')[0])
-      await user().click(screen.getAllByText('Shoes').at(-1))
+      await user().click(last(screen.getAllByText('Shoes')))
       await user().click(screen.getAllByRole('combobox')[1])
-      await user().click(screen.getAllByText('Acme').at(-1))
+      await user().click(last(screen.getAllByText('Acme')))
 
       await user().click(screen.getByRole('button', { name: 'ایجاد محصول' }))
 
@@ -468,6 +494,30 @@ describe('admin ProductForm', () => {
       })
       expect(fetchMock.mock.calls[0][0]).toBe('/api/admin/products')
       vi.unstubAllGlobals()
+   })
+
+   it('renders an empty description when the product stores null', () => {
+      render(
+         <ProductForm
+            categories={categories as never}
+            brands={brands as never}
+            initialData={
+               {
+                  id: 'p1',
+                  title: 'Runner',
+                  description: null,
+                  images: [],
+                  categories: [{ id: 'c1', title: 'Shoes' }],
+                  brandId: 'br1',
+                  price: 10,
+                  discount: 0,
+                  stock: 1,
+               } as never
+            }
+         />
+      )
+
+      expect(screen.queryByDisplayValue('null')).not.toBeInTheDocument()
    })
 
    it('patches an existing product', async () => {
@@ -548,7 +598,7 @@ describe('admin ProductForm', () => {
 
       await user().click(screen.getAllByRole('combobox')[0])
       const findAllByTextResult = await screen.findAllByText('Shoes')
-      await user().click(findAllByTextResult.at(-1))
+      await user().click(last(findAllByTextResult))
       await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
       await waitFor(() => {
          expect(toast.error).toHaveBeenCalledWith(
@@ -556,9 +606,11 @@ describe('admin ProductForm', () => {
          )
       })
 
-      const destructive = screen
-         .getAllByRole('button')
-         .find((button) => button.className.includes('destructive'))
+      const destructive = present(
+         screen
+            .getAllByRole('button')
+            .find((button) => button.className.includes('destructive'))
+      )
       await user().click(destructive)
       await user().click(
          await screen.findByRole('button', { name: 'تأیید و ادامه' })
@@ -606,9 +658,11 @@ describe('admin ProductForm', () => {
          />
       )
 
-      const destructive = screen
-         .getAllByRole('button')
-         .find((button) => button.className.includes('destructive'))
+      const destructive = present(
+         screen
+            .getAllByRole('button')
+            .find((button) => button.className.includes('destructive'))
+      )
       await user().click(destructive)
       await waitFor(() =>
          expect(
@@ -659,7 +713,10 @@ describe('ImageUpload widgets', () => {
       expect(onChange).not.toHaveBeenCalled()
 
       widgetState.onSuccess?.({
-         info: { secure_url: 'https://res.cloudinary.com/demo/image/upload/v1/new.png' },
+         info: {
+            secure_url:
+               'https://res.cloudinary.com/demo/image/upload/v1/new.png',
+         },
       })
       expect(onChange).toHaveBeenCalledWith(
          'https://res.cloudinary.com/demo/image/upload/v1/new.png'
@@ -691,12 +748,15 @@ describe('ImageUpload widgets', () => {
          />
       )
 
-      fireEvent.click(screen.getAllByRole('button').at(-1))
+      fireEvent.click(last(screen.getAllByRole('button')))
       expect(widgetState.opens).toBe(1)
       widgetState.onSuccess?.({ info: { secure_url: 'https://cdn/store.svg' } })
       expect(onChange).not.toHaveBeenCalled()
       widgetState.onSuccess?.({
-         info: { secure_url: 'https://res.cloudinary.com/demo/image/upload/v1/store.png' },
+         info: {
+            secure_url:
+               'https://res.cloudinary.com/demo/image/upload/v1/store.png',
+         },
       })
       expect(onChange).toHaveBeenCalledWith(
          'https://res.cloudinary.com/demo/image/upload/v1/store.png'

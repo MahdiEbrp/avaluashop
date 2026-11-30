@@ -1,9 +1,9 @@
+import { isTomanAmount, tomanToRial } from '@/lib/money'
+import { notifyOrderPaid } from '@/lib/notifications'
 import {
    completePendingOrder,
    releasePendingOrder,
 } from '@/lib/payments/order-lifecycle'
-import { isTomanAmount, tomanToRial } from '@/lib/money'
-import { notifyOrderPaid } from '@/lib/notifications'
 import { verifyTabapayPayment } from '@/lib/payments/tabapay'
 import prisma from '@/lib/prisma'
 import { resolveSiteUrl } from '@/lib/site-url'
@@ -13,10 +13,7 @@ function checkoutRedirect(
    result: 'success' | 'failed' | 'pending',
    orderId?: string
 ) {
-   const redirectUrl = new URL(
-      `/checkout?payment=${result}`,
-      resolveSiteUrl()
-   )
+   const redirectUrl = new URL(`/checkout?payment=${result}`, resolveSiteUrl())
    if (orderId) redirectUrl.searchParams.set('orderId', orderId)
    return NextResponse.redirect(redirectUrl, { status: 303 })
 }

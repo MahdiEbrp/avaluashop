@@ -4,7 +4,26 @@ import { useAuthenticated } from '@/hooks/useAuthentication'
 import { isVariableValid } from '@/lib/utils'
 import React, { createContext, useContext, useEffect, useState } from 'react'
 
-const UserContext = createContext({
+/* The subset of `GET /api/profile` the client reads. Declared rather than
+   inferred from `null`, which made every consumer's `user` type `never`. */
+export interface SessionUser {
+   id: string
+   name?: string | null
+   email?: string | null
+   phone?: string | null
+   cart?: {
+      userId: string
+      items: readonly { productId: string; count: number }[]
+   } | null
+}
+
+interface UserContextValue {
+   user: SessionUser | null
+   loading: boolean
+   refreshUser: () => void
+}
+
+const UserContext = createContext<UserContextValue>({
    user: null,
    loading: true,
    refreshUser: () => {
@@ -16,10 +35,12 @@ export const useUserContext = () => {
    return useContext(UserContext)
 }
 
-export const UserContextProvider = ({ children }) => {
+export const UserContextProvider = ({
+   children,
+}: Readonly<{ children: React.ReactNode }>) => {
    const { authenticated } = useAuthenticated()
 
-   const [user, setUser] = useState(null)
+   const [user, setUser] = useState<SessionUser | null>(null)
 
    const refreshUser = async () => {
       try {

@@ -20,7 +20,7 @@ interface ImageUploadProps {
 }
 
 const WIDGET_OPTIONS = {
-   sources: ['local'] as ('local')[],
+   sources: ['local'] as 'local'[],
    resourceType: 'image' as const,
    clientAllowedFormats: [...ALLOWED_IMAGE_FORMATS],
    maxFileSize: MAX_UPLOAD_FILE_BYTES,
