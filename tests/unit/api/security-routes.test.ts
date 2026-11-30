@@ -172,6 +172,163 @@ describe('POST /api/auth/refresh', () => {
       expect(okAdmin.status).toBe(200)
    })
 
+   it('refreshes the customer session when the browser also holds an admin one', async () => {
+      /* An operator browsing the shop in the same browser used to refresh the
+         admin session on every attempt, so the customer session expired after
+         60 minutes. The presented access cookie decides. */
+      const userRefresh = await signJWT(
+         { sub: 'u-both', role: 'user', type: 'refresh' },
+         { exp: '7d', jti: 'both-user' }
+      )
+      const adminRefresh = await signJWT(
+         { sub: 'owner-both', role: 'admin', type: 'refresh' },
+         { exp: '7d', jti: 'both-admin' }
+      )
+      await registerRefreshToken(
+         'both-user',
+         { sub: 'u-both', role: 'user' },
+         600
+      )
+      await registerRefreshToken(
+         'both-admin',
+         { sub: 'owner-both', role: 'admin' },
+         600
+      )
+      prismaMock.user.findUnique.mockResolvedValueOnce({
+         id: 'u-both',
+         isBanned: false,
+      })
+
+      const response = await refreshPOST(
+         new NextRequest('http://localhost/api/auth/refresh', {
+            method: 'POST',
+            headers: {
+               cookie: [
+                  `${ADMIN_REFRESH_COOKIE}=${adminRefresh}`,
+                  `${USER_REFRESH_COOKIE}=${userRefresh}`,
+                  /* The storefront access token is gone; the admin one is not. */
+                  'admin-token=still-valid',
+               ].join('; '),
+            },
+         })
+      )
+
+      expect(response.status).toBe(200)
+      /* The customer's cookie pair was rotated, not the admin's. */
+      const cookies = response.headers.getSetCookie().join('\n')
+      expect(cookies).toContain('token=')
+      expect(cookies).not.toContain('admin-token=')
+      expect(prismaMock.user.findUnique).toHaveBeenCalledWith(
+         expect.objectContaining({ where: { id: 'u-both' } })
+      )
+   })
+
+   it('refreshes the admin session when only the admin access token expired', async () => {
+      const userRefresh = await signJWT(
+         { sub: 'u-both', role: 'user', type: 'refresh' },
+         { exp: '7d', jti: 'both-user-2' }
+      )
+      const adminRefresh = await signJWT(
+         { sub: 'owner-both', role: 'admin', type: 'refresh' },
+         { exp: '7d', jti: 'both-admin-2' }
+      )
+      await registerRefreshToken(
+         'both-admin-2',
+         { sub: 'owner-both', role: 'admin' },
+         600
+      )
+      prismaMock.owner.findUnique.mockResolvedValueOnce({ id: 'owner-both' })
+
+      const response = await refreshPOST(
+         new NextRequest('http://localhost/api/auth/refresh', {
+            method: 'POST',
+            headers: {
+               cookie: [
+                  `${ADMIN_REFRESH_COOKIE}=${adminRefresh}`,
+                  `${USER_REFRESH_COOKIE}=${userRefresh}`,
+                  'token=still-valid',
+               ].join('; '),
+            },
+         })
+      )
+
+      expect(response.status).toBe(200)
+      expect(prismaMock.owner.findUnique).toHaveBeenCalled()
+   })
+
+   it('falls back to the customer cookie when neither access cookie is present', async () => {
+      const userRefresh = await signJWT(
+         { sub: 'u-both', role: 'user', type: 'refresh' },
+         { exp: '7d', jti: 'both-user-3' }
+      )
+      const adminRefresh = await signJWT(
+         { sub: 'owner-both', role: 'admin', type: 'refresh' },
+         { exp: '7d', jti: 'both-admin-3' }
+      )
+      /* Both cookies are registered: only the *preference* is under test, so
+         the candidate must be the customer one and it must rotate.
+         Dual-refresh-cookie states are rare; the storefront session is the one
+         a shopper loses first. The admin panel still refreshes whenever its own
+         access cookie is the missing one (previous test). */
+      await registerRefreshToken(
+         'both-admin-3',
+         { sub: 'owner-both', role: 'admin' },
+         600
+      )
+      await registerRefreshToken(
+         'both-user-3',
+         { sub: 'u-both', role: 'user' },
+         600
+      )
+      prismaMock.user.findUnique.mockResolvedValueOnce({
+         id: 'u-both',
+         isBanned: false,
+      })
+
+      const response = await refreshPOST(
+         new NextRequest('http://localhost/api/auth/refresh', {
+            method: 'POST',
+            headers: {
+               cookie: [
+                  `${ADMIN_REFRESH_COOKIE}=${adminRefresh}`,
+                  `${USER_REFRESH_COOKIE}=${userRefresh}`,
+               ].join('; '),
+            },
+         })
+      )
+
+      expect(response.status).toBe(200)
+      expect(prismaMock.owner.findUnique).not.toHaveBeenCalled()
+      expect(prismaMock.user.findUnique).toHaveBeenCalled()
+   })
+
+   it('answers 503 and keeps the cookies when the session store is unreachable', async () => {
+      /* A Redis blip must not log anyone out: the refresh token is still valid,
+         it simply cannot be checked. 503 with no Set-Cookie is the contract. */
+      const sessionStore = await import('@/lib/session-store')
+      const refresh = await signJWT(
+         { sub: 'u-outage', role: 'user', type: 'refresh' },
+         { exp: '7d', jti: 'outage-jti' }
+      )
+      const spy = vi
+         .spyOn(sessionStore, 'isSessionRevoked')
+         .mockRejectedValue(new Error('redis down'))
+
+      const response = await refreshPOST(
+         new NextRequest('http://localhost/api/auth/refresh', {
+            method: 'POST',
+            headers: { cookie: `${USER_REFRESH_COOKIE}=${refresh}` },
+         })
+      )
+      spy.mockRestore()
+
+      expect(response.status).toBe(503)
+      await expect(response.json()).resolves.toMatchObject({
+         message: 'SESSION_STORE_UNAVAILABLE',
+      })
+      expect(response.headers.getSetCookie()).toEqual([])
+   })
+
    it('rate limits excessive refresh attempts per IP', async () => {
       for (let i = 0; i < 20; i += 1) {
          await refreshPOST(

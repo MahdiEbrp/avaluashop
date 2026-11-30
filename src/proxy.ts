@@ -3,7 +3,6 @@ import { type SessionRole, verifyJWT } from '@/lib/jwt'
 import {
    ADMIN_WRITE_POLICY,
    CHECKOUT_POLICY,
-   HEALTH_POLICY,
    USER_WRITE_POLICY,
    clientIp,
    consume,
@@ -16,6 +15,10 @@ import {
    USER_LOGGED_IN_COOKIE,
    USER_TOKEN_COOKIE,
 } from '@/lib/session'
+import {
+   isSessionInfrastructureError,
+   withSessionStore,
+} from '@/lib/session-errors'
 import { isSessionRevoked } from '@/lib/session-store'
 import { getErrorResponse } from '@/lib/utils'
 import { NextRequest, NextResponse } from 'next/server'
@@ -65,7 +68,10 @@ function withoutIdentityHeaders(headers: Headers): Headers {
    return clean
 }
 
-function resolveToken(req: NextRequest, isAdminScope: boolean): string | undefined {
+function resolveToken(
+   req: NextRequest,
+   isAdminScope: boolean
+): string | undefined {
    if (isAdminScope && req.cookies.has(ADMIN_TOKEN_COOKIE)) {
       return req.cookies.get(ADMIN_TOKEN_COOKIE)?.value
    }
@@ -90,23 +96,23 @@ async function checkMutationRateLimit(
 ): Promise<NextResponse | null> {
    if (!MUTATING_METHODS.has(req.method.toUpperCase())) return null
 
-   if (isAdminAPI) {
-      const verdict = await consume(
-         limitKey('admin-write', clientIp(req), actorId),
-         ADMIN_WRITE_POLICY
-      )
-      return verdict.allowed ? null : tooManyRequests(verdict.retryAfterSeconds)
-   }
-
    const isCheckout =
       isUnder(pathname, '/api/orders') || isUnder(pathname, '/api/payments')
-   const policy = isCheckout ? CHECKOUT_POLICY : USER_WRITE_POLICY
-   const scope = isCheckout ? 'checkout-write' : 'user-write'
 
-   const verdict = await consume(
-      limitKey(scope, clientIp(req), actorId),
-      policy
+   let policy = USER_WRITE_POLICY
+   let scope = 'user-write'
+   if (isAdminAPI) {
+      policy = ADMIN_WRITE_POLICY
+      scope = 'admin-write'
+   } else if (isCheckout) {
+      policy = CHECKOUT_POLICY
+      scope = 'checkout-write'
+   }
+
+   const verdict = await withSessionStore('rate-limit', () =>
+      consume(limitKey(scope, clientIp(req), actorId), policy)
    )
+
    return verdict.allowed ? null : tooManyRequests(verdict.retryAfterSeconds)
 }
 
@@ -125,9 +131,49 @@ function clearBrokenSessionRedirect(
    return redirect
 }
 
+/**
+ * The session store (Redis) could not answer. Nothing about the caller's token
+ * is known to be wrong, so nothing is deleted: a page gets a plain error page
+ * and an API call gets a retryable 503, instead of a logout that would still be
+ * in effect after the store came back.
+ */
+function sessionStoreUnavailable(
+   req: NextRequest,
+   isAPI: boolean
+): NextResponse {
+   if (isAPI) return getErrorResponse(503, 'SESSION_STORE_UNAVAILABLE')
+
+   /* A self-contained page: it must not depend on the app router rendering
+      while the session store is down, and it must not look like a logout. */
+   const body =
+      '<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">' +
+      '<title>\u0645\u0648\u0642\u062A\u0627\u064B \u062F\u0631 \u062F\u0633\u062A\u0631\u0633 \u0646\u06CC\u0633\u062A</title>' +
+      '<body style="font-family:sans-serif;padding:2rem;text-align:center">' +
+      '<h1>\u0645\u0648\u0642\u062A\u0627\u064B \u062F\u0631 \u062F\u0633\u062A\u0631\u0633 \u0646\u06CC\u0633\u062A</h1>' +
+      '<p>' +
+      '\u0633\u0627\u0645\u0627\u0646\u0647 \u0646\u0634\u0633\u062A \u062F\u0631 \u062D\u0627\u0644 \u062D\u0627\u0636\u0631 \u067E\u0627\u0633\u062E \u0646\u0645\u06CC\u200C\u062F\u0647\u062F. ' +
+      '\u0644\u0637\u0641\u0627\u064B \u0686\u0646\u062F \u0644\u062D\u0638\u0647 \u0628\u0639\u062F \u062F\u0648\u0628\u0627\u0631\u0647 \u062A\u0644\u0627\u0634 \u06A9\u0646\u06CC\u062F.' +
+      '</p></body></html>'
+
+   return new NextResponse(body, {
+      /* 503, not 401: the session may be perfectly valid. `Retry-After`
+            keeps crawlers and monitors from hammering the store while it is
+            down. */
+      status: 503,
+      headers: {
+         'Content-Type': 'text/html; charset=utf-8',
+         'Cache-Control': 'no-store',
+         'Retry-After': '30',
+      },
+   })
+}
+
 async function verifyActiveAccessSession(
    token: string
 ): Promise<{ sub: string; role: SessionRole }> {
+   /* Token verification failing is a session problem; the revocation lookup
+      failing is an infrastructure problem. They are kept apart so the caller's
+      `catch` can tell them apart. */
    const { sub, role, type, jti, iat } = await verifyJWT(token)
 
    if (!sub || type === 'refresh') {
@@ -135,33 +181,31 @@ async function verifyActiveAccessSession(
    }
 
    const resolvedRole: SessionRole = role ?? 'user'
+   const revoked = await withSessionStore('isSessionRevoked', () =>
+      isSessionRevoked({ sub, role: resolvedRole, jti, iat })
+   )
 
-   if (await isSessionRevoked({ sub, role: resolvedRole, jti, iat })) {
+   if (revoked) {
       throw new Error('Session has been revoked')
    }
 
    return { sub, role: resolvedRole }
 }
 
-async function handleApiPreflightGuards(
+function handleApiPreflightGuards(
    req: NextRequest,
-   pathname: string,
    isAPI: boolean,
    isInternalAPI: boolean
-): Promise<NextResponse | null> {
+): NextResponse | null {
    /* State-changing API requests (except CRON_SECRET-authenticated /api/internal/**)
-      must pass Origin / Sec-Fetch-Site / Content-Type CSRF validation first. */
+      must pass Origin / Sec-Fetch-Site / Content-Type CSRF validation first.
+
+      `/api/health` is not limited here: it limits itself in its own handler, and
+      counting the probe twice spent two buckets per request, so a monitor at
+      60/min was cut off at 30/min. */
    if (isAPI && !isInternalAPI) {
       const csrfRejected = verifyCsrf(req)
       if (csrfRejected) return csrfRejected
-   }
-
-   if (pathname === '/api/health') {
-      const verdict = await consume(
-         limitKey('health', clientIp(req), 'probe'),
-         HEALTH_POLICY
-      )
-      if (!verdict.allowed) return tooManyRequests(verdict.retryAfterSeconds)
    }
 
    return null
@@ -186,12 +230,7 @@ export async function proxy(req: NextRequest) {
    const isAPI = isUnder(pathname, '/api')
    const isInternalAPI = isUnder(pathname, '/api/internal')
 
-   const preflightRejected = await handleApiPreflightGuards(
-      req,
-      pathname,
-      isAPI,
-      isInternalAPI
-   )
+   const preflightRejected = handleApiPreflightGuards(req, isAPI, isInternalAPI)
    if (preflightRejected) return preflightRejected
 
    /* A public route must never see identity headers from the client, or a
@@ -242,7 +281,11 @@ export async function proxy(req: NextRequest) {
       requestHeaders.set('X-USER-ROLE', resolvedRole)
 
       return NextResponse.next({ request: { headers: requestHeaders } })
-   } catch {
+   } catch (error) {
+      if (isSessionInfrastructureError(error)) {
+         return sessionStoreUnavailable(req, isAPI)
+      }
+
       if (isAPI) return getErrorResponse(401, 'UNAUTHORIZED')
 
       return clearBrokenSessionRedirect(req, loginPath, isAdminArea)

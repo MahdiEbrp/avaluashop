@@ -85,17 +85,24 @@ comment plus a sentence explaining why. Never lower the thresholds.
 | `CRON_SECRET`                 | 16+ chars; bearer token for `/api/internal/*`                        |
 | `NEXT_PUBLIC_URL`             | Canonical origin for metadata, sitemap, emails and payment callbacks |
 
-Optional but production-relevant: `UPSTASH_REDIS_REST_URL`/`_TOKEN` (shared rate limiting and session
-revocation; set `REQUIRE_REDIS_RATE_LIMIT=true` to fail boot instead of degrading), `SMS_API_KEY`
-(sms.ir) and `MAIL_SMTP_*`. `src/lib/site-url.ts` is the single source of truth for absolute URLs:
-`NEXT_PUBLIC_URL` wins, then `APP_URL`, then `NEXT_PUBLIC_APP_URL`, then the deployment fallback.
+`UPSTASH_REDIS_REST_URL`/`_TOKEN` are **required in production**: they back both the rate limiter and
+the session store (revocation + rotating refresh tokens). A production boot without them fails, and
+`REQUIRE_REDIS_SESSION_STORE=false` is the only opt-out (single-instance deployments only). Keep
+`REQUIRE_REDIS_RATE_LIMIT=true` there as well.
+
+`src/lib/site-url.ts` is the single source of truth for absolute URLs: `NEXT_PUBLIC_URL` wins, then
+`APP_URL`, then `NEXT_PUBLIC_APP_URL`, then the deployment fallback. `SMS_API_KEY` (sms.ir) and
+`MAIL_SMTP_*` enable the optional notification channels.
 
 ## Scheduling
 
-`.github/workflows/reconcile.yml` is the **only** production scheduler for the pending-payment
-sweep (every 15 minutes, authenticated with `CRON_SECRET`). Do not add a `vercel.json` cron for the
-same path: two schedulers would double the sweep rate and make alerting ambiguous. Keep
-`vercel.json` free of `crons` and update the workflow instead.
+Two schedulers run the pending-payment sweep, deliberately: `vercel.json` (`crons`, hourly) and
+`.github/workflows/reconcile.yml` (hourly, offset by 15 minutes, authenticated with `CRON_SECRET`).
+GitHub disables scheduled workflows in a public repository after 60 days without a commit, so the
+workflow alone would stop sweeping silently on a shop that simply keeps running. Running both is
+safe: `reconcilePendingOrders` takes a Postgres advisory lock, every order transition is a
+compare-and-set, and the loser reports `skippedForConcurrentRun:true` and does nothing. Do not make
+the sweep depend on being the only scheduler.
 
 The workflow runs on GitHub, so it reads **GitHub repository secrets**, not Vercel environment
 variables: `CRON_SECRET` and `APP_URL` must exist in _both_ stores, with the same value, or the sweep

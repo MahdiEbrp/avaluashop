@@ -287,6 +287,10 @@ model DiscountCode {
   percent           Int
   /// Cap on the coupon discount, in Toman.
   maxDiscountAmount Int      @default(1)
+  /// Order subtotal (Toman, after product discounts) needed for this code.
+  minOrderAmount    Int      @default(0)
+  /// How many times one customer may redeem this code. 0 disables the check.
+  maxUsesPerUser    Int      @default(1)
   startDate         DateTime
   endDate           DateTime
 
@@ -300,6 +304,10 @@ model Refund {
   /// Requested refund, in Toman, never above the order's payable.
   amount Int
   reason String
+  /// Fulfilment status the order had before it entered `RefundProcessing`.
+  /// A denied refund restores it, because `Denied` has no fulfilment path and
+  /// a shipped or delivered order would otherwise stay stuck there forever.
+  previousStatus OrderStatusEnum?
 
   order   Order  @relation(fields: [orderId], references: [id])
   orderId String @unique

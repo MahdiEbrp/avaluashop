@@ -18,6 +18,8 @@ const patchSchema = z
       percent: z.number().int().min(1).max(100).optional(),
       stock: z.number().int().min(0).max(1_000_000).optional(),
       maxDiscountAmount: z.number().int().positive().max(MAX_TOMAN).optional(),
+      minOrderAmount: z.number().int().min(0).max(MAX_TOMAN).optional(),
+      maxUsesPerUser: z.number().int().min(0).max(1000).optional(),
       startDate: z.iso
          .datetime()
          .transform((value) => new Date(value))
@@ -74,6 +76,8 @@ export async function PATCH(req: Request, context: RouteContext) {
             percent: true,
             stock: true,
             maxDiscountAmount: true,
+            minOrderAmount: true,
+            maxUsesPerUser: true,
             startDate: true,
             endDate: true,
             createdAt: true,

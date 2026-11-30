@@ -35,6 +35,18 @@ export const AUTH_TARGET_DAILY_POLICY: LimitPolicy = {
    limit: 15,
    windowMs: 24 * 60 * 60_000,
 }
+/**
+ * How many *new* accounts one address may plant per day.
+ *
+ * The login form has to persist a code before anyone can verify it, so a row is
+ * created on first use — but the per-target daily quota is global, and a caller
+ * who exhausted it used to be able to answer for someone else's address. This
+ * budget is per IP and only charged when the address is new.
+ */
+export const OTP_SIGNUP_POLICY: LimitPolicy = {
+   limit: 5,
+   windowMs: 24 * 60 * 60_000,
+}
 export const SMS_GLOBAL_HOURLY_POLICY: LimitPolicy = {
    limit: 200,
    windowMs: 60 * 60_000,
@@ -210,12 +222,18 @@ export async function forget(key: string): Promise<void> {
 
 /**
  * Resolves the client IP safely across reverse-proxy topologies:
- * 1. Platform-verified headers (`x-vercel-forwarded-for`, `cf-connecting-ip`).
- * 2. If `TRUST_PROXY=false`, ignores untrusted `x-forwarded-for`/`x-real-ip`.
- * 3. When `TRUSTED_PROXY_HOPS` is set (>=1), selects the Nth hop from the right
- *    of `x-forwarded-for` so client-prepended spoofed IPs are ignored.
- * 4. Otherwise reads the leftmost `x-forwarded-for` entry (overwriting proxies
- *    like Vercel) or `x-real-ip`.
+ * 1. Platform-verified headers (`x-vercel-forwarded-for`, `cf-connecting-ip`)
+ *    are set by the edge itself, so they cannot be spoofed by a client.
+ * 2. `TRUST_PROXY=false` ignores the unverified headers entirely.
+ * 3. `TRUSTED_PROXY_HOPS=n` selects the nth hop from the right of
+ *    `x-forwarded-for`, i.e. the address the last trusted proxy saw.
+ * 4. Default: the *rightmost* hop, not the leftmost.
+ *
+ * `x-forwarded-for` is a list that each proxy appends to, and the leftmost entry
+ * is whatever the client sent. Behind a plain nginx/Docker proxy an attacker
+ * wrote `X-Forwarded-For: 1.2.3.4` and rotated it per request, which gave every
+ * request a fresh per-IP rate-limit bucket. The rightmost entry is the one the
+ * nearest trusted proxy appended, so it cannot be chosen by the caller.
  */
 export function clientIp(req: Request): string {
    const vercelIp = req.headers.get('x-vercel-forwarded-for')
@@ -246,7 +264,8 @@ export function clientIp(req: Request): string {
          return hops[index] ?? 'unknown'
       }
 
-      return hops[0] ?? 'unknown'
+      /* Rightmost: appended by the closest proxy, never written by the client. */
+      return hops.at(-1) ?? 'unknown'
    }
 
    return req.headers.get('x-real-ip')?.trim() || 'unknown'

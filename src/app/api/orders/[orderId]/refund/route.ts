@@ -113,6 +113,8 @@ export async function POST(req: Request, { params }: RouteContext) {
                orderId,
                amount,
                reason: data.reason,
+               /* Remember what to restore if an operator denies the request. */
+               previousStatus: order.status,
             },
             select: {
                id: true,

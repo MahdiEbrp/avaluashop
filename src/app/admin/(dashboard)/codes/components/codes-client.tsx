@@ -12,6 +12,8 @@ interface DiscountCode {
    percent: number
    stock: number
    maxDiscountAmount: number
+   minOrderAmount: number
+   maxUsesPerUser: number
    startDate: string
    endDate: string
    createdAt: string
@@ -30,6 +32,8 @@ export function DiscountCodesClient() {
       percent: '10',
       stock: '10',
       maxDiscountAmount: '500000',
+      minOrderAmount: '0',
+      maxUsesPerUser: '1',
       startDate: formatISO(new Date(), { representation: 'date' }),
       endDate: '',
    }))
@@ -80,6 +84,8 @@ export function DiscountCodesClient() {
                percent: Number(form.percent),
                stock: Number(form.stock),
                maxDiscountAmount: Number(form.maxDiscountAmount),
+               minOrderAmount: Number(form.minOrderAmount),
+               maxUsesPerUser: Number(form.maxUsesPerUser),
                startDate: new Date(
                   form.startDate + 'T00:00:00.000Z'
                ).toISOString(),
@@ -119,6 +125,8 @@ export function DiscountCodesClient() {
                percent: code.percent,
                stock: code.stock,
                description: code.description,
+               minOrderAmount: code.minOrderAmount,
+               maxUsesPerUser: code.maxUsesPerUser,
             }),
          })
          if (!response.ok) throw new Error(t('errSaveFailed'))
@@ -231,6 +239,32 @@ export function DiscountCodesClient() {
                />
             </label>
             <label className="space-y-1 text-sm">
+               {t('minOrderAmountLabel')}
+               <input
+                  required
+                  type="number"
+                  min="0"
+                  value={form.minOrderAmount}
+                  onChange={(event) => {
+                     setForm({ ...form, minOrderAmount: event.target.value })
+                  }}
+                  className="w-full rounded-md border bg-background p-2"
+               />
+            </label>
+            <label className="space-y-1 text-sm">
+               {t('maxUsesPerUserLabel')}
+               <input
+                  required
+                  type="number"
+                  min="0"
+                  value={form.maxUsesPerUser}
+                  onChange={(event) => {
+                     setForm({ ...form, maxUsesPerUser: event.target.value })
+                  }}
+                  className="w-full rounded-md border bg-background p-2"
+               />
+            </label>
+            <label className="space-y-1 text-sm">
                {t('startDateLabel')}
                <input
                   required
@@ -290,6 +324,7 @@ export function DiscountCodesClient() {
                      <th className="p-3">{t('colCode')}</th>
                      <th className="p-3">{t('colPercent')}</th>
                      <th className="p-3">{t('colStock')}</th>
+                     <th className="p-3">{t('colLimits')}</th>
                      <th className="p-3">{t('colOrders')}</th>
                      <th className="p-3">{t('colValidity')}</th>
                      <th className="p-3">{t('colActions')}</th>
@@ -298,14 +333,14 @@ export function DiscountCodesClient() {
                <tbody>
                   {loading ? (
                      <tr>
-                        <td className="p-4" colSpan={6}>
+                        <td className="p-4" colSpan={7}>
                            {t('loading')}
                         </td>
                      </tr>
                   ) : null}
                   {!loading && codes.length === 0 ? (
                      <tr>
-                        <td className="p-4 text-muted-foreground" colSpan={6}>
+                        <td className="p-4 text-muted-foreground" colSpan={7}>
                            {t('empty')}
                         </td>
                      </tr>
@@ -346,6 +381,18 @@ export function DiscountCodesClient() {
                               }}
                               className="w-24 rounded border bg-background p-1"
                            />
+                        </td>
+                        <td className="space-y-1 p-3 text-xs">
+                           <div>
+                              {t('minOrderShort', {
+                                 amount: String(code.minOrderAmount),
+                              })}
+                           </div>
+                           <div>
+                              {t('maxUsesShort', {
+                                 count: String(code.maxUsesPerUser),
+                              })}
+                           </div>
                         </td>
                         <td className="p-3">{code._count?.order ?? 0}</td>
                         <td className="p-3">

@@ -1,7 +1,15 @@
 import { DELETE, PATCH } from '@/app/api/admin/codes/[codeId]/route'
 import { GET, POST } from '@/app/api/admin/codes/route'
 
-import { ADMIN, call, get, json, prismaMock, silenceConsole } from './helpers'
+import {
+   ADMIN,
+   call,
+   get,
+   json,
+   prismaMock,
+   silenceConsole,
+   statusOf,
+} from './helpers'
 
 vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
@@ -70,6 +78,40 @@ describe('/api/admin/codes', () => {
             }),
          })
       )
+   })
+
+   it('stores the optional floor and per-customer cap when they are supplied', async () => {
+      prismaMock.discountCode.create.mockResolvedValue({ id: 'code-2' })
+
+      const response = await POST(
+         json(
+            {
+               ...validCode,
+               minOrderAmount: 150_000,
+               maxUsesPerUser: 2,
+            },
+            ADMIN
+         )
+      )
+
+      expect(response.status).toBe(201)
+      expect(prismaMock.discountCode.create).toHaveBeenCalledWith(
+         expect.objectContaining({
+            data: expect.objectContaining({
+               minOrderAmount: 150_000,
+               maxUsesPerUser: 2,
+            }),
+         })
+      )
+
+      /* Omitted means "leave the column default", not zero. */
+      prismaMock.discountCode.create.mockClear()
+      expect(await statusOf(POST(json(validCode, ADMIN)))).toBe(201)
+      const { data } = prismaMock.discountCode.create.mock.calls[0][0] as {
+         data: Record<string, unknown>
+      }
+      expect(data).not.toHaveProperty('minOrderAmount')
+      expect(data).not.toHaveProperty('maxUsesPerUser')
    })
 
    it.each([

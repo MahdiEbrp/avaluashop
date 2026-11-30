@@ -1,9 +1,9 @@
 import { isTomanAmount, tomanToRial } from '@/lib/money'
-import { notifyOrderPaid } from '@/lib/notifications'
 import {
    completePendingOrder,
    releasePendingOrder,
 } from '@/lib/payments/order-lifecycle'
+import { sendPaidOrderNotification } from '@/lib/payments/paid-notification'
 import { verifyTabapayPayment } from '@/lib/payments/tabapay'
 import prisma from '@/lib/prisma'
 import { resolveSiteUrl } from '@/lib/site-url'
@@ -16,46 +16,6 @@ function checkoutRedirect(
    const redirectUrl = new URL(`/checkout?payment=${result}`, resolveSiteUrl())
    if (orderId) redirectUrl.searchParams.set('orderId', orderId)
    return NextResponse.redirect(redirectUrl, { status: 303 })
-}
-
-/**
- * Persian confirmation for a paid order.
- *
- * The address row carries the mobile to text; the account email is used only
- * when it exists and was verified. A phone-only account simply has no email,
- * which is a normal state, not an error.
- */
-async function notifyPaidOrder(orderId: string) {
-   try {
-      const order = await prisma.order.findUnique({
-         where: { id: orderId },
-         select: {
-            number: true,
-            payable: true,
-            userId: true,
-            address: { select: { phone: true } },
-            user: { select: { email: true, isEmailVerified: true } },
-         },
-      })
-      if (!order) return
-
-      await notifyOrderPaid({
-         mobile: order.address?.phone,
-         email: order.user.email,
-         emailVerified: order.user.isEmailVerified,
-         orderNumber: order.number,
-         payable: order.payable,
-         context: {
-            orderId,
-            orderNumber: order.number,
-            userId: order.userId,
-         },
-      })
-   } catch (error) {
-      /* A lookup failure must not turn a captured payment into an error page:
-         the redirect to the success state is what the customer needs to see. */
-      console.error('[TABAPAY_NOTIFY]', error)
-   }
 }
 
 export async function GET(request: Request) {
@@ -103,7 +63,7 @@ export async function GET(request: Request) {
          otherwise notify the customer twice. A notification failure is logged
          but must not turn a captured payment into an error page. */
       if (settled) {
-         await notifyPaidOrder(payment.orderId)
+         await sendPaidOrderNotification(payment.orderId)
       }
 
       return checkoutRedirect('success', payment.orderId)

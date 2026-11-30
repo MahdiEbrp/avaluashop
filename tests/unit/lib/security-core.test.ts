@@ -38,6 +38,11 @@ vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
 )
 
+/* A no-op that satisfies the "must be a function, not an empty one" lint. */
+const noop = () => {
+   /* intentionally silent */
+}
+
 const sendMailSpy = vi.hoisted(() =>
    vi.fn().mockResolvedValue({ messageId: 'm1' })
 )
@@ -465,6 +470,10 @@ describe('session-store, session cookies, and user-guard', () => {
             return Promise.resolve('OK')
          }),
          get: vi.fn((k: string) => Promise.resolve(data.get(k) ?? null)),
+         del: vi.fn((k: string) => {
+            data.delete(k)
+            return Promise.resolve(1)
+         }),
          eval: vi.fn((_script: string, keys: string[]) => {
             const val = data.get(keys[0]) ?? null
             data.delete(keys[0])
@@ -481,6 +490,9 @@ describe('session-store, session cookies, and user-guard', () => {
       await expect(redisBackend.get('missing')).resolves.toBeNull()
       await expect(redisBackend.consumeOnce('rk')).resolves.toBe('rv')
       await expect(redisBackend.consumeOnce('rk')).resolves.toBeNull()
+      await redisBackend.set('gone', 'x', 30)
+      await redisBackend.delete('gone')
+      await expect(redisBackend.get('gone')).resolves.toBeNull()
 
       /* Upstash env wiring via freshly reset module */
       redisSessionState.instance = fake
@@ -498,6 +510,62 @@ describe('session-store, session cookies, and user-guard', () => {
          })
       ).resolves.toBe(true)
       freshSessionStore.resetSessionStoreForTests()
+   })
+
+   it('deletes a key from the memory backend', async () => {
+      const mem = createMemorySessionBackend()
+
+      await mem.set('session', 'v', 60)
+      await mem.delete('session')
+      await expect(mem.get('session')).resolves.toBeNull()
+   })
+
+   it('refuses to boot a production deployment without a shared session store', async () => {
+      vi.stubEnv('NODE_ENV', 'production')
+      delete process.env.UPSTASH_REDIS_REST_URL
+      delete process.env.UPSTASH_REDIS_REST_TOKEN
+      vi.resetModules()
+      const store = await import('@/lib/session-store')
+
+      expect(() => {
+         store.assertSessionStoreConfiguration()
+      }).toThrow(
+         /UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are required/
+      )
+
+      /* Development stays on the in-memory fallback. */
+      vi.stubEnv('NODE_ENV', 'development')
+      expect(() => {
+         store.assertSessionStoreConfiguration()
+      }).not.toThrow()
+
+      /* ...and so does a deliberately single-instance production deployment. */
+      vi.stubEnv('NODE_ENV', 'production')
+      vi.stubEnv('REQUIRE_REDIS_SESSION_STORE', 'false')
+      expect(() => {
+         store.assertSessionStoreConfiguration()
+      }).not.toThrow()
+
+      /* An explicit opt-in fails the boot even outside production. */
+      vi.stubEnv('NODE_ENV', 'development')
+      vi.stubEnv('REQUIRE_REDIS_SESSION_STORE', 'true')
+      expect(() => {
+         store.assertSessionStoreConfiguration()
+      }).toThrow()
+      store.resetSessionStoreForTests()
+   })
+
+   it('allows the boot when Redis is configured', async () => {
+      vi.stubEnv('NODE_ENV', 'production')
+      vi.stubEnv('UPSTASH_REDIS_REST_URL', 'https://upstash.example')
+      vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', 'tok')
+      vi.resetModules()
+      const store = await import('@/lib/session-store')
+
+      expect(() => {
+         store.assertSessionStoreConfiguration()
+      }).not.toThrow()
+      store.resetSessionStoreForTests()
    })
 
    it('shares revocation across two module instances in one process', async () => {
@@ -552,7 +620,13 @@ describe('session-store, session cookies, and user-guard', () => {
          consumeRefreshToken('ref-1', { sub: 'u-rot', role: 'user' }, 300)
       ).resolves.toBe('valid')
 
-      /* Replaying the already-used refresh token triggers reuse detection & revokes subject */
+      /* A second, immediately concurrent request (the other browser tab) is
+         served once from the grace window instead of revoking every session. */
+      await expect(
+         consumeRefreshToken('ref-1', { sub: 'u-rot', role: 'user' }, 300)
+      ).resolves.toBe('valid')
+
+      /* The third one is a replay again: the grace slot is single use. */
       await expect(
          consumeRefreshToken('ref-1', { sub: 'u-rot', role: 'user' }, 300)
       ).resolves.toBe('reused')
@@ -567,6 +641,58 @@ describe('session-store, session cookies, and user-guard', () => {
       await expect(
          consumeRefreshToken('unknown-ref', { sub: 'u-rot', role: 'user' }, 300)
       ).resolves.toBe('invalid')
+   })
+
+   it('honours REFRESH_REUSE_GRACE_SECONDS=0 by keeping strict single use', async () => {
+      vi.stubEnv('REFRESH_REUSE_GRACE_SECONDS', '0')
+      await registerRefreshToken(
+         'ref-strict',
+         { sub: 'u-strict', role: 'user' },
+         300
+      )
+
+      await expect(
+         consumeRefreshToken(
+            'ref-strict',
+            { sub: 'u-strict', role: 'user' },
+            300
+         )
+      ).resolves.toBe('valid')
+      await expect(
+         consumeRefreshToken(
+            'ref-strict',
+            { sub: 'u-strict', role: 'user' },
+            300
+         )
+      ).resolves.toBe('reused')
+   })
+
+   it('ignores a malformed grace value and falls back to the default window', async () => {
+      vi.stubEnv('REFRESH_REUSE_GRACE_SECONDS', 'not-a-number')
+      await registerRefreshToken('ref-bad', { sub: 'u-bad', role: 'user' }, 300)
+
+      await expect(
+         consumeRefreshToken('ref-bad', { sub: 'u-bad', role: 'user' }, 300)
+      ).resolves.toBe('valid')
+      await expect(
+         consumeRefreshToken('ref-bad', { sub: 'u-bad', role: 'user' }, 300)
+      ).resolves.toBe('valid')
+   })
+
+   it('treats an expired grace slot as a replay', async () => {
+      const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000)
+      await registerRefreshToken('ref-old', { sub: 'u-old', role: 'user' }, 300)
+      await expect(
+         consumeRefreshToken('ref-old', { sub: 'u-old', role: 'user' }, 300)
+      ).resolves.toBe('valid')
+
+      /* Past the window: a token that was rotated minutes ago is stolen, not a
+         racing tab. */
+      now.mockReturnValue(1_000_000 + 60_000)
+      await expect(
+         consumeRefreshToken('ref-old', { sub: 'u-old', role: 'user' }, 300)
+      ).resolves.toBe('reused')
+      now.mockRestore()
    })
 
    it('handles startSession and terminateSession cookie parsing edge cases', async () => {
@@ -616,5 +742,64 @@ describe('session-store, session cookies, and user-guard', () => {
       prismaMock.user.findUnique.mockResolvedValueOnce({ isBanned: true })
       const blocked = await rejectBannedUser('u-banned')
       expect(blocked?.status).toBe(403)
+   })
+})
+
+describe('withSessionStore', () => {
+   it('returns the value and passes plain errors through as infrastructure failures', async () => {
+      const { isSessionInfrastructureError, withSessionStore } =
+         await import('@/lib/session-errors')
+      const error = vi.spyOn(console, 'error').mockImplementation(noop)
+
+      await expect(
+         withSessionStore('read', () => Promise.resolve('ok'))
+      ).resolves.toBe('ok')
+
+      /* A thrown Error keeps its message in the log so an operator can tell
+         ECONNREFUSED from a timeout. */
+      await expect(
+         withSessionStore('read', () =>
+            Promise.reject(new Error('ECONNREFUSED'))
+         )
+      ).rejects.toSatisfy(isSessionInfrastructureError)
+
+      const logged = JSON.parse(String(error.mock.calls[0][0])) as {
+         event: string
+         operation: string
+         errorCode: string
+      }
+      expect(logged).toMatchObject({
+         event: 'session_store_unavailable',
+         operation: 'read',
+         errorCode: 'ECONNREFUSED',
+      })
+
+      /* A rejection that is not an Error still has to be classified. */
+      await expect(
+         /* A non-Error rejection is what a bare `throw 'boom'` produces, and the
+            wrapper must classify it instead of letting it escape untyped. */
+         withSessionStore('write', () =>
+            // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- a string rejection is the case under test
+            Promise.reject('boom')
+         )
+      ).rejects.toSatisfy(isSessionInfrastructureError)
+      const fallback = JSON.parse(String(error.mock.calls[1][0])) as {
+         errorCode: string
+      }
+      expect(fallback.errorCode).toBe('UNKNOWN_ERROR')
+
+      error.mockRestore()
+   })
+
+   it('marks only its own errors as infrastructure failures', async () => {
+      const { SessionInfrastructureError, isSessionInfrastructureError } =
+         await import('@/lib/session-errors')
+
+      expect(isSessionInfrastructureError(new Error('nope'))).toBe(false)
+      const wrapped = new SessionInfrastructureError(
+         'SESSION_STORE_UNAVAILABLE'
+      )
+      expect(isSessionInfrastructureError(wrapped)).toBe(true)
+      expect(wrapped.name).toBe('SessionInfrastructureError')
    })
 })

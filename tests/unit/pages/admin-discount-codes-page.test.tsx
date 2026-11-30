@@ -104,6 +104,16 @@ describe('admin discount codes page', () => {
       fireEvent.change(screen.getByLabelText('حداکثر مبلغ تخفیف (تومان)'), {
          target: { value: '300000' },
       })
+      /* The new floor and per-customer cap travel with the payload. */
+      fireEvent.change(screen.getByLabelText('حداقل مبلغ سفارش (تومان)'), {
+         target: { value: '150000' },
+      })
+      fireEvent.change(
+         screen.getByLabelText('سقف استفاده هر کاربر (۰ = بی‌نهایت)'),
+         {
+            target: { value: '2' },
+         }
+      )
       fireEvent.change(screen.getByLabelText('تاریخ شروع'), {
          target: { value: '2026-11-01' },
       })
@@ -124,6 +134,16 @@ describe('admin discount codes page', () => {
       await waitFor(() =>
          expect(screen.getByText('WINTER20')).toBeInTheDocument()
       )
+
+      const requestInit = fetchMock.mock.calls[1][1] as RequestInit
+      const createdBody = JSON.parse(requestInit.body as string) as Record<
+         string,
+         unknown
+      >
+      expect(createdBody).toMatchObject({
+         minOrderAmount: 150_000,
+         maxUsesPerUser: 2,
+      })
 
       // Duplicate error
       fireEvent.change(screen.getByPlaceholderText('مثلاً WINTER20'), {

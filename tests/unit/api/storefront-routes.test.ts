@@ -753,6 +753,8 @@ describe('POST /api/orders', () => {
          id: 'd1',
          percent: 10,
          maxDiscountAmount: 20,
+         minOrderAmount: 0,
+         maxUsesPerUser: 1,
       })
       prismaMock.discountCode.updateMany.mockResolvedValue({ count: 1 })
 
@@ -766,7 +768,24 @@ describe('POST /api/orders', () => {
             startDate: { lte: expect.any(Date) },
             endDate: { gte: expect.any(Date) },
          },
-         select: { id: true, percent: true, maxDiscountAmount: true },
+         select: {
+            id: true,
+            percent: true,
+            maxDiscountAmount: true,
+            minOrderAmount: true,
+            maxUsesPerUser: true,
+         },
+      })
+      /* One redemption per customer by default, counted against orders that
+         were not cancelled. */
+      expect(prismaMock.order.count).toHaveBeenCalledWith({
+         where: {
+            userId: USER['X-USER-ID'],
+            discountCodeId: 'd1',
+            status: {
+               in: expect.arrayContaining(['PendingPayment', 'Delivered']),
+            },
+         },
       })
       expect(prismaMock.discountCode.updateMany).toHaveBeenCalledWith({
          where: {
@@ -786,6 +805,62 @@ describe('POST /api/orders', () => {
             payable: 240,
          }),
       })
+   })
+
+   it('enforces the coupon floor and the per-customer limit', async () => {
+      stubSuccess()
+      const coupon = {
+         id: 'd1',
+         percent: 10,
+         maxDiscountAmount: 20,
+         minOrderAmount: 10_000,
+         maxUsesPerUser: 2,
+      }
+      prismaMock.discountCode.findFirst.mockResolvedValue(coupon)
+
+      const tooSmall = await ordersPOST(
+         json({ addressId: 'ad1', discountCode: 'SAVE10' }, USER)
+      )
+      expect(tooSmall.status).toBe(400)
+      await expect(tooSmall.json()).resolves.toEqual({
+         message: 'DISCOUNT_MIN_ORDER_NOT_MET',
+      })
+      /* The floor is checked before the coupon is decremented. */
+      expect(prismaMock.discountCode.updateMany).not.toHaveBeenCalled()
+
+      prismaMock.discountCode.findFirst.mockResolvedValue({
+         ...coupon,
+         minOrderAmount: 100,
+      })
+      prismaMock.order.count.mockResolvedValue(2)
+
+      const exhausted = await ordersPOST(
+         json({ addressId: 'ad1', discountCode: 'SAVE10' }, USER)
+      )
+      expect(exhausted.status).toBe(409)
+      await expect(exhausted.json()).resolves.toEqual({
+         message: 'DISCOUNT_CODE_ALREADY_USED',
+      })
+      expect(prismaMock.discountCode.updateMany).not.toHaveBeenCalled()
+   })
+
+   it('skips the per-customer limit when it is disabled with 0', async () => {
+      stubSuccess()
+      prismaMock.discountCode.findFirst.mockResolvedValue({
+         id: 'd1',
+         percent: 10,
+         maxDiscountAmount: 20,
+         minOrderAmount: 0,
+         maxUsesPerUser: 0,
+      })
+      prismaMock.discountCode.updateMany.mockResolvedValue({ count: 1 })
+
+      const response = await ordersPOST(
+         json({ addressId: 'ad1', discountCode: 'SAVE10' }, USER)
+      )
+
+      expect(response.status).toBe(201)
+      expect(prismaMock.order.count).not.toHaveBeenCalled()
    })
 
    it('rejects an expired or unknown discount code', async () => {

@@ -1,4 +1,9 @@
-import { TABAPAY_PROVIDER_CODE, providerSettings } from '@/lib/payments/tabapay'
+import {
+   TABAPAY_PROVIDER_CODE,
+   TABAPAY_SECRET_PURPOSE,
+   isSandboxEnabled,
+   providerSettings,
+} from '@/lib/payments/tabapay'
 import prisma from '@/lib/prisma'
 import { adminId } from '@/lib/require-admin'
 import {
@@ -46,11 +51,36 @@ function isAdminRequest(req: Request) {
    return Boolean(adminId(req))
 }
 
+/* The single answer for both "the key you typed cannot be encrypted" and "the
+   gateway needs a key you have not given", so the UI shows one instruction. */
+function credentialRejection() {
+   return NextResponse.json(
+      { message: 'GATEWAY_CREDENTIALS_REQUIRED_OR_ENCRYPTION_KEY_INVALID' },
+      { status: 400 }
+   )
+}
+
+/* Encrypts a freshly typed merchant key, or keeps the stored blob untouched.
+   `null` means "could not be sealed", which is a rejected update. */
+function sealMerchantKey(
+   merchantKey: string | undefined,
+   stored: string | null | undefined
+): string | null {
+   if (!merchantKey) return stored ?? null
+
+   try {
+      return encryptSettingSecret(merchantKey, TABAPAY_SECRET_PURPOSE)
+   } catch (error) {
+      console.error('[ADMIN_SETTINGS_ENCRYPT_KEY]', error)
+      return null
+   }
+}
+
 function credentialsReadable(blob: string | null | undefined) {
    if (!blob) return false
 
    try {
-      decryptSettingSecret(blob)
+      decryptSettingSecret(blob, TABAPAY_SECRET_PURPOSE)
       return true
    } catch {
       return false
@@ -103,7 +133,7 @@ export async function GET(req: Request) {
             /* Reported as stored, not masked by key availability: masking it
                made simply saving the page silently disable the gateway. */
             isActive: provider?.isActive ?? false,
-            sandbox: providerSettings(provider?.settings).sandbox !== false,
+            sandbox: isSandboxEnabled(providerSettings(provider?.settings)),
             credentialsConfigured: credentialsReadable(
                provider?.credentialsEncrypted
             ),
@@ -128,23 +158,27 @@ export async function PUT(req: Request) {
       const existing = await resolveProvider()
       const current = providerSettings(existing?.settings)
 
+      const storedSandbox = isSandboxEnabled(current)
+
       const gatewayChanged =
          Boolean(input.merchantKey) ||
-         input.sandbox !== (current.sandbox !== false) ||
+         input.sandbox !== storedSandbox ||
          input.gatewayActive !== (existing?.isActive ?? false)
 
-      const credentialsEncrypted = input.merchantKey
-         ? encryptSettingSecret(input.merchantKey)
-         : (existing?.credentialsEncrypted ?? null)
+      /* A key the server cannot decrypt cannot enable the gateway either, so a
+         re-typed merchant key is validated before anything is written. */
+      const credentialsEncrypted = sealMerchantKey(
+         input.merchantKey,
+         existing?.credentialsEncrypted
+      )
+      /* A typed key that failed to seal is rejected; a stored key simply being
+         absent is only fatal when the gateway is being switched on. */
+      if (input.merchantKey && credentialsEncrypted === null) {
+         return credentialRejection()
+      }
 
       if (input.gatewayActive && !credentialsReadable(credentialsEncrypted)) {
-         return NextResponse.json(
-            {
-               message:
-                  'GATEWAY_CREDENTIALS_REQUIRED_OR_ENCRYPTION_KEY_INVALID',
-            },
-            { status: 400 }
-         )
+         return credentialRejection()
       }
 
       /* Preserve unknown keys: `settings` is free-form JSON shared with other

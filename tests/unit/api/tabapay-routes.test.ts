@@ -336,9 +336,9 @@ describe('POST /api/payments/tabapay', () => {
       expect(releasePendingOrder).not.toHaveBeenCalled()
    })
 
-   it('does not attempt a release when the request never named an order', async () => {
-      /* An unparseable body leaves `orderId` undefined, so the catch block has
-         nothing to compensate. */
+   it('rejects a malformed body with 400 instead of a gateway failure', async () => {
+      /* It used to fall into the create-failure path and answer 502, which hid
+         the real cause: the caller sent bad JSON. */
       const response = await tabapayPOST(
          new Request('http://localhost/api/payments/tabapay', {
             method: 'POST',
@@ -347,7 +347,41 @@ describe('POST /api/payments/tabapay', () => {
          })
       )
 
-      expect(response.status).toBe(502)
+      expect(response.status).toBe(400)
+      await expect(response.json()).resolves.toEqual({
+         message: 'INVALID_JSON',
+      })
+      expect(releasePendingOrder).not.toHaveBeenCalled()
+   })
+
+   it('rejects a non-object body with 400 too', async () => {
+      const response = await tabapayPOST(
+         new Request('http://localhost/api/payments/tabapay', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', ...USER },
+            body: '[]',
+         })
+      )
+
+      expect(response.status).toBe(400)
+      await expect(response.json()).resolves.toEqual({
+         message: 'INVALID_JSON',
+      })
+   })
+
+   it('does not attempt a release when the request never named an order', async () => {
+      const response = await tabapayPOST(
+         new Request('http://localhost/api/payments/tabapay', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', ...USER },
+            body: JSON.stringify({}),
+         })
+      )
+
+      expect(response.status).toBe(400)
+      await expect(response.json()).resolves.toEqual({
+         message: 'ORDER_ID_REQUIRED',
+      })
       expect(releasePendingOrder).not.toHaveBeenCalled()
    })
 

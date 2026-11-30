@@ -8,6 +8,7 @@ import {
    AUTH_SEND_POLICY,
    AUTH_TARGET_DAILY_POLICY,
    clientIp,
+   consume,
    consumeAll,
    limitKey,
    tooManyRequests,
@@ -47,10 +48,6 @@ export async function POST(req: NextRequest) {
             key: limitKey('admin-otp-send', ip, address),
             policy: AUTH_SEND_POLICY,
          },
-         {
-            key: limitKey('admin-otp-daily', 'global', address),
-            policy: AUTH_TARGET_DAILY_POLICY,
-         },
       ])
 
       if (!verdict.allowed) return tooManyRequests(verdict.retryAfterSeconds)
@@ -64,6 +61,15 @@ export async function POST(req: NextRequest) {
       })
 
       if (owner && !isOtpCoolingDown(owner.otpExpiresAt)) {
+         /* The daily budget is spent only when a code is really issued. Charged
+            up front it let anyone burn an admin's 15 deliveries for the day with
+            fifteen requests that sent no mail at all. */
+         const daily = await consume(
+            limitKey('admin-otp-daily', 'global', address),
+            AUTH_TARGET_DAILY_POLICY
+         )
+         if (!daily.allowed) return tooManyRequests(daily.retryAfterSeconds)
+
          const OTP = generateOtp()
 
          await prisma.owner.update({

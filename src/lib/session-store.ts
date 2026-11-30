@@ -7,12 +7,20 @@ import { Redis } from '@upstash/redis'
  *
  * Uses Upstash Redis in multi-instance production and bounded process memory
  * when Redis is unconfigured in local/test environments.
+ *
+ * On Vercel every request may land on a different instance. A refresh token
+ * registered on instance A is then unknown to instance B, `consumeRefreshToken`
+ * answers `'invalid'`, and the customer is logged out after 60 minutes — while
+ * a revoke (logout, ban) on one instance leaves the other instances' copies
+ * valid. Process memory is therefore only a development fallback: a production
+ * boot without Redis fails closed, exactly like the rate limiter does.
  */
 
 export interface SessionStateBackend {
    set(key: string, value: string, ttlSeconds: number): Promise<void>
    get(key: string): Promise<string | null>
    consumeOnce(key: string): Promise<string | null>
+   delete(key: string): Promise<void>
 }
 
 const MAX_MEMORY_ENTRIES = 10_000
@@ -89,12 +97,21 @@ export function createMemorySessionBackend(
          if (value !== null) entries.delete(key)
          return Promise.resolve(value)
       },
+      delete(key) {
+         entries.delete(key)
+         return Promise.resolve()
+      },
    }
 }
 
 export interface SessionRedisLike {
-   set: (key: string, value: string, opts?: { ex?: number }) => Promise<unknown>
+   set: (
+      key: string,
+      value: string,
+      opts?: { ex?: number; nx?: boolean }
+   ) => Promise<unknown>
    get: (key: string) => Promise<unknown>
+   del: (key: string) => Promise<unknown>
    eval: (script: string, keys: string[], args: string[]) => Promise<unknown>
 }
 
@@ -120,13 +137,45 @@ export function createRedisSessionBackend(
          const value = await redis.eval(CONSUME_ONCE_LUA, [key], [])
          return typeof value === 'string' ? value : null
       },
+      async delete(key) {
+         await redis.del(key)
+      },
    }
 }
 
 let activeBackend: SessionStateBackend | undefined
 
+/**
+ * Refuse to boot a production deployment on per-instance session state.
+ *
+ * `REQUIRE_REDIS_SESSION_STORE=false` is the documented escape hatch for a
+ * deliberate single-instance deployment (the Docker image, a VPS); it is *not*
+ * the default, because the default has to be safe on Vercel.
+ */
+export function assertSessionStoreConfiguration(): void {
+   const required =
+      process.env.REQUIRE_REDIS_SESSION_STORE !== 'false' &&
+      (process.env.NODE_ENV === 'production' ||
+         process.env.REQUIRE_REDIS_SESSION_STORE === 'true')
+
+   if (
+      required &&
+      (!process.env.UPSTASH_REDIS_REST_URL ||
+         !process.env.UPSTASH_REDIS_REST_TOKEN)
+   ) {
+      throw new Error(
+         'UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are required: ' +
+            'session revocation and refresh-token rotation need a shared store. ' +
+            'Set REQUIRE_REDIS_SESSION_STORE=false only for a single-instance ' +
+            'deployment.'
+      )
+   }
+}
+
 function backend(): SessionStateBackend {
    if (activeBackend) return activeBackend
+
+   assertSessionStoreConfiguration()
 
    const url = process.env.UPSTASH_REDIS_REST_URL
    const token = process.env.UPSTASH_REDIS_REST_TOKEN
@@ -204,17 +253,46 @@ export async function registerRefreshToken(
 }
 
 /**
+ * How long a rotated refresh token is still accepted, by exactly one caller.
+ *
+ * Two tabs of one browser share the refresh cookie: both fire
+ * `POST /api/auth/refresh` within milliseconds, both present the *same* token,
+ * and the second one used to look like a replay — which revoked every session
+ * the customer had on every device. Inside this window the second caller
+ * receives a rotation of its own instead, and the token is burned for good;
+ * past it a replay is treated as theft again.
+ *
+ * `REFRESH_REUSE_GRACE_SECONDS=0` disables the window (strict single use).
+ */
+export const DEFAULT_REFRESH_REUSE_GRACE_SECONDS = 20
+
+function refreshGraceMs(): number {
+   const raw = Number(process.env.REFRESH_REUSE_GRACE_SECONDS)
+   const seconds =
+      Number.isFinite(raw) && raw >= 0
+         ? raw
+         : DEFAULT_REFRESH_REUSE_GRACE_SECONDS
+
+   return seconds * 1000
+}
+
+/**
  * Single-use refresh consumption with reuse detection:
  * - `'valid'`: active refresh token consumed once and marked used.
  * - `'reused'`: an already-rotated refresh token was replayed; all sessions for
  *   the subject are immediately revoked.
  * - `'invalid'`: unknown or expired refresh token.
+ *
+ * A token that was consumed within the grace window may be consumed one more
+ * time; the slot is claimed with an atomic get-and-delete, so only one
+ * concurrent request wins it and a third one is a replay again.
  */
 export async function consumeRefreshToken(
    jti: string,
    owner: { sub: string; role: SessionRole },
    remainingTtlSeconds: number
 ): Promise<'valid' | 'reused' | 'invalid'> {
+   const graceMs = refreshGraceMs()
    const active = await backend().consumeOnce(`sess:refresh:active:${jti}`)
    if (active === `${owner.role}:${owner.sub}`) {
       await backend().set(
@@ -222,16 +300,33 @@ export async function consumeRefreshToken(
          `${owner.role}:${owner.sub}`,
          Math.max(60, remainingTtlSeconds)
       )
+      if (graceMs > 0) {
+         await backend().set(
+            `sess:refresh:grace:${jti}`,
+            String(Date.now() + graceMs),
+            Math.ceil(graceMs / 1000)
+         )
+      }
       return 'valid'
    }
 
    const previouslyUsed = await backend().get(`sess:refresh:used:${jti}`)
-   if (previouslyUsed !== null) {
-      await revokeSubjectSessions(owner.role, owner.sub)
-      return 'reused'
+   if (previouslyUsed === null) return 'invalid'
+
+   if (graceMs > 0) {
+      /* `consumeOnce` makes the grace slot single-use: a third concurrent
+         request has no slot left and is treated as a replay. */
+      const graceUntilRaw = await backend().consumeOnce(
+         `sess:refresh:grace:${jti}`
+      )
+      const graceUntil = Number.parseInt(graceUntilRaw ?? '', 10)
+      if (Number.isFinite(graceUntil) && graceUntil > Date.now()) {
+         return 'valid'
+      }
    }
 
-   return 'invalid'
+   await revokeSubjectSessions(owner.role, owner.sub)
+   return 'reused'
 }
 
 /** Resets cached backend state between isolated unit tests. */
