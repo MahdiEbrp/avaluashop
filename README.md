@@ -37,7 +37,7 @@ once, no `-w` flags, no per-workspace `node_modules` to reason about.
 ## 🥂 Features
 
 - **Next.js 16** App Router, React Server Components, Turbopack builds
-- **React 19** + TypeScript 5.9 (strict typecheck script included)
+- **React 19** + TypeScript 6 (strict typecheck script included)
 - Admin dashboard for products, categories, brands, banners, orders, payments and users
 - Authentication via JWT in `httpOnly` cookies, enforced in `proxy.ts`
 - File uploads with `next-cloudinary`
@@ -83,7 +83,7 @@ left-to-right instead, change that one attribute in `src/app/layout.tsx`.
 ## 🏃 Getting started
 
 ```bash
-git clone https://github.com/avaluashop/avaluashop
+git clone https://github.com/MahdiEbrp/avaluashop
 cd avaluashop
 
 # single install — one package, no workspaces
@@ -134,16 +134,71 @@ npm run test:stress      # load / soak
 
 The app reads these from `.env` at the repository root:
 
-| Variable                                                  | Required | Notes                                               |
-| --------------------------------------------------------- | -------- | --------------------------------------------------- |
-| `DATABASE_URL`                                            | ✅       | PostgreSQL connection string (Neon, Supabase, RDS…) |
-| `JWT_SECRET_KEY`                                          | ✅       | Random 32+ char string used to sign session tokens  |
-| `NEXT_PUBLIC_URL`                                         | ✅       | Public base URL of the app                          |
-| `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`                       | ✅       | Cloudinary cloud for product images                 |
-| `NEXT_PUBLIC_GOOGLE_OAUTH_ID` / `GOOGLE_OAUTH_SECRET`     | ➖       | Enables Google sign-in                              |
-| `MAIL_SMTP_SERVICE` / `MAIL_SMTP_USER` / `MAIL_SMTP_PASS` | ➖       | Outgoing mail for OTP + invoices                    |
+| Variable                                                  | Required | Notes                                                                      |
+| --------------------------------------------------------- | -------- | -------------------------------------------------------------------------- |
+| `DATABASE_URL`                                            | ✅       | PostgreSQL connection string (Neon, Supabase, RDS…)                        |
+| `JWT_SECRET_KEY`                                          | ✅       | Random 32+ char string used to sign session tokens                         |
+| `OTP_PEPPER`                                              | ✅       | Random 32+ char string; keys the HMAC of login codes — no OTP without it   |
+| `APP_SETTINGS_ENCRYPTION_KEY`                             | ✅       | 32 bytes (base64 or hex); encrypts the stored gateway credentials          |
+| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`     | ✅       | Shared session store + rate limiter — **required in production** (below)   |
+| `NEXT_PUBLIC_URL`                                         | ✅       | Public base URL of the app                                                 |
+| `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`                       | ✅       | Cloudinary cloud for product images                                        |
+| `CRON_SECRET`                                             | ➖/✅    | 16+ chars; bearer token for `/api/internal/*` — required if the sweep runs |
+| `MAIL_SMTP_SERVICE` / `MAIL_SMTP_USER` / `MAIL_SMTP_PASS` | ➖       | Outgoing mail for OTP + invoices                                           |
+| `SMS_API_KEY`                                             | ➖       | sms.ir key for phone OTP and order SMS                                     |
+| `NEXT_PUBLIC_GOOGLE_OAUTH_ID` / `GOOGLE_OAUTH_SECRET`     | ➖       | Enables Google sign-in                                                     |
 
 Never commit `.env` — only `.env.example` is tracked.
+
+### Why Redis is required
+
+Sessions are not stored in the cookie alone. A logout (or a ban) writes a
+revocation marker to a shared store, and every refresh token is single-use with
+rotation and reuse detection. On a serverless platform each request can be
+handled by a different instance:
+
+- a refresh token registered by instance A is unknown to instance B, which
+  answers `'invalid'` — the customer is logged out after the 60-minute access
+  token expires;
+- a revoke on A leaves B's view of the session valid, so a logout does not log
+  out.
+
+Process memory is therefore a **development-only** fallback. Set
+`REQUIRE_REDIS_SESSION_STORE=true` to make a Redis-less boot fail outright
+(recommended for anything multi-instance); leave it unset for a single-instance
+deployment (the Docker image, a VPS). Without Redis a production boot prints a
+`session_store_not_shared` warning and `/api/health` answers
+`"sessionStore": "per-instance"` — alert on that field, because that deployment
+logs everyone out after an hour on more than one instance. The rate limiter has
+the matching `REQUIRE_REDIS_RATE_LIMIT` switch.
+
+### Other operational switches
+
+| Variable                               | Default | Purpose                                                                       |
+| -------------------------------------- | ------- | ----------------------------------------------------------------------------- |
+| `DATABASE_POOL_MAX`                    | `10`    | Connections per process. Use a pooler and keep this small on serverless       |
+| `TABAPAY_SANDBOX`                      | —       | `true`/`false`. Sandbox is never a production default (see `docs/tabapay.md`) |
+| `TRUST_PROXY` / `TRUSTED_PROXY_HOPS`   | —       | How `X-Forwarded-For` is read; the rightmost hop is used by default           |
+| `REFRESH_REUSE_GRACE_SECONDS`          | `20`    | Window in which a concurrently rotated refresh token is accepted again        |
+| `APP_SETTINGS_ENCRYPTION_KEY_PREVIOUS` | —       | Comma-separated old keys, still accepted for decryption (key rotation)        |
+
+### Scheduling
+
+Two schedulers run the pending-payment sweep, on purpose:
+
+- **Vercel cron** (`vercel.json`) — daily at 03:00 UTC. That is the fastest
+  schedule a Hobby account allows, and a more frequent expression is not merely
+  ignored: it fails the **whole deployment**. On Pro, change it to `0 * * * *`
+  (hourly).
+- **GitHub Actions** (`.github/workflows/reconcile.yml`) — hourly at :15. This
+  is the scheduler that actually keeps the sweep hourly, and the reason a second
+  one exists at all: GitHub disables scheduled workflows in a public repository
+  after 60 days without a commit, and Vercel's own cron is rate-limited on the
+  free plan. Each covers the other's failure mode.
+
+Overlapping runs are safe — the sweep takes a Postgres advisory lock and every
+order transition is a compare-and-set — and a run that loses the lock reports
+`skippedForConcurrentRun`.
 
 ## 🗄 Database
 

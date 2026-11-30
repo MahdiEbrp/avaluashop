@@ -329,7 +329,9 @@ describe('client identity and keys', () => {
       const xffReq = new Request('http://localhost', {
          headers: { 'x-forwarded-for': `${spoofed}, ${proxyAdded}` },
       })
-      expect(clientIp(xffReq)).toBe(spoofed)
+      /* Default: the rightmost entry — what the nearest trusted proxy appended,
+         not what the client wrote. */
+      expect(clientIp(xffReq)).toBe(proxyAdded)
 
       vi.stubEnv('TRUSTED_PROXY_HOPS', '1')
       expect(clientIp(xffReq)).toBe(proxyAdded)
@@ -338,7 +340,29 @@ describe('client identity and keys', () => {
       expect(clientIp(xffReq)).toBe(spoofed)
 
       vi.stubEnv('TRUSTED_PROXY_HOPS', 'not-a-number')
+      expect(clientIp(xffReq)).toBe(proxyAdded)
+
+      vi.stubEnv('TRUSTED_PROXY_HOPS', '9')
       expect(clientIp(xffReq)).toBe(spoofed)
+   })
+
+   it('cannot be fooled by a client-chosen X-Forwarded-For behind a plain proxy', () => {
+      /* An attacker rotates the header per request; the value their own proxy
+         appends is what the limiter must key on. */
+      const seen = new Set(
+         [1, 2, 3].map((n) => {
+            const forged = `10.0.0.${n}`
+            const real = ipv4(198, 51, 100, 9)
+
+            return clientIp(
+               new Request('http://localhost', {
+                  headers: { 'x-forwarded-for': `${forged}, ${real}` },
+               })
+            )
+         })
+      )
+
+      expect([...seen]).toEqual([ipv4(198, 51, 100, 9)])
    })
 
    it('ignores proxy headers when TRUST_PROXY=false and falls back to x-real-ip / unknown', () => {

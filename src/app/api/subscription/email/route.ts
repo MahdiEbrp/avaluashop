@@ -6,12 +6,20 @@ import {
    limitKey,
    tooManyRequests,
 } from '@/lib/rate-limit'
+import { UNSUBSCRIBE_TOKEN_PATTERN } from '@/lib/unsubscribe'
 import { rejectBannedUser } from '@/lib/user-guard'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
 
+/**
+ * Only a CSPRNG token is accepted (see `lib/unsubscribe`): the column's
+ * `cuid()` default is enumerable, so a legacy cuid link is rejected with 400
+ * before it can reach a query.
+ */
 const unsubscribeSchema = z.object({
-   emailUnsubscribeToken: z.string().trim().min(1).max(128),
+   emailUnsubscribeToken: z.string().trim().regex(UNSUBSCRIBE_TOKEN_PATTERN, {
+      message: 'INVALID_UNSUBSCRIBE_TOKEN',
+   }),
 })
 
 export async function POST(req: Request) {
@@ -82,6 +90,19 @@ export async function DELETE(req: Request) {
          return NextResponse.json(
             { message: 'INVALID_UNSUBSCRIBE_TOKEN' },
             { status: 400 }
+         )
+      }
+      /* An unknown (or rotated) token is a missing resource, not a server
+         fault: Prisma answers `P2025` and the caller must see 404. */
+      if (
+         typeof error === 'object' &&
+         error !== null &&
+         'code' in error &&
+         error.code === 'P2025'
+      ) {
+         return NextResponse.json(
+            { message: 'UNSUBSCRIBE_TOKEN_NOT_FOUND' },
+            { status: 404 }
          )
       }
       console.error('[SUBSCRIPTION]', error)

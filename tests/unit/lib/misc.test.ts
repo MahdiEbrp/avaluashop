@@ -354,4 +354,29 @@ describe('lib/prisma', () => {
          adapter?.config?.connectionString ?? adapter?.connectionString
       ).toBe(process.env.DATABASE_URL)
    })
+
+   it('sizes the pool from DATABASE_POOL_MAX and ignores nonsense', async () => {
+      /* A serverless platform starts many processes; the default is deliberately
+         small and only an operator who knows their pooler may raise it. */
+      const poolOf = async (raw?: string) => {
+         if (raw) process.env.DATABASE_POOL_MAX = raw
+         else delete process.env.DATABASE_POOL_MAX
+         vi.resetModules()
+         delete globalState.prisma
+         const { default: prisma } = await import('@/lib/prisma')
+         const adapter = (prisma as unknown as Probe).options?.adapter as {
+            config?: { max?: number }
+         }
+         return adapter.config?.max
+      }
+
+      await expect(poolOf()).resolves.toBe(10)
+      await expect(poolOf('40')).resolves.toBe(40)
+      /* Out of range, zero, and garbage all fall back to the default. */
+      await expect(poolOf('0')).resolves.toBe(10)
+      await expect(poolOf('500')).resolves.toBe(10)
+      await expect(poolOf('many')).resolves.toBe(10)
+
+      delete process.env.DATABASE_POOL_MAX
+   })
 })

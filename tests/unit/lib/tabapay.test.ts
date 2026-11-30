@@ -1,6 +1,9 @@
 import {
    TABAPAY_PROVIDER_CODE,
+   TABAPAY_SECRET_PURPOSE,
+   TABAPAY_TIMEOUT_MS,
    createTabapayPayment,
+   isSandboxEnabled,
    providerSettings,
    validateTabapayConfiguration,
    verifyTabapayPayment,
@@ -20,7 +23,10 @@ function providerRow(overrides: Record<string, unknown> = {}) {
    return {
       isActive: true,
       settings: { sandbox: true },
-      credentialsEncrypted: encryptSettingSecret(merchantKey),
+      credentialsEncrypted: encryptSettingSecret(
+         merchantKey,
+         TABAPAY_SECRET_PURPOSE
+      ),
       ...overrides,
    }
 }
@@ -29,7 +35,15 @@ function gatewayResponse(body: unknown) {
    return Response.json(body)
 }
 
+/* Every fixture row requests sandbox; production would refuse it, so the suite
+   pins a non-production environment explicitly instead of relying on the
+   ambient one. */
+function inDevelopment() {
+   vi.stubEnv('NODE_ENV', 'development')
+}
+
 beforeEach(() => {
+   inDevelopment()
    process.env.APP_SETTINGS_ENCRYPTION_KEY = Buffer.alloc(32, 5).toString(
       'base64'
    )
@@ -42,6 +56,7 @@ afterEach(() => {
    delete process.env.APP_SETTINGS_ENCRYPTION_KEY
    delete process.env.APP_URL
    delete process.env.NEXT_PUBLIC_APP_URL
+   vi.unstubAllEnvs()
    vi.unstubAllGlobals()
 })
 
@@ -208,7 +223,8 @@ describe('Tabapay adapter configuration', () => {
       ['null', null],
       ['an array', []],
       ['a string', 'sandbox'],
-   ])('defaults to sandbox when settings is %s', async (_label, settings) => {
+      ['an empty object', {}],
+   ])('never chooses sandbox when settings is %s', async (_label, settings) => {
       prismaMock.paymentProvider.findUnique.mockResolvedValue(
          providerRow({ settings })
       )
@@ -224,9 +240,65 @@ describe('Tabapay adapter configuration', () => {
 
       await createTabapayPayment({ amountRial: 250_000, orderNumber: 1 })
 
+      /* Missing settings mean "not a sandbox", not "sandbox by accident". */
       expect(fetchMock.mock.calls[0][0]).toBe(
-         'https://api.tabapay.ir/v1/sandbox/create'
+         'https://api.tabapay.ir/v1/create'
       )
+   })
+
+   it('never routes to sandbox in production without an explicit override', async () => {
+      vi.stubEnv('NODE_ENV', 'production')
+      prismaMock.paymentProvider.findUnique.mockResolvedValue(
+         providerRow({ settings: { sandbox: true } })
+      )
+      const fetchMock = vi.fn((_url: string, _init?: RequestInit) =>
+         gatewayResponse({
+            responseCode: 1,
+            status: 'success',
+            token: 't1',
+            url: 'https://api.tabapay.ir/pay/t1',
+         })
+      )
+      vi.stubGlobal('fetch', fetchMock)
+
+      await createTabapayPayment({ amountRial: 250_000, orderNumber: 1 })
+
+      expect(fetchMock.mock.calls[0][0]).toBe(
+         'https://api.tabapay.ir/v1/create'
+      )
+   })
+
+   it('honours an explicit TABAPAY_SANDBOX switch in every environment', () => {
+      vi.stubEnv('NODE_ENV', 'production')
+
+      vi.stubEnv('TABAPAY_SANDBOX', 'true')
+      expect(isSandboxEnabled({ sandbox: false })).toBe(true)
+
+      vi.stubEnv('TABAPAY_SANDBOX', 'false')
+      expect(isSandboxEnabled({ sandbox: true })).toBe(false)
+      expect(isSandboxEnabled({ sandbox: true }, 'development')).toBe(false)
+
+      vi.stubEnv('TABAPAY_SANDBOX', '')
+      expect(isSandboxEnabled({ sandbox: true })).toBe(false)
+      expect(isSandboxEnabled({ sandbox: true }, 'development')).toBe(true)
+   })
+
+   it('bounds every gateway call with a timeout', async () => {
+      const fetchMock = vi.fn((_url: string, _init?: RequestInit) =>
+         gatewayResponse({
+            responseCode: 1,
+            status: 'success',
+            token: 't1',
+            url: 'https://api.tabapay.ir/pay/t1',
+         })
+      )
+      vi.stubGlobal('fetch', fetchMock)
+
+      await createTabapayPayment({ amountRial: 250_000, orderNumber: 1 })
+
+      const signal = requestInit(fetchMock).signal
+      expect(signal).toBeInstanceOf(AbortSignal)
+      expect(TABAPAY_TIMEOUT_MS).toBe(10_000)
    })
 
    it('reads known keys out of a free-form settings object', () => {

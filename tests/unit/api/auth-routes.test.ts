@@ -126,6 +126,9 @@ describe('POST /api/auth/otp/email/try', () => {
       expect(create.otpAttempts).toBe(0)
       expect(create.otpExpiresAt.getTime()).toBeGreaterThan(Date.now())
       expect(create).not.toHaveProperty('OTP')
+      /* The unsubscribe credential is minted with the account: the column's
+         `cuid()` default is enumerable and the delete route rejects it. */
+      expect(create.emailUnsubscribeToken).toMatch(/^[A-Za-z0-9_-]{43}$/)
       expect(sendMail).toHaveBeenCalledWith(
          expect.objectContaining({ to: 'buyer@example.com' })
       )
@@ -168,7 +171,10 @@ describe('POST /api/auth/otp/email/try', () => {
       expect(good.status).toBe(200)
    })
 
-   it('rate limits per-target, per-IP, and daily target caps', async () => {
+   it('rate limits per-target and per-IP sends', async () => {
+      /* Existing accounts, so the separate "new accounts per IP" budget is not
+         the one that fires here. */
+      prismaMock.user.findUnique.mockResolvedValue({ id: 'account-1' })
       for (let index = 0; index < 6; index += 1) {
          expect(
             await statusOf(emailTry(request({ email: 'buyer@example.com' })))
@@ -178,14 +184,20 @@ describe('POST /api/auth/otp/email/try', () => {
          await statusOf(emailTry(request({ email: 'buyer@example.com' })))
       ).toBe(429)
 
-      /* Exhaust per-IP cap (20/10m) across rotating emails */
+      /* Exhaust the per-IP cap (20/10m). Each request targets a *known* address
+         that is cooling down, so no code is issued, no daily budget is spent
+         and the per-target bucket is never the one that fires. */
+      prismaMock.user.findUnique.mockResolvedValue({
+         isBanned: false,
+         otpExpiresAt: FUTURE(),
+      })
       const rotatingIp = '198.51.100.200'
       for (let index = 0; index < 20; index += 1) {
          expect(
             await statusOf(
                emailTry(
                   request(
-                     { email: `user${index}@example.com` },
+                     { email: `member${index}@example.com` },
                      { 'x-forwarded-for': rotatingIp }
                   )
                )
@@ -196,8 +208,122 @@ describe('POST /api/auth/otp/email/try', () => {
          await statusOf(
             emailTry(
                request(
-                  { email: 'user99@example.com' },
+                  { email: 'member99@example.com' },
                   { 'x-forwarded-for': rotatingIp }
+               )
+            )
+         )
+      ).toBe(429)
+   })
+
+   it('cannot lock a victim out by exhausting their daily quota with cooldown answers', async () => {
+      /* The daily cap is per address and global. Charged up front, fifteen
+         requests from anyone for one address used the whole budget and the
+         victim could not start a sign-in for 24 hours, even though no mail was
+         ever sent. Cooldown answers must not spend it: the victim's own next
+         request has to be served. */
+      const victim = 'victim@example.com'
+      prismaMock.user.findUnique.mockResolvedValue({
+         isBanned: false,
+         otpExpiresAt: FUTURE(),
+      })
+
+      /* A different caller each time, all aimed at the same address, and every
+         one of them is inside the resend cooldown so no mail is sent. That
+         leaves the shared per-address daily bucket as the only thing that could
+         refuse the victim's own request — which is exactly the attack. */
+      /* `FUTURE()` sits exactly on the cooldown boundary (issued 60s ago), so
+         the fixture adds half a minute to be unambiguously cooling down. */
+      const coolingDown = new Date(Date.now() + 4 * 60_000 + 30_000)
+      for (let index = 0; index < 20; index += 1) {
+         prismaMock.user.findUnique.mockResolvedValue({
+            isBanned: false,
+            otpExpiresAt: coolingDown,
+         })
+         expect(
+            await statusOf(
+               emailTry(
+                  request(
+                     { email: victim },
+                     { 'x-forwarded-for': ipv4(203, 0, 113, index) }
+                  )
+               )
+            )
+         ).toBe(200)
+      }
+
+      /* The victim signs in for real: not cooling down, brand-new IP, so
+         neither per-IP budget nor the per-target send cap is what decides. */
+      prismaMock.user.findUnique.mockResolvedValue(null)
+      expect(
+         await statusOf(
+            emailTry(
+               request(
+                  { email: victim },
+                  { 'x-forwarded-for': ipv4(198, 51, 100, 7) }
+               )
+            )
+         )
+      ).toBe(200)
+      expect(sendMail).toHaveBeenCalled()
+   })
+
+   it('answers 429 when the per-address daily delivery budget is spent', async () => {
+      /* Fifteen codes for one address in a day is the ceiling; the sixteenth
+         request is refused rather than silently swallowed. Each request comes
+         from a fresh caller so only the shared per-address bucket decides. */
+      const target = 'budget@example.com'
+      prismaMock.user.findUnique.mockResolvedValue(null)
+
+      for (let index = 0; index < 15; index += 1) {
+         expect(
+            await statusOf(
+               emailTry(
+                  request(
+                     { email: target },
+                     { 'x-forwarded-for': ipv4(198, 51, 101, index) }
+                  )
+               )
+            )
+         ).toBe(200)
+      }
+
+      expect(
+         await statusOf(
+            emailTry(
+               request(
+                  { email: target },
+                  { 'x-forwarded-for': ipv4(198, 51, 101, 40) }
+               )
+            )
+         )
+      ).toBe(429)
+   })
+
+   it('caps how many new accounts one address may plant', async () => {
+      prismaMock.user.findUnique.mockResolvedValue(null)
+      const ip = '192.0.2.77'
+
+      /* Five new addresses a day per caller; a stranger can no longer create
+         thousands of rows by typing addresses into the login form. */
+      for (let index = 0; index < 5; index += 1) {
+         expect(
+            await statusOf(
+               emailTry(
+                  request(
+                     { email: `plant${index}@example.com` },
+                     { 'x-forwarded-for': ip }
+                  )
+               )
+            )
+         ).toBe(200)
+      }
+      expect(
+         await statusOf(
+            emailTry(
+               request(
+                  { email: 'plant6@example.com' },
+                  { 'x-forwarded-for': ip }
                )
             )
          )
@@ -422,6 +548,7 @@ describe('POST /api/auth/otp/phone/try & verify', () => {
 
       const { create } = prismaMock.user.upsert.mock.calls[0][0]
       expect(create.otpHash).toBe(hashOtp('09123456789', CODE))
+      expect(create.emailUnsubscribeToken).toMatch(/^[A-Za-z0-9_-]{43}$/)
       expect(sendTransactionalSMS).toHaveBeenCalledWith(
          expect.objectContaining({
             Parameters: [{ name: 'Code', value: CODE }],
@@ -605,6 +732,39 @@ describe('POST /api/admin/auth/otp/email/{try,verify}', () => {
       }
       expect(
          await statusOf(adminEmailTry(request({ email: 'rate@example.com' })))
+      ).toBe(429)
+   })
+
+   it('refuses a sixteenth admin code in a day for the same address', async () => {
+      /* Fifteen deliveries per admin address per day, spent only when a code is
+         really issued. */
+      prismaMock.owner.findFirst.mockResolvedValue({
+         id: 'owner-1',
+         otpExpiresAt: null,
+      })
+
+      for (let index = 0; index < 15; index += 1) {
+         expect(
+            await statusOf(
+               adminEmailTry(
+                  request(
+                     { email: 'cap@example.com' },
+                     { 'x-forwarded-for': ipv4(203, 0, 113, 200 + index) }
+                  )
+               )
+            )
+         ).toBe(200)
+      }
+
+      expect(
+         await statusOf(
+            adminEmailTry(
+               request(
+                  { email: 'cap@example.com' },
+                  { 'x-forwarded-for': ipv4(203, 0, 113, 250) }
+               )
+            )
+         )
       ).toBe(429)
    })
 

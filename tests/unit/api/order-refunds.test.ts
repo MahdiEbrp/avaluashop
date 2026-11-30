@@ -194,12 +194,14 @@ describe('POST /api/orders/[orderId]/refund', () => {
          },
          data: { status: 'RefundProcessing' },
       })
+      /* The fulfilment status is remembered so a denied refund can restore it. */
       expect(prismaMock.refund.create).toHaveBeenCalledWith(
          expect.objectContaining({
             data: {
                orderId: 'o1',
                amount: 200,
                reason: 'کالای آسیب‌دیده',
+               previousStatus: 'Delivered',
             },
          })
       )
@@ -300,8 +302,15 @@ describe('PATCH /api/admin/orders/[orderId]/refund', () => {
          status: 'RefundProcessing',
          isPaid: true,
          userId: 'user-1',
+         discountCodeId: 'dc1',
+         orderItems: [{ productId: 'p1', count: 2 }],
          user: { email: 'ada@example.com' },
-         refund: { id: 'r1', amount: 200, reason: 'درخواست مشتری' },
+         refund: {
+            id: 'r1',
+            amount: 200,
+            reason: 'درخواست مشتری',
+            previousStatus: 'Shipped',
+         },
       })
       prismaMock.order.updateMany.mockResolvedValueOnce({ count: 1 })
       prismaMock.refund.update.mockResolvedValueOnce({
@@ -327,6 +336,47 @@ describe('PATCH /api/admin/orders/[orderId]/refund', () => {
          orderId: 'o1',
          status: 'RefundCompleted',
       })
+      /* A completed refund reverses the sale: stock and the coupon come back. */
+      expect(prismaMock.product.update).toHaveBeenCalledWith({
+         where: { id: 'p1' },
+         data: { stock: { increment: 2 } },
+      })
+      expect(prismaMock.discountCode.update).toHaveBeenCalledWith({
+         where: { id: 'dc1' },
+         data: { stock: { increment: 1 } },
+      })
+
+      prismaMock.product.update.mockClear()
+      prismaMock.discountCode.update.mockClear()
+
+      /* A completed refund on an order that used no coupon returns only stock. */
+      prismaMock.order.findUnique.mockResolvedValueOnce({
+         id: 'o2',
+         number: 43,
+         status: 'RefundProcessing',
+         isPaid: true,
+         userId: 'user-1',
+         discountCodeId: null,
+         orderItems: [],
+         user: { email: 'ada@example.com' },
+         refund: {
+            id: 'r2',
+            amount: 90,
+            reason: 'بدون کد',
+            previousStatus: 'Delivered',
+         },
+      })
+      prismaMock.order.updateMany.mockResolvedValueOnce({ count: 1 })
+      prismaMock.refund.update.mockResolvedValueOnce({ id: 'r2' })
+      const noCoupon = await adminRefundPATCH(
+         json(
+            { action: 'complete', manualConfirmation: true, note: 'تسویه' },
+            ADMIN
+         ),
+         call('o2')
+      )
+      expect(noCoupon.status).toBe(200)
+      expect(prismaMock.discountCode.update).not.toHaveBeenCalled()
 
       prismaMock.order.updateMany.mockResolvedValueOnce({ count: 1 })
       prismaMock.refund.update.mockResolvedValueOnce({
@@ -340,9 +390,50 @@ describe('PATCH /api/admin/orders/[orderId]/refund', () => {
          call('o1')
       )
       expect(denied.status).toBe(200)
+      /* `Denied` is terminal — `getNextOrderStatuses` has no path out of it — so
+         a denied refund hands the order back to the status it came from. A
+         delivered order stays deliverable instead of being stuck forever. */
       await expect(denied.json()).resolves.toMatchObject({
          orderId: 'o1',
-         status: 'Denied',
+         status: 'Shipped',
+      })
+      expect(prismaMock.product.update).not.toHaveBeenCalled()
+      expect(prismaMock.discountCode.update).not.toHaveBeenCalled()
+
+      /* A row written before `previousStatus` existed has no recorded state;
+         denying it must still hand the order back to a forward-movable status
+         instead of leaving it on the terminal `Denied`. */
+      prismaMock.order.findUnique.mockResolvedValue({
+         id: 'o1',
+         number: 42,
+         status: 'RefundProcessing',
+         isPaid: true,
+         userId: 'user-1',
+         discountCodeId: null,
+         orderItems: [],
+         user: { email: 'ada@example.com' },
+         refund: {
+            id: 'r1',
+            amount: 200,
+            reason: 'قدیمی',
+            previousStatus: null,
+         },
+      })
+      prismaMock.order.updateMany.mockResolvedValueOnce({ count: 1 })
+      prismaMock.refund.update.mockResolvedValueOnce({
+         id: 'r1',
+         orderId: 'o1',
+         amount: 200,
+         reason: 'قدیمی | [DENIED] بدون وضعیت قبلی',
+      })
+      const legacyDenied = await adminRefundPATCH(
+         json({ action: 'deny', note: 'بدون وضعیت قبلی' }, ADMIN),
+         call('o1')
+      )
+      expect(legacyDenied.status).toBe(200)
+      await expect(legacyDenied.json()).resolves.toMatchObject({
+         orderId: 'o1',
+         status: 'Processing',
       })
 
       prismaMock.order.updateMany.mockResolvedValueOnce({ count: 0 })

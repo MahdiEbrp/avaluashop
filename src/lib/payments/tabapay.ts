@@ -1,5 +1,8 @@
 import prisma from '@/lib/prisma'
-import { decryptSettingSecret } from '@/lib/settings-crypto'
+import {
+   type SettingSecretPurpose,
+   decryptSettingSecret,
+} from '@/lib/settings-crypto'
 import { resolveSiteUrl } from '@/lib/site-url'
 import messages from '@/message/fa.json'
 import { createTranslator } from 'next-intl'
@@ -10,6 +13,46 @@ const apiT = createTranslator({ locale: 'fa', messages, namespace: 'api' })
    are display strings and drift ("TabaPay" vs "Tabapay"); `code` is the stable
    key every module must resolve the provider by. */
 export const TABAPAY_PROVIDER_CODE = 'tabapay'
+
+/** The AAD the stored merchant key is bound to (see `settings-crypto`). */
+export const TABAPAY_SECRET_PURPOSE: SettingSecretPurpose = {
+   table: 'PaymentProvider',
+   idColumn: 'code',
+   id: TABAPAY_PROVIDER_CODE,
+   column: 'credentialsEncrypted',
+}
+
+/** Every outbound gateway call is bounded, like the SMS gateway is. */
+export const TABAPAY_TIMEOUT_MS = 10_000
+
+/**
+ * Sandbox mode is explicit, and never a production default.
+ *
+ * `settings.sandbox` used to default to *on* (`!== false`), so a provider row
+ * whose settings were written by an older panel — or by an operator adding the
+ * gateway by title — routed live shoppers to the sandbox. A sandbox payment
+ * settles locally and marks a real order paid, which is a free order.
+ *
+ * The order of precedence is:
+ *   1. `TABAPAY_SANDBOX=true|false` — the only explicit, deploy-time switch.
+ *   2. In production: live. A sandbox run there requires case 1.
+ *   3. Otherwise: the database setting (the admin panel always writes it).
+ */
+export function isSandboxEnabled(
+   settings: ProviderSettings,
+   nodeEnv: string | undefined = process.env.NODE_ENV
+): boolean {
+   /* An explicit environment switch wins: it is the only way to select
+      sandbox in production, and the way to pin live mode everywhere. */
+   const explicit = process.env.TABAPAY_SANDBOX
+   if (explicit === 'true') return true
+   if (explicit === 'false') return false
+
+   /* Production never falls back to sandbox from a database default. */
+   if (nodeEnv === 'production') return false
+
+   return settings.sandbox === true
+}
 
 interface TabapayResponse {
    responseCode?: number
@@ -41,8 +84,11 @@ async function getConfig(requireActive = true) {
       throw new Error('PAYMENT_PROVIDER_DISABLED')
    if (!provider.credentialsEncrypted) throw new Error('TABAPAY_NOT_CONFIGURED')
 
-   const merchantKey = decryptSettingSecret(provider.credentialsEncrypted)
-   const sandbox = providerSettings(provider.settings).sandbox !== false
+   const merchantKey = decryptSettingSecret(
+      provider.credentialsEncrypted,
+      TABAPAY_SECRET_PURPOSE
+   )
+   const sandbox = isSandboxEnabled(providerSettings(provider.settings))
    /* Shared resolver, so the callback URL matches the canonical origin used by
       metadata and the sitemap even when only one of the env names is set. */
    const appUrl = resolveSiteUrl()
@@ -50,6 +96,7 @@ async function getConfig(requireActive = true) {
 
    return {
       merchantKey,
+      sandbox,
       appUrl,
       createUrl: sandbox ? `${api}/sandbox/create` : `${api}/create`,
       verifyUrl: sandbox ? `${api}/sandbox/verify` : `${api}/verify`,
@@ -80,6 +127,9 @@ async function postForm(
       method: 'POST',
       headers: { authorization: `Bearer ${merchantKey}` },
       body: form,
+      /* A gateway that never answers must not hold a checkout request (and its
+         reserved stock) open until the platform kills the function. */
+      signal: AbortSignal.timeout(TABAPAY_TIMEOUT_MS),
    })
 
    if (!response.ok) throw new Error('TABAPAY_HTTP_ERROR')

@@ -1,4 +1,5 @@
 import { GET, PUT } from '@/app/api/admin/settings/route'
+import { TABAPAY_SECRET_PURPOSE } from '@/lib/payments/tabapay'
 import { encryptSettingSecret } from '@/lib/settings-crypto'
 
 import { ADMIN, get, json, prismaMock, silenceConsole } from './helpers'
@@ -31,7 +32,10 @@ function providerRow(overrides: Record<string, unknown> = {}) {
       title: 'TabaPay',
       isActive: true,
       settings: { sandbox: true },
-      credentialsEncrypted: encryptSettingSecret('merchant-key'),
+      credentialsEncrypted: encryptSettingSecret(
+         'merchant-key',
+         TABAPAY_SECRET_PURPOSE
+      ),
       ...overrides,
    }
 }
@@ -63,13 +67,19 @@ beforeEach(() => {
    prismaMock.paymentProvider.update.mockResolvedValue(
       providerRow({
          isActive: false,
-         credentialsEncrypted: encryptSettingSecret('k'),
+         credentialsEncrypted: encryptSettingSecret(
+            'k',
+            TABAPAY_SECRET_PURPOSE
+         ),
       })
    )
    prismaMock.paymentProvider.create.mockResolvedValue(
       providerRow({
          isActive: true,
-         credentialsEncrypted: encryptSettingSecret('k'),
+         credentialsEncrypted: encryptSettingSecret(
+            'k',
+            TABAPAY_SECRET_PURPOSE
+         ),
       })
    )
    prismaMock.payment.count.mockResolvedValue(0)
@@ -128,7 +138,7 @@ describe('GET /api/admin/settings', () => {
          code: 'tabapay',
          title: 'TabaPay',
          isActive: false,
-         sandbox: true,
+         sandbox: false,
          credentialsConfigured: false,
       })
    })
@@ -182,14 +192,16 @@ describe('GET /api/admin/settings', () => {
       expect(body.gateway.sandbox).toBe(false)
    })
 
-   it('reports sandbox on when settings is not an object', async () => {
+   it('reports sandbox off when settings is not an object', async () => {
       prismaMock.paymentProvider.findUnique.mockResolvedValue(
          providerRow({ settings: [] })
       )
 
       const body = await settingsOf(await GET(get(ADMIN)))
 
-      expect(body.gateway.sandbox).toBe(true)
+      /* A row that carries no sandbox flag must never advertise sandbox: a
+         missing key used to mean "sandbox on". */
+      expect(body.gateway.sandbox).toBe(false)
    })
 
    it('answers 500 when the store row cannot be read', async () => {
@@ -272,7 +284,7 @@ describe('PUT /api/admin/settings', () => {
          data: { credentialsEncrypted: string; credentialsUpdatedAt: Date }
       }
 
-      expect(call.data.credentialsEncrypted.startsWith('v1.')).toBe(true)
+      expect(call.data.credentialsEncrypted.startsWith('v2.')).toBe(true)
       expect(call.data.credentialsEncrypted).not.toContain('new-key')
       expect(call.data.credentialsUpdatedAt).toBeInstanceOf(Date)
    })
@@ -325,12 +337,31 @@ describe('PUT /api/admin/settings', () => {
       })
    })
 
-   it('refuses to enable the gateway when the encryption key is missing', async () => {
+   it('refuses to store a merchant key when the encryption key is missing', async () => {
       delete process.env.APP_SETTINGS_ENCRYPTION_KEY
 
       const response = await PUT(
          json({ ...validBody, merchantKey: 'k' }, ADMIN)
       )
+
+      /* The key cannot be encrypted, so it cannot be stored: the write is
+         rejected as a bad request instead of a 500 part-way through. */
+      expect(response.status).toBe(400)
+      await expect(response.json()).resolves.toEqual({
+         message: 'GATEWAY_CREDENTIALS_REQUIRED_OR_ENCRYPTION_KEY_INVALID',
+      })
+      expect(prismaMock.$transaction).not.toHaveBeenCalled()
+   })
+
+   it('answers 503 when the encryption key disappears between read and write', async () => {
+      /* The stored key cannot be decrypted with no key configured, which is an
+         operator error (503), not a bad request. The handler classifies it from
+         the thrown message so the panel can tell the two apart. */
+      prismaMock.storeSetting.upsert.mockRejectedValueOnce(
+         new Error('APP_SETTINGS_ENCRYPTION_KEY must encode exactly 32 bytes')
+      )
+
+      const response = await PUT(json(validBody, ADMIN))
 
       expect(response.status).toBe(503)
       await expect(response.json()).resolves.toEqual({

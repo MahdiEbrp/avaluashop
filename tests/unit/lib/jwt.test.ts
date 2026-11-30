@@ -120,7 +120,7 @@ describe('jwt', () => {
       expect(() => jwtSecret()).toThrow(/must be set to at least 32 characters/)
    })
 
-   it('rejects a token signed with another secret and logs the failure', async () => {
+   it('rejects a token signed with another secret without logging a server error', async () => {
       const foreign = await new SignJWT({ role: 'admin' })
          .setProtectedHeader({ alg: 'HS256' })
          .setIssuer(JWT_ISSUER)
@@ -129,9 +129,9 @@ describe('jwt', () => {
          .sign(new TextEncoder().encode('a-completely-different-secret-key'))
 
       await expect(verifyJWT(foreign)).rejects.toThrow()
-      expect(console.error).toHaveBeenCalledWith(
-         expect.objectContaining({ error: expect.any(Error) })
-      )
+      /* A rejected token is a normal event (every stale cookie produces one);
+         logging it per request buried the errors that matter. */
+      expect(console.error).not.toHaveBeenCalled()
    })
 
    it('rejects an expired token', async () => {

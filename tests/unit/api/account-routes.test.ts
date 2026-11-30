@@ -24,6 +24,7 @@ import {
    GET as wishlistGET,
    POST as wishlistPOST,
 } from '@/app/api/wishlist/route'
+import { generateUnsubscribeToken } from '@/lib/unsubscribe'
 
 import {
    USER,
@@ -38,6 +39,10 @@ import {
 vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
 )
+
+/* A token in the only shape the route accepts (32 CSPRNG bytes, base64url). */
+const UNSUBSCRIBE_TOKEN = generateUnsubscribeToken()
+const unsubscribeToken = () => UNSUBSCRIBE_TOKEN
 
 /* `json()` always builds a POST; the address edit route is a PATCH. */
 const patchJson = (body: unknown, headers: Record<string, string> = {}) =>
@@ -199,9 +204,9 @@ describe('/api/addresses', () => {
       await expect(statusOf(addressesPOST(json({})))).resolves.toBe(401)
 
       prismaMock.user.findUnique.mockResolvedValueOnce({ isBanned: true })
-      await expect(
-         statusOf(addressesPOST(json(VALID, USER)))
-      ).resolves.toBe(403)
+      await expect(statusOf(addressesPOST(json(VALID, USER)))).resolves.toBe(
+         403
+      )
 
       prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
       await expect(statusOf(addressesPOST(json({}, USER)))).resolves.toBe(400)
@@ -231,7 +236,10 @@ describe('/api/addresses', () => {
       const response = await addressesPOST(
          new Request('http://localhost/api/addresses', {
             method: 'POST',
-            headers: { 'X-USER-ID': 'user-1', 'content-type': 'application/json' },
+            headers: {
+               'X-USER-ID': 'user-1',
+               'content-type': 'application/json',
+            },
             body: 'not-json',
          })
       )
@@ -329,7 +337,10 @@ describe('/api/addresses/[addressId]', () => {
    it('GET answers 404 for an address the caller does not own', async () => {
       prismaMock.address.findFirst.mockResolvedValue(null)
 
-      const response = await addressGET(get(USER), call({ addressId: 'ad-other' }))
+      const response = await addressGET(
+         get(USER),
+         call({ addressId: 'ad-other' })
+      )
 
       expect(response.status).toBe(404)
       await expect(response.json()).resolves.toEqual({
@@ -377,7 +388,9 @@ describe('/api/addresses/[addressId]', () => {
       prismaMock.user.findUnique.mockResolvedValue({ isBanned: true })
 
       await expect(
-         statusOf(addressPATCH(patchJson(VALID, USER), call({ addressId: 'ad1' })))
+         statusOf(
+            addressPATCH(patchJson(VALID, USER), call({ addressId: 'ad1' }))
+         )
       ).resolves.toBe(403)
    })
 
@@ -396,7 +409,10 @@ describe('/api/addresses/[addressId]', () => {
    it('PATCH updates only the caller row and returns the fresh value', async () => {
       prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
       prismaMock.address.updateMany.mockResolvedValue({ count: 1 })
-      prismaMock.address.findFirst.mockResolvedValue({ id: 'ad1', city: 'تهران' })
+      prismaMock.address.findFirst.mockResolvedValue({
+         id: 'ad1',
+         city: 'تهران',
+      })
 
       const response = await addressPATCH(
          patchJson(VALID, USER),
@@ -408,7 +424,10 @@ describe('/api/addresses/[addressId]', () => {
          where: { id: 'ad1', userId: 'user-1' },
          data: VALID,
       })
-      await expect(response.json()).resolves.toEqual({ id: 'ad1', city: 'تهران' })
+      await expect(response.json()).resolves.toEqual({
+         id: 'ad1',
+         city: 'تهران',
+      })
    })
 
    it('PATCH answers 404 when the row belongs to somebody else', async () => {
@@ -475,7 +494,9 @@ describe('/api/addresses/[addressId]', () => {
       prismaMock.address.deleteMany.mockRejectedValue(new Error('down'))
 
       await expect(
-         statusOf(addressPATCH(patchJson(VALID, USER), call({ addressId: 'ad1' })))
+         statusOf(
+            addressPATCH(patchJson(VALID, USER), call({ addressId: 'ad1' }))
+         )
       ).resolves.toBe(500)
       await expect(
          statusOf(addressDELETE(get(USER), call({ addressId: 'ad1' })))
@@ -618,14 +639,16 @@ describe('/api/subscription/email', () => {
          isEmailSubscribed: false,
       })
 
-      const response = await emailDEL(json({ emailUnsubscribeToken: 'tok' }))
+      const response = await emailDEL(
+         json({ emailUnsubscribeToken: unsubscribeToken() })
+      )
 
       await expect(response.json()).resolves.toEqual({
          email: 'a@b.co',
          isEmailSubscribed: false,
       })
       expect(prismaMock.user.update).toHaveBeenCalledWith({
-         where: { emailUnsubscribeToken: 'tok' },
+         where: { emailUnsubscribeToken: unsubscribeToken() },
          data: { isEmailSubscribed: false },
          select: { email: true, isEmailSubscribed: true },
       })
@@ -633,21 +656,43 @@ describe('/api/subscription/email', () => {
       await expect(
          statusOf(emailDEL(json({ emailUnsubscribeToken: '' })))
       ).resolves.toBe(400)
+
+      /* A timeout is not a missing token: it stays a server fault so the
+         caller retries instead of treating their link as dead. */
+      prismaMock.user.update.mockRejectedValueOnce(new Error('pool timeout'))
+      expect(
+         await statusOf(
+            emailDEL(json({ emailUnsubscribeToken: unsubscribeToken() }))
+         )
+      ).toBe(500)
    })
 
-   it('DELETE answers 500 for an unknown token and 429 on flood', async () => {
-      prismaMock.user.update.mockRejectedValue(new Error('P2025'))
+   it('DELETE answers 404 for an unknown token, 400 for a guessable one, and 429 on flood', async () => {
+      const missing = Object.assign(new Error('not found'), { code: 'P2025' })
+      prismaMock.user.update.mockRejectedValue(missing)
 
       const emailDELResult = await emailDEL(
-         json({ emailUnsubscribeToken: 'nope' })
+         json({ emailUnsubscribeToken: unsubscribeToken() })
       )
-      expect(emailDELResult.status).toBe(500)
+      /* An unknown token is a missing resource, not a server fault. */
+      expect(emailDELResult.status).toBe(404)
 
+      /* A legacy cuid or any short guess never reaches a query. */
+      expect(
+         await statusOf(emailDEL(json({ emailUnsubscribeToken: 'nope' })))
+      ).toBe(400)
+
+      prismaMock.user.update.mockResolvedValue({
+         email: 'a@b.co',
+         isEmailSubscribed: false,
+      })
+      /* The bucket already holds the two failures above (the 404 and the 400),
+         so 19 more reach the documented cap of 20. */
       for (let i = 0; i < 19; i += 1) {
-         await emailDEL(json({ emailUnsubscribeToken: 'nope' }))
+         await emailDEL(json({ emailUnsubscribeToken: unsubscribeToken() }))
       }
       await expect(
-         statusOf(emailDEL(json({ emailUnsubscribeToken: 'nope' })))
+         statusOf(emailDEL(json({ emailUnsubscribeToken: unsubscribeToken() })))
       ).resolves.toBe(429)
    })
 })

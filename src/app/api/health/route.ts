@@ -6,6 +6,7 @@ import {
    limitKey,
    tooManyRequests,
 } from '@/lib/rate-limit'
+import { isSharedSessionStoreConfigured } from '@/lib/session-store'
 import { NextResponse } from 'next/server'
 
 /**
@@ -13,6 +14,11 @@ import { NextResponse } from 'next/server'
  *
  * Public on purpose: an uptime monitor has no session. Rate-limited per client
  * IP so an unauthenticated flood cannot exhaust the PostgreSQL connection pool.
+ *
+ * `sessionStore: "per-instance"` is the alertable signal described in
+ * `lib/session-store`: the app is serving, but logins will not survive a
+ * multi-instance deployment. It is reported, not failed, because a shop that
+ * answers is more useful than one that does not.
  */
 export async function GET(req?: Request) {
    if (req) {
@@ -33,6 +39,9 @@ export async function GET(req?: Request) {
             status: 'success',
             database: 'reachable',
             latencyMs: Date.now() - startedAt,
+            sessionStore: isSharedSessionStoreConfigured()
+               ? 'shared'
+               : 'per-instance',
          },
          { headers: { 'Cache-Control': 'no-store' } }
       )

@@ -13,6 +13,7 @@ import {
    tooManyRequests,
 } from '@/lib/rate-limit'
 import { sendTransactionalSMS } from '@/lib/sms'
+import { generateUnsubscribeToken } from '@/lib/unsubscribe'
 import { getErrorResponse } from '@/lib/utils'
 import { isIranianPhoneNumberValid } from '@/lib/validators'
 import { NextRequest, NextResponse } from 'next/server'
@@ -74,7 +75,13 @@ export async function POST(req: NextRequest) {
       await prisma.user.upsert({
          where: { phone: number },
          update: fields,
-         create: { phone: number, ...fields },
+         /* Minted with the row so a new customer's unsubscribe link is a
+            CSPRNG token, not the column's enumerable `cuid()` default. */
+         create: {
+            phone: number,
+            ...fields,
+            emailUnsubscribeToken: generateUnsubscribeToken(),
+         },
       })
 
       await deliverNotification({

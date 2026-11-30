@@ -83,7 +83,12 @@ async function reconcile(req: Request) {
                   : 'info',
             durationMs: Date.now() - startedAt,
             scannedCount: result.scannedCount,
+            skippedForConcurrentRun: result.skippedForConcurrentRun === true,
             releasedCount: result.releasedOrderIds.length,
+            /* Orders the sweep proved paid with the provider after the customer
+               never returned: they left `PendingPayment` without a callback. */
+            completedCount: result.completedOrderIds.length,
+            completedOrderIds: result.completedOrderIds,
             manualReconciliationOrderIds: result.manualReconciliationOrderIds,
          })
       )
@@ -109,8 +114,7 @@ async function reconcile(req: Request) {
             event: 'reconcile_failed',
             severity: 'error',
             durationMs: Date.now() - startedAt,
-            errorCode:
-               error instanceof Error ? error.message : 'UNKNOWN_ERROR',
+            errorCode: error instanceof Error ? error.message : 'UNKNOWN_ERROR',
          })
       )
       return NextResponse.json(

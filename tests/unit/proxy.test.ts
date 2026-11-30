@@ -1,4 +1,5 @@
 import { JWT_AUDIENCE, JWT_ISSUER, signJWT } from '@/lib/jwt'
+import * as sessionStore from '@/lib/session-store'
 import { revokeTokenJti } from '@/lib/session-store'
 import { proxy } from '@/proxy'
 import { NextRequest } from 'next/server'
@@ -94,8 +95,10 @@ describe('proxy — public routes & CSRF guard', () => {
       expect(cronRes.status).toBe(200)
    })
 
-   it('rate-limits /api/health floods per client IP', async () => {
-      for (let i = 0; i < 60; i += 1) {
+   it('leaves /api/health rate limiting to the route, so a probe spends one bucket', async () => {
+      /* The route limits itself; counting the probe here as well halved the
+         documented 60/min budget and produced a 429 the route never issued. */
+      for (let i = 0; i < 120; i += 1) {
          const ok = await proxy(
             request('/api/health', {
                headers: { 'x-real-ip': '198.51.100.88' },
@@ -103,12 +106,6 @@ describe('proxy — public routes & CSRF guard', () => {
          )
          expect(ok.status).toBe(200)
       }
-      const blocked = await proxy(
-         request('/api/health', {
-            headers: { 'x-real-ip': '198.51.100.88' },
-         })
-      )
-      expect(blocked.status).toBe(429)
    })
 })
 
@@ -489,5 +486,76 @@ describe('proxy — matcher & identity headers', () => {
          })
       )
       expect(postRes.status).toBe(401)
+   })
+})
+
+describe('proxy — session store outage', () => {
+   /* A Redis blip is not a bad token. Before this split, every `isSessionRevoked`
+      failure landed in the generic catch: 401 on every API call and every cookie
+      deleted on every page, so the whole shop was logged out — and stayed logged
+      out after Redis came back. */
+   beforeEach(() => {
+      vi.spyOn(sessionStore, 'isSessionRevoked').mockRejectedValue(
+         new Error('redis down')
+      )
+   })
+
+   afterEach(() => {
+      vi.restoreAllMocks()
+   })
+
+   it('answers an authenticated API call with 503, not 401', async () => {
+      const token = await tokenFor('u1', 'user')
+      const response = await proxy(
+         request('/api/cart', { authorization: `Bearer ${token}` })
+      )
+
+      expect(response.status).toBe(503)
+      await expect(response.json()).resolves.toMatchObject({
+         message: 'SESSION_STORE_UNAVAILABLE',
+      })
+      expect(response.headers.getSetCookie()).toEqual([])
+   })
+
+   it('never clears the session cookies of a page request', async () => {
+      const token = await tokenFor('u1', 'user')
+      const response = await proxy(
+         request('/profile/orders', { cookie: `token=${token}` })
+      )
+
+      expect(response.status).toBe(503)
+      expect(response.headers.get('location')).toBeNull()
+      expect(response.headers.getSetCookie()).toEqual([])
+      expect(response.headers.get('retry-after')).toBe('30')
+      expect(response.headers.get('cache-control')).toBe('no-store')
+   })
+
+   it('still answers 401 for a genuinely broken token', async () => {
+      const response = await proxy(
+         request('/api/cart', { authorization: 'Bearer not-a-jwt' })
+      )
+
+      expect(response.status).toBe(401)
+   })
+
+   it('answers 503 for a mutation when only the rate limiter is unreachable', async () => {
+      vi.restoreAllMocks()
+      const token = await tokenFor('u1', 'user')
+      vi.spyOn(sessionStore, 'isSessionRevoked').mockResolvedValue(false)
+      const rateLimit = await import('@/lib/rate-limit')
+      vi.spyOn(rateLimit, 'consume').mockRejectedValue(new Error('redis down'))
+
+      const response = await proxy(
+         request('/api/cart', {
+            method: 'POST',
+            cookie: `token=${token}`,
+            headers: {
+               origin: 'http://localhost:3000',
+               'content-type': 'application/json',
+            },
+         })
+      )
+
+      expect(response.status).toBe(503)
    })
 })

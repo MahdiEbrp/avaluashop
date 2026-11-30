@@ -1,5 +1,11 @@
 {
    "$schema": "https://openapi.vercel.sh/vercel.json",
    "cleanUrls": true,
-   "redirects": []
+   "redirects": [],
+   "crons": [
+      {
+         "path": "/api/internal/orders/reconcile-pending",
+         "schedule": "0 3 * * *"
+      }
+   ]
 }

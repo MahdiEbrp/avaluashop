@@ -36,12 +36,15 @@ export async function PATCH(req: Request, { params }: RouteContext) {
             status: true,
             isPaid: true,
             userId: true,
+            discountCodeId: true,
             user: { select: { email: true } },
+            orderItems: { select: { productId: true, count: true } },
             refund: {
                select: {
                   id: true,
                   amount: true,
                   reason: true,
+                  previousStatus: true,
                },
             },
          },
@@ -55,8 +58,15 @@ export async function PATCH(req: Request, { params }: RouteContext) {
          return getErrorResponse(409, 'INVALID REFUND STATE')
       }
 
+      /* A denied refund returns the order to the fulfilment state it came from.
+         `Denied` is terminal: `getNextOrderStatuses` has no path out of it, so a
+         shipped or delivered order denied a refund could never be delivered or
+         completed again. Rows created before `previousStatus` existed fall back
+         to `Processing`, the only status a refund can be requested from that is
+         still forward-movable when nothing better is known. */
+      const restoredStatus = existing.refund.previousStatus ?? 'Processing'
       const nextStatus =
-         decision.action === 'complete' ? 'RefundCompleted' : 'Denied'
+         decision.action === 'complete' ? 'RefundCompleted' : restoredStatus
       const auditTag = decision.action === 'complete' ? 'COMPLETED' : 'DENIED'
       const existingRefund = existing.refund
 
@@ -71,6 +81,26 @@ export async function PATCH(req: Request, { params }: RouteContext) {
          })
          if (updated.count !== 1) {
             throw new Error('REFUND_STATE_CONFLICT')
+         }
+
+         /* A completed refund reverses the sale, so the stock the checkout
+            reserved — and the coupon redemption it consumed — are handed back,
+            exactly like a released pending order. Denying a refund changes
+            nothing physical, so nothing is returned. */
+         if (decision.action === 'complete') {
+            for (const item of existing.orderItems) {
+               await tx.product.update({
+                  where: { id: item.productId },
+                  data: { stock: { increment: item.count } },
+               })
+            }
+
+            if (existing.discountCodeId) {
+               await tx.discountCode.update({
+                  where: { id: existing.discountCodeId },
+                  data: { stock: { increment: 1 } },
+               })
+            }
          }
 
          return tx.refund.update({

@@ -59,6 +59,18 @@ interface ResolvedShipping {
 
 const IDEMPOTENCY_KEY_PATTERN = /^[a-zA-Z0-9_-]{16,128}$/
 
+/** Orders that still count against a per-customer coupon limit. */
+const COUPON_CONSUMING_STATUSES = [
+   'PendingPayment',
+   'Processing',
+   'Shipped',
+   'Delivered',
+   'ReturnProcessing',
+   'ReturnCompleted',
+   'RefundProcessing',
+   'RefundCompleted',
+] as const
+
 /* Errors thrown inside the order transaction map to a fixed client response. */
 const orderErrorResponses = new Map<string, () => NextResponse>([
    [
@@ -74,6 +86,22 @@ const orderErrorResponses = new Map<string, () => NextResponse>([
          new NextResponse('Discount code is invalid or expired', {
             status: 400,
          }),
+   ],
+   [
+      'DISCOUNT_CODE_ALREADY_USED',
+      () =>
+         NextResponse.json(
+            { message: 'DISCOUNT_CODE_ALREADY_USED' },
+            { status: 409 }
+         ),
+   ],
+   [
+      'DISCOUNT_MIN_ORDER_NOT_MET',
+      () =>
+         NextResponse.json(
+            { message: 'DISCOUNT_MIN_ORDER_NOT_MET' },
+            { status: 400 }
+         ),
    ],
    [
       'SHIPPING_METHOD_REQUIRED',
@@ -164,28 +192,60 @@ function isUnavailableCartLine(item: CartLine) {
    same transaction as the inventory it prices. */
 async function reserveCoupon(
    tx: Tx,
-   discountCode: string,
-   now: Date
+   input: {
+      discountCode: string
+      userId: string
+      now: Date
+      /** Subtotal after product discounts, in Toman. */
+      subtotalAfterProductDiscount: number
+   }
 ): Promise<Coupon | null> {
-   if (!discountCode) return null
+   if (!input.discountCode) return null
 
    const coupon = await tx.discountCode.findFirst({
       where: {
-         code: discountCode,
+         code: input.discountCode,
          stock: { gte: 1 },
-         startDate: { lte: now },
-         endDate: { gte: now },
+         startDate: { lte: input.now },
+         endDate: { gte: input.now },
       },
-      select: { id: true, percent: true, maxDiscountAmount: true },
+      select: {
+         id: true,
+         percent: true,
+         maxDiscountAmount: true,
+         minOrderAmount: true,
+         maxUsesPerUser: true,
+      },
    })
    if (!coupon) throw new Error('INVALID_DISCOUNT_CODE')
+
+   /* A coupon with no floor could be redeemed against a near-empty cart, and
+      one with no per-customer cap could be replayed until `stock` ran out. Both
+      guards read the committed orders inside the checkout transaction; the
+      stock decrement below is what makes two concurrent checkouts serialise. */
+   if (input.subtotalAfterProductDiscount < coupon.minOrderAmount) {
+      throw new Error('DISCOUNT_MIN_ORDER_NOT_MET')
+   }
+
+   if (coupon.maxUsesPerUser > 0) {
+      const used = await tx.order.count({
+         where: {
+            userId: input.userId,
+            discountCodeId: coupon.id,
+            status: { in: [...COUPON_CONSUMING_STATUSES] },
+         },
+      })
+      if (used >= coupon.maxUsesPerUser) {
+         throw new Error('DISCOUNT_CODE_ALREADY_USED')
+      }
+   }
 
    const reservedCoupon = await tx.discountCode.updateMany({
       where: {
          id: coupon.id,
          stock: { gte: 1 },
-         startDate: { lte: now },
-         endDate: { gte: now },
+         startDate: { lte: input.now },
+         endDate: { gte: input.now },
       },
       data: { stock: { decrement: 1 } },
    })
@@ -282,7 +342,17 @@ interface OrderInput {
 
 /* Inventory, coupon usage, shipping quote and order totals are committed atomically. */
 async function createOrderInTransaction(tx: Tx, input: OrderInput) {
-   const coupon = await reserveCoupon(tx, input.discountCode, input.now)
+   /* The coupon's own floor is checked against the same subtotal the shipping
+      quote uses, so the cart it prices is the cart the customer saw. */
+   const { subtotalAfterDiscount: subtotalAfterProductDiscount } =
+      calculateDiscountedSubtotal(input.items, null)
+
+   const coupon = await reserveCoupon(tx, {
+      discountCode: input.discountCode,
+      userId: input.userId,
+      now: input.now,
+      subtotalAfterProductDiscount,
+   })
    await reserveInventory(tx, input.items)
 
    const activeMethodCount = await tx.shippingMethod.count({

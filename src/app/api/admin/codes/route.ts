@@ -28,6 +28,11 @@ const createSchema = z
       percent: z.number().int().min(1).max(100),
       stock: z.number().int().min(0).max(1_000_000),
       maxDiscountAmount: z.number().int().positive().max(MAX_TOMAN),
+      /* Optional so the admin panel can save a code before the operator thinks
+         about floors and caps; the defaults are the safe ones (no floor, one
+         redemption per customer). */
+      minOrderAmount: z.number().int().min(0).max(MAX_TOMAN).optional(),
+      maxUsesPerUser: z.number().int().min(0).max(1000).optional(),
       startDate: z.iso.datetime().transform((value) => new Date(value)),
       endDate: z.iso.datetime().transform((value) => new Date(value)),
    })
@@ -62,6 +67,8 @@ export async function GET(req: Request) {
             percent: true,
             stock: true,
             maxDiscountAmount: true,
+            minOrderAmount: true,
+            maxUsesPerUser: true,
             startDate: true,
             endDate: true,
             createdAt: true,
@@ -96,6 +103,12 @@ export async function POST(req: Request) {
             percent: input.percent,
             stock: input.stock,
             maxDiscountAmount: input.maxDiscountAmount,
+            ...(input.minOrderAmount === undefined
+               ? {}
+               : { minOrderAmount: input.minOrderAmount }),
+            ...(input.maxUsesPerUser === undefined
+               ? {}
+               : { maxUsesPerUser: input.maxUsesPerUser }),
             startDate: input.startDate,
             endDate: input.endDate,
          },
@@ -106,6 +119,8 @@ export async function POST(req: Request) {
             percent: true,
             stock: true,
             maxDiscountAmount: true,
+            minOrderAmount: true,
+            maxUsesPerUser: true,
             startDate: true,
             endDate: true,
             createdAt: true,

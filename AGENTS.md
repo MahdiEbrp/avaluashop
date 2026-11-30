@@ -85,17 +85,30 @@ comment plus a sentence explaining why. Never lower the thresholds.
 | `CRON_SECRET`                 | 16+ chars; bearer token for `/api/internal/*`                        |
 | `NEXT_PUBLIC_URL`             | Canonical origin for metadata, sitemap, emails and payment callbacks |
 
-Optional but production-relevant: `UPSTASH_REDIS_REST_URL`/`_TOKEN` (shared rate limiting and session
-revocation; set `REQUIRE_REDIS_RATE_LIMIT=true` to fail boot instead of degrading), `SMS_API_KEY`
-(sms.ir) and `MAIL_SMTP_*`. `src/lib/site-url.ts` is the single source of truth for absolute URLs:
-`NEXT_PUBLIC_URL` wins, then `APP_URL`, then `NEXT_PUBLIC_APP_URL`, then the deployment fallback.
+`UPSTASH_REDIS_REST_URL`/`_TOKEN` back the rate limiter and the session store (revocation + rotating
+refresh tokens). They are required for any multi-instance deployment: without them a refresh token
+minted by one instance is unknown to the next, so customers are logged out after an hour and a
+logout only affects the instance that served it. A Redis-less production boot therefore logs a
+`session_store_not_shared` warning and `/api/health` reports `sessionStore: "per-instance"` (alert on
+it). `REQUIRE_REDIS_SESSION_STORE=true` turns that warning into a failed boot; `=false` accepts the
+memory backend for a single-instance deployment. Keep `REQUIRE_REDIS_RATE_LIMIT=true` in production
+as well.
+
+`src/lib/site-url.ts` is the single source of truth for absolute URLs: `NEXT_PUBLIC_URL` wins, then
+`APP_URL`, then `NEXT_PUBLIC_APP_URL`, then the deployment fallback. `SMS_API_KEY` (sms.ir) and
+`MAIL_SMTP_*` enable the optional notification channels.
 
 ## Scheduling
 
-`.github/workflows/reconcile.yml` is the **only** production scheduler for the pending-payment
-sweep (every 15 minutes, authenticated with `CRON_SECRET`). Do not add a `vercel.json` cron for the
-same path: two schedulers would double the sweep rate and make alerting ambiguous. Keep
-`vercel.json` free of `crons` and update the workflow instead.
+Two schedulers run the pending-payment sweep, deliberately: `vercel.json` (`crons`, daily at
+03:00 UTC — the Hobby plan rejects anything more frequent and fails the whole deployment, so keep
+it daily there and move to `0 * * * *` only on Pro) and `.github/workflows/reconcile.yml` (hourly,
+offset by 15 minutes, authenticated with `CRON_SECRET`).
+GitHub disables scheduled workflows in a public repository after 60 days without a commit, so the
+workflow alone would stop sweeping silently on a shop that simply keeps running. Running both is
+safe: `reconcilePendingOrders` takes a Postgres advisory lock, every order transition is a
+compare-and-set, and the loser reports `skippedForConcurrentRun:true` and does nothing. Do not make
+the sweep depend on being the only scheduler.
 
 The workflow runs on GitHub, so it reads **GitHub repository secrets**, not Vercel environment
 variables: `CRON_SECRET` and `APP_URL` must exist in _both_ stores, with the same value, or the sweep

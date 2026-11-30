@@ -54,10 +54,7 @@ export function jwtVerificationSecrets(): Uint8Array[] {
    const previousRaw = process.env.JWT_SECRET_KEY_PREVIOUS
    if (!previousRaw) return [primary]
 
-   return [
-      primary,
-      encodeSecret(previousRaw, 'JWT_SECRET_KEY_PREVIOUS'),
-   ]
+   return [primary, encodeSecret(previousRaw, 'JWT_SECRET_KEY_PREVIOUS')]
 }
 
 export const signJWT = async (
@@ -97,6 +94,9 @@ export const verifyJWT = async <T = VerifiedSessionClaims>(
       }
    }
 
-   console.error({ error: lastError })
+   /* An expired or forged cookie is a normal event — it is what every logged-out
+      visitor with a stale cookie sends — not a server fault. Logging it at
+      `error` per request buried the lines that do matter. The proxy turns the
+      throw into a 401 and clears the cookie. */
    throw lastError
 }

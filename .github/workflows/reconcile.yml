@@ -1,11 +1,17 @@
 name: reconcile-pending-orders
 
-# The only scheduler for pending-order reconciliation. `vercel.json` no longer
-# declares a cron: two schedulers meant two sweeps over the same rows, which
-# raced on the same advisory-free UPDATE and made the audit log ambiguous.
+# One of *two* schedulers for the pending-order sweep (the other is the Vercel
+# cron in `vercel.json`). They were deliberately consolidated once, because two
+# uncoordinated sweeps raced on the same rows; that race is now handled inside
+# the sweep itself (`pg_try_advisory_lock` plus compare-and-set transitions), so
+# a redundant run is a no-op instead of an ambiguity.
+#
+# Belt and braces on purpose: GitHub disables scheduled workflows in a public
+# repository after 60 days without a commit, so a shop that simply keeps running
+# would lose its only scheduler silently. Vercel's cron keeps sweeping either way.
 on:
    schedule:
-      - cron: '*/15 * * * *'
+      - cron: '15 * * * *'
    workflow_dispatch:
 
 permissions: {}
@@ -75,9 +81,16 @@ jobs:
                 exit 1
               fi
 
-              # Orders with a real gateway token in flight cannot be released
-              # automatically. They need a human, so the run is flagged even though
-              # the sweep itself succeeded.
+              # The Vercel cron may have won the advisory lock for this minute; a
+              # skipped run is healthy, so it is reported as a notice, not a warning.
+              if echo "${body}" | grep -q '"skippedForConcurrentRun":true'; then
+                echo "::notice title=Reconciliation skipped::another sweep held the lock for this window"
+                exit 0
+              fi
+
+              # Orders with a real gateway token in flight could not be settled or
+              # released automatically. They need a human, so the run is flagged even
+              # though the sweep itself succeeded.
               if echo "${body}" | grep -q '"manualReconciliationOrderIds":\[[^]]'; then
-                echo "::warning title=Manual reconciliation needed::orders with a real gateway token in flight were left reserved: ${body}"
+                echo "::warning title=Manual reconciliation needed::orders the provider left ambiguous were left reserved: ${body}"
               fi

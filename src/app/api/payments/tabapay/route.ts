@@ -39,10 +39,7 @@ type RejectedReservation = Exclude<Reservation, { kind: 'created' }>
 /* Check for an existing transaction before validating current gateway
    configuration. A configuration change must never cancel an order that
    already has a usable payment URL or an in-flight initialization. */
-async function reservePayment(
-   orderId: string,
-   userId: string
-): Promise<Reservation> {
+function reservePayment(orderId: string, userId: string): Promise<Reservation> {
    return prisma.$transaction(async (tx): Promise<Reservation> => {
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${orderId}))`
 
@@ -208,8 +205,22 @@ export async function POST(req: Request) {
       const banned = await rejectBannedUser(userId)
       if (banned) return banned
 
-      const body = await req.json()
-      orderId = typeof body.orderId === 'string' ? body.orderId : undefined
+      /* A malformed body is the caller's mistake: it must answer 400, not fall
+         through to the gateway-failure path, which reports 502 and hides the
+         real cause. */
+      let body: unknown
+      try {
+         body = await req.json()
+      } catch {
+         return NextResponse.json({ message: 'INVALID_JSON' }, { status: 400 })
+      }
+      if (!body || typeof body !== 'object' || Array.isArray(body)) {
+         return NextResponse.json({ message: 'INVALID_JSON' }, { status: 400 })
+      }
+
+      const requestedOrderId = (body as { orderId?: unknown }).orderId
+      orderId =
+         typeof requestedOrderId === 'string' ? requestedOrderId : undefined
       if (!orderId) {
          return NextResponse.json(
             { message: 'ORDER_ID_REQUIRED' },
