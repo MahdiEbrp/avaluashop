@@ -665,6 +665,13 @@ async function main() {
          (health.headers.get('cache-control') ?? '').includes('no-store'),
       `${health.status} · ${health.text.slice(0, 60)}`
    )
+   /* This job (like a single-instance deployment) has no Redis, so the probe
+      must say so instead of quietly pretending the store is shared. */
+   check(
+      'GET /api/health reports a per-instance session store without Redis',
+      health.json?.sessionStore === 'per-instance',
+      String(health.json?.sessionStore)
+   )
 
    const rawCookie = adminVerify.setCookie.find((c) =>
       c.startsWith('admin-token=')

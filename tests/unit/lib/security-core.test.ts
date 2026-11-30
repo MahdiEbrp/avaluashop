@@ -520,38 +520,65 @@ describe('session-store, session cookies, and user-guard', () => {
       await expect(mem.get('session')).resolves.toBeNull()
    })
 
-   it('refuses to boot a production deployment without a shared session store', async () => {
+   it('warns on a production boot without a shared session store', async () => {
       vi.stubEnv('NODE_ENV', 'production')
       delete process.env.UPSTASH_REDIS_REST_URL
       delete process.env.UPSTASH_REDIS_REST_TOKEN
       vi.resetModules()
       const store = await import('@/lib/session-store')
+      const warn = vi.spyOn(console, 'warn').mockImplementation(noop)
 
+      /* A shop that answers is more useful than one that does not, so this is a
+         loud, alertable warning rather than a dead deployment — but it never
+         passes silently. */
       expect(() => {
          store.assertSessionStoreConfiguration()
-      }).toThrow(
-         /UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are required/
-      )
+      }).not.toThrow()
+      const logged = JSON.parse(String(warn.mock.calls[0][0])) as {
+         event: string
+         severity: string
+      }
+      expect(logged.event).toBe('session_store_not_shared')
+      expect(logged.severity).toBe('warning')
 
-      /* Development stays on the in-memory fallback. */
+      /* Development stays quiet: the memory backend is normal there. */
+      warn.mockClear()
       vi.stubEnv('NODE_ENV', 'development')
       expect(() => {
          store.assertSessionStoreConfiguration()
       }).not.toThrow()
+      expect(warn).not.toHaveBeenCalled()
 
-      /* ...and so does a deliberately single-instance production deployment. */
-      vi.stubEnv('NODE_ENV', 'production')
-      vi.stubEnv('REQUIRE_REDIS_SESSION_STORE', 'false')
-      expect(() => {
-         store.assertSessionStoreConfiguration()
-      }).not.toThrow()
-
-      /* An explicit opt-in fails the boot even outside production. */
-      vi.stubEnv('NODE_ENV', 'development')
+      /* An explicit opt-in is a hard contract. */
       vi.stubEnv('REQUIRE_REDIS_SESSION_STORE', 'true')
       expect(() => {
          store.assertSessionStoreConfiguration()
-      }).toThrow()
+      }).toThrow(
+         /UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are not set/
+      )
+
+      /* ...as is an explicit opt-out. */
+      vi.stubEnv('NODE_ENV', 'production')
+      vi.stubEnv('REQUIRE_REDIS_SESSION_STORE', 'false')
+      warn.mockClear()
+      expect(() => {
+         store.assertSessionStoreConfiguration()
+      }).not.toThrow()
+      expect(warn).not.toHaveBeenCalled()
+
+      warn.mockRestore()
+      store.resetSessionStoreForTests()
+   })
+
+   it('reports the store shape to the health probe', async () => {
+      vi.stubEnv('UPSTASH_REDIS_REST_URL', 'https://upstash.example')
+      vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', 'tok')
+      vi.resetModules()
+      const store = await import('@/lib/session-store')
+      expect(store.isSharedSessionStoreConfigured()).toBe(true)
+
+      delete process.env.UPSTASH_REDIS_REST_TOKEN
+      expect(store.isSharedSessionStoreConfigured()).toBe(false)
       store.resetSessionStoreForTests()
    })
 

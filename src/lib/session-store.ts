@@ -145,29 +145,46 @@ export function createRedisSessionBackend(
 
 let activeBackend: SessionStateBackend | undefined
 
+/** Whether this deployment has a shared store for session state. */
+export function isSharedSessionStoreConfigured(): boolean {
+   return Boolean(
+      process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
+   )
+}
+
 /**
- * Refuse to boot a production deployment on per-instance session state.
+ * Guards the deploy shape of the session store.
  *
- * `REQUIRE_REDIS_SESSION_STORE=false` is the documented escape hatch for a
- * deliberate single-instance deployment (the Docker image, a VPS); it is *not*
- * the default, because the default has to be safe on Vercel.
+ * `REQUIRE_REDIS_SESSION_STORE=true` is a hard contract: no Redis, no boot.
+ * `REQUIRE_REDIS_SESSION_STORE=false` accepts the per-instance memory backend.
+ * Anything else is production policy: a deployment without Redis keeps running
+ * — taking a whole shop offline over a missing variable would be a worse
+ * outage than the one it prevents — but it says so at every boot and
+ * `/api/health` reports `sessionStore: "per-instance"` so a monitor can alert.
  */
 export function assertSessionStoreConfiguration(): void {
-   const required =
-      process.env.REQUIRE_REDIS_SESSION_STORE !== 'false' &&
-      (process.env.NODE_ENV === 'production' ||
-         process.env.REQUIRE_REDIS_SESSION_STORE === 'true')
+   if (process.env.REQUIRE_REDIS_SESSION_STORE === 'false') return
+   if (isSharedSessionStoreConfigured()) return
 
-   if (
-      required &&
-      (!process.env.UPSTASH_REDIS_REST_URL ||
-         !process.env.UPSTASH_REDIS_REST_TOKEN)
-   ) {
+   const message =
+      'UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are not set: session ' +
+      'revocation and refresh-token rotation are using per-instance memory, so a ' +
+      'multi-instance deployment logs every customer out after one hour and a ' +
+      'logout affects only the instance that served it.'
+
+   if (process.env.REQUIRE_REDIS_SESSION_STORE === 'true') {
       throw new Error(
-         'UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are required: ' +
-            'session revocation and refresh-token rotation need a shared store. ' +
-            'Set REQUIRE_REDIS_SESSION_STORE=false only for a single-instance ' +
-            'deployment.'
+         `${message} REQUIRE_REDIS_SESSION_STORE=true makes this fatal.`
+      )
+   }
+
+   if (process.env.NODE_ENV === 'production') {
+      console.warn(
+         JSON.stringify({
+            event: 'session_store_not_shared',
+            severity: 'warning',
+            message,
+         })
       )
    }
 }

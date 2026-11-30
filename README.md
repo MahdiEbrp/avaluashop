@@ -163,10 +163,14 @@ handled by a different instance:
 - a revoke on A leaves B's view of the session valid, so a logout does not log
   out.
 
-Process memory is therefore a **development-only** fallback. A production boot
-without Redis fails on purpose; set `REQUIRE_REDIS_SESSION_STORE=false` only for
-a deliberately single-instance deployment (the Docker image, a VPS). The rate
-limiter has the matching `REQUIRE_REDIS_RATE_LIMIT` switch.
+Process memory is therefore a **development-only** fallback. Set
+`REQUIRE_REDIS_SESSION_STORE=true` to make a Redis-less boot fail outright
+(recommended for anything multi-instance); leave it unset for a single-instance
+deployment (the Docker image, a VPS). Without Redis a production boot prints a
+`session_store_not_shared` warning and `/api/health` answers
+`"sessionStore": "per-instance"` — alert on that field, because that deployment
+logs everyone out after an hour on more than one instance. The rate limiter has
+the matching `REQUIRE_REDIS_RATE_LIMIT` switch.
 
 ### Other operational switches
 

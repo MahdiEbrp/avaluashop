@@ -22,9 +22,10 @@ Run this against staging, with production values only after the sandbox pass is 
 - [ ] The runtime database role is **DML-only** (`SELECT, INSERT, UPDATE, DELETE`); schema changes go
       through the separate `DIRECT_DATABASE_URL` role. Verify by trying a harmless `CREATE TABLE` with
       the runtime role — it must be refused.
-- [ ] If the deployment runs more than one instance, `UPSTASH_REDIS_REST_URL`/`_TOKEN` are set and
-      `REQUIRE_REDIS_RATE_LIMIT=true`, so a missing Redis fails boot instead of silently disabling the
-      shared rate limiter and session revocation.
+- [ ] If the deployment runs more than one instance, `UPSTASH_REDIS_REST_URL`/`_TOKEN` are set,
+      `REQUIRE_REDIS_RATE_LIMIT=true` and `REQUIRE_REDIS_SESSION_STORE=true`, so a missing Redis fails
+      boot instead of silently falling back to per-instance memory. `GET /api/health` must report
+      `"sessionStore": "shared"`.
 
 ## 2. Tabapay, end to end (sandbox first)
 

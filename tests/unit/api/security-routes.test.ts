@@ -401,6 +401,15 @@ describe('POST /api/admin/uploads/sign', () => {
    })
 })
 
+/* Two probes from distinct addresses: the health bucket is per-IP and shared
+   across this file. */
+const healthProbe = (ip: string) =>
+   healthGET(
+      new Request('http://localhost/api/health', {
+         headers: { 'x-real-ip': ip },
+      })
+   )
+
 describe('health rate limit, admin user session revocation, and banned-user guards', () => {
    it('rate limits GET /api/health when a Request is passed', async () => {
       prismaMock.$queryRaw.mockResolvedValue([{ '?column?': 1 }])
@@ -418,6 +427,27 @@ describe('health rate limit, admin user session revocation, and banned-user guar
          })
       )
       expect(blocked.status).toBe(429)
+   })
+
+   it('tells a monitor which session store the deployment actually uses', async () => {
+      prismaMock.$queryRaw.mockResolvedValue([{ '?column?': 1 }])
+
+      delete process.env.UPSTASH_REDIS_REST_URL
+      delete process.env.UPSTASH_REDIS_REST_TOKEN
+      const memory = await healthProbe('198.51.100.13')
+      expect(memory.status).toBe(200)
+      await expect(memory.json()).resolves.toMatchObject({
+         status: 'success',
+         database: 'reachable',
+         sessionStore: 'per-instance',
+      })
+
+      vi.stubEnv('UPSTASH_REDIS_REST_URL', 'https://upstash.example')
+      vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', 'tok')
+      const shared = await healthProbe('198.51.100.14')
+      await expect(shared.json()).resolves.toMatchObject({
+         sessionStore: 'shared',
+      })
    })
 
    it('revokes active user sessions when an admin bans or deletes a user', async () => {
