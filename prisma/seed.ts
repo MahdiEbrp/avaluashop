@@ -2,6 +2,7 @@ import { PrismaPg } from '@prisma/adapter-pg'
 import { addMilliseconds, differenceInMilliseconds, subYears } from 'date-fns'
 
 import { PrismaClient } from '../src/generated/prisma/client'
+import { normalizeDatabaseUrl } from '../src/lib/database-url'
 import { assertToman } from '../src/lib/money'
 import seedMessages from '../src/message/seed.json'
 
@@ -28,7 +29,9 @@ function getRandomBoolean() {
 }
 
 const prisma = new PrismaClient({
-   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+   adapter: new PrismaPg({
+      connectionString: normalizeDatabaseUrl(process.env.DATABASE_URL),
+   }),
 })
 
 /**
