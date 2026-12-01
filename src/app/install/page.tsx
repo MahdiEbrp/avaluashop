@@ -15,15 +15,6 @@ const installMetaT = createTranslator({
    namespace: 'install',
 })
 
-/**
- * The page's answer comes from the database and changes exactly once — when
- * installation completes. A prerendered copy would freeze whichever state the
- * build machine happened to see (a build with no database reachable baked the
- * "unavailable" screen into the output and served it forever), so the wizard is
- * rendered per request and never cached.
- */
-export const dynamic = 'force-dynamic'
-
 export const metadata: Metadata = {
    title: installMetaT('metaTitle'),
    description: installMetaT('metaDescription'),
