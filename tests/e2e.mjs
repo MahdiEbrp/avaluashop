@@ -1018,10 +1018,13 @@ async function main() {
             installPage.text.includes('NEXT_REDIRECT;replace;/admin/login')),
       `${installPage.status} → ${installPage.location ?? 'streamed redirect'}`
    )
+   /* The Persian step names also live in the bundled `fa.json` catalog, which
+      every page ships, so the presence of a string proves nothing. The rendered
+      wizard is identified by the `aria-label` its step section carries — an
+      attribute, not a message — and that is absent here. */
    check(
       'GET /install never renders the wizard once installed',
-      !installPage.text.includes('install-wizard') &&
-         !installPage.text.includes('بررسی سیستم'),
+      !installPage.text.includes('aria-label="بررسی سیستم'),
       `${installPage.bytes}B`
    )
 
