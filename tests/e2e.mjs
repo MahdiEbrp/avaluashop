@@ -35,7 +35,6 @@ const PUBLIC_PAGES = [
    '/blog',
    '/wishlist',
    '/admin/login',
-   '/install',
    '/robots.txt',
    '/sitemap.xml',
 ]
@@ -72,7 +71,6 @@ const API_ROUTES = [
    '/api/admin/categories',
    '/api/admin/brands',
    '/api/admin/auth/logout',
-   '/api/install/status',
 ]
 
 async function main() {
@@ -111,8 +109,8 @@ async function main() {
       '/api/auth/logout',
       '/api/admin/auth/logout',
    ])
-   /* `/api/install/status` is public by design: it is how the wizard learns
-      whether this deployment may still be installed. */
+   /* Public by design: the health probe, and the install status the wizard
+      reads before any account exists. Everything else answers 401. */
    const PUBLIC_API = new Set(['/api/health', '/api/install/status'])
 
    for (const path of API_ROUTES) {
@@ -992,15 +990,20 @@ async function main() {
      the same way for both of its write endpoints. */
    const installStatus = await req('/api/install/status')
    check(
-      'GET /api/install/status reports the seeded database as installed',
-      installStatus.status === 200 && installStatus.json?.installable === false,
-      `${installStatus.status} · ${installStatus.json?.status ?? '?'}`
+      'GET /api/install/status reports the seeded database as installed (legacy)',
+      installStatus.status === 200 &&
+         installStatus.json?.status === 'installed' &&
+         installStatus.json?.legacy === true &&
+         installStatus.json?.installable === false,
+      `${installStatus.status} · ${installStatus.json?.status ?? '?'} · legacy=${installStatus.json?.legacy ?? '?'}`
    )
    check(
-      'the install status never leaks the stored SMTP secret',
-      !installStatus.text.includes('passwordEncrypted') &&
-         !installStatus.text.includes('MAIL_SMTP_PASS'),
-      installStatus.text.slice(0, 60)
+      'the install status is never cached and never leaks a secret',
+      installStatus.headers.get('cache-control') === 'no-store' &&
+         !installStatus.text.includes('passwordEncrypted') &&
+         !installStatus.text.includes('MAIL_SMTP_PASS') &&
+         !installStatus.text.includes('password'),
+      installStatus.headers.get('cache-control') ?? ''
    )
 
    const installPage = await req('/install')
