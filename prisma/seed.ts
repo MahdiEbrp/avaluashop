@@ -31,6 +31,39 @@ const prisma = new PrismaClient({
    adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
 })
 
+/**
+ * Whether this run may plant the demo administrator.
+ *
+ * Three independent conditions, all of which must hold:
+ *   1. `NODE_ENV` is not `production`;
+ *   2. `SEED_DEMO_ADMIN` is not explicitly `false`;
+ *   3. the deployment has not been installed — a completed wizard means a real
+ *      operator already chose an account, and a reseed must never add another
+ *      one behind their back. Condition 3 also protects an operator who runs
+ *      the seed on a production database with `NODE_ENV` unset.
+ *
+ * Reading the installation state is the only interaction the seed has with it;
+ * the seed never writes `InstallationState`.
+ */
+async function demoOwnerAllowed(): Promise<boolean> {
+   if (process.env.NODE_ENV === 'production') return false
+   if (process.env.SEED_DEMO_ADMIN === 'false') return false
+
+   try {
+      const state = await prisma.installationState.findUnique({
+         where: { id: 'default' },
+         select: { completedAt: true },
+      })
+
+      if (state?.completedAt) return false
+   } catch {
+      /* Table missing on a very old database: the demo owner is still only a
+         development convenience, so the remaining checks decide. */
+   }
+
+   return true
+}
+
 async function main() {
    const createdProducts = [],
       createdProviders = []
@@ -46,7 +79,13 @@ async function main() {
       authorName,
    } = seedMessages
 
-   const owners = ['admin@avaluashop.com']
+   /* Never in production: a seeded administrator would be an account nobody
+      chose, with an e-mail anyone reading this file knows. Development gets one
+      explicitly (the e2e suite signs in with its OTP), and the seed never
+      touches `InstallationState` — installing is the wizard's job, and a seed
+      that could mark a deployment installed would be a way to skip the SMTP
+      proof. */
+   const owners = (await demoOwnerAllowed()) ? ['admin@avaluashop.com'] : []
 
    try {
       for (const banner of banners) {
@@ -66,19 +105,19 @@ async function main() {
       console.error('Could not create banners...')
    }
 
-   try {
-      for (const owner of owners) {
-         await prisma.owner.create({
-            data: {
-               email: owner,
-            },
-         })
-      }
+   /* Idempotent on purpose: a reseed must not fail, and re-running it must not
+      reset the password an operator set in the wizard. `createMany` with
+      `skipDuplicates` is a single statement, so there is no window in which the
+      row exists twice. */
+   if (owners.length > 0) {
+      await prisma.owner.createMany({
+         data: owners.map((email) => ({ email })),
+         skipDuplicates: true,
+      })
 
-      console.log('Created Owners...')
-   } catch {
-      // reseeding over an existing database is expected to collide here
-      console.error('Could not create owners...')
+      console.log('Created Owners (development only)...')
+   } else {
+      console.log('Skipped Owners: production seed never creates an admin')
    }
 
    try {

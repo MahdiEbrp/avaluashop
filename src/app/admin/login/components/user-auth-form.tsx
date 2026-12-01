@@ -14,18 +14,57 @@ type UserAuthFormProps = React.HTMLAttributes<HTMLDivElement>
 
 const OTP_LENGTH = 6
 
-/* Admin login is email-only. The storefront form is not reused here: it posts
-   to the customer endpoints and would create a customer record for an admin. */
+/* Both doors end at the same place: an admin session cookie issued by the
+   server and a redirect into the panel. */
+function enterAdminPanel() {
+   globalThis.location.assign(
+      new URL('/admin', globalThis.location.origin).toString()
+   )
+}
+
+/* Admin sign-in has two doors onto the same session: e-mail + password (set by
+   the install wizard) and e-mail + OTP (the original flow, unchanged). The
+   storefront form is not reused here: it posts to the customer endpoints and
+   would create a customer record for an admin. */
 export function UserAuthForm({
    className,
    ...props
 }: Readonly<UserAuthFormProps>) {
    const t = useTranslations('adminAuth')
+   const [method, setMethod] = React.useState<'password' | 'otp'>('password')
    const [step, setStep] = React.useState<'email' | 'otp'>('email')
    const [email, setEmail] = React.useState('')
+   const [password, setPassword] = React.useState('')
    const [otp, setOtp] = React.useState('')
    const [isLoading, setIsLoading] = React.useState(false)
    const [error, setError] = React.useState<string | null>(null)
+
+   async function loginWithPassword() {
+      setError(null)
+      setIsLoading(true)
+
+      try {
+         const response = await fetch('/api/admin/auth/password', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password }),
+            cache: 'no-store',
+         })
+
+         if (response.ok) {
+            enterAdminPanel()
+            return
+         }
+
+         setError(
+            response.status === 429 ? t('tooMany') : t('invalidCredentials')
+         )
+      } catch {
+         setError(t('network'))
+      } finally {
+         setIsLoading(false)
+      }
+   }
 
    async function requestOtp() {
       setError(null)
@@ -67,9 +106,7 @@ export function UserAuthForm({
          })
 
          if (response.ok) {
-            globalThis.location.assign(
-               new URL('/admin', globalThis.location.origin).toString()
-            )
+            enterAdminPanel()
             return
          }
 
@@ -87,6 +124,106 @@ export function UserAuthForm({
       setError(null)
    }
 
+   /* The e-mail field is shared by both methods; only the second factor
+      changes. */
+   const emailField = (
+      <div className="grid gap-1">
+         <Label
+            className="text-sm font-light text-foreground/60"
+            htmlFor="email"
+         >
+            {t('email')}
+         </Label>
+         <Input
+            id="email"
+            dir="ltr"
+            className="text-start"
+            placeholder="name@example.com"
+            type="email"
+            inputMode="email"
+            autoCapitalize="none"
+            autoComplete="email"
+            autoCorrect="off"
+            value={email}
+            disabled={isLoading}
+            onChange={(event) => {
+               setEmail(event.target.value.trim())
+            }}
+            required
+         />
+      </div>
+   )
+
+   const methodToggle = (
+      <button
+         type="button"
+         className="text-sm text-muted-foreground underline underline-offset-4"
+         onClick={() => {
+            setMethod((current) =>
+               current === 'password' ? 'otp' : 'password'
+            )
+            setStep('email')
+            setPassword('')
+            setOtp('')
+            setError(null)
+         }}
+      >
+         {method === 'password' ? t('loginWithOtp') : t('loginWithPassword')}
+      </button>
+   )
+
+   if (method === 'password') {
+      return (
+         <div className={cn('grid gap-6', className)} {...props}>
+            <form
+               className="grid gap-4"
+               onSubmit={(event) => {
+                  event.preventDefault()
+                  void loginWithPassword()
+               }}
+            >
+               {emailField}
+               <div className="grid gap-1">
+                  <Label
+                     className="text-sm font-light text-foreground/60"
+                     htmlFor="password"
+                  >
+                     {t('password')}
+                  </Label>
+                  <Input
+                     id="password"
+                     dir="ltr"
+                     className="text-start"
+                     type="password"
+                     autoComplete="current-password"
+                     value={password}
+                     disabled={isLoading}
+                     onChange={(event) => {
+                        setPassword(event.target.value)
+                     }}
+                     required
+                  />
+               </div>
+               <Button
+                  type="submit"
+                  disabled={
+                     isLoading || !isEmailValid(email) || password.length === 0
+                  }
+               >
+                  {isLoading && <Loader className="me-2 h-4 animate-spin" />}
+                  {t('loginWithPassword')}
+               </Button>
+               {methodToggle}
+            </form>
+            {error && (
+               <p role="alert" className="text-sm text-destructive">
+                  {error}
+               </p>
+            )}
+         </div>
+      )
+   }
+
    return (
       <div className={cn('grid gap-6', className)} {...props}>
          {step === 'email' ? (
@@ -97,31 +234,7 @@ export function UserAuthForm({
                   void requestOtp()
                }}
             >
-               <div className="grid gap-1">
-                  <Label
-                     className="text-sm font-light text-foreground/60"
-                     htmlFor="email"
-                  >
-                     {t('email')}
-                  </Label>
-                  <Input
-                     id="email"
-                     dir="ltr"
-                     className="text-start"
-                     placeholder="name@example.com"
-                     type="email"
-                     inputMode="email"
-                     autoCapitalize="none"
-                     autoComplete="email"
-                     autoCorrect="off"
-                     value={email}
-                     disabled={isLoading}
-                     onChange={(event) => {
-                        setEmail(event.target.value.trim())
-                     }}
-                     required
-                  />
-               </div>
+               {emailField}
                <Button
                   type="submit"
                   disabled={isLoading || !isEmailValid(email)}
@@ -129,6 +242,7 @@ export function UserAuthForm({
                   {isLoading && <Loader className="me-2 h-4 animate-spin" />}
                   {t('requestCode')}
                </Button>
+               {methodToggle}
             </form>
          ) : (
             <form

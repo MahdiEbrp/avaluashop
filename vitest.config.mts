@@ -23,6 +23,10 @@ export default defineConfig({
             replacement: stub('prisma-client'),
          },
          {
+            find: /^@node-rs\/argon2$/,
+            replacement: stub('node-rs-argon2'),
+         },
+         {
             find: /^next\/font\/google$/,
             replacement: stub('next-font-google'),
          },

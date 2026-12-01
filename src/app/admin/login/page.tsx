@@ -51,7 +51,7 @@ export default function AuthenticationPage() {
                      {t('heading')}
                   </h1>
                   <p className="text-sm text-muted-foreground">
-                     {t('subheading')}
+                     {t('subheadingPassword')}
                   </p>
                </div>
                <UserAuthForm />

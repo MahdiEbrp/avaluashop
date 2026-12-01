@@ -35,6 +35,7 @@ const PUBLIC_PAGES = [
    '/blog',
    '/wishlist',
    '/admin/login',
+   '/install',
    '/robots.txt',
    '/sitemap.xml',
 ]
@@ -71,6 +72,7 @@ const API_ROUTES = [
    '/api/admin/categories',
    '/api/admin/brands',
    '/api/admin/auth/logout',
+   '/api/install/status',
 ]
 
 async function main() {
@@ -109,7 +111,9 @@ async function main() {
       '/api/auth/logout',
       '/api/admin/auth/logout',
    ])
-   const PUBLIC_API = new Set(['/api/health'])
+   /* `/api/install/status` is public by design: it is how the wizard learns
+      whether this deployment may still be installed. */
+   const PUBLIC_API = new Set(['/api/health', '/api/install/status'])
 
    for (const path of API_ROUTES) {
       const r = await req(path)
@@ -978,6 +982,85 @@ async function main() {
       'a customer with orders is protected with 409 instead of being erased',
       guardedDelete.status === 409,
       `${guardedDelete.status}`
+   )
+
+   /* ---------------------------------------------------------------- */
+   section('18. The install surface locks itself after installation')
+
+   /* This database was seeded, so it already has an owner and no wizard
+     record: a legacy installation. The wizard must refuse, and it must refuse
+     the same way for both of its write endpoints. */
+   const installStatus = await req('/api/install/status')
+   check(
+      'GET /api/install/status reports the seeded database as installed',
+      installStatus.status === 200 && installStatus.json?.installable === false,
+      `${installStatus.status} · ${installStatus.json?.status ?? '?'}`
+   )
+   check(
+      'the install status never leaks the stored SMTP secret',
+      !installStatus.text.includes('passwordEncrypted') &&
+         !installStatus.text.includes('MAIL_SMTP_PASS'),
+      installStatus.text.slice(0, 60)
+   )
+
+   const installPage = await req('/install')
+   check(
+      'GET /install redirects an installed deployment to the admin login',
+      installPage.status === 307 && installPage.location === '/admin/login',
+      `${installPage.status} → ${installPage.location}`
+   )
+
+   const completeAfterInstall = await req('/api/install/complete', {
+      method: 'POST',
+      body: {
+         admin: {
+            name: 'Late Admin',
+            email: `late-${Date.now()}@avaluashop.com`,
+            password: 'a-long-enough-password',
+            confirmPassword: 'a-long-enough-password',
+         },
+      },
+   })
+   check(
+      'POST /api/install/complete → 409 ALREADY_INSTALLED once an owner exists',
+      completeAfterInstall.status === 409 &&
+         completeAfterInstall.json?.message === 'ALREADY_INSTALLED',
+      `${completeAfterInstall.status} ${completeAfterInstall.json?.message ?? ''}`
+   )
+
+   const owners = await dbQuery('SELECT COUNT(*)::int AS count FROM "Owner"')
+   check(
+      'a refused completion created no administrator',
+      owners[0].count === 1,
+      `${owners[0].count} owner row(s)`
+   )
+
+   const testMailAfterInstall = await req('/api/install/test-email', {
+      method: 'POST',
+      body: { to: 'owner@avaluashop.com' },
+   })
+   check(
+      'POST /api/install/test-email → 409 ALREADY_INSTALLED (no SMTP probing)',
+      testMailAfterInstall.status === 409,
+      `${testMailAfterInstall.status} ${testMailAfterInstall.json?.message ?? ''}`
+   )
+
+   const installCsrf = await req('/api/install/complete', {
+      method: 'POST',
+      headers: { origin: 'https://evil.example' },
+      body: { admin: {} },
+   })
+   check(
+      'a cross-origin POST to the install API is refused as CSRF',
+      installCsrf.status === 403,
+      `${installCsrf.status}`
+   )
+
+   const storefrontWhileInstalled = await req('/products')
+   check(
+      'the storefront guard lets an installed deployment through',
+      storefrontWhileInstalled.status === 200,
+      `${storefrontWhileInstalled.status}`
    )
 }
 

@@ -256,6 +256,8 @@ describe('mail & sms first-party transports', () => {
          expect.objectContaining({
             service: 'Gmail',
             tls: { rejectUnauthorized: true },
+            connectionTimeout: 10_000,
+            socketTimeout: 20_000,
          })
       )
 

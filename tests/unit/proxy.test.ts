@@ -109,6 +109,44 @@ describe('proxy — public routes & CSRF guard', () => {
    })
 })
 
+describe('proxy — install surface', () => {
+   it.each([
+      '/install',
+      '/api/install/status',
+      '/api/install/test-email',
+      '/api/install/complete',
+   ])('leaves %s to its own server-side install guard', async (path) => {
+      const response = await proxy(request(path))
+
+      expect(response.status).toBe(200)
+      expect(response.headers.get('location')).toBeNull()
+   })
+
+   it('does not open look-alike install paths', async () => {
+      expect(await statusOf(proxy(request('/api/install/other')))).toBe(401)
+
+      /* `/install/../admin` is normalised to `/admin` before the proxy sees it,
+         so traversal cannot borrow the wizard's public status. */
+      const traversal = await proxy(request('/install/../admin'))
+
+      expect(traversal.status).toBe(307)
+      expect(redirectTarget(traversal)).toBe('/admin/login')
+   })
+
+   it('strips client-supplied identity headers from the wizard page', async () => {
+      const response = await proxy(
+         request('/install', {
+            headers: { 'X-USER-ID': 'owner-1', 'X-USER-ROLE': 'admin' },
+         })
+      )
+
+      expect(response.headers.get('x-middleware-request-x-user-id')).toBeNull()
+      expect(
+         response.headers.get('x-middleware-request-x-user-role')
+      ).toBeNull()
+   })
+})
+
 describe('proxy — anonymous visitors', () => {
    it('sends a storefront page to /login', async () => {
       const response = await proxy(request('/profile/orders'))
@@ -371,13 +409,14 @@ describe('proxy — broken, refresh, and revoked sessions', () => {
 })
 
 describe('proxy — matcher & identity headers', () => {
-   it('covers the three protected trees', async () => {
+   it('covers the three protected trees plus the install surface', async () => {
       const { config } = await import('@/proxy')
 
       expect(config.matcher).toEqual([
          '/profile/:path*',
          '/admin/:path*',
          '/api/:path*',
+         '/install',
       ])
    })
 

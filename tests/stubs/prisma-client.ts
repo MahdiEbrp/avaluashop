@@ -4,7 +4,9 @@
  * to be constructible; the type surface is exercised through `@/types/prisma`.
  */
 export class PrismaClient {
-   constructor(public readonly options?: unknown) {/* noop */ }
+   constructor(public readonly options?: unknown) {
+      /* noop */
+   }
 }
 
 export const Prisma = {

@@ -8,6 +8,7 @@ import {
    tooManyRequests,
 } from '@/lib/rate-limit'
 import {
+   type ShippingMethodQuoteInput,
    calculateDiscountedSubtotal,
    calculateOrderTotals,
    quoteShipping,
@@ -281,7 +282,8 @@ async function shippingSelectionError(tx: Tx, city: string) {
       },
    })
    const deliverable = candidates.some(
-      (candidate) => quoteShipping(candidate, city, 0).available
+      (candidate: ShippingMethodQuoteInput) =>
+         quoteShipping(candidate, city, 0).available
    )
    return new Error(
       deliverable
@@ -440,7 +442,7 @@ async function loadCheckoutRequest(
    if (!cart?.items?.length) {
       return new NextResponse('Your cart is empty', { status: 400 })
    }
-   if (cart.items.some((item) => isUnavailableCartLine(item))) {
+   if (cart.items.some((item: CartLine) => isUnavailableCartLine(item))) {
       return new NextResponse(
          'One or more products are unavailable or have insufficient stock',
          {
