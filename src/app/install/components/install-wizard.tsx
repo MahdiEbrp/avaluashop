@@ -3,7 +3,7 @@
 import { Button } from '@/components/admin/ui/button'
 import { Input } from '@/components/admin/ui/input'
 import { Label } from '@/components/admin/ui/label'
-import { PASSWORD_MIN_LENGTH } from '@/lib/password'
+import { PASSWORD_MIN_LENGTH } from '@/lib/password-policy'
 import { cn } from '@/lib/utils'
 import { isEmailValid } from '@/lib/validators'
 import messages from '@/message/fa.json'
