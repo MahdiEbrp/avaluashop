@@ -25,6 +25,7 @@
       "retry": "تلاش دوباره",
       "uploadImage": "بارگذاری تصویر",
       "uploadedImageAlt": "تصویر بارگذاری‌شده",
+      "uploadUnavailable": "آپلود تصویر غیرفعال است (Cloudinary تنظیم نشده)",
       "alertTitle": "آیا مطمئن هستید؟",
       "alertDescription": "این عملیات قابل بازگشت نیست.",
       "zero": "۰",

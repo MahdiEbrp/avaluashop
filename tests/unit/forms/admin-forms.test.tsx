@@ -736,6 +736,32 @@ describe('ImageUpload widgets', () => {
       expect(onChange).not.toHaveBeenCalled()
    })
 
+   it.each([
+      ['admin', AdminImageUpload],
+      ['storefront', StoreImageUpload],
+   ])(
+      'renders a disabled button instead of crashing when Cloudinary is not configured (%s widget)',
+      (_label, Widget) => {
+         vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+
+         try {
+            render(<Widget value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+
+            const fallback = screen.getByRole('button', {
+               name: /آپلود تصویر غیرفعال/,
+            })
+            expect(fallback).toBeDisabled()
+            expect(fallback).toHaveAttribute(
+               'title',
+               'NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME'
+            )
+            expect(widgetState.opens).toBe(0)
+         } finally {
+            vi.unstubAllEnvs()
+         }
+      }
+   )
+
    it('the storefront widget behaves the same way', () => {
       const onChange = vi.fn()
       const onRemove = vi.fn()

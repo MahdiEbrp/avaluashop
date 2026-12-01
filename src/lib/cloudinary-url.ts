@@ -16,6 +16,18 @@ const SAFE_LOCAL_PATH_PATTERN = /^\/[a-z0-9/_-]+\.(?:jpe?g|png|webp|avif)$/i
 const CLOUDINARY_HOST = 'res.cloudinary.com'
 
 /**
+ * Whether the browser may mount Cloudinary's upload widget.
+ *
+ * `NEXT_PUBLIC_*` is inlined at build time, so this is decided when the bundle
+ * is built, not per request. When Cloudinary is not configured the widget
+ * throws during render and takes the whole route's React tree with it — an
+ * optional integration must degrade to a disabled button instead.
+ */
+export function isCloudinaryUploadConfigured(): boolean {
+   return Boolean(process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME?.trim())
+}
+
+/**
  * Validates that an image URL is either:
  * 1. An HTTPS Cloudinary image delivery URL (`https://res.cloudinary.com/<cloud>/image/upload/...`)
  *    ending in an allowlisted raster/modern image extension (`.jpg`, `.jpeg`, `.png`, `.webp`, `.avif`), or
