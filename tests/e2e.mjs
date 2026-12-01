@@ -1006,11 +1006,23 @@ async function main() {
       installStatus.headers.get('cache-control') ?? ''
    )
 
+   /* The redirect is *streamed*: the app has a root `loading.tsx`, so Next
+      sends the shell with a 200 and delivers `redirect()` through the RSC
+      payload. A real browser follows it; `fetch(redirect: 'manual')` sees the
+      shell. What matters is that the installed wizard is never rendered. */
    const installPage = await req('/install')
    check(
-      'GET /install redirects an installed deployment to the admin login',
-      installPage.status === 307 && installPage.location === '/admin/login',
-      `${installPage.status} → ${installPage.location}`
+      'GET /install delivers the admin-login redirect to an installed deployment',
+      (installPage.status === 307 && installPage.location === '/admin/login') ||
+         (installPage.status === 200 &&
+            installPage.text.includes('NEXT_REDIRECT;replace;/admin/login')),
+      `${installPage.status} → ${installPage.location ?? 'streamed redirect'}`
+   )
+   check(
+      'GET /install never renders the wizard once installed',
+      !installPage.text.includes('install-wizard') &&
+         !installPage.text.includes('بررسی سیستم'),
+      `${installPage.bytes}B`
    )
 
    const completeAfterInstall = await req('/api/install/complete', {
