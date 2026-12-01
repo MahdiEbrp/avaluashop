@@ -23,12 +23,18 @@ import { render, screen } from '@testing-library/react'
 
 import { prismaMock } from '../support/db'
 import { setCookies, setHeaders } from '../support/headers'
-import { NotFoundError, RedirectError } from '../support/navigation'
+import { NotFoundError, RedirectError, redirect } from '../support/navigation'
 
 vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
 )
 vi.mock('next/headers', () => import('../support/headers'))
+vi.mock('next/server', async (importOriginal) => {
+   const actual = await importOriginal<typeof import('next/server')>()
+   const { connection } = await import('../support/connection')
+
+   return { ...actual, connection }
+})
 /* The real Next router only exists inside a request; the double resolves to
    the shared router spy so client navigation is assertable. */
 vi.mock('next/navigation', async (importOriginal) => {
@@ -72,16 +78,52 @@ describe('root layout', () => {
 })
 
 describe('storefront shell', () => {
-   it('renders header, children and footer', () => {
+   it('renders header, children and footer once the shop is installed', async () => {
+      prismaMock.installationState.findUnique.mockResolvedValue({
+         completedAt: new Date('2026-01-01T00:00:00.000Z'),
+      })
+
       render(
-         <StoreLayout>
-            <p>store child</p>
-         </StoreLayout>
+         await StoreLayout({
+            children: <p>store child</p>,
+         })
       )
 
       expect(screen.getByText('store child')).toBeInTheDocument()
       expect(screen.getByRole('banner')).toBeInTheDocument()
       expect(screen.getByRole('contentinfo')).toBeInTheDocument()
+   })
+
+   it('sends a not-yet-installed deployment to the wizard', async () => {
+      prismaMock.installationState.findUnique.mockResolvedValue(null)
+      prismaMock.owner.count.mockResolvedValue(0)
+
+      await expect(
+         StoreLayout({ children: <p>store child</p> })
+      ).rejects.toBeInstanceOf(RedirectError)
+
+      expect(redirect).toHaveBeenCalledWith('/install')
+   })
+
+   it('stops at the diagnostic instead of the wizard when the database is down', async () => {
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {
+         /* the guard logs; the assertion is on the redirect */
+      })
+
+      prismaMock.installationState.findUnique.mockRejectedValue(
+         Object.assign(new Error('connect ECONNREFUSED'), {
+            code: 'P1001',
+         })
+      )
+
+      await expect(
+         StoreLayout({ children: <p>store child</p> })
+      ).rejects.toBeInstanceOf(RedirectError)
+
+      /* An outage is not "uninstalled": the visitor lands on /install, where the
+         wizard renders the diagnostic and refuses to create an account. */
+      expect(redirect).toHaveBeenCalledWith('/install')
+      expect(errorSpy).toHaveBeenCalled()
    })
 })
 

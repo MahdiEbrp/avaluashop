@@ -109,7 +109,9 @@ async function main() {
       '/api/auth/logout',
       '/api/admin/auth/logout',
    ])
-   const PUBLIC_API = new Set(['/api/health'])
+   /* Public by design: the health probe, and the install status the wizard
+      reads before any account exists. Everything else answers 401. */
+   const PUBLIC_API = new Set(['/api/health', '/api/install/status'])
 
    for (const path of API_ROUTES) {
       const r = await req(path)
@@ -978,6 +980,105 @@ async function main() {
       'a customer with orders is protected with 409 instead of being erased',
       guardedDelete.status === 409,
       `${guardedDelete.status}`
+   )
+
+   /* ---------------------------------------------------------------- */
+   section('18. The install surface locks itself after installation')
+
+   /* This database was seeded, so it already has an owner and no wizard
+     record: a legacy installation. The wizard must refuse, and it must refuse
+     the same way for both of its write endpoints. */
+   const installStatus = await req('/api/install/status')
+   check(
+      'GET /api/install/status reports the seeded database as installed (legacy)',
+      installStatus.status === 200 &&
+         installStatus.json?.status === 'installed' &&
+         installStatus.json?.legacy === true &&
+         installStatus.json?.installable === false,
+      `${installStatus.status} · ${installStatus.json?.status ?? '?'} · legacy=${installStatus.json?.legacy ?? '?'}`
+   )
+   check(
+      'the install status is never cached and never leaks a secret',
+      installStatus.headers.get('cache-control') === 'no-store' &&
+         !installStatus.text.includes('passwordEncrypted') &&
+         !installStatus.text.includes('MAIL_SMTP_PASS') &&
+         !installStatus.text.includes('password'),
+      installStatus.headers.get('cache-control') ?? ''
+   )
+
+   /* The redirect is *streamed*: the app has a root `loading.tsx`, so Next
+      sends the shell with a 200 and delivers `redirect()` through the RSC
+      payload. A real browser follows it; `fetch(redirect: 'manual')` sees the
+      shell. What matters is that the installed wizard is never rendered. */
+   const installPage = await req('/install')
+   check(
+      'GET /install delivers the admin-login redirect to an installed deployment',
+      (installPage.status === 307 && installPage.location === '/admin/login') ||
+         (installPage.status === 200 &&
+            installPage.text.includes('NEXT_REDIRECT;replace;/admin/login')),
+      `${installPage.status} → ${installPage.location ?? 'streamed redirect'}`
+   )
+   /* The Persian step names also live in the bundled `fa.json` catalog, which
+      every page ships, so the presence of a string proves nothing. The rendered
+      wizard is identified by the `aria-label` its step section carries — an
+      attribute, not a message — and that is absent here. */
+   check(
+      'GET /install never renders the wizard once installed',
+      !installPage.text.includes('aria-label="بررسی سیستم'),
+      `${installPage.bytes}B`
+   )
+
+   const completeAfterInstall = await req('/api/install/complete', {
+      method: 'POST',
+      body: {
+         admin: {
+            name: 'Late Admin',
+            email: `late-${Date.now()}@avaluashop.com`,
+            password: 'a-long-enough-password',
+            confirmPassword: 'a-long-enough-password',
+         },
+      },
+   })
+   check(
+      'POST /api/install/complete → 409 ALREADY_INSTALLED once an owner exists',
+      completeAfterInstall.status === 409 &&
+         completeAfterInstall.json?.message === 'ALREADY_INSTALLED',
+      `${completeAfterInstall.status} ${completeAfterInstall.json?.message ?? ''}`
+   )
+
+   const owners = await dbQuery('SELECT COUNT(*)::int AS count FROM "Owner"')
+   check(
+      'a refused completion created no administrator',
+      owners[0].count === 1,
+      `${owners[0].count} owner row(s)`
+   )
+
+   const testMailAfterInstall = await req('/api/install/test-email', {
+      method: 'POST',
+      body: { to: 'owner@avaluashop.com' },
+   })
+   check(
+      'POST /api/install/test-email → 409 ALREADY_INSTALLED (no SMTP probing)',
+      testMailAfterInstall.status === 409,
+      `${testMailAfterInstall.status} ${testMailAfterInstall.json?.message ?? ''}`
+   )
+
+   const installCsrf = await req('/api/install/complete', {
+      method: 'POST',
+      headers: { origin: 'https://evil.example' },
+      body: { admin: {} },
+   })
+   check(
+      'a cross-origin POST to the install API is refused as CSRF',
+      installCsrf.status === 403,
+      `${installCsrf.status}`
+   )
+
+   const storefrontWhileInstalled = await req('/products')
+   check(
+      'the storefront guard lets an installed deployment through',
+      storefrontWhileInstalled.status === 200,
+      `${storefrontWhileInstalled.status}`
    )
 }
 

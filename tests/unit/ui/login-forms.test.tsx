@@ -453,9 +453,137 @@ describe('storefront login form: verification', () => {
    })
 })
 
-describe('admin login form', () => {
-   it('offers no phone option and no way to switch to phone', () => {
+/* The panel offers two doors; the OTP one is the original flow and is asserted
+   here behind the method toggle. */
+async function switchToOtp() {
+   await user().click(
+      screen.getByRole('button', { name: 'ورود با کد یک‌بارمصرف' })
+   )
+}
+
+/** Back to the password door, which is the default and the one the wizard
+    configures. */
+async function switchToPassword() {
+   await user().click(screen.getByRole('button', { name: 'ورود با گذرواژه' }))
+}
+
+describe('admin password login', () => {
+   it('signs an administrator in and enters the panel', async () => {
+      const fetchMock = vi.fn(() => ok())
+      vi.stubGlobal('fetch', fetchMock)
+
       render(<AdminAuthForm />)
+      await user().type(
+         screen.getByPlaceholderText('name@example.com'),
+         'owner@example.com'
+      )
+      await user().type(
+         screen.getByLabelText('گذرواژه'),
+         'correct horse battery'
+      )
+      await user().click(
+         screen.getByRole('button', { name: 'ورود با گذرواژه' })
+      )
+
+      expect(fetchMock).toHaveBeenCalledWith(
+         '/api/admin/auth/password',
+         expect.objectContaining({
+            method: 'POST',
+            body: JSON.stringify({
+               email: 'owner@example.com',
+               password: 'correct horse battery',
+            }),
+         })
+      )
+      await waitFor(() => {
+         expect(assignMock).toHaveBeenCalledWith('http://localhost/admin')
+      })
+   })
+
+   it('keeps the submit button disabled until both fields are usable', async () => {
+      render(<AdminAuthForm />)
+      const button = screen.getByRole('button', { name: 'ورود با گذرواژه' })
+
+      expect(button).toBeDisabled()
+      await user().type(
+         screen.getByPlaceholderText('name@example.com'),
+         'owner@example.com'
+      )
+      expect(button).toBeDisabled()
+      await user().type(screen.getByLabelText('گذرواژه'), 'x')
+      expect(button).toBeEnabled()
+   })
+
+   it('answers a wrong password with one generic message', async () => {
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => status(401))
+      )
+
+      render(<AdminAuthForm />)
+      await user().type(
+         screen.getByPlaceholderText('name@example.com'),
+         'owner@example.com'
+      )
+      await user().type(screen.getByLabelText('گذرواژه'), 'nope')
+      await user().click(
+         screen.getByRole('button', { name: 'ورود با گذرواژه' })
+      )
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+         'ایمیل یا گذرواژه نادرست است.'
+      )
+      expect(assignMock).not.toHaveBeenCalled()
+   })
+
+   it('asks the user to wait when attempts are exhausted', async () => {
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => status(429))
+      )
+
+      render(<AdminAuthForm />)
+      await user().type(
+         screen.getByPlaceholderText('name@example.com'),
+         'owner@example.com'
+      )
+      await user().type(screen.getByLabelText('گذرواژه'), 'nope')
+      await user().click(
+         screen.getByRole('button', { name: 'ورود با گذرواژه' })
+      )
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+         'تعداد تلاش‌ها بیش از حد مجاز است.'
+      )
+   })
+
+   it('reports a network failure and stays on the form', async () => {
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => Promise.reject(new Error('offline')))
+      )
+
+      render(<AdminAuthForm />)
+      await user().type(
+         screen.getByPlaceholderText('name@example.com'),
+         'owner@example.com'
+      )
+      await user().type(screen.getByLabelText('گذرواژه'), 'nope')
+      await user().click(
+         screen.getByRole('button', { name: 'ورود با گذرواژه' })
+      )
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+         'ارتباط با سرور برقرار نشد.'
+      )
+      expect(assignMock).not.toHaveBeenCalled()
+   })
+})
+
+describe('admin login form', () => {
+   it('offers no phone option and no way to switch to phone', async () => {
+      render(<AdminAuthForm />)
+      await switchToOtp()
 
       expect(screen.queryByLabelText('شماره موبایل')).not.toBeInTheDocument()
       expect(
@@ -466,6 +594,13 @@ describe('admin login form', () => {
    it('keeps the button disabled until the email is valid', async () => {
       render(<AdminAuthForm />)
 
+      /* The password door is what the install wizard sets up, so it is the
+         default and the OTP door is one toggle away. */
+      expect(
+         screen.getByRole('button', { name: 'ورود با گذرواژه' })
+      ).toBeDisabled()
+
+      await switchToOtp()
       const button = screen.getByRole('button', { name: 'دریافت کد ورود' })
       expect(button).toBeDisabled()
 
@@ -481,6 +616,7 @@ describe('admin login form', () => {
       vi.stubGlobal('fetch', fetchMock)
 
       render(<AdminAuthForm />)
+      await switchToOtp()
       await user().type(
          screen.getByPlaceholderText('name@example.com'),
          'owner@example.com'
@@ -504,6 +640,7 @@ describe('admin login form', () => {
       )
 
       render(<AdminAuthForm />)
+      await switchToOtp()
       await user().type(
          screen.getByPlaceholderText('name@example.com'),
          'owner@example.com'
@@ -523,6 +660,7 @@ describe('admin login form', () => {
       )
 
       render(<AdminAuthForm />)
+      await switchToOtp()
       await user().type(
          screen.getByPlaceholderText('name@example.com'),
          'owner@example.com'
@@ -541,6 +679,7 @@ describe('admin login form', () => {
       )
 
       render(<AdminAuthForm />)
+      await switchToOtp()
       await user().type(
          screen.getByPlaceholderText('name@example.com'),
          'owner@example.com'
@@ -560,6 +699,7 @@ describe('admin login form', () => {
       )
 
       render(<AdminAuthForm />)
+      await switchToOtp()
       await user().type(
          screen.getByPlaceholderText('name@example.com'),
          'owner@example.com'
@@ -577,6 +717,7 @@ describe('admin login form', () => {
       vi.stubGlobal('fetch', fetchMock)
 
       render(<AdminAuthForm />)
+      await switchToOtp()
       await user().type(
          screen.getByPlaceholderText('name@example.com'),
          'owner@example.com'
@@ -607,6 +748,7 @@ describe('admin login form', () => {
       vi.stubGlobal('fetch', fetchMock)
 
       render(<AdminAuthForm />)
+      await switchToOtp()
       await user().type(
          screen.getByPlaceholderText('name@example.com'),
          'owner@example.com'
@@ -632,6 +774,7 @@ describe('admin login form', () => {
       vi.stubGlobal('fetch', fetchMock)
 
       render(<AdminAuthForm />)
+      await switchToOtp()
       await user().type(
          screen.getByPlaceholderText('name@example.com'),
          'owner@example.com'
@@ -655,6 +798,7 @@ describe('admin login form', () => {
       vi.stubGlobal('fetch', fetchMock)
 
       render(<AdminAuthForm />)
+      await switchToOtp()
       await user().type(
          screen.getByPlaceholderText('name@example.com'),
          'owner@example.com'
@@ -678,6 +822,7 @@ describe('admin login form', () => {
       )
 
       render(<AdminAuthForm />)
+      await switchToOtp()
       await user().type(
          screen.getByPlaceholderText('name@example.com'),
          'owner@example.com'
@@ -694,5 +839,11 @@ describe('admin login form', () => {
          screen.getByRole('button', { name: 'دریافت کد ورود' })
       ).toBeInTheDocument()
       expect(screen.queryByText('کد تأیید یک‌بارمصرف')).not.toBeInTheDocument()
+
+      /* And the other door is still reachable from there. */
+      await switchToPassword()
+      expect(
+         screen.getByRole('button', { name: 'ورود با گذرواژه' })
+      ).toBeInTheDocument()
    })
 })

@@ -345,6 +345,19 @@ describe('lib/prisma', () => {
       expect((prisma as unknown as Probe).options).toBeDefined()
    })
 
+   it('omits every stored authentication secret by default', async () => {
+      /* A forgotten `select` must never serialise an OTP hash or an
+         administrator password hash; the sign-in routes opt in explicitly. */
+      const { GLOBAL_SENSITIVE_OMIT } = await import('@/lib/prisma')
+
+      expect(GLOBAL_SENSITIVE_OMIT.owner).toMatchObject({
+         otpHash: true,
+         passwordHash: true,
+      })
+      expect(GLOBAL_SENSITIVE_OMIT.user).toMatchObject({ otpHash: true })
+      expect(GLOBAL_SENSITIVE_OMIT.author).toMatchObject({ otpHash: true })
+   })
+
    it('wires the adapter with the pooled connection string', async () => {
       const { default: prisma } = await import('@/lib/prisma')
       const adapter = (prisma as unknown as Probe).options?.adapter

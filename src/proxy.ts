@@ -35,10 +35,22 @@ import { NextRequest, NextResponse } from 'next/server'
  */
 
 const PUBLIC_PREFIXES = ['/api/auth', '/api/admin/auth', '/api/internal']
+/**
+ * The install surface is public by necessity — there is no account to
+ * authenticate with before the first administrator exists — and only that
+ * surface: the two install endpoints and the wizard page. Every handler
+ * re-checks the installation state on its own, so "public" here never means
+ * "unauthenticated sensitive operation"; it means "a route whose own guard is
+ * stronger than a token check".
+ */
 const PUBLIC_PATHS = new Set([
    '/api/health',
    '/admin/login',
    '/api/payments/tabapay/callback',
+   '/install',
+   '/api/install/status',
+   '/api/install/test-email',
+   '/api/install/complete',
 ])
 
 /** Identity headers only this proxy may write. */
@@ -293,5 +305,8 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-   matcher: ['/profile/:path*', '/admin/:path*', '/api/:path*'],
+   /* `/install` is matched so the identity headers are stripped there too: the
+      wizard page itself does not trust `X-USER-*`, but a page that a future
+      handler reads is one header away from doing so. */
+   matcher: ['/profile/:path*', '/admin/:path*', '/api/:path*', '/install'],
 }

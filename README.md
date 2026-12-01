@@ -119,6 +119,34 @@ npm run dev              # http://localhost:3000              (storefront)
                          # http://localhost:3000/admin/login  (admin panel)
 ```
 
+### First run: the install wizard
+
+A database without an `InstallationState` row is treated as **not installed**:
+every storefront page redirects to `/install`, which is the only page that is
+reachable (the admin panel keeps its own login). The wizard is four steps:
+
+1. **System check** — reports whether the database is reachable, whether the
+   schema is applied, and whether SMTP is already configured.
+2. **Mail** — host/service, port, TLS, account and password. The password is
+   sealed with `APP_SETTINGS_ENCRYPTION_KEY` before it is stored, and the step
+   only advances after a real test message is delivered. A password that was
+   sealed for the _same_ account can be reused on a retry; it is never reused
+   for a different address.
+3. **Administrator** — name, e-mail, optional phone, password (12+ characters).
+4. **Review** — creates the `Owner`, the SMTP setting and the completion marker
+   in one transaction behind a Postgres advisory lock, so two tabs cannot create
+   two administrators.
+
+Once completed, `/install` redirects to `/admin/login` and the three install
+endpoints answer `409 ALREADY_INSTALLED`; a legacy database that already has an
+`Owner` but no marker is adopted (`version: "legacy"`) instead of gaining a
+second administrator. Administrators sign in with e-mail + password, or with
+the OTP flow if their row has no password.
+
+The demo administrator planted by `npm run db:seed` is skipped on a production
+`NODE_ENV`, after a completed installation, or when `SEED_DEMO_ADMIN=false`.
+If the schema predates these tables, run `npm run db:push`.
+
 Other useful scripts:
 
 ```bash
@@ -144,7 +172,9 @@ The app reads these from `.env` at the repository root:
 | `NEXT_PUBLIC_URL`                                         | ✅       | Public base URL of the app                                                 |
 | `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`                       | ✅       | Cloudinary cloud for product images                                        |
 | `CRON_SECRET`                                             | ➖/✅    | 16+ chars; bearer token for `/api/internal/*` — required if the sweep runs |
-| `MAIL_SMTP_SERVICE` / `MAIL_SMTP_USER` / `MAIL_SMTP_PASS` | ➖       | Outgoing mail for OTP + invoices                                           |
+| `REQUIRE_REDIS_SESSION_STORE`                             | ➖/✅    | `true` fails boot without Redis; the default is memory for local dev       |
+| `MAIL_SMTP_SERVICE` / `MAIL_SMTP_USER` / `MAIL_SMTP_PASS` | ➖       | Outgoing mail for OTP + invoices — the install wizard can store it instead |
+| `SEED_DEMO_ADMIN`                                         | ➖       | `false` stops `db:seed` planting the demo administrator                    |
 | `SMS_API_KEY`                                             | ➖       | sms.ir key for phone OTP and order SMS                                     |
 | `NEXT_PUBLIC_GOOGLE_OAUTH_ID` / `GOOGLE_OAUTH_SECRET`     | ➖       | Enables Google sign-in                                                     |
 

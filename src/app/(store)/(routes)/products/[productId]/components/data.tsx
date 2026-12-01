@@ -31,11 +31,13 @@ export const DataSection = ({ product }: { product: ProductWithIncludes }) => {
             {product.brand?.title ? (
                <Badge variant="secondary">{product.brand.title}</Badge>
             ) : null}
-            {product.categories.slice(0, 2).map((category) => (
-               <Badge key={category.id} variant="outline">
-                  {category.title}
-               </Badge>
-            ))}
+            {product.categories
+               .slice(0, 2)
+               .map((category: { id: string; title: string }) => (
+                  <Badge key={category.id} variant="outline">
+                     {category.title}
+                  </Badge>
+               ))}
             <Badge variant={product.isAvailable ? 'default' : 'secondary'}>
                {product.isAvailable ? t('inStock') : t('outOfStock')}
             </Badge>

@@ -44,6 +44,18 @@ export function withFetch(queue: MockResponseInit[]) {
    return fetchMock
 }
 
+/** The JSON body of the nth recorded fetch call, parsed. Requests are always
+    serialised by the app, so the body is a string; the cast keeps the type
+    honest without a `String()` on an `unknown`. */
+export function fetchBody(
+   fetchMock: { mock: { calls: unknown[][] } },
+   call = 0
+): Record<string, unknown> {
+   const init = fetchMock.mock.calls[call]?.[1] as RequestInit | undefined
+
+   return JSON.parse(init?.body as string) as Record<string, unknown>
+}
+
 export function jsonRequest(
    url: string,
    {
@@ -94,8 +106,11 @@ export function rejectWith(reason: unknown): Promise<never> {
 }
 
 /** Parses a JSON request body captured from a fetch mock; fails loudly on a non-string body. */
-export function jsonBody(body: BodyInit | null | undefined): Record<string, unknown> {
-   if (typeof body !== 'string') throw new TypeError('expected a JSON string body')
+export function jsonBody(
+   body: BodyInit | null | undefined
+): Record<string, unknown> {
+   if (typeof body !== 'string')
+      throw new TypeError('expected a JSON string body')
 
    return JSON.parse(body) as Record<string, unknown>
 }

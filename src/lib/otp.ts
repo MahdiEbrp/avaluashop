@@ -66,11 +66,22 @@ export function isOtpCoolingDown(
    return expiresAt.getTime() - OTP_TTL_MS + OTP_RESEND_COOLDOWN_MS > now
 }
 
-/** Whether a stored challenge can still accept a guess. */
-export function isOtpUsable(
-   challenge: OtpChallenge,
+/**
+ * Whether a stored challenge can still accept a guess.
+ *
+ * The refinement widens the three fields that are known to be non-null and
+ * leaves the rest of the row (`id`, `isBanned`, …) exactly as the caller
+ * selected it, so a route can use the primary key it just read.
+ */
+export type UsableOtpChallenge<T extends OtpChallenge = OtpChallenge> = T & {
+   otpHash: string
+   otpExpiresAt: Date
+}
+
+export function isOtpUsable<T extends OtpChallenge>(
+   challenge: T,
    now = Date.now()
-): challenge is { otpHash: string; otpExpiresAt: Date; otpAttempts: number } {
+): challenge is UsableOtpChallenge<T> {
    return (
       challenge.otpHash !== null &&
       challenge.otpExpiresAt !== null &&

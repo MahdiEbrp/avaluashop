@@ -76,8 +76,51 @@ model Owner {
   otpHash      String?
   otpExpiresAt DateTime?
   otpAttempts  Int       @default(0)
+  /// Argon2id hash of the administrator password. Nullable because OTP sign-in
+  /// predates it: every row created before the install wizard, and every
+  /// OTP-only operator, keeps working with no password at all.
+  passwordHash String?   @db.Text
+  passwordUpdatedAt DateTime?
 
   createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Singleton installation record; use id="default".
+///
+/// `completedAt` is the *only* authoritative "this deployment is installed"
+/// marker. It is written once, inside the transaction that creates the primary
+/// administrator, and never cleared — deleting every Owner does not re-open the
+/// wizard. A row that exists with `completedAt = null` means "the wizard is
+/// still available".
+model InstallationState {
+  id String @id @default("default")
+  /// Set exactly once, by `POST /api/install/complete`.
+  completedAt DateTime?
+  /// Application version that completed the installation (audit trail).
+  version String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Singleton outbound-mail configuration; use id="default".
+///
+/// The SMTP password is stored AES-256-GCM sealed (`v2`, AAD-bound to this row
+/// and column) and is never returned by any API — only "configured or not".
+/// `MAIL_SMTP_*` environment variables remain the fallback so an existing
+/// deployment keeps sending without touching this table.
+model MailSetting {
+  id       String  @id @default("default")
+  service  String?
+  host     String?
+  port     Int?
+  secure   Boolean @default(true)
+  user     String?
+  /// Sealed SMTP password. Never expose this field through any read path.
+  passwordEncrypted String? @db.Text
+  passwordUpdatedAt DateTime?
+
   updatedAt DateTime @updatedAt
 }
 

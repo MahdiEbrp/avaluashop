@@ -8,7 +8,9 @@ import { PrismaClient } from '../generated/prisma/client'
    must opt in explicitly with `select`. */
 export const GLOBAL_SENSITIVE_OMIT = {
    user: { otpHash: true },
-   owner: { otpHash: true },
+   /* The administrator password hash is never part of a default read; the
+     sign-in route selects it explicitly. */
+   owner: { otpHash: true, passwordHash: true },
    author: { otpHash: true },
    paymentProvider: { credentialsEncrypted: true },
    shippingCarrier: { credentialsEncrypted: true },
