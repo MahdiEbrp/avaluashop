@@ -5,6 +5,7 @@ import { useIsClient } from '@/hooks/use-is-client'
 import {
    ALLOWED_IMAGE_FORMATS,
    MAX_UPLOAD_FILE_BYTES,
+   isCloudinaryUploadConfigured,
    isSafeMediaUrl,
 } from '@/lib/cloudinary-url'
 import { ImagePlus, Trash } from 'lucide-react'
@@ -49,6 +50,11 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
       return null
    }
 
+   /* An unset cloud name makes next-cloudinary throw during render — show a
+      disabled button naming the missing variable instead of crashing the
+      whole admin page. */
+   const cloudinaryReady = isCloudinaryUploadConfigured()
+
    return (
       <div>
          <div className="mb-4 flex items-center gap-4">
@@ -79,30 +85,43 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
                </div>
             ))}
          </div>
-         <CldUploadWidget
-            onSuccess={onUpload}
-            signatureEndpoint="/api/admin/uploads/sign"
-            options={WIDGET_OPTIONS}
-         >
-            {({ open }) => {
-               const onClick = () => {
-                  open()
-               }
+         {cloudinaryReady ? (
+            <CldUploadWidget
+               onSuccess={onUpload}
+               signatureEndpoint="/api/admin/uploads/sign"
+               options={WIDGET_OPTIONS}
+            >
+               {({ open }) => {
+                  const onClick = () => {
+                     open()
+                  }
 
-               return (
-                  <Button
-                     type="button"
-                     disabled={disabled}
-                     variant="secondary"
-                     onClick={onClick}
-                     className="flex gap-2"
-                  >
-                     <ImagePlus className="h-4" />
-                     <p>{t('uploadImage')}</p>
-                  </Button>
-               )
-            }}
-         </CldUploadWidget>
+                  return (
+                     <Button
+                        type="button"
+                        disabled={disabled}
+                        variant="secondary"
+                        onClick={onClick}
+                        className="flex gap-2"
+                     >
+                        <ImagePlus className="h-4" />
+                        <p>{t('uploadImage')}</p>
+                     </Button>
+                  )
+               }}
+            </CldUploadWidget>
+         ) : (
+            <Button
+               type="button"
+               disabled
+               variant="secondary"
+               className="flex gap-2"
+               title="NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME"
+            >
+               <ImagePlus className="h-4" />
+               <p>{t('uploadUnavailable')}</p>
+            </Button>
+         )}
       </div>
    )
 }
