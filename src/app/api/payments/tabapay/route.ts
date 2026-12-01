@@ -41,7 +41,9 @@ type RejectedReservation = Exclude<Reservation, { kind: 'created' }>
    already has a usable payment URL or an in-flight initialization. */
 function reservePayment(orderId: string, userId: string): Promise<Reservation> {
    return prisma.$transaction(async (tx): Promise<Reservation> => {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${orderId}))`
+      /* `pg_advisory_xact_lock` returns `void`, which the pg driver adapter
+         cannot deserialize — `$executeRaw` needs no result columns. */
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${orderId}))`
 
       const order = await tx.order.findFirst({
          where: { id: orderId, userId },

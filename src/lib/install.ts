@@ -374,7 +374,10 @@ export async function completeInstallation(
    const now = new Date()
 
    return await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${INSTALL_LOCK_KEY}))`
+      /* `pg_advisory_xact_lock` returns `void`, which the pg driver adapter
+         cannot deserialize — `$executeRaw` expects no result columns, so this
+         is the right shape for a statement that only takes the lock. */
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${INSTALL_LOCK_KEY}))`
 
       const state = await tx.installationState.findUnique({
          where: { id: INSTALLATION_STATE_ID },
