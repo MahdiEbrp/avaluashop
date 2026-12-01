@@ -1,6 +1,7 @@
 import { PrismaPg } from '@prisma/adapter-pg'
 
 import { PrismaClient } from '../generated/prisma/client'
+import { normalizeDatabaseUrl } from './database-url'
 
 /* Sensitive authentication hashes and encrypted gateway credentials are omitted
    globally by default so accidental `include` queries never serialize them.
@@ -40,7 +41,7 @@ function poolMax(): number {
 const createPrismaClient = () =>
    new PrismaClient({
       adapter: new PrismaPg({
-         connectionString: process.env.DATABASE_URL,
+         connectionString: normalizeDatabaseUrl(process.env.DATABASE_URL),
          max: poolMax(),
          idleTimeoutMillis: 30_000,
       }),
