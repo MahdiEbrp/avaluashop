@@ -486,7 +486,7 @@ describe('completeInstallation', () => {
       expect(result).toMatchObject({ ownerId: 'owner-1' })
       expect(result.completedAt).toBeInstanceOf(Date)
 
-      expect(prismaMock.$queryRaw).toHaveBeenCalled()
+      expect(prismaMock.$executeRaw).toHaveBeenCalled()
       expect(prismaMock.$transaction).toHaveBeenCalled()
       expect(INSTALL_LOCK_KEY).toBe('avaluashop:install')
 

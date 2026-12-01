@@ -45,6 +45,7 @@ export interface PrismaMock {
    installationState: TableMock
    mailSetting: TableMock
    $queryRaw: MockFn
+   $executeRaw: MockFn
    $transaction: MockFn
    $connect: MockFn
    $disconnect: MockFn
@@ -101,6 +102,7 @@ const CRUD = [
 export function createPrismaMock(): PrismaMock {
    const mock = {
       $queryRaw: vi.fn(() => Promise.resolve([{ '?column?': 1 }])),
+      $executeRaw: vi.fn(() => Promise.resolve(0)),
       $connect: vi.fn(() => {
          return Promise.resolve()
       }),
@@ -159,6 +161,8 @@ export function resetPrismaMock() {
 
    prismaMock.$queryRaw.mockReset()
    prismaMock.$queryRaw.mockResolvedValue([{ '?column?': 1 }])
+   prismaMock.$executeRaw.mockReset()
+   prismaMock.$executeRaw.mockResolvedValue(0)
    prismaMock.$transaction.mockReset()
    prismaMock.$transaction.mockImplementation(async (arg: unknown) => {
       if (typeof arg === 'function')

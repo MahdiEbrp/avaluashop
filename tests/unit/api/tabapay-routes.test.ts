@@ -80,7 +80,7 @@ describe('POST /api/payments/tabapay', () => {
       await expect(response.json()).resolves.toEqual({
          paymentUrl: 'https://api.tabapay.ir/pay/tabapay-token',
       })
-      expect(prismaMock.$queryRaw).toHaveBeenCalled()
+      expect(prismaMock.$executeRaw).toHaveBeenCalled()
       expect(createTabapayPayment).toHaveBeenCalledWith({
          amountRial: 120_000,
          orderNumber: 42,
