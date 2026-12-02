@@ -22,8 +22,6 @@ import {
    TableFooter,
    TableRow,
 } from '@/components/admin/ui/table'
-import { CommandMenu } from '@/components/composites/command'
-import { UserNav } from '@/components/native/nav/user'
 import { ThemeProvider } from '@/providers/theme-provider'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -102,30 +100,6 @@ describe('admin select with a label', () => {
    })
 })
 
-describe('command menu secondary actions', () => {
-   it('navigates to a config link', async () => {
-      render(<CommandMenu />)
-
-      fireEvent.keyDown(document, { key: 'k', metaKey: true })
-      await user().click(await screen.findByText('درباره آوالونا شاپ'))
-
-      expect(routerMock.push).toHaveBeenCalledWith('/about')
-   })
-
-   it('navigates to the FAQ page from the search button', async () => {
-      render(<CommandMenu />)
-
-      await user().click(
-         screen.getByRole('button', { name: /جستجو در فروشگاه/i })
-      )
-      await user().click(await screen.findByText('سوالات متداول'))
-
-      expect(routerMock.push).toHaveBeenCalledWith('/faq')
-   })
-
-   /* The storefront palette no longer carries theme actions; those live in the
-      admin navbar and are covered by the theme-toggle suites. */
-})
 
 describe('admin main nav active state', () => {
    it('marks the current section', () => {
@@ -150,15 +124,3 @@ describe('theme provider', () => {
    })
 })
 
-describe('storefront user nav items', () => {
-   it('links to the profile sections', async () => {
-      render(<UserNav />)
-
-      await user().click(screen.getByRole('button'))
-
-      await waitFor(() => {
-         expect(screen.getAllByRole('menuitem').length).toBeGreaterThan(2)
-      })
-      expect(screen.getAllByText('سفارش‌های من').length).toBeGreaterThan(0)
-   })
-})

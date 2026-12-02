@@ -1,0 +1,112 @@
+'use client'
+
+import { Spinner } from '@/components/native/icons'
+import { Button } from '@/components/ui/button'
+import { QuantityStepper } from '@/components/ui/quantity-stepper'
+import { type LocalCartProduct } from '@/lib/cart'
+import { getPriceBreakdown } from '@/lib/price'
+import { useAddToCart } from '@/hooks/use-add-to-cart'
+import { CartContextProvider } from '@/state/Cart'
+import { cn } from '@/lib/utils'
+import { ShoppingBasketIcon } from 'lucide-react'
+import { useTranslations } from 'next-intl'
+import Link from 'next/link'
+import { DiscountBadge } from './discount-badge'
+import { PriceTag } from './price-tag'
+
+/**
+ * The fixed bottom bar shown only on <lg screens with a live CTA. The mobile
+ * bottom navigation hides itself on the PDP route, so nothing overlaps.
+ */
+export function StickyMobileBuyBar({
+   product,
+   className,
+}: Readonly<{
+   product: LocalCartProduct & {
+      isAvailable: boolean
+      stock: number
+   }
+   className?: string
+}>) {
+   return (
+      <CartContextProvider>
+         <StickyMobileBuyBarInner product={product} className={className} />
+      </CartContextProvider>
+   )
+}
+
+function StickyMobileBuyBarInner({
+   product,
+   className,
+}: Readonly<{
+   product: LocalCartProduct & {
+      isAvailable: boolean
+      stock: number
+   }
+   className?: string
+}>) {
+   const t = useTranslations('cart')
+   const { count, fetching, changeCount } = useAddToCart(product)
+   const breakdown = getPriceBreakdown(product.price, product.discount)
+
+   return (
+      <div
+         className={cn(
+            'fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-4 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] pt-2 backdrop-blur lg:hidden',
+            className
+         )}
+      >
+         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
+            <div className="flex min-w-0 flex-col">
+               {breakdown.discountPercent > 0 ? (
+                  <DiscountBadge
+                     percent={breakdown.discountPercent}
+                     className="mb-0.5 w-fit"
+                  />
+               ) : null}
+               <PriceTag
+                  price={breakdown.price}
+                  discount={breakdown.discount}
+                  size="md"
+               />
+            </div>
+            {!product.isAvailable ? (
+               <Button disabled className="h-11 min-w-32 font-bold">
+                  ناموجود
+               </Button>
+            ) : fetching ? (
+               <Button disabled className="h-11 min-w-32">
+                  <Spinner />
+               </Button>
+            ) : count === 0 ? (
+               <Button
+                  className="h-11 min-w-32 gap-2 font-bold"
+                  onClick={() => void changeCount(1)}
+               >
+                  <ShoppingBasketIcon className="h-5 w-5" aria-hidden="true" />
+                  {t('addToCart')}
+               </Button>
+            ) : (
+               <div className="flex items-center gap-2">
+                  <QuantityStepper
+                     quantity={count}
+                     onChange={(next) => {
+                        void changeCount(next > count ? 1 : -1)
+                     }}
+                     max={Math.max(1, product.stock)}
+                     decreaseLabel={t('decreaseQty')}
+                     increaseLabel={t('increaseQty')}
+                  />
+                  <Link
+                     href="/cart"
+                     aria-label={t('summaryTitle')}
+                     className="inline-flex h-10 w-12 items-center justify-center rounded-lg bg-digikala text-white transition hover:bg-crimson"
+                  >
+                     <ShoppingBasketIcon className="h-5 w-5" aria-hidden="true" />
+                  </Link>
+               </div>
+            )}
+         </div>
+      </div>
+   )
+}

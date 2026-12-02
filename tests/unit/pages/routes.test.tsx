@@ -142,16 +142,25 @@ describe('home page', () => {
             brand: { title: 'Acme' },
          },
       ])
+      prismaMock.productReview.groupBy.mockResolvedValue([])
+      prismaMock.orderItem.groupBy.mockResolvedValue([])
+
       const element = await Index()
       render(element)
 
-      expect(screen.getByText('Shoe')).toBeInTheDocument()
-      /* The accessories-only home page reads the product shelf alone; the blog
-         and banner rails were removed with the redesign. */
+      expect(screen.getAllByText('Shoe').length).toBeGreaterThan(0)
+      /* Two shelves query products: the featured rail (take 10) and the
+         discounted rail (take 12). */
       expect(prismaMock.product.findMany).toHaveBeenCalledWith(
-         expect.objectContaining({ take: 8 })
+         expect.objectContaining({ take: 10 })
       )
-      expect(prismaMock.blog.findMany).not.toHaveBeenCalled()
+      expect(prismaMock.product.findMany).toHaveBeenCalledWith(
+         expect.objectContaining({ take: 12 })
+      )
+      /* The magazine rail reads the blog again. */
+      expect(prismaMock.blog.findMany).toHaveBeenCalledWith(
+         expect.objectContaining({ take: 4 })
+      )
       expect(prismaMock.banner.findMany).toHaveBeenCalled()
    })
 })

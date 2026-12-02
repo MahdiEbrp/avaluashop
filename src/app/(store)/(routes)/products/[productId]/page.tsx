@@ -1,14 +1,25 @@
-import Carousel from '@/components/native/Carousel'
 import prisma from '@/lib/prisma'
-import { ChevronLeftIcon } from 'lucide-react'
+import { getRatingSummaries } from '@/lib/ratings'
+import { Breadcrumb } from '@/components/product/breadcrumb'
+import { ProductImageGallery } from '@/components/product/product-image-gallery'
+import { MobileProductTopBar } from '@/components/product/mobile-product-top-bar'
+import { ProductTitleBlock } from '@/components/product/product-title-block'
+import { KeySpecsSummary } from '@/components/product/key-specs-summary'
+import { SellerInfoCard } from '@/components/product/seller-info-card'
+import { OtherSellersList } from '@/components/product/other-sellers-list'
+import { BuyBox } from '@/components/product/buy-box'
+import { StickyMobileBuyBar } from '@/components/product/sticky-mobile-buy-bar'
+import { ProductSectionTabs } from '@/components/product/product-section-tabs'
+import { ExpertReviewSection } from '@/components/product/expert-review-section'
+import { TechSpecsTable } from '@/components/product/tech-specs-table'
+import { UserReviewsSection } from '@/components/product/user-reviews-section'
+import { ProductQASection } from '@/components/product/product-qa-section'
+import { WishlistHeart } from '@/components/product/wishlist-heart'
 import type { Metadata } from 'next'
-import { useTranslations } from 'next-intl'
 import { getTranslations } from 'next-intl/server'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
-import { DataSection } from './components/data'
-import { ProductReviews } from './components/reviews'
+import { DescriptionDisclosure } from './components/description-disclosure'
 
 export const dynamic = 'force-dynamic'
 
@@ -21,9 +32,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       params,
       getTranslations('productDetail'),
    ])
-   /* Any published product is reachable by id; the category allow-list used to
-      make a valid product 404 in the storefront while the admin panel showed it
-      as live. */
    const product = await prisma.product.findFirst({
       where: { id: productId },
       select: {
@@ -49,12 +57,38 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
    }
 }
 
+const faDigits = new Intl.NumberFormat('fa-IR')
+
+/** Scalar key/value pairs from the free-form `metadata` JSON column. */
+function metadataSpecs(
+   metadata: unknown
+): { label: string; value: string }[] {
+   if (metadata === null || typeof metadata !== 'object') return []
+   const entries: { label: string; value: string }[] = []
+   for (const [key, value] of Object.entries(metadata)) {
+      if (entries.length >= 12) break
+      if (
+         typeof value === 'string' ||
+         typeof value === 'number' ||
+         typeof value === 'boolean'
+      ) {
+         entries.push({ label: key, value: String(value) })
+      }
+   }
+   return entries
+}
+
 export default async function Product({
    params,
 }: Readonly<{
    params: Promise<{ productId: string }>
 }>) {
    const { productId } = await params
+   const [t, pdpT] = await Promise.all([
+      getTranslations('productDetail'),
+      getTranslations('pdp'),
+   ])
+
    const product = await prisma.product.findFirst({
       where: { id: productId },
       include: { brand: true, categories: true },
@@ -62,53 +96,212 @@ export default async function Product({
 
    if (!product) notFound()
 
+   const ratingSummaries = await getRatingSummaries([product.id])
+   const rating = ratingSummaries.get(product.id) ?? null
+   const primaryCategory = product.categories[0]
+   const buyBoxProduct = {
+      id: product.id,
+      title: product.title,
+      description: product.description,
+      price: product.price,
+      discount: product.discount,
+      images: product.images,
+      isAvailable: product.isAvailable,
+      isFastDelivery: product.isFastDelivery,
+      stock: product.stock,
+   }
+   const extraSpecs = metadataSpecs(product.metadata)
+
    return (
-      <div dir="rtl" className="pb-8">
-         <Breadcrumbs product={product} />
-         <div className="mt-6 grid grid-cols-1 items-start gap-5 md:grid-cols-5 md:gap-7">
-            <div className="w-full md:sticky md:top-24 md:col-span-2">
-               <Carousel images={product.images} alt={product.title} />
+      <div dir="rtl" className="pb-24 pt-14 md:pt-16 lg:pb-0 lg:pt-4">
+         <MobileProductTopBar
+            title={product.title}
+            productId={product.id}
+            shareLabel={pdpT('mobileShareAria')}
+            backLabel={pdpT('mobileBackAria')}
+            wishlistLabel={t('addToWishlist')}
+            removeWishlistLabel={t('removeFromWishlist')}
+         />
+
+         <Breadcrumb
+            className="mb-3 hidden md:block"
+            items={[
+               { label: t('home'), href: '/' },
+               { label: t('shop'), href: '/products' },
+               ...(primaryCategory
+                  ? [
+                       {
+                          label: primaryCategory.title,
+                          href: `/products?category=${encodeURIComponent(primaryCategory.title)}`,
+                       },
+                    ]
+                  : []),
+               { label: product.title },
+            ]}
+         />
+
+         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:gap-6">
+            {/* Gallery */}
+            <div className="lg:sticky lg:top-24 lg:col-span-4">
+               <ProductImageGallery
+                  images={product.images}
+                  alt={product.title}
+                  emptyLabel={t('notFoundTitle')}
+                  zoomLabel={pdpT('galleryZoomAria')}
+                  previousLabel={pdpT('galleryPrevAria')}
+                  nextLabel={pdpT('galleryNextAria')}
+               />
             </div>
-            <DataSection product={product} />
+
+            {/* Center column: identity + promises */}
+            <div className="flex min-w-0 flex-col gap-4 lg:col-span-5">
+               <div className="relative">
+                  <ProductTitleBlock
+                     brand={product.brand}
+                     title={product.title}
+                     rating={rating}
+                     reviewsLabel={`${faDigits.format(rating?.count ?? 0)} دیدگاه`}
+                     reviewsHref="#reviews"
+                     className="pe-12"
+                  />
+                  <WishlistHeart
+                     productId={product.id}
+                     className="absolute end-0 top-0 hidden h-10 w-10 md:inline-flex"
+                  />
+               </div>
+
+               {product.description ? (
+                  <DescriptionDisclosure text={product.description} />
+               ) : null}
+
+               <KeySpecsSummary
+                  specs={[
+                     ...(product.brand
+                        ? [
+                             {
+                                key: 'brand',
+                                label: pdpT('techBrand'),
+                                value: product.brand.title,
+                             },
+                          ]
+                        : []),
+                     {
+                        key: 'availability',
+                        label: pdpT('techAvailability'),
+                        value: product.isAvailable
+                           ? pdpT('inStock')
+                           : pdpT('outOfStock'),
+                     },
+                     {
+                        key: 'delivery',
+                        label: pdpT('techDelivery'),
+                        value: product.isFastDelivery
+                           ? pdpT('techFastDelivery')
+                           : pdpT('techStandardDelivery'),
+                     },
+                  ]}
+               />
+
+               <SellerInfoCard
+                  sellerName={pdpT('sellerName')}
+                  sellerLabel="فروشنده"
+                  promises={[
+                     'ضمانت اصالت کالا',
+                     '۷ روز مهلت تست و مرجوعی',
+                     'ارسال سریع به سراسر کشور',
+                     'پرداخت امن و مطمئن',
+                  ]}
+               />
+
+               {/* This storefront is single-vendor today; the list renders
+                   itself only when real competing offers exist. */}
+               <OtherSellersList
+                  offers={[]}
+                  title="فروشندگان دیگر"
+                  addLabel="افزودن به سبد"
+               />
+            </div>
+
+            {/* Buy box */}
+            <div className="lg:col-span-3">
+               <BuyBox product={buyBoxProduct} sellerName={pdpT('sellerName')} />
+            </div>
          </div>
-         <ProductReviews productId={product.id} />
+
+         <ProductSectionTabs
+            className="mt-6"
+            tabs={[
+               { id: 'specs', label: pdpT('tabSpecs') },
+               { id: 'reviews', label: pdpT('tabReviews') },
+               { id: 'qa', label: pdpT('tabQA') },
+            ]}
+         />
+
+         <div className="mt-4 flex flex-col gap-4">
+            <ExpertReviewSection
+               review={null}
+               title={pdpT('expertTitle')}
+               prosLabel={pdpT('expertPros')}
+               consLabel={pdpT('expertCons')}
+               verdictLabel={pdpT('expertVerdict')}
+            />
+
+            <TechSpecsTable
+               title={pdpT('specsTitle')}
+               groups={[
+                  {
+                     title: pdpT('generalGroup'),
+                     rows: [
+                        ...(product.brand
+                           ? [
+                                {
+                                   label: pdpT('techBrand'),
+                                   value: product.brand.title,
+                                },
+                             ]
+                           : []),
+                        ...(product.categories.length > 0
+                           ? [
+                                {
+                                   label: pdpT('techCategory'),
+                                   value: product.categories
+                                      .map((category) => category.title)
+                                      .join('، '),
+                                },
+                             ]
+                           : []),
+                        {
+                           label: pdpT('techAvailability'),
+                           value: product.isAvailable
+                              ? pdpT('inStock')
+                              : pdpT('outOfStock'),
+                        },
+                        {
+                           label: pdpT('techDelivery'),
+                           value: product.isFastDelivery
+                              ? pdpT('techFastDelivery')
+                              : pdpT('techStandardDelivery'),
+                        },
+                     ],
+                  },
+                  ...(extraSpecs.length > 0
+                     ? [{ title: 'سایر مشخصات', rows: extraSpecs }]
+                     : []),
+               ]}
+            />
+
+            <UserReviewsSection productId={product.id} />
+
+            <ProductQASection
+               title={pdpT('qaTitle')}
+               emptyTitle={pdpT('qaEmptyTitle')}
+               emptyDescription={pdpT('qaEmptyDescription')}
+               askLabel={pdpT('qaAsk')}
+               contactHref="/contact"
+            />
+         </div>
+
+         <StickyMobileBuyBar product={buyBoxProduct} />
       </div>
-   )
-}
-
-const Breadcrumbs = ({ product }: Readonly<{ product: { title: string } }>) => {
-   const t = useTranslations('productDetail')
-
-   return (
-      <nav
-         className="flex text-muted-foreground"
-         aria-label={t('breadcrumbAria')}
-      >
-         <ol className="inline-flex flex-wrap items-center gap-2">
-            <li>
-               <Link
-                  href="/"
-                  className="text-sm font-medium transition-colors hover:text-primary"
-               >
-                  {t('home')}
-               </Link>
-            </li>
-            <li className="flex items-center gap-2">
-               <ChevronLeftIcon className="h-4 w-4" />
-               <Link
-                  className="text-sm font-medium transition-colors hover:text-primary"
-                  href="/products"
-               >
-                  {t('shop')}
-               </Link>
-            </li>
-            <li aria-current="page" className="flex items-center gap-2">
-               <ChevronLeftIcon className="h-4 w-4" />
-               <span className="max-w-[60vw] truncate text-sm font-medium text-foreground">
-                  {product.title}
-               </span>
-            </li>
-         </ol>
-      </nav>
    )
 }

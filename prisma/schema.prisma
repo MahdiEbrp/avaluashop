@@ -165,6 +165,9 @@ model Product {
   isPhysical  Boolean @default(true)
   isAvailable Boolean @default(false)
   isFeatured  Boolean @default(false)
+  /// Fast/Jet fulfilment: the PDP and product cards show an express-delivery
+  /// tag and the landing page lists these under "ارسال سریع".
+  isFastDelivery Boolean @default(false)
 
   orders         OrderItem[]
   cartItems      CartItem[]

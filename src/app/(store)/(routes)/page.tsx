@@ -1,24 +1,76 @@
-import { ProductGrid } from '@/components/native/Product'
-import { Heading } from '@/components/native/heading'
 import prisma from '@/lib/prisma'
-import { ArrowLeftIcon, SparklesIcon } from 'lucide-react'
+import { getRatingSummaries } from '@/lib/ratings'
+import { getSoldCounts } from '@/lib/sales'
+import { soldPercent } from '@/lib/price'
+import { toProductSummary } from '@/lib/product-mapper'
 import { getTranslations } from 'next-intl/server'
-import Image from 'next/image'
 import Link from 'next/link'
+
+import {
+   HeroSlider,
+} from '@/components/home/hero-slider'
+import { ShortcutIcons } from '@/components/home/shortcut-icons'
+import { AmazingOffersSection } from '@/components/home/amazing-offers-section'
+import { PromoBannerGrid } from '@/components/home/promo-banner-grid'
+import { CategoryGrid } from '@/components/home/category-grid'
+import { ProductCarouselSection } from '@/components/home/product-carousel-section'
+import { BrandStrip } from '@/components/home/brand-strip'
+import { MagSection } from '@/components/home/mag-section'
+import { SeoTextBlock } from '@/components/home/seo-text-block'
+import type {
+   AmazingOffer,
+   BrandItem,
+   CategoryTile,
+   HeroBanner,
+   MagArticle,
+   PromoBanner,
+   ShortcutItem,
+} from '@/types/home'
 
 export const revalidate = 60
 
+/* Deterministic icon cycle for category-derived shortcuts. */
+const SHORTCUT_ICONS: ShortcutItem['icon'][] = [
+   'phone',
+   'laptop',
+   'watch',
+   'headphones',
+   'cable',
+   'bag',
+   'gift',
+   'shirt',
+   'sparkles',
+   'home',
+]
+
+function endOfLocalDay(): string {
+   const date = new Date()
+   date.setHours(23, 59, 59, 999)
+   return date.toISOString()
+}
+
 export default async function Index() {
-   const [t, products, categories, banners] = await Promise.all([
-      getTranslations('home'),
+   const t = await getTranslations('home')
+
+   const [
+      products,
+      discounted,
+      categories,
+      banners,
+      brands,
+      posts,
+   ] = await Promise.all([
       prisma.product.findMany({
-         /* Every published product, whatever category the admin filed it
-            under; the old allow-list hid everything outside women's
-            accessories. */
          where: { isAvailable: true },
          include: { brand: true, categories: true },
          orderBy: [{ isFeatured: 'desc' }, { createdAt: 'desc' }],
-         take: 8,
+         take: 10,
+      }),
+      prisma.product.findMany({
+         where: { isAvailable: true, discount: { gt: 0 } },
+         include: { brand: true, categories: true },
+         orderBy: { discount: 'desc' },
+         take: 12,
       }),
       prisma.category.findMany({
          where: { products: { some: { isAvailable: true } } },
@@ -27,11 +79,10 @@ export default async function Index() {
             title: true,
             _count: { select: { products: true } },
          },
-         orderBy: { title: 'asc' },
-         take: 8,
+         orderBy: { products: { _count: 'desc' } },
+         take: 12,
       }),
       prisma.banner.findMany({
-         where: { categories: { some: {} } },
          select: {
             id: true,
             label: true,
@@ -39,132 +90,203 @@ export default async function Index() {
             categories: { select: { title: true } },
          },
          orderBy: { createdAt: 'desc' },
-         take: 3,
+         take: 5,
+      }),
+      prisma.brand.findMany({
+         where: { products: { some: { isAvailable: true } } },
+         select: { id: true, title: true, logo: true },
+         orderBy: { title: 'asc' },
+         take: 12,
+      }),
+      prisma.blog.findMany({
+         orderBy: { createdAt: 'desc' },
+         take: 4,
+         select: {
+            slug: true,
+            title: true,
+            image: true,
+            description: true,
+            createdAt: true,
+         },
       }),
    ])
 
+   const allIds = [...products, ...discounted].map((product) => product.id)
+   const [ratings, soldCounts] = await Promise.all([
+      getRatingSummaries(allIds),
+      getSoldCounts(discounted.map((product) => product.id)),
+   ])
+
+   /* «پیشنهاد شگفت‌انگیز»: highest discount percent first, six items. */
+   const offers: AmazingOffer[] = discounted
+      .map((product) => ({
+         product,
+         percent:
+            product.price > 0
+               ? Math.min(100, Math.round((product.discount / product.price) * 100))
+               : 0,
+      }))
+      .toSorted((a, b) => b.percent - a.percent)
+      .slice(0, 6)
+      .map(({ product }) => {
+         const sold = soldCounts.get(product.id) ?? 0
+         return {
+            id: product.id,
+            title: product.title,
+            image: product.images[0] ?? null,
+            price: product.price,
+            discount: product.discount,
+            isFastDelivery: product.isFastDelivery,
+            stock: product.stock,
+            soldCount: sold,
+            soldPercent: soldPercent(sold, product.stock),
+         }
+      })
+
+   const heroBanners: HeroBanner[] = banners.map((banner) => ({
+      id: banner.id,
+      label: banner.label,
+      image: banner.image,
+      href: banner.categories[0]?.title
+         ? `/products?category=${encodeURIComponent(banner.categories[0].title)}`
+         : '/products',
+   }))
+
+   const promoBanners: PromoBanner[] = banners.slice(0, 4).map((banner) => ({
+      id: banner.id,
+      label: banner.label,
+      image: banner.image,
+      href: banner.categories[0]?.title
+         ? `/products?category=${encodeURIComponent(banner.categories[0].title)}`
+         : '/products',
+   }))
+
+   const categoryTiles: CategoryTile[] = categories.map((category) => ({
+      id: category.id,
+      title: category.title,
+      href: `/products?category=${encodeURIComponent(category.title)}`,
+      productCount: category._count.products,
+   }))
+
+   const shortcuts: ShortcutItem[] = categories.slice(0, 10).map((category, index) => ({
+      id: category.id,
+      label: category.title,
+      href: `/products?category=${encodeURIComponent(category.title)}`,
+      icon: SHORTCUT_ICONS[index % SHORTCUT_ICONS.length],
+   }))
+
+   const brandItems: BrandItem[] = brands.map((brand) => ({
+      id: brand.id,
+      title: brand.title,
+      logo: brand.logo ?? null,
+      href: `/products?q=${encodeURIComponent(brand.title)}`,
+   }))
+
+   const magArticles: MagArticle[] = posts.map((post) => ({
+      slug: post.slug,
+      title: post.title,
+      image: post.image,
+      description: post.description,
+      publishedAt: post.createdAt.toISOString(),
+      href: `/blog/${post.slug}`,
+   }))
+
+   const featuredProducts = products.map((product) =>
+      toProductSummary(product, ratings.get(product.id))
+   )
+   const discountedProducts = discounted.map((product) =>
+      toProductSummary(product, ratings.get(product.id))
+   )
+
    return (
-      <div className="flex flex-col pb-6" dir="rtl">
-         <section className="relative isolate mb-10 mt-5 overflow-hidden rounded-4xl border border-primary/10 bg-gradient-to-l from-secondary via-background to-muted px-6 py-12 text-center shadow-sm md:mb-14 md:px-12 md:py-20">
-            <div className="absolute -left-16 -top-20 -z-10 h-64 w-64 rounded-full bg-white/50 blur-3xl" />
-            <div className="absolute -bottom-24 -right-10 -z-10 h-64 w-64 rounded-full bg-primary/10 blur-3xl" />
-            <span className="mx-auto inline-flex items-center gap-2 rounded-full border border-primary/20 bg-white/70 px-4 py-2 text-xs font-semibold text-primary md:text-sm">
-               <SparklesIcon className="h-4 w-4" aria-hidden="true" />
-               {t('heroBadge')}
-            </span>
-            <h1 className="mx-auto mt-5 max-w-3xl text-3xl font-bold leading-relaxed tracking-tight text-foreground md:text-5xl">
-               {t('heroTitle')}
-            </h1>
-            <p className="mx-auto mt-4 max-w-2xl text-sm leading-8 text-muted-foreground md:text-base">
-               {t('heroSubtitle')}
-            </p>
-            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+      <div className="flex flex-col gap-5 pb-6 md:gap-8" dir="rtl">
+         <HeroSlider
+            banners={heroBanners}
+            ariaLabel={t('heroSliderLabel')}
+            previousLabel={t('prevSlide')}
+            nextLabel={t('nextSlide')}
+         />
+
+         {/* Fallback hero when the admin has not added any banner yet. */}
+         {heroBanners.length === 0 ? (
+            <section className="relative isolate overflow-hidden rounded-3xl border border-primary/10 bg-gradient-to-l from-secondary via-background to-muted px-6 py-12 text-center md:py-16">
+               <h1 className="mx-auto max-w-2xl text-2xl font-black leading-relaxed text-foreground md:text-4xl">
+                  {t('heroTitle')}
+               </h1>
+               <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-muted-foreground">
+                  {t('heroSubtitle')}
+               </p>
                <Link
                   href="/products"
-                  className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90"
+                  className="mt-6 inline-flex h-12 items-center rounded-xl bg-digikala px-6 text-sm font-bold text-white transition hover:bg-crimson"
                >
                   {t('browseShop')}
-                  <ArrowLeftIcon className="h-4 w-4" aria-hidden="true" />
                </Link>
-               <Link
-                  href="/products?sort=featured"
-                  className="inline-flex min-h-12 items-center rounded-xl border border-primary/20 bg-white/70 px-6 text-sm font-semibold text-foreground transition hover:bg-white"
-               >
-                  {t('featuredPicks')}
-               </Link>
-            </div>
-         </section>
-
-         {banners.length > 0 ? (
-            <section
-               aria-label={t('specialOffersAria')}
-               className="mb-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
-            >
-               {banners.map((banner) => (
-                  <Link
-                     href={
-                        banner.categories[0]?.title
-                           ? `/products?category=${encodeURIComponent(banner.categories[0].title)}`
-                           : '/products'
-                     }
-                     key={banner.id}
-                     className="group relative min-h-48 overflow-hidden rounded-2xl bg-secondary"
-                  >
-                     <Image
-                        src={banner.image}
-                        alt={banner.label}
-                        fill
-                        sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-                        className="object-cover transition-transform duration-500 group-hover:scale-105"
-                     />
-                     <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-transparent" />
-                     <h2 className="absolute inset-x-4 bottom-4 text-lg font-bold text-white">
-                        {banner.label}
-                     </h2>
-                  </Link>
-               ))}
             </section>
          ) : null}
 
-         {categories.length > 0 ? (
-            <section className="mb-12">
-               <Heading
-                  title={t('popularCategoriesTitle')}
-                  description={t('popularCategoriesDescription')}
-               />
-               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                  {categories.map((category) => (
-                     <Link
-                        key={category.id}
-                        href={`/products?category=${encodeURIComponent(category.title)}`}
-                        className="group flex min-h-24 items-center justify-between rounded-2xl border border-border/70 bg-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
-                     >
-                        <span>
-                           <span className="block font-semibold text-foreground">
-                              {category.title}
-                           </span>
-                           <span className="mt-1 block text-xs text-muted-foreground">
-                              {t('productCount', {
-                                 count: category._count.products.toLocaleString(
-                                    'fa-IR'
-                                 ),
-                              })}
-                           </span>
-                        </span>
-                        <ArrowLeftIcon
-                           className="h-4 w-4 shrink-0 text-primary transition-transform group-hover:-translate-x-1"
-                           aria-hidden="true"
-                        />
-                     </Link>
-                  ))}
-               </div>
-            </section>
-         ) : null}
+         <ShortcutIcons items={shortcuts} ariaLabel={t('shortcutsLabel')} />
 
-         <section className="mb-8">
-            <Heading
-               title={t('curatedTitle')}
-               description={t('curatedDescription')}
-            />
-            {products.length > 0 ? (
-               <ProductGrid products={products} />
-            ) : (
-               <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center">
-                  <p className="text-lg font-semibold text-foreground">
-                     {t('emptyTitle')}
-                  </p>
-                  <p className="mt-2 text-sm leading-7 text-muted-foreground">
-                     {t('emptyDescription')}
-                  </p>
-                  <Link
-                     href="/products"
-                     className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground"
-                  >
-                     {t('goToShop')}
-                  </Link>
-               </div>
-            )}
-         </section>
+         <AmazingOffersSection
+            offers={offers}
+            endsAt={endOfLocalDay()}
+            title={t('amazingTitle')}
+            endsInLabel={t('amazingEndsIn')}
+            seeAllHref="/products?sort=least_expensive"
+            seeAllLabel={t('amazingSeeAll')}
+            soldLabel={t('amazingSold')}
+         />
+
+         <ProductCarouselSection
+            title={t('discountedTitle')}
+            products={discountedProducts}
+            actionLabel={t('discountedSeeAll')}
+            actionHref="/products?sort=least_expensive"
+         />
+
+         <PromoBannerGrid
+            banners={promoBanners}
+            ariaLabel={t('promoGridLabel')}
+         />
+
+         <CategoryGrid
+            categories={categoryTiles}
+            title={t('categoriesTitle2')}
+            actionLabel={t('discountedSeeAll')}
+            actionHref="/products"
+            countLabel={t.raw('categoryCount') as string}
+         />
+
+         <ProductCarouselSection
+            title={t('newArrivalsTitle')}
+            products={featuredProducts}
+            actionLabel={t('newArrivalsSeeAll')}
+            actionHref="/products"
+         />
+
+         <BrandStrip
+            brands={brandItems}
+            title={t('brandsTitle')}
+            ariaLabel={t('brandsLabel')}
+         />
+
+         <MagSection
+            articles={magArticles}
+            title={t('magTitle')}
+            seeAllLabel={t('magSeeAll')}
+            seeAllHref="/blog"
+            ariaLabel={t('magLabel')}
+         />
+
+         <SeoTextBlock
+            content={{
+               title: t('seoTitle'),
+               body: t('seoBody'),
+               href: '/products',
+            }}
+            expandLabel={t('seoExpand')}
+            collapseLabel={t('seoCollapse')}
+         />
       </div>
    )
 }

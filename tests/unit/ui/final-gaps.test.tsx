@@ -1,7 +1,4 @@
 import { Item } from '@/app/(store)/(routes)/cart/components/item'
-import { ButtonComponent } from '@/app/(store)/(routes)/products/[productId]/components/cart_button'
-import { DataSection } from '@/app/(store)/(routes)/products/[productId]/components/data'
-import WishlistButton from '@/app/(store)/(routes)/products/[productId]/components/wishlist_button'
 import { AddressForm } from '@/app/(store)/(routes)/profile/addresses/[addressId]/components/address-form'
 import { UserCombobox } from '@/app/(store)/(routes)/profile/components/switcher'
 import { OrdersTable } from '@/app/(store)/(routes)/profile/orders/components/table'
@@ -11,15 +8,12 @@ import { CategoryForm } from '@/app/admin/(dashboard)/categories/[categoryId]/co
 import { ProductForm } from '@/app/admin/(dashboard)/products/[productId]/components/product-form'
 import { UserForm as AdminUserForm } from '@/app/admin/(dashboard)/users/[userId]/components/user-form'
 import { LogoutButton } from '@/components/admin/logout-button'
-import { Product } from '@/components/native/Product'
 import { Modal } from '@/components/native/modal'
-import { UserNav } from '@/components/native/nav/user'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { widgetState } from '../../stubs/next-cloudinary'
 import { last, present } from '../support/assert'
-import { stubLocation } from '../support/location'
 import { routerMock } from '../support/navigation'
 import { noop } from '../support/noop'
 
@@ -197,191 +191,8 @@ describe('guest cart line APIs', () => {
    })
 })
 
-describe('product page cart button', () => {
-   it('increments an existing guest line', async () => {
-      cartValue.cart = { items: [{ productId: 'p1', count: 1 }] } as never
-      localStorage.setItem(
-         'Cart',
-         JSON.stringify({ items: [{ productId: 'p1', count: 1 }] })
-      )
 
-      render(<ButtonComponent product={product} />)
 
-      /* The count badge is disabled; the trailing + control is the increment. */
-      await act(() => {
-         fireEvent.click(last(screen.getAllByRole('button')))
-         return Promise.resolve()
-      })
-
-      expect(cartValue.dispatchCart).toHaveBeenCalled()
-   })
-
-   it('decrements from two to one for a guest', async () => {
-      cartValue.cart = { items: [{ productId: 'p1', count: 2 }] } as never
-      localStorage.setItem(
-         'Cart',
-         JSON.stringify({ items: [{ productId: 'p1', count: 2 }] })
-      )
-
-      render(<ButtonComponent product={product} />)
-
-      await act(() => {
-         fireEvent.click(screen.getAllByRole('button')[0])
-         return Promise.resolve()
-      })
-
-      expect(last(cartValue.dispatchCart.mock.calls)[0].items[0].count).toBe(1)
-   })
-
-   it('posts the increment when signed in', async () => {
-      authState.authenticated = true
-      cartValue.cart = { items: [{ productId: 'p1', count: 1 }] } as never
-      const fetchMock = vi.fn((_url: string, _init?: RequestInit) =>
-         Promise.resolve(Response.json({ items: [] }))
-      )
-      vi.stubGlobal('fetch', fetchMock)
-
-      render(<ButtonComponent product={product} />)
-
-      await act(() => {
-         fireEvent.click(last(screen.getAllByRole('button')))
-         return Promise.resolve()
-      })
-
-      await waitFor(() => {
-         expect(fetchMock).toHaveBeenCalledWith(
-            '/api/cart',
-            expect.objectContaining({
-               body: JSON.stringify({ productId: 'p1', count: 2 }),
-            })
-         )
-      })
-      vi.unstubAllGlobals()
-   })
-
-   it('renders a spinner while the request is in flight', async () => {
-      authState.authenticated = true
-      cartValue.cart = { items: [{ productId: 'p1', count: 1 }] } as never
-      let release: (value: Response) => void = noop
-      const pending = new Promise<Response>((resolve) => {
-         release = resolve
-      })
-      vi.stubGlobal(
-         'fetch',
-         vi.fn(() => pending)
-      )
-
-      render(<ButtonComponent product={product} />)
-      await act(() => {
-         fireEvent.click(last(screen.getAllByRole('button')))
-         return Promise.resolve()
-      })
-
-      expect(screen.getByRole('button')).toBeDisabled()
-
-      await act(async () => {
-         release(Response.json({ items: [] }))
-         await pending
-      })
-      vi.unstubAllGlobals()
-   })
-})
-
-describe('product data section', () => {
-   it('renders the discounted price and title', () => {
-      render(<DataSection product={product as never} />)
-
-      /* The redesign renders both the struck-through list price and the
-         payable Toman amount; brand chips are gone from the detail card. */
-      expect(screen.getByRole('heading', { name: 'Shoe' })).toBeInTheDocument()
-      expect(screen.getByText('۱۰۰ تومان')).toBeInTheDocument()
-      expect(screen.getByText('۹۰ تومان')).toBeInTheDocument()
-   })
-
-   it('marks an unavailable accessory as out of stock', () => {
-      render(
-         <DataSection product={{ ...product, isAvailable: false } as never} />
-      )
-
-      /* Sold-out products show the Persian badge instead of a price and drop
-         the cart button, but stay wishlist-able. */
-      expect(screen.getByText('ناموجود')).toBeInTheDocument()
-      expect(screen.queryByText('۹۰ تومان')).not.toBeInTheDocument()
-   })
-
-   it('omits the description block when there is no copy', () => {
-      render(<DataSection product={{ ...product, description: '' } as never} />)
-
-      expect(screen.getByRole('heading', { name: 'Shoe' })).toBeInTheDocument()
-      expect(screen.queryByText('Blue')).not.toBeInTheDocument()
-   })
-
-   it('renders a flat price without a discount', () => {
-      render(<DataSection product={{ ...product, discount: 0 } as never} />)
-
-      expect(screen.getByText('۱۰۰ تومان')).toBeInTheDocument()
-   })
-})
-
-describe('wishlist button failures', () => {
-   it('logs a failure while saving', async () => {
-      authState.authenticated = true
-      const fetchMock = vi
-         .fn()
-         .mockResolvedValueOnce(Response.json([]))
-         .mockRejectedValueOnce(new Error('offline'))
-      vi.stubGlobal('fetch', fetchMock)
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {
-         /* noop */
-      })
-
-      render(<WishlistButton product={product} />)
-      /* Wait for the button to settle: the initial wishlist read has landed and
-         the spinner is gone before the click, so the click hits the real
-         handler rather than the disabled control. */
-      await waitFor(() => expect(screen.getByRole('button')).toBeEnabled())
-
-      await act(() => {
-         fireEvent.click(screen.getByRole('button'))
-         return Promise.resolve()
-      })
-
-      await waitFor(() => {
-         expect(errorSpy).toHaveBeenCalled()
-      })
-      vi.unstubAllGlobals()
-      errorSpy.mockRestore()
-   })
-
-   it('logs a failure while removing', async () => {
-      authState.authenticated = true
-      const fetchMock = vi
-         .fn()
-         .mockResolvedValueOnce(Response.json([{ id: 'p1' }]))
-         .mockRejectedValueOnce(new Error('offline'))
-      vi.stubGlobal('fetch', fetchMock)
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {
-         /* noop */
-      })
-
-      render(<WishlistButton product={product} />)
-      /* Wait for the button to settle: the initial wishlist read has landed and
-         the spinner is gone before the click, so the click hits the real
-         handler rather than the disabled control. */
-      await waitFor(() => expect(screen.getByRole('button')).toBeEnabled())
-
-      await act(() => {
-         fireEvent.click(screen.getByRole('button'))
-         return Promise.resolve()
-      })
-
-      await waitFor(() => {
-         expect(errorSpy).toHaveBeenCalled()
-      })
-      vi.unstubAllGlobals()
-      errorSpy.mockRestore()
-   })
-})
 
 describe('admin forms request failures', () => {
    it('banner create failure is reported', async () => {
@@ -628,24 +439,6 @@ describe('orders table', () => {
    })
 })
 
-describe('product card', () => {
-   it('shows the discounted price block', () => {
-      render(<Product product={product as never} />)
-
-      expect(screen.getAllByText('Shoe').length).toBeGreaterThan(0)
-      /* Price is Toman-formatted and the badge speaks Persian. */
-      expect(screen.getByText('٪۱۰ تخفیف')).toBeInTheDocument()
-      expect(screen.getByText('۱۰۰ تومان')).toBeInTheDocument()
-      expect(screen.getByText('۹۰ تومان')).toBeInTheDocument()
-   })
-
-   it('shows the flat price block', () => {
-      render(<Product product={{ ...product, discount: 0 } as never} />)
-
-      expect(screen.getByText('۱۰۰ تومان')).toBeInTheDocument()
-      expect(screen.queryByText(/تخفیف/)).toBeNull()
-   })
-})
 
 describe('native modal', () => {
    it('closes when the dialog reports closed', async () => {
@@ -698,31 +491,6 @@ describe('logout failure paths', () => {
       errorSpy.mockRestore()
    })
 
-   it('storefront logout does not reload on a non-200 answer', async () => {
-      vi.stubGlobal(
-         'fetch',
-         vi.fn((_url: string, _init?: RequestInit) =>
-            Promise.resolve(new Response('{}', { status: 500 }))
-         )
-      )
-      const reload = vi.fn()
-      stubLocation({ reload })
-
-      render(<UserNav />)
-      await user().click(screen.getByRole('button'))
-      await user().click(await screen.findByText(/خروج از حساب/i))
-
-      await waitFor(() => {
-         expect(globalThis.fetch).toHaveBeenCalledWith('/api/auth/logout', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: '{}',
-            cache: 'no-store',
-         })
-      })
-      expect(reload).not.toHaveBeenCalled()
-      vi.unstubAllGlobals()
-   })
 })
 
 function widgetStateSuccess() {

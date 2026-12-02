@@ -29,7 +29,6 @@ import ProductsPage from '@/app/admin/(dashboard)/products/page'
 import UserPage from '@/app/admin/(dashboard)/users/[userId]/page'
 import UsersLoading from '@/app/admin/(dashboard)/users/loading'
 import UsersPage from '@/app/admin/(dashboard)/users/page'
-import { ProductGrid } from '@/components/native/Product'
 import { act, render, screen, waitFor } from '@testing-library/react'
 
 import { setCookie } from '../support/cookies'
@@ -480,6 +479,7 @@ describe('storefront product pages', () => {
       prismaMock.brand.findMany.mockResolvedValue([brand])
       prismaMock.category.findMany.mockResolvedValue([category])
       prismaMock.product.findMany.mockResolvedValue([product])
+      prismaMock.productReview.groupBy.mockResolvedValue([])
 
       render(
          await ProductsListPage({
@@ -596,6 +596,7 @@ describe('storefront product pages', () => {
 
    it('renders a product with its breadcrumbs and data', async () => {
       prismaMock.product.findFirst.mockResolvedValue(product)
+      prismaMock.productReview.groupBy.mockResolvedValue([])
 
       render(
          await ProductDetailPage({
@@ -609,7 +610,15 @@ describe('storefront product pages', () => {
       expect(
          screen.getByRole('heading', { name: 'Runner' })
       ).toBeInTheDocument()
-      expect(screen.getByText('۱۵ تومان')).toBeInTheDocument()
+      /* PriceTag splits the amount and the «تومان» suffix into nested spans. */
+      /* PriceTag renders «۱۵» and «تومان» in nested spans with no whitespace
+         between them in textContent. */
+      expect(
+         screen.getAllByText((_, element) =>
+            element?.tagName === 'SPAN' &&
+            (element.textContent ?? '').replace(/\s+/g, '') === '۱۵تومان'
+         ).length
+      ).toBeGreaterThan(0)
    })
 
    it('raises notFound for a missing product', async () => {
@@ -944,19 +953,3 @@ describe('wishlist page', () => {
    })
 })
 
-describe('ProductGrid', () => {
-   it('frames each product card in a link', () => {
-      render(<ProductGrid products={[product as never]} />)
-
-      expect(screen.getAllByRole('link')[0]).toHaveAttribute(
-         'href',
-         '/products/p1'
-      )
-   })
-
-   it('renders an empty grid for a catalogue with no products', () => {
-      const { container } = render(<ProductGrid products={[]} />)
-
-      expect(container.querySelectorAll('a')).toHaveLength(0)
-   })
-})

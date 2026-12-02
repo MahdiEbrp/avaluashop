@@ -1,6 +1,7 @@
 'use client'
 
-import { ProductGrid } from '@/components/native/Product'
+import { ProductCard } from '@/components/product/product-card'
+import { toProductSummary } from '@/lib/product-mapper'
 import { Heading } from '@/components/native/heading'
 import { Button } from '@/components/ui/button'
 import { useAuthenticated } from '@/hooks/useAuthentication'
@@ -60,7 +61,14 @@ export default function WishlistPage() {
          )
       }
       if (products.length > 0) {
-         return <ProductGrid products={products} />
+         const summaries = products.map((product) => toProductSummary(product))
+         return (
+            <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-4">
+               {summaries.map((summary) => (
+                  <ProductCard key={summary.id} product={summary} />
+               ))}
+            </div>
+         )
       }
       return (
          <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center">

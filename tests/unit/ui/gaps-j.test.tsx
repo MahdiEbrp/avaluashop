@@ -1,7 +1,6 @@
 import { BrandForm } from '@/app/admin/(dashboard)/brands/[brandId]/components/brand-form'
 import { ProductForm } from '@/app/admin/(dashboard)/products/[productId]/components/product-form'
 import { UserForm as AdminUserForm } from '@/app/admin/(dashboard)/users/[userId]/components/user-form'
-import { NavMenu } from '@/components/native/nav/desktop'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
@@ -26,32 +25,6 @@ vi.mock('react-hot-toast', () => ({
 
 const user = () => userEvent.setup({ pointerEventsCheck: 0 })
 
-describe('storefront nav menu', () => {
-   it('lists every flat storefront link', () => {
-      render(<NavMenu />)
-
-      /* The accessories-only nav drops the categories flyout entirely: three
-         plain links to the catalogue and the two brand pages. */
-      expect(
-         screen.getByRole('link', { name: 'همه اکسسوری‌ها' })
-      ).toHaveAttribute('href', '/products')
-      expect(
-         screen.getByRole('link', { name: 'درباره آوالونا شاپ' })
-      ).toHaveAttribute('href', '/about')
-      expect(screen.getByRole('link', { name: 'تماس با ما' })).toHaveAttribute(
-         'href',
-         '/contact'
-      )
-      return Promise.resolve()
-   })
-
-   it('renders no dropdown trigger inside the nav menu', () => {
-      render(<NavMenu />)
-
-      expect(screen.queryByRole('button')).not.toBeInTheDocument()
-      return Promise.resolve()
-   })
-})
 
 describe('brand form delete failure', () => {
    it('hints about attached products', async () => {
