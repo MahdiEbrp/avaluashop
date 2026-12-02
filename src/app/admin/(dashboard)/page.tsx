@@ -8,6 +8,7 @@ import {
    CreditCard,
    Image,
    Layers,
+   type LucideIcon,
    Package,
    Percent,
    Settings,
@@ -15,7 +16,6 @@ import {
    Tag,
    Truck,
    Users,
-   type LucideIcon,
 } from 'lucide-react'
 import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
@@ -76,7 +76,10 @@ export default async function DashboardPage() {
          href: '/admin/payments',
          icon: CreditCard,
          stats: [
-            { value: fmt(stats.successfulPayments), label: t('stats.payments') },
+            {
+               value: fmt(stats.successfulPayments),
+               label: t('stats.payments'),
+            },
          ],
       },
       {
@@ -109,7 +112,9 @@ export default async function DashboardPage() {
          key: 'codes',
          href: '/admin/codes',
          icon: Percent,
-         stats: [{ value: fmt(stats.activeDiscountCodes), label: t('stats.codes') }],
+         stats: [
+            { value: fmt(stats.activeDiscountCodes), label: t('stats.codes') },
+         ],
       },
       {
          key: 'shipping',
@@ -132,21 +137,26 @@ export default async function DashboardPage() {
 
    return (
       <div className="flex-col">
-         <div className="flex-1 space-y-4 pt-4">
+         <div className="flex-1 space-y-4 pt-4 sm:pt-6">
             <Heading title={t('title')} description={t('description')} />
             <Separator />
-            <h2 className="text-lg font-semibold">{t('sectionsOverview')}</h2>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+            <h2 className="text-base font-semibold sm:text-lg">
+               {t('sectionsOverview')}
+            </h2>
+            <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                {cards.map((card) => {
                   const Icon = card.icon
                   return (
                      <Link
                         key={card.key}
                         href={card.href}
-                        className="group flex h-full flex-col rounded-lg border bg-muted-foreground/5 p-5 text-card-foreground shadow-sm transition-all hover:border-primary/50 hover:shadow-md"
+                        className="group flex h-full flex-col rounded-lg border bg-muted-foreground/5 p-4 text-card-foreground shadow-sm transition-all hover:border-primary/50 hover:shadow-md sm:p-5"
                      >
-                        <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                           <Icon className="h-6 w-6" aria-hidden />
+                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary sm:h-11 sm:w-11">
+                           <Icon
+                              className="h-5 w-5 sm:h-6 sm:w-6"
+                              aria-hidden
+                           />
                         </div>
                         <h3 className="mt-3 text-base font-semibold">
                            {t(`cards.${card.key}.title`)}
@@ -169,10 +179,10 @@ export default async function DashboardPage() {
                            ))}
                         </ul>
                         <div className="mt-auto flex items-end justify-between gap-3 border-t pt-3">
-                           <div className="flex flex-wrap gap-x-5 gap-y-2">
+                           <div className="flex flex-wrap gap-x-4 gap-y-2 sm:gap-x-5">
                               {card.stats.map((stat) => (
                                  <div key={stat.label}>
-                                    <p className="text-lg font-bold leading-6">
+                                    <p className="break-words text-base font-bold leading-6 sm:text-lg">
                                        {stat.value}
                                     </p>
                                     <p className="text-xs leading-4 text-muted-foreground">
