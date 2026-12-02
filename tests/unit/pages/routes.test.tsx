@@ -364,7 +364,7 @@ describe('dashboard shell', () => {
       ).rejects.toThrow(RedirectError)
    })
 
-   it('dashboard aggregates are formatted', async () => {
+   it('renders the section cards with live stats', async () => {
       prismaMock.order.findMany.mockResolvedValue([
          {
             createdAt: new Date('2024-05-01'),
@@ -372,17 +372,48 @@ describe('dashboard shell', () => {
             orderItems: [{ price: 100 }],
          },
       ])
-      prismaMock.order.count.mockResolvedValue(1)
-      prismaMock.product.count.mockResolvedValue(3)
+      prismaMock.order.count.mockResolvedValue(7)
+      prismaMock.product.count.mockImplementation((args?: { where?: unknown }) =>
+         Promise.resolve(args ? 3 : 42)
+      )
+      prismaMock.category.count.mockResolvedValue(8)
+      prismaMock.brand.count.mockResolvedValue(9)
+      prismaMock.payment.count.mockResolvedValue(11)
+      prismaMock.user.count.mockResolvedValue(13)
+      prismaMock.banner.count.mockResolvedValue(2)
+      prismaMock.discountCode.count.mockResolvedValue(5)
+      prismaMock.shippingMethod.count.mockResolvedValue(6)
 
-      render(await AdminDashboard())
+      const { container } = render(await AdminDashboard())
 
-      expect(
-         screen.getByText('درآمد کل سفارش‌های پرداخت‌شده')
-      ).toBeInTheDocument()
+      expect(screen.getByText('بخش‌های پنل مدیریت')).toBeInTheDocument()
+      expect(screen.getByText('محصولات')).toBeInTheDocument()
+      expect(screen.getByText('سفارش‌ها')).toBeInTheDocument()
+      expect(screen.getByText('تنظیمات')).toBeInTheDocument()
+      expect(screen.getByText('افزودن و ویرایش محصول')).toBeInTheDocument()
       expect(screen.getByText('۱۰۰ تومان')).toBeInTheDocument()
-      expect(screen.getByText('تعداد سفارش‌های پرداخت‌شده')).toBeInTheDocument()
-      expect(screen.getByText('محصولات دارای موجودی')).toBeInTheDocument()
+      expect(screen.getByText('۴۲')).toBeInTheDocument()
+      expect(screen.getByText('۳')).toBeInTheDocument()
+
+      const linkHrefs = [...container.querySelectorAll('a')].map((a) =>
+         a.getAttribute('href')
+      )
+      for (const href of [
+         '/admin/products',
+         '/admin/orders',
+         '/admin/payments',
+         '/admin/categories',
+         '/admin/brands',
+         '/admin/users',
+         '/admin/banners',
+         '/admin/codes',
+         '/admin/shipping',
+         '/admin/settings',
+      ]) {
+         expect(linkHrefs).toContain(href)
+      }
+
+      prismaMock.product.count.mockReset()
    })
 })
 
