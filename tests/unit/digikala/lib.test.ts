@@ -220,7 +220,10 @@ describe('buildMiniCart', () => {
          makeItem({ count: Number.NaN }),
          makeItem({ count: -1 }),
          makeItem({ product: undefined }),
-         makeItem({ count: 1, product: { ...makeItem().product, price: -5, discount: -2 } }),
+         makeItem({
+            count: 1,
+            product: { id: 'p1', title: 'Shoe', price: -5, discount: -2, images: ['/a.png'] },
+         }),
       ] as never[])
 
       expect(data.itemsCount).toBe(1)

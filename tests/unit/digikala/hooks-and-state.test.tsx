@@ -22,8 +22,11 @@ vi.mock('@/hooks/useAuthentication', () => ({
    useAuthenticated: () => authValue,
 }))
 
-const cartValue = {
-   cart: { items: [] as { productId: string; count: number; product?: never }[] } | undefined,
+const cartValue: {
+   cart: { items: { productId: string; count: number; product?: never }[] } | undefined
+   dispatchCart: ReturnType<typeof vi.fn>
+} = {
+   cart: { items: [] },
    dispatchCart: vi.fn(),
 }
 vi.mock('@/state/Cart', () => ({
@@ -81,7 +84,7 @@ describe('useAddToCart', () => {
       render(<AddToCartHarness />)
       await user.click(screen.getByRole('button', { name: 'add' }))
       dispatched = cartValue.dispatchCart.mock.calls.at(-1)?.[0]
-      expect(dispatched.items.find((item) => item.productId === 'p1')).toMatchObject({
+      expect(dispatched.items.find((item: { productId: string; count: number }) => item.productId === 'p1')).toMatchObject({
          count: 4,
       })
    })

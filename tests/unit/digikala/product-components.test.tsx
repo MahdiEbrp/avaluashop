@@ -271,9 +271,10 @@ describe('product header bits', () => {
       const onAdd = vi.fn()
       const offer = {
          id: 'o1',
-         seller: { name: 'Bazaar', rating: 4.2 },
+         seller: { id: 's1', name: 'Bazaar', rating: 4.2 },
          deliveryDays: 1,
          finalPrice: 90,
+         shippingLabel: 'ارسال ۱ روزه',
       }
       const { container, rerender } = render(
          <OtherSellersList offers={[]} title="Sellers" addLabel="Add" />
@@ -281,7 +282,7 @@ describe('product header bits', () => {
       expect(container).toBeEmptyDOMElement()
 
       rerender(
-         <OtherSellersList offers={[offer, { ...offer, id: 'o2', seller: { name: 'NoRating' }, deliveryDays: 3 }]} title="Sellers" addLabel="Add" onAddToCart={onAdd} />
+         <OtherSellersList offers={[offer, { ...offer, id: 'o2', seller: { id: 's2', name: 'NoRating' }, deliveryDays: 3 }]} title="Sellers" addLabel="Add" onAddToCart={onAdd} />
       )
       await userEvent.setup().click(screen.getAllByRole('button', { name: 'Add' })[0])
       expect(onAdd).toHaveBeenCalledWith('o1')
@@ -1061,7 +1062,8 @@ describe('mobile product top bar share timer', () => {
    })
 
    it('shares an empty url when location is unavailable', async () => {
-      vi.stubGlobal('location')
+      // eslint-disable-next-line unicorn/no-useless-undefined -- stubGlobal requires a value argument
+      vi.stubGlobal('location', undefined)
       const user = userEvent.setup()
       render(<MobileProductTopBar {...props} />)
 
@@ -1329,7 +1331,8 @@ describe('branch coverage gaps', () => {
    })
 
    it('renders without an IntersectionObserver implementation', () => {
-      vi.stubGlobal('IntersectionObserver')
+      // eslint-disable-next-line unicorn/no-useless-undefined -- stubGlobal requires a value argument
+      vi.stubGlobal('IntersectionObserver', undefined)
       render(
          <>
             <ProductSectionTabs tabs={[{ id: 'specs', label: 'Specs' }]} />

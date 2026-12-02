@@ -239,7 +239,7 @@ describe('desktop navigation and cart', () => {
 
       fireEvent.mouseEnter(screen.getByRole('button', { name: 'دسته‌بندی کالاها' }))
       await act(() => vi.advanceTimersByTimeAsync(200))
-      fireEvent.keyDown(globalThis, { key: 'Escape' })
+      fireEvent.keyDown(document, { key: 'Escape' })
       expect(screen.queryByRole('region', { name: 'دسته‌بندی کالاها' })).not.toBeInTheDocument()
    })
 

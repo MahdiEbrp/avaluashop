@@ -247,7 +247,7 @@ describe('home merchandised shelves', () => {
       const user = userEvent.setup()
       const { container } = render(
          <SeoTextBlock
-            content={{ title: 'About accessories', body: 'Line one\nLine two' }}
+            content={{ title: 'About accessories', body: 'Line one\nLine two', href: '/about' }}
             expandLabel="Expand"
             collapseLabel="Collapse"
          />
