@@ -44,7 +44,7 @@ export function MobileCategoryDrawer({
    return (
       <Drawer isOpen={isOpen} onClose={close} title={t('title')} side="right" closeLabel={t('close')}>
          <nav aria-label={t('title')} className="flex h-full flex-col p-3">
-            <p className="px-2 pb-1 pt-1 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+            <p className="px-2 pb-1 pt-1 text-3xs font-bold uppercase tracking-wide text-muted-foreground">
                {t('categoriesLabel')}
             </p>
             <ul className="flex flex-col">
@@ -55,7 +55,7 @@ export function MobileCategoryDrawer({
                         className="flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium text-foreground transition hover:bg-secondary"
                      >
                         <span className="line-clamp-1">{category.title}</span>
-                        <span className="flex shrink-0 items-center gap-1 text-[10px] tabular-nums text-muted-foreground">
+                        <span className="flex shrink-0 items-center gap-1 text-3xs tabular-nums text-muted-foreground">
                            {faCount.format(category.productCount)}
                            <ChevronLeftIcon className="h-4 w-4" aria-hidden="true" />
                         </span>
@@ -64,7 +64,7 @@ export function MobileCategoryDrawer({
                ))}
             </ul>
 
-            <p className="mt-4 px-2 pb-1 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+            <p className="mt-4 px-2 pb-1 text-3xs font-bold uppercase tracking-wide text-muted-foreground">
                {t('pagesLabel')}
             </p>
             <ul className="flex flex-col">

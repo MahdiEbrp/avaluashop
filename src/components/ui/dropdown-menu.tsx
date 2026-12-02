@@ -78,13 +78,16 @@ const DropdownMenuItem = React.forwardRef<
    React.ComponentRef<typeof DropdownMenuPrimitive.Item>,
    React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Item> & {
       inset?: boolean
+      /** `danger` recolors destructive destinations such as «خروج». */
+      variant?: 'default' | 'danger'
    }
->(({ className, inset, ...props }, ref) => (
+>(({ className, inset, variant = 'default', ...props }, ref) => (
    <DropdownMenuPrimitive.Item
       ref={ref}
       className={cn(
          'relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50',
          inset && 'pl-8',
+         variant === 'danger' && 'text-crimson focus:text-crimson',
          className
       )}
       {...props}
@@ -142,13 +145,16 @@ const DropdownMenuLabel = React.forwardRef<
    React.ComponentRef<typeof DropdownMenuPrimitive.Label>,
    React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Label> & {
       inset?: boolean
+      /** `muted` for low-emphasis captions such as the signed-in user's name. */
+      variant?: 'default' | 'muted'
    }
->(({ className, inset, ...props }, ref) => (
+>(({ className, inset, variant = 'default', ...props }, ref) => (
    <DropdownMenuPrimitive.Label
       ref={ref}
       className={cn(
          'px-2 py-1.5 text-sm font-semibold',
          inset && 'pl-8',
+         variant === 'muted' && 'text-2xs font-medium text-muted-foreground',
          className
       )}
       {...props}

@@ -91,9 +91,7 @@ export interface VariantOption {
 }
 
 /** Props of the generic, controlled variant selector. */
-export interface VariantSelection {
-   [optionId: string]: string
-}
+export type VariantSelection = Record<string, string>
 
 /** A key/value specification row rendered in the «مشخصات فنی» table. */
 export interface TechSpecRow {

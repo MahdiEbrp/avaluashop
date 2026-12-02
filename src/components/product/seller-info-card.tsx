@@ -43,7 +43,7 @@ export function SellerInfoCard({
                {sellerName.trim().slice(0, 1) || 'س'}
             </span>
             <span className="min-w-0">
-               <span className="block text-[11px] text-muted-foreground">
+               <span className="block text-2xs text-muted-foreground">
                   فروشنده
                </span>
                <span className="block truncate text-sm font-bold text-foreground">
@@ -51,7 +51,7 @@ export function SellerInfoCard({
                </span>
             </span>
             {yearsActive && yearsActive > 0 ? (
-               <span className="ms-auto rounded-md bg-secondary px-2 py-1 text-[10px] font-medium text-muted-foreground">
+               <span className="ms-auto rounded-md bg-secondary px-2 py-1 text-3xs font-medium text-muted-foreground">
                   {faDigits.format(yearsActive)} سال سابقه
                </span>
             ) : null}
@@ -62,7 +62,7 @@ export function SellerInfoCard({
                return (
                   <li
                      key={promise}
-                     className="flex items-center gap-1.5 text-[11px] leading-5 text-foreground"
+                     className="flex items-center gap-1.5 text-2xs leading-5 text-foreground"
                   >
                      <Icon
                         className="h-4 w-4 shrink-0 text-success"

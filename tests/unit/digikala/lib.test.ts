@@ -173,8 +173,7 @@ describe('toProductSummary', () => {
    })
 })
 
-describe('buildMiniCart', () => {
-   const makeItem = (overrides: Record<string, unknown> = {}) =>
+const makeMiniCartItem = (overrides: Record<string, unknown> = {}) =>
       ({
          productId: 'p1',
          count: 2,
@@ -188,11 +187,12 @@ describe('buildMiniCart', () => {
          ...overrides,
       }) as never
 
+describe('buildMiniCart', () => {
    it('builds lines, totals and the empty checkout href', () => {
       const data = buildMiniCart(
          [
-            makeItem({ productId: 'p1' }),
-            makeItem({
+            makeMiniCartItem({ productId: 'p1' }),
+            makeMiniCartItem({
                productId: 'p2',
                count: 1.9,
                product: {
@@ -217,10 +217,10 @@ describe('buildMiniCart', () => {
 
    it('skips corrupt lines without a product or a positive count', () => {
       const data = buildMiniCart([
-         makeItem({ count: Number.NaN }),
-         makeItem({ count: -1 }),
-         makeItem({ product: undefined }),
-         makeItem({
+         makeMiniCartItem({ count: Number.NaN }),
+         makeMiniCartItem({ count: -1 }),
+         makeMiniCartItem({ product: undefined }),
+         makeMiniCartItem({
             count: 1,
             product: { id: 'p1', title: 'Shoe', price: -5, discount: -2, images: ['/a.png'] },
          }),

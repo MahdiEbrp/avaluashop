@@ -34,7 +34,7 @@ export function Logo({
                <span className="text-lg font-black tracking-tight text-foreground md:text-2xl">
                   {config.name}
                </span>
-               <span className="mt-1 text-[9px] font-medium text-muted-foreground md:text-[10px]">
+               <span className="mt-1 text-4xs font-medium text-muted-foreground md:text-3xs">
                   خرید آنلاین اکسسوری
                </span>
             </span>

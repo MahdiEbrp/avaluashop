@@ -3,14 +3,18 @@ import { PackageIcon, TagIcon, TruckIcon, ZapIcon } from 'lucide-react'
 
 const iconFor = (key: string) => {
    switch (key) {
-      case 'brand':
+      case 'brand': {
          return <TagIcon className="h-4 w-4 text-digikala" aria-hidden="true" />
-      case 'availability':
+      }
+      case 'availability': {
          return <PackageIcon className="h-4 w-4 text-digikala" aria-hidden="true" />
-      case 'delivery':
+      }
+      case 'delivery': {
          return <ZapIcon className="h-4 w-4 text-digikala" aria-hidden="true" />
-      default:
+      }
+      default: {
          return <TruckIcon className="h-4 w-4 text-digikala" aria-hidden="true" />
+      }
    }
 }
 
@@ -43,7 +47,7 @@ export function KeySpecsSummary({
                   {iconFor(spec.key)}
                </span>
                <span className="min-w-0">
-                  <dt className="text-[10px] text-muted-foreground">
+                  <dt className="text-3xs text-muted-foreground">
                      {spec.label}
                   </dt>
                   <dd className="truncate text-xs font-semibold text-foreground">

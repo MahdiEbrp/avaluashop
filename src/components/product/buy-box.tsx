@@ -60,6 +60,54 @@ function BuyBoxInner({
 
    const breakdown = getPriceBreakdown(product.price, product.discount)
 
+   /* CTA state machine, computed before render to keep the JSX flat */
+   let cta: React.ReactNode
+   if (product.isAvailable) {
+      if (fetching) {
+         cta = (
+            <Button disabled className="h-11 w-full">
+               <Spinner />
+            </Button>
+         )
+      } else if (count === 0) {
+         cta = (
+            <Button
+               className="h-11 w-full gap-2"
+               onClick={() => void changeCount(1)}
+            >
+               <ShoppingBasketIcon className="h-5 w-5" aria-hidden="true" />
+               {t('addToCart')}
+            </Button>
+         )
+      } else {
+         cta = (
+            <div className="flex items-center justify-between gap-2">
+               <QuantityStepper
+                  quantity={count}
+                  onChange={(next) => {
+                     void changeCount(next > count ? 1 : -1)
+                  }}
+                  max={Math.max(1, product.stock)}
+                  decreaseLabel={t('decreaseQty')}
+                  increaseLabel={t('increaseQty')}
+               />
+               <Link
+                  href="/cart"
+                  className="inline-flex h-10 items-center rounded-lg bg-digikala px-4 text-xs font-bold text-white transition hover:bg-crimson"
+               >
+                  ادامه خرید
+               </Link>
+            </div>
+         )
+      }
+   } else {
+      cta = (
+         <Button disabled className="h-11 w-full">
+            ناموجود
+         </Button>
+      )
+   }
+
    return (
       <aside
          className={cn(
@@ -68,7 +116,7 @@ function BuyBoxInner({
          )}
          aria-label="خرید"
       >
-         <div className="flex items-center justify-between gap-2 border-b border-border pb-3 text-[11px] text-muted-foreground">
+         <div className="flex items-center justify-between gap-2 border-b border-border pb-3 text-2xs text-muted-foreground">
             <span>
                فروشنده: <span className="font-semibold text-foreground">{sellerName}</span>
             </span>
@@ -93,43 +141,9 @@ function BuyBoxInner({
             </div>
          </div>
 
-         {!product.isAvailable ? (
-            <Button disabled className="h-11 w-full text-sm font-bold">
-               ناموجود
-            </Button>
-         ) : fetching ? (
-            <Button disabled className="h-11 w-full">
-               <Spinner />
-            </Button>
-         ) : count === 0 ? (
-            <Button
-               className="h-11 w-full gap-2 text-sm font-bold"
-               onClick={() => void changeCount(1)}
-            >
-               <ShoppingBasketIcon className="h-5 w-5" aria-hidden="true" />
-               {t('addToCart')}
-            </Button>
-         ) : (
-            <div className="flex items-center justify-between gap-2">
-               <QuantityStepper
-                  quantity={count}
-                  onChange={(next) => {
-                     void changeCount(next > count ? 1 : -1)
-                  }}
-                  max={Math.max(1, product.stock)}
-                  decreaseLabel={t('decreaseQty')}
-                  increaseLabel={t('increaseQty')}
-               />
-               <Link
-                  href="/cart"
-                  className="inline-flex h-10 items-center rounded-lg bg-digikala px-4 text-xs font-bold text-white transition hover:bg-crimson"
-               >
-                  ادامه خرید
-               </Link>
-            </div>
-         )}
+         {cta}
          {product.isAvailable && product.stock > 0 && product.stock <= 5 ? (
-            <p className="text-[11px] font-semibold text-crimson">
+            <p className="text-2xs font-semibold text-crimson">
                فقط {new Intl.NumberFormat('fa-IR').format(product.stock)} عدد
                باقی مانده است
             </p>

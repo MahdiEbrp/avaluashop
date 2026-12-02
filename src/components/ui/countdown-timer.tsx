@@ -47,11 +47,14 @@ export function CountdownTimer({
    const [now, setNow] = useState<number | null>(null)
 
    useEffect(() => {
-      setNow(Date.now())
-      const id = globalThis.setInterval(() => {
+      /* First tick is deferred a macrotask so mount never setStates synchronously */
+      const tick = () => {
          setNow(Date.now())
-      }, 1000)
+      }
+      const immediate = globalThis.setTimeout(tick, 0)
+      const id = globalThis.setInterval(tick, 1000)
       return () => {
+         globalThis.clearTimeout(immediate)
          globalThis.clearInterval(id)
       }
    }, [target])

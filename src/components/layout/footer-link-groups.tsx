@@ -44,7 +44,7 @@ export function FooterLinkGroups({
                         <li key={`${group.title}-${link.href}`}>
                            <Link
                               href={link.href}
-                              className="text-[11px] text-muted-foreground transition-colors hover:text-digikala"
+                              className="text-2xs text-muted-foreground transition-colors hover:text-digikala"
                            >
                               {link.title}
                            </Link>

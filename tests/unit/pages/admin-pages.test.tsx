@@ -616,7 +616,7 @@ describe('storefront product pages', () => {
       expect(
          screen.getAllByText((_, element) =>
             element?.tagName === 'SPAN' &&
-            (element.textContent ?? '').replace(/\s+/g, '') === '۱۵تومان'
+            (element.textContent ?? '').replaceAll(/\s+/g, '') === '۱۵تومان'
          ).length
       ).toBeGreaterThan(0)
    })

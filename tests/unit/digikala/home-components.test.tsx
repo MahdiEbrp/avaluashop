@@ -66,7 +66,9 @@ beforeEach(() => {
    emblaState.scrollNext.mockClear()
    emblaState.scrollPrev.mockClear()
    emblaApi.off.mockClear()
-   for (const key of Object.keys(emblaHandlers)) delete emblaHandlers[key]
+   for (const key of Object.keys(emblaHandlers)) {
+      emblaHandlers[key] = undefined
+   }
 })
 
 describe('home hero and promo rails', () => {
@@ -169,18 +171,19 @@ describe('home hero and promo rails', () => {
    })
 })
 
+const offer = (id: string, price: number, discount: number, image: string | null) => ({
+   id,
+   title: `Offer ${id}`,
+   image,
+   price,
+   discount,
+   isFastDelivery: false,
+   stock: 10,
+   soldCount: 3,
+   soldPercent: 23,
+})
+
 describe('home merchandised shelves', () => {
-   const offer = (id: string, price: number, discount: number, image: string | null) => ({
-      id,
-      title: `Offer ${id}`,
-      image,
-      price,
-      discount,
-      isFastDelivery: false,
-      stock: 10,
-      soldCount: 3,
-      soldPercent: 23,
-   })
 
    it('renders discounted prices, delivery promises and sold-through bars', () => {
       render(

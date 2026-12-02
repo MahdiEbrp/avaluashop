@@ -49,6 +49,55 @@ function StickyMobileBuyBarInner({
    const { count, fetching, changeCount } = useAddToCart(product)
    const breakdown = getPriceBreakdown(product.price, product.discount)
 
+   /* CTA state machine, computed before render to keep the JSX flat */
+   let cta: React.ReactNode
+   if (product.isAvailable) {
+      if (fetching) {
+         cta = (
+            <Button disabled className="h-11 min-w-32">
+               <Spinner />
+            </Button>
+         )
+      } else if (count === 0) {
+         cta = (
+            <Button
+               className="h-11 min-w-32 gap-2"
+               onClick={() => void changeCount(1)}
+            >
+               <ShoppingBasketIcon className="h-5 w-5" aria-hidden="true" />
+               {t('addToCart')}
+            </Button>
+         )
+      } else {
+         cta = (
+            <div className="flex items-center gap-2">
+               <QuantityStepper
+                  quantity={count}
+                  onChange={(next) => {
+                     void changeCount(next > count ? 1 : -1)
+                  }}
+                  max={Math.max(1, product.stock)}
+                  decreaseLabel={t('decreaseQty')}
+                  increaseLabel={t('increaseQty')}
+               />
+               <Link
+                  href="/cart"
+                  aria-label={t('summaryTitle')}
+                  className="inline-flex h-10 w-12 items-center justify-center rounded-lg bg-digikala text-white transition hover:bg-crimson"
+               >
+                  <ShoppingBasketIcon className="h-5 w-5" aria-hidden="true" />
+               </Link>
+            </div>
+         )
+      }
+   } else {
+      cta = (
+         <Button disabled className="h-11 min-w-32">
+            ناموجود
+         </Button>
+      )
+   }
+
    return (
       <div
          className={cn(
@@ -70,42 +119,7 @@ function StickyMobileBuyBarInner({
                   size="md"
                />
             </div>
-            {!product.isAvailable ? (
-               <Button disabled className="h-11 min-w-32 font-bold">
-                  ناموجود
-               </Button>
-            ) : fetching ? (
-               <Button disabled className="h-11 min-w-32">
-                  <Spinner />
-               </Button>
-            ) : count === 0 ? (
-               <Button
-                  className="h-11 min-w-32 gap-2 font-bold"
-                  onClick={() => void changeCount(1)}
-               >
-                  <ShoppingBasketIcon className="h-5 w-5" aria-hidden="true" />
-                  {t('addToCart')}
-               </Button>
-            ) : (
-               <div className="flex items-center gap-2">
-                  <QuantityStepper
-                     quantity={count}
-                     onChange={(next) => {
-                        void changeCount(next > count ? 1 : -1)
-                     }}
-                     max={Math.max(1, product.stock)}
-                     decreaseLabel={t('decreaseQty')}
-                     increaseLabel={t('increaseQty')}
-                  />
-                  <Link
-                     href="/cart"
-                     aria-label={t('summaryTitle')}
-                     className="inline-flex h-10 w-12 items-center justify-center rounded-lg bg-digikala text-white transition hover:bg-crimson"
-                  >
-                     <ShoppingBasketIcon className="h-5 w-5" aria-hidden="true" />
-                  </Link>
-               </div>
-            )}
+            {cta}
          </div>
       </div>
    )

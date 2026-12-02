@@ -5,7 +5,6 @@ import userEvent from '@testing-library/user-event'
 
 import { setCookie } from '../support/cookies'
 import { stubLocation } from '../support/location'
-import { routerMock } from '../support/navigation'
 
 vi.mock('next/navigation', async (importOriginal) => {
    const actual = await importOriginal<typeof import('next/navigation')>()

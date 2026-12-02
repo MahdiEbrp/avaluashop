@@ -16,8 +16,6 @@ vi.mock('next/navigation', async (importOriginal) => {
    return { ...actual, ...navigation, useParams: () => ({ productId: 'p1' }) }
 })
 
-const product = { id: 'p1', title: 'Shoe' }
-
 afterEach(() => {
    vi.unstubAllGlobals()
    authState.authenticated = true

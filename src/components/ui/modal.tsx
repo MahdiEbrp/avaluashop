@@ -44,16 +44,11 @@ export function Modal({
          }}
       >
          <DialogContent
+            variant={size === 'fullscreen' ? 'lightbox' : 'default'}
             className={cn(
                size === 'md' && 'sm:max-w-md',
                size === 'lg' && 'sm:max-w-2xl',
-               size === 'fullscreen' &&
-                  'h-svh w-svw max-w-none gap-0 border-0 bg-black/90 p-0 sm:max-w-none',
-               hideChrome && [
-                  'gap-0 p-0',
-                  /* Keep Radix's built-in close button, recolored for the black lightbox. */
-                  '[&>button:last-child]:text-white [&>button:last-child]:opacity-90 [&>button:last-child]:hover:opacity-100',
-               ],
+               hideChrome && 'gap-0 p-0',
                className
             )}
          >
@@ -61,11 +56,9 @@ export function Modal({
                <DialogTitle className="sr-only">{title}</DialogTitle>
             ) : (
                <div className="mb-1">
-                  <DialogTitle className="text-base font-bold">
-                     {title}
-                  </DialogTitle>
+                  <DialogTitle variant="compact">{title}</DialogTitle>
                   {description ? (
-                     <DialogDescription className="mt-1 text-xs text-muted-foreground">
+                     <DialogDescription variant="compact" className="mt-1">
                         {description}
                      </DialogDescription>
                   ) : null}

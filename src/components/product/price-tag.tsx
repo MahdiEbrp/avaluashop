@@ -25,7 +25,7 @@ export function PriceTag({
    const hasDiscount = breakdown.discount > 0
 
    const sizeClasses = {
-      sm: { old: 'text-[11px]', final: 'text-sm' },
+      sm: { old: 'text-2xs', final: 'text-sm' },
       md: { old: 'text-xs', final: 'text-base md:text-lg' },
       lg: { old: 'text-sm', final: 'text-xl md:text-3xl' },
    }[size]
@@ -49,7 +49,7 @@ export function PriceTag({
             )}
          >
             {toman.format(breakdown.finalPrice)}
-            <span className="ms-1 text-[0.6em] font-medium text-muted-foreground">
+            <span className="ms-1 text-2xs font-medium text-muted-foreground">
                تومان
             </span>
          </span>

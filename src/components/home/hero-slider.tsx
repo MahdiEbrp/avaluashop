@@ -6,7 +6,7 @@ import Autoplay from 'embla-carousel-autoplay'
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { HeroBanner } from '@/types/home'
 
 /**
@@ -26,7 +26,8 @@ export function HeroSlider({
    nextLabel: string
    className?: string
 }>) {
-   const autoplay = useRef(
+   /* Created once via lazy state so the plugins array identity is stable and no ref is read during render */
+   const [autoplay] = useState(() =>
       Autoplay({
          delay: 5000,
          stopOnMouseEnter: true,
@@ -36,7 +37,7 @@ export function HeroSlider({
    )
    const [emblaRef, emblaApi] = useEmblaCarousel(
       { direction: 'rtl', loop: banners.length > 1 },
-      [autoplay.current]
+      [autoplay]
    )
    const [selected, setSelected] = useState(0)
 
@@ -75,7 +76,7 @@ export function HeroSlider({
                      key={banner.id}
                      href={banner.href}
                      aria-label={banner.label}
-                     className="relative block aspect-[16/9] min-h-36 min-w-0 shrink-0 grow-0 basis-full overflow-hidden bg-secondary sm:aspect-[21/9] md:min-h-64 lg:aspect-[24/9]"
+                     className="relative block aspect-video min-h-36 min-w-0 shrink-0 grow-0 basis-full overflow-hidden bg-secondary sm:aspect-ultrawide md:min-h-64 lg:aspect-superwide"
                   >
                      <Image
                         src={banner.image}

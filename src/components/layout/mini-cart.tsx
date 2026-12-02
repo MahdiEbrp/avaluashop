@@ -66,15 +66,15 @@ export function MiniCart({
                         <div className="min-w-0 flex-1">
                            <Link
                               href={`/products/${line.productId}`}
-                              className="line-clamp-2 text-[11px] font-medium leading-4 text-foreground hover:text-digikala"
+                              className="line-clamp-2 text-2xs font-medium leading-4 text-foreground hover:text-digikala"
                            >
                               {line.title}
                            </Link>
                            <div className="mt-1 flex items-center justify-between gap-1">
-                              <span className="text-[10px] tabular-nums text-muted-foreground">
+                              <span className="text-3xs tabular-nums text-muted-foreground">
                                  {faCount.format(line.quantity)} ×
                               </span>
-                              <span className="text-[11px] font-bold tabular-nums text-foreground">
+                              <span className="text-2xs font-bold tabular-nums text-foreground">
                                  {toman.format(line.lineTotal)}
                               </span>
                            </div>
@@ -83,23 +83,23 @@ export function MiniCart({
                   ))}
                </ul>
                {data.lines.length > 3 ? (
-                  <p className="mt-1 text-center text-[10px] text-muted-foreground">
+                  <p className="mt-1 text-center text-3xs text-muted-foreground">
                      + {faCount.format(data.lines.length - 3)} کالا
                   </p>
                ) : null}
 
                <div className="mt-2 flex items-center justify-between gap-2 border-t border-border pt-2">
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-2xs text-muted-foreground">
                      مجموع
                   </span>
                   <span className="text-sm font-extrabold tabular-nums text-foreground">
                      {toman.format(data.subtotal)}
-                     <span className="ms-1 text-[10px] font-medium text-muted-foreground">
+                     <span className="ms-1 text-3xs font-medium text-muted-foreground">
                         تومان
                      </span>
                   </span>
                </div>
-               <p className="mt-1.5 flex items-center gap-1 text-[10px] text-muted-foreground">
+               <p className="mt-1.5 flex items-center gap-1 text-3xs text-muted-foreground">
                   <TruckIcon className="h-3.5 w-3.5 shrink-0 text-success" aria-hidden="true" />
                   {freeShippingNote}
                </p>

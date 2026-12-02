@@ -49,7 +49,7 @@ export function MagSection({
                   <span
                      className={cn(
                         'relative block w-full overflow-hidden bg-secondary',
-                        index === 0 ? 'aspect-[16/9]' : 'aspect-[16/10]'
+                        index === 0 ? 'aspect-video' : 'aspect-wide'
                      )}
                   >
                      <Image
@@ -67,7 +67,7 @@ export function MagSection({
                   <span className="flex flex-1 flex-col gap-1.5 p-3">
                      <time
                         dateTime={article.publishedAt}
-                        className="text-[10px] tabular-nums text-muted-foreground"
+                        className="text-3xs tabular-nums text-muted-foreground"
                      >
                         {jalaliDate.format(new Date(article.publishedAt))}
                      </time>
@@ -80,11 +80,11 @@ export function MagSection({
                         {article.title}
                      </span>
                      {index === 0 ? (
-                        <span className="line-clamp-2 text-[11px] leading-5 text-muted-foreground">
+                        <span className="line-clamp-2 text-2xs leading-5 text-muted-foreground">
                            {article.description}
                         </span>
                      ) : null}
-                     <span className="mt-auto inline-flex items-center gap-1 pt-1 text-[10px] font-semibold text-digikala">
+                     <span className="mt-auto inline-flex items-center gap-1 pt-1 text-3xs font-semibold text-digikala">
                         ادامه مطلب
                         <ArrowLeftIcon className="h-3 w-3" aria-hidden="true" />
                      </span>

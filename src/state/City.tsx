@@ -4,9 +4,9 @@ import {
    createContext,
    useCallback,
    useContext,
-   useEffect,
    useMemo,
    useState,
+   useSyncExternalStore,
 } from 'react'
 
 /**
@@ -38,6 +38,29 @@ export const IRANIAN_CITIES = [
 ] as const
 
 const STORAGE_KEY = 'avaluashop:city'
+const DEFAULT_CITY = 'تهران'
+
+/* localStorage is the cross-mount source of truth; useSyncExternalStore reads
+   it after hydration (server snapshot stays null so SSR markup matches the
+   first client render). */
+function unsubscribeNoop() {
+   /* localStorage never changes behind our back in-tab; nothing to unsubscribe. */
+}
+
+const subscribeNoop = () => unsubscribeNoop
+
+function getSnapshot(): string | null {
+   try {
+      return globalThis.localStorage?.getItem(STORAGE_KEY) ?? null
+   } catch {
+      /* Private mode — the default city stays. */
+      return null
+   }
+}
+
+function getServerSnapshot(): string | null {
+   return null
+}
 
 interface CityContextValue {
    city: string
@@ -45,7 +68,7 @@ interface CityContextValue {
 }
 
 const CityContext = createContext<CityContextValue>({
-   city: 'تهران',
+   city: DEFAULT_CITY,
    setCity: () => {
       /* provider overwrites this */
    },
@@ -54,21 +77,18 @@ const CityContext = createContext<CityContextValue>({
 export function CityProvider({
    children,
 }: Readonly<{ children: React.ReactNode }>) {
-   const [city, setCityState] = useState<string>('تهران')
-
-   useEffect(() => {
-      try {
-         const stored = globalThis.localStorage?.getItem(STORAGE_KEY)
-         if (stored && typeof stored === 'string') setCityState(stored)
-      } catch {
-         /* Private mode — the default city stays. */
-      }
-   }, [])
+   const [selected, setSelected] = useState<string | null>(null)
+   const storedCity = useSyncExternalStore(
+      subscribeNoop,
+      getSnapshot,
+      getServerSnapshot
+   )
+   const city = selected ?? storedCity ?? DEFAULT_CITY
 
    const setCity = useCallback((next: string) => {
       const trimmed = next.trim()
       if (!trimmed) return
-      setCityState(trimmed)
+      setSelected(trimmed)
       try {
          globalThis.localStorage?.setItem(STORAGE_KEY, trimmed)
       } catch {

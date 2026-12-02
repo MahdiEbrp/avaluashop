@@ -24,7 +24,7 @@ export function ProductSectionTabs({
       if (typeof IntersectionObserver === 'undefined') return
 
       const sections = tabs
-         .map((tab) => document.getElementById(tab.id))
+         .map((tab) => document.querySelector<HTMLElement>(`#${CSS.escape(tab.id)}`))
          .filter((node): node is HTMLElement => node !== null)
       if (sections.length === 0) return
 
@@ -34,7 +34,7 @@ export function ProductSectionTabs({
                still meaningfully visible. */
             const visible = entries
                .filter((entry) => entry.isIntersecting)
-               .sort(
+               .toSorted(
                   (a, b) =>
                      Math.abs(a.boundingClientRect.top) -
                      Math.abs(b.boundingClientRect.top)
@@ -75,7 +75,7 @@ export function ProductSectionTabs({
                      onClick={() => {
                         setActive(tab.id)
                         document
-                           .getElementById(tab.id)
+                           .querySelector(`#${CSS.escape(tab.id)}`)
                            ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
                      }}
                      className={cn(

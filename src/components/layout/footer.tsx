@@ -8,7 +8,6 @@ import {
 } from 'lucide-react'
 import { getYear } from 'date-fns-jalali'
 import { useTranslations } from 'next-intl'
-import Link from 'next/link'
 import { Logo } from './logo'
 import { FooterLinkGroups, type FooterLinkGroup } from './footer-link-groups'
 import { NewsletterForm } from './newsletter-form'
@@ -73,7 +72,7 @@ export default function Footer() {
                      >
                         <Icon className="h-5 w-5" />
                      </span>
-                     <span className="text-[10px] font-bold leading-4 text-foreground md:text-[11px]">
+                     <span className="text-3xs font-bold leading-4 text-foreground md:text-2xs">
                         {label}
                      </span>
                   </div>
@@ -85,10 +84,10 @@ export default function Footer() {
          <div className="mx-auto grid max-w-screen-2xl gap-6 px-4 py-8 md:grid-cols-12 lg:px-24 xl:px-32 2xl:px-48">
             <div className="md:col-span-3">
                <Logo />
-               <p className="mt-3 max-w-xs text-[11px] leading-6 text-muted-foreground">
+               <p className="mt-3 max-w-xs text-2xs leading-6 text-muted-foreground">
                   {t('tagline')}
                </p>
-               <p className="mt-3 text-[10px] leading-5 text-muted-foreground">
+               <p className="mt-3 text-3xs leading-5 text-muted-foreground">
                   {t('copyright', {
                      year: String(getYear(new Date())),
                      name: config.name,

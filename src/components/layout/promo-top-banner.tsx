@@ -4,9 +4,40 @@ import { cn } from '@/lib/utils'
 import { XIcon, BadgePercentIcon } from 'lucide-react'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
-import { useEffect, useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 
 const STORAGE_KEY = 'avaluashop:promo-top-dismissed'
+
+/* sessionStorage is the cross-mount source of truth; useSyncExternalStore
+   reads it after hydration (server snapshot stays `false` so SSR markup matches the
+   first client render). */
+function unsubscribeNoop() {
+   /* sessionStorage never changes behind our back in-tab; nothing to unsubscribe. */
+}
+
+const subscribeNoop = () => unsubscribeNoop
+
+function getSnapshot(): boolean {
+   try {
+      return globalThis.sessionStorage?.getItem(STORAGE_KEY) === '1'
+   } catch {
+      /* Storage blocked — keep showing the bar. */
+      return false
+   }
+}
+
+function getServerSnapshot(): boolean {
+   return false
+}
+
+/** Persisted dismissal; local state covers browsers where storage is blocked. */
+function dismiss() {
+   try {
+      globalThis.sessionStorage?.setItem(STORAGE_KEY, '1')
+   } catch {
+      /* Storage blocked — the bar just reappears next mount. */
+   }
+}
 
 /**
  * The crimson announcement bar. Dismissed state lives in sessionStorage —
@@ -14,19 +45,13 @@ const STORAGE_KEY = 'avaluashop:promo-top-dismissed'
  */
 export function PromoTopBanner({ className }: Readonly<{ className?: string }>) {
    const t = useTranslations('promoTop')
-   /* null = not decided yet (SSR/first paint) — render the bar to match SSR,
-      then let the effect collapse it if it was dismissed this session. */
-   const [dismissed, setDismissed] = useState(false)
-
-   useEffect(() => {
-      try {
-         if (globalThis.sessionStorage?.getItem(STORAGE_KEY) === '1') {
-            setDismissed(true)
-         }
-      } catch {
-         /* Storage blocked — keep showing; harmless. */
-      }
-   }, [])
+   const [dismissedLocally, setDismissedLocally] = useState(false)
+   const dismissedThisSession = useSyncExternalStore(
+      subscribeNoop,
+      getSnapshot,
+      getServerSnapshot
+   )
+   const dismissed = dismissedLocally || dismissedThisSession
 
    if (dismissed) return null
 
@@ -35,7 +60,7 @@ export function PromoTopBanner({ className }: Readonly<{ className?: string }>) 
          role="region"
          aria-label={t('aria')}
          className={cn(
-            'relative flex h-9 items-center justify-center gap-2 bg-[linear-gradient(90deg,#d32f2f,#ef4056)] px-10 text-center text-[11px] font-bold text-white md:h-10 md:text-xs',
+            'relative flex h-9 items-center justify-center gap-2 bg-brand-gradient px-10 text-center text-2xs font-bold text-white md:h-10 md:text-xs',
             className
          )}
       >
@@ -50,12 +75,8 @@ export function PromoTopBanner({ className }: Readonly<{ className?: string }>) 
             type="button"
             aria-label={t('dismiss')}
             onClick={() => {
-               setDismissed(true)
-               try {
-                  globalThis.sessionStorage?.setItem(STORAGE_KEY, '1')
-               } catch {
-                  /* Storage blocked — the bar just reappears next mount. */
-               }
+               setDismissedLocally(true)
+               dismiss()
             }}
             className="absolute end-2 inline-flex h-7 w-7 items-center justify-center rounded-full text-white/90 transition hover:bg-white/20 hover:text-white"
          >

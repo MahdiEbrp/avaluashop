@@ -19,7 +19,7 @@ export function DiscountBadge({
    return (
       <span
          className={cn(
-            'inline-flex items-center gap-0.5 rounded-md bg-digikala px-2 py-0.5 text-[11px] font-bold leading-5 text-white shadow-sm',
+            'inline-flex items-center gap-0.5 rounded-md bg-digikala px-2 py-0.5 text-2xs font-bold leading-5 text-white shadow-sm',
             className
          )}
       >
