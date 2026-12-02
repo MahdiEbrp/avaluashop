@@ -28,7 +28,6 @@
       "db:format": "prisma format",
       "db:reset": "prisma db push --force-reset",
       "db:push": "prisma db push",
-      "db:seed": "prisma db seed",
       "db:studio": "prisma studio",
       "update": "npx npm-check-updates -u",
       "test": "npm run test:e2e && npm run test:stress",

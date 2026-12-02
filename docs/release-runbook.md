@@ -32,8 +32,14 @@ export DATABASE_URL="$STAGING_DATABASE_URL"
 export DIRECT_DATABASE_URL="$STAGING_DIRECT_DATABASE_URL"
 
 npm run db:push            # apply to staging first, never production
-npm run db:seed            # if staging needs fixtures
-npm run build && npm run test:e2e
+# No seed step: staging holds real data. Populate it through the admin panel,
+# or import a production-like export; never inject demo fixtures.
+npm run build
+# The e2e suite is black-box and self-bootstrapping: on an uninstalled database
+# it completes the install wizard, and everywhere it creates and deletes
+# fixtures. Run it against a throwaway copy, never against staging data you
+# need to keep.
+npm run test:e2e
 ```
 
 Run the app against staging and walk the checkout, payment callback and refund paths before touching

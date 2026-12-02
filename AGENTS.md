@@ -50,7 +50,6 @@ npm run db:down
 npm run db:status
 npm run db:push        # prisma db push
 npm run db:reset       # prisma db push --force-reset
-npm run db:seed        # tsx prisma/seed.ts
 npm run db:studio
 ```
 
@@ -65,8 +64,11 @@ maintenance window, verify, and keep the documented restore path ready.
 Always finish with `npm run lint && npm run typecheck`. Both are cheap and gated in CI;
 `lint` treats every warning as an error.
 
-The e2e and stress suites expect a **running server and a seeded database**; they are not unit
-tests. `test:unit` does not: Prisma, `next/headers`, `next/navigation`, `next-intl` and the font
+The e2e and stress suites expect a **running server and a PostgreSQL database**; they are not unit
+tests. They are also not seeded — there is no seed script — but instead build their own fixtures
+(the install wizard creates the first administrator on a fresh database, the admin API creates a
+catalog product, and a real checkout creates the order). `test:unit` is different: Prisma,
+`next/headers`, `next/navigation`, `next-intl` and the font
 loader are replaced by doubles under `tests/stubs` and `tests/unit/support`.
 
 Coverage is a hard gate: `npm run test:unit:coverage` fails below 100% on any metric. When you add a
@@ -139,7 +141,6 @@ src/
 └── proxy.ts              single auth proxy for both surfaces
 
 prisma/schema.prisma      one schema for everything
-prisma/seed.ts            seed data
 scripts/dev-db.sh         disposable local PostgreSQL
 tests/                    e2e + stress (black-box HTTP)
 src/generated/prisma/     generated Prisma client — gitignored, never edit
@@ -196,8 +197,8 @@ Copy `.env.example` to `.env`; never commit real secrets.
 
 1. Keep the change inside the existing structure. No new top-level directories, no new
    package manager, no second schema.
-2. If you touch a Prisma model, update `prisma/seed.ts` when it consumes that model, then
-   run `npm run db:push` and `npm run db:seed`.
+2. If you touch a Prisma model, run `npm run db:push` to reconcile the database. There is no seed
+   script: the install wizard, the admin panel and real checkouts populate data.
 3. If you add a public route, update the whitelist in `src/proxy.ts`.
 4. If you add a dependency, use `npm install` (not a second lockfile) and respect
    `legacy-peer-deps` from `.npmrc`.

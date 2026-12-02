@@ -40,8 +40,8 @@ const order = {
 }
 
 beforeEach(() => {
-   /* `resolveSiteUrl` prefers the publicly-inlined `NEXT_PUBLIC_URL` (seeded by
-      tests/setup.ts with localhost). Clearing it here makes the assertions
+   /* `resolveSiteUrl` prefers the publicly-inlined `NEXT_PUBLIC_URL` (pinned by
+      tests/setup.ts to localhost). Clearing it here makes the assertions
       prove that the *configured* production origin is used. */
    delete process.env.NEXT_PUBLIC_URL
    process.env.APP_URL = 'https://avaluashop.vercel.app'

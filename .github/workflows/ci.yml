@@ -108,9 +108,6 @@ jobs:
       - name: Apply schema
         run: npm run db:push
 
-      - name: Seed demo data
-        run: npm run db:seed
-
       - name: Build for production
         run: npm run build
 

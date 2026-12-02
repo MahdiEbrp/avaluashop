@@ -24,7 +24,7 @@ one build, one deployment.
 ├── src/components/admin/ui/ admin UI primitives (upstream versions diverged)
 ├── src/lib/                 prisma, jwt, rate-limit, catalog, cart-merge
 ├── src/proxy.ts             one auth proxy covering both areas
-├── prisma/                  schema + seed (shared by both areas)
+├── prisma/                  schema (shared by both areas)
 ├── scripts/dev-db.sh        disposable local PostgreSQL
 └── tests/                   e2e + stress suites, plus Vitest unit tests
 ```
@@ -94,20 +94,19 @@ cp .env.example .env
 ```
 
 Fill in the variables (see [Environment variables](#-environment-variables)), then create the
-database schema and seed demo data:
+database schema:
 
 ```bash
 npm run db:push
-npm run db:seed
 ```
 
 No PostgreSQL handy? `bash scripts/dev-db.sh` provisions one for you: it installs the server if it is
 missing, initialises a disposable cluster in `/tmp/avaluashop-pgdata`, starts it on
-`127.0.0.1:5432`, pushes the Prisma schema and seeds demo data. It is idempotent, so re-running it is free — which is exactly what
+`127.0.0.1:5432` and pushes the Prisma schema. It is idempotent, so re-running it is free — which is exactly what
 you want after a container restart, when the binaries are gone but the data directory survived.
 
 ```bash
-npm run db:up       # up + schema + seed   (bash scripts/dev-db.sh up)
+npm run db:up       # up + schema   (bash scripts/dev-db.sh up)
 npm run db:status   # is it running?
 npm run db:down     # stop
 ```
@@ -143,9 +142,9 @@ endpoints answer `409 ALREADY_INSTALLED`; a legacy database that already has an
 second administrator. Administrators sign in with e-mail + password, or with
 the OTP flow if their row has no password.
 
-The demo administrator planted by `npm run db:seed` is skipped on a production
-`NODE_ENV`, after a completed installation, or when `SEED_DEMO_ADMIN=false`.
-If the schema predates these tables, run `npm run db:push`.
+There is deliberately **no seed script and no demo data**: the database starts empty, the install
+wizard creates the first administrator, and the real catalog is entered from the admin panel. If the
+schema predates these tables, run `npm run db:push`.
 
 Other useful scripts:
 
@@ -174,7 +173,6 @@ The app reads these from `.env` at the repository root:
 | `CRON_SECRET`                                             | ➖/✅    | 16+ chars; bearer token for `/api/internal/*` — required if the sweep runs |
 | `REQUIRE_REDIS_SESSION_STORE`                             | ➖/✅    | `true` fails boot without Redis; the default is memory for local dev       |
 | `MAIL_SMTP_SERVICE` / `MAIL_SMTP_USER` / `MAIL_SMTP_PASS` | ➖       | Outgoing mail for OTP + invoices — the install wizard can store it instead |
-| `SEED_DEMO_ADMIN`                                         | ➖       | `false` stops `db:seed` planting the demo administrator                    |
 | `SMS_API_KEY`                                             | ➖       | sms.ir key for phone OTP and order SMS                                     |
 | `NEXT_PUBLIC_GOOGLE_OAUTH_ID` / `GOOGLE_OAUTH_SECRET`     | ➖       | Enables Google sign-in                                                     |
 
@@ -240,7 +238,6 @@ Prisma 7 uses a driver adapter (`@prisma/adapter-pg`) and reads the connection s
 
 ```bash
 npm run db:push     # apply schema
-npm run db:seed     # seed demo data
 npm run db:studio   # browse data
 ```
 
@@ -356,7 +353,10 @@ npm test                     # e2e then stress
 enforces **100% lines, branches, functions and statements** over `src/**`; `v8 ignore` comments are
 reserved for provably unreachable guards and each one says why.
 
-`DATABASE_URL` and a seeded database are required (`npm run db:push && npm run db:seed`). The suites
+`DATABASE_URL` and a PostgreSQL database are required (`npm run db:push`). The suites create their
+own fixtures: they complete the install wizard on a fresh database (or reuse an existing
+installation), build a real catalog through the admin API and drive a real checkout, so there is no
+seed step. The suites
 default to `postgresql://shop:shop@127.0.0.1:5432/avaluashop`; override with the `DATABASE_URL`
 environment variable. `TEST_PORT` changes the port (default `3100`) — the harness refuses to start
 if something already answers there, so you never accidentally test a stale build.
