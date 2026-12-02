@@ -23,10 +23,9 @@ import {
    TableRow,
 } from '@/components/admin/ui/table'
 import { ThemeProvider } from '@/providers/theme-provider'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-import { routerMock } from '../support/navigation'
 
 const themeMock = { resolvedTheme: 'light', setTheme: vi.fn() }
 

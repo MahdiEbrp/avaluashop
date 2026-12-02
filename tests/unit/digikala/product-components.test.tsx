@@ -599,10 +599,11 @@ describe('product gallery and section tabs', () => {
       })
       fireEvent.mouseMove(selectedButton, { clientX: 25, clientY: 75 })
       fireEvent.mouseEnter(selectedButton)
-      expect(selectedButton.querySelector('img')).toHaveStyle({
-         transform: 'scale(1.75)',
-      })
+      const zoomedImage = selectedButton.querySelector('img')
+      expect(zoomedImage).toHaveClass('scale-175')
+      expect(zoomedImage).toHaveStyle({ '--zoom-origin': '25% 75%' })
       fireEvent.mouseLeave(selectedButton)
+      expect(container.querySelector('img.scale-175')).not.toBeInTheDocument()
 
       fireEvent.click(imageButtons[0])
 

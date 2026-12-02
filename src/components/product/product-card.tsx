@@ -34,7 +34,7 @@ export function ProductCard({
    return (
       <div
          className={cn(
-            'group relative flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card transition-shadow duration-200 hover:shadow-[0_4px_16px_rgba(0,0,0,0.08)]',
+            'group relative flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card transition-shadow duration-200 hover:shadow-lift',
             className
          )}
       >
@@ -76,7 +76,7 @@ export function ProductCard({
 
          <div className="flex flex-1 flex-col gap-1 p-2 md:p-3">
             {product.brand?.title ? (
-               <span className="text-[11px] font-medium text-muted-foreground">
+               <span className="text-2xs font-medium text-muted-foreground">
                   {product.brand.title}
                </span>
             ) : null}
@@ -109,7 +109,7 @@ export function ProductCard({
                   </span>
                )}
                {lowStock ? (
-                  <p className="mt-1 text-[10px] font-semibold text-crimson">
+                  <p className="mt-1 text-3xs font-semibold text-crimson">
                      فقط {faDigits.format(product.stock)} عدد باقی مانده
                   </p>
                ) : null}

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { useFormatter, useTranslations } from 'next-intl'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { toast } from 'react-hot-toast'
 import type { ReviewFilter, ReviewSort } from '@/types/product'
 import { RatingStars } from './rating-stars'
@@ -38,11 +39,168 @@ const STARS = [1, 2, 3, 4, 5] as const
 
 const faNumber = new Intl.NumberFormat('fa-IR', { useGrouping: false })
 
+const STATUS_ERROR_KEYS: Partial<Record<number, 'errLoginRequired' | 'errVerifiedPurchase' | 'errAlreadyReviewed'>> = {
+   401: 'errLoginRequired',
+   403: 'errVerifiedPurchase',
+   409: 'errAlreadyReviewed',
+}
+
 /**
  * «دیدگاه کاربران» — Digikala-style reviews with rating histogram, filter
  * chips, sort, helpful votes (persisted per browser) and the purchase-verified
  * composer. Same API as before; presentation reworked.
  */
+
+const FILTER_RATINGS: Record<Exclude<ReviewFilter, 'all'>, number> = {
+   five: 5,
+   four: 4,
+   three: 3,
+   two: 2,
+   one: 1,
+}
+
+function computeDistribution(list: ReviewView[]) {
+   const buckets = [0, 0, 0, 0, 0]
+   for (const review of list) {
+      const star = Math.min(5, Math.max(1, Math.trunc(review.rating)))
+      buckets[star - 1] += 1
+   }
+   return buckets
+}
+
+function computeVisibleReviews(
+   list: ReviewView[],
+   filter: ReviewFilter,
+   sort: ReviewSort
+) {
+   const filtered =
+      filter === 'all'
+         ? list
+         : list.filter((review) => review.rating === FILTER_RATINGS[filter])
+   const sign = sort === 'newest' ? -1 : 1
+   return filtered.toSorted(
+      (a, b) =>
+         sign *
+         (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
+   )
+}
+
+
+function ReviewsSummarySection({
+   averageLabel,
+   averageRating,
+   summaryText,
+   distribution,
+   maxBucket,
+}: Readonly<{
+   averageLabel: string
+   averageRating: number
+   summaryText: string
+   distribution: number[]
+   maxBucket: number
+}>) {
+   return (
+      <div className="mt-4 grid gap-4 border-b border-border pb-4 md:grid-cols-[auto_1fr] md:gap-10">
+         <div className="flex flex-col items-center justify-center gap-1 md:min-w-32">
+            <span className="text-4xl font-black tabular-nums text-foreground">
+               {averageLabel}
+            </span>
+            <RatingStars average={averageRating} size="sm" />
+            <span className="text-2xs text-muted-foreground">{summaryText}</span>
+         </div>
+         <div className="flex flex-col justify-center gap-1" aria-hidden="true">
+            {[5, 4, 3, 2, 1].map((star) => {
+               const amount = distribution[star - 1]
+               return (
+                  <div key={star} className="flex items-center gap-2">
+                     <span className="w-3 text-center text-2xs tabular-nums text-muted-foreground">
+                        {faNumber.format(star)}
+                     </span>
+                     <div className="h-2 flex-1 overflow-hidden rounded-full bg-secondary">
+                        <div
+                           className="h-full w-(--rating) rounded-full bg-warning transition-all"
+                           style={{ '--rating': `${(amount / maxBucket) * 100}%` } as CSSProperties}
+                        />
+                     </div>
+                     <span className="w-6 text-3xs tabular-nums text-muted-foreground">
+                        {faNumber.format(amount)}
+                     </span>
+                  </div>
+               )
+            })}
+         </div>
+      </div>
+   )
+}
+
+
+function ReviewsFilterBar({
+   filter,
+   sort,
+   chips,
+   onFilterChange,
+   onSortChange,
+   filterGroupLabel,
+   sortGroupLabel,
+   sortNewestLabel,
+   sortOldestLabel,
+}: Readonly<{
+   filter: ReviewFilter
+   sort: ReviewSort
+   chips: { id: ReviewFilter; label: string }[]
+   onFilterChange: (next: ReviewFilter) => void
+   onSortChange: (next: ReviewSort) => void
+   filterGroupLabel: string
+   sortGroupLabel: string
+   sortNewestLabel: string
+   sortOldestLabel: string
+}>) {
+   return (
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+         <div className="flex flex-wrap gap-1.5" role="group" aria-label={filterGroupLabel}>
+            {chips.map((chip) => (
+               <button
+                  key={chip.id}
+                  type="button"
+                  aria-pressed={filter === chip.id}
+                  onClick={() => {
+                     onFilterChange(chip.id)
+                  }}
+                  className={cn(
+                     'h-8 rounded-full border px-3 text-2xs font-medium transition',
+                     filter === chip.id
+                        ? 'border-digikala bg-digikala-soft text-digikala'
+                        : 'border-border bg-card text-muted-foreground hover:border-digikala/50 hover:text-digikala'
+                  )}
+               >
+                  {chip.label}
+               </button>
+            ))}
+         </div>
+         <div className="flex items-center gap-1 text-2xs" role="group" aria-label={sortGroupLabel}>
+            {(['newest', 'oldest'] as const).map((option) => (
+               <button
+                  key={option}
+                  type="button"
+                  aria-pressed={sort === option}
+                  onClick={() => {
+                     onSortChange(option)
+                  }}
+                  className={cn(
+                     'h-8 rounded-full px-3 font-medium transition',
+                     sort === option
+                        ? 'bg-secondary text-foreground'
+                        : 'text-muted-foreground hover:text-foreground'
+                  )}
+               >
+                  {option === 'newest' ? sortNewestLabel : sortOldestLabel}
+               </button>
+            ))}
+         </div>
+      </div>
+   )
+}
+
 export function UserReviewsSection({
    productId,
 }: Readonly<{ productId: string }>) {
@@ -107,10 +265,15 @@ export function UserReviewsSection({
                body: JSON.stringify({ rating, text: text.trim() }),
             }
          )
-         if (response.status === 401) return setError(t('errLoginRequired'))
-         if (response.status === 403) return setError(t('errVerifiedPurchase'))
-         if (response.status === 409) return setError(t('errAlreadyReviewed'))
-         if (!response.ok) return setError(t('errSubmitFailed'))
+         const statusError = STATUS_ERROR_KEYS[response.status]
+         if (statusError !== undefined) {
+            setError(t(statusError))
+            return
+         }
+         if (!response.ok) {
+            setError(t('errSubmitFailed'))
+            return
+         }
 
          setText('')
          setRating(5)
@@ -140,27 +303,12 @@ export function UserReviewsSection({
       }
    }
 
-   const distribution = useMemo(() => {
-      const buckets = [0, 0, 0, 0, 0]
-      for (const review of reviews) {
-         const star = Math.min(5, Math.max(1, Math.trunc(review.rating)))
-         buckets[star - 1] += 1
-      }
-      return buckets
-   }, [reviews])
+   const distribution = useMemo(() => computeDistribution(reviews), [reviews])
 
-   const visibleReviews = useMemo(() => {
-      let list = reviews
-      if (filter !== 'all') {
-         const wanted = { five: 5, four: 4, three: 3, two: 2, one: 1 }[filter]
-         list = list.filter((review) => review.rating === wanted)
-      }
-      return [...list].sort((a, b) =>
-         sort === 'newest'
-            ? new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-            : new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
-      )
-   }, [reviews, filter, sort])
+   const visibleReviews = useMemo(
+      () => computeVisibleReviews(reviews, filter, sort),
+      [reviews, filter, sort]
+   )
 
    const averageLabel = format.number(summary.averageRating, {
       maximumFractionDigits: 1,
@@ -187,89 +335,31 @@ export function UserReviewsSection({
             {t('heading')}
          </h2>
 
-         {/* Summary + histogram */}
+         {/* Summary + histogram, then filter chips + sort (both gated on a non-empty loaded list) */}
          {state === 'ready' && reviews.length > 0 ? (
-            <div className="mt-4 grid gap-4 border-b border-border pb-4 md:grid-cols-[auto_1fr] md:gap-10">
-               <div className="flex flex-col items-center justify-center gap-1 md:min-w-32">
-                  <span className="text-4xl font-black tabular-nums text-foreground">
-                     {averageLabel}
-                  </span>
-                  <RatingStars average={summary.averageRating} size="sm" />
-                  <span className="text-[11px] text-muted-foreground">
-                     {t('summary', {
-                        count: summary.count,
-                        average: averageLabel,
-                     })}
-                  </span>
-               </div>
-               <div className="flex flex-col justify-center gap-1" aria-hidden="true">
-                  {[5, 4, 3, 2, 1].map((star) => {
-                     const amount = distribution[star - 1]
-                     return (
-                        <div key={star} className="flex items-center gap-2">
-                           <span className="w-3 text-center text-[11px] tabular-nums text-muted-foreground">
-                              {faNumber.format(star)}
-                           </span>
-                           <div className="h-2 flex-1 overflow-hidden rounded-full bg-secondary">
-                              <div
-                                 className="h-full rounded-full bg-amber-400 transition-all"
-                                 style={{ width: `${(amount / maxBucket) * 100}%` }}
-                              />
-                           </div>
-                           <span className="w-6 text-[10px] tabular-nums text-muted-foreground">
-                              {faNumber.format(amount)}
-                           </span>
-                        </div>
-                     )
+            <>
+               <ReviewsSummarySection
+                  averageLabel={averageLabel}
+                  averageRating={summary.averageRating}
+                  summaryText={t('summary', {
+                     count: summary.count,
+                     average: averageLabel,
                   })}
-               </div>
-            </div>
-         ) : null}
-
-         {/* Filter chips + sort */}
-         {state === 'ready' && reviews.length > 0 ? (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-               <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('filterAll')}>
-                  {filterChips.map((chip) => (
-                     <button
-                        key={chip.id}
-                        type="button"
-                        aria-pressed={filter === chip.id}
-                        onClick={() => {
-                           setFilter(chip.id)
-                        }}
-                        className={cn(
-                           'h-8 rounded-full border px-3 text-[11px] font-medium transition',
-                           filter === chip.id
-                              ? 'border-digikala bg-digikala-soft text-digikala'
-                              : 'border-border bg-card text-muted-foreground hover:border-digikala/50 hover:text-digikala'
-                        )}
-                     >
-                        {chip.label}
-                     </button>
-                  ))}
-               </div>
-               <div className="flex items-center gap-1 text-[11px]" role="group" aria-label={t('sortLabel')}>
-                  {(['newest', 'oldest'] as const).map((option) => (
-                     <button
-                        key={option}
-                        type="button"
-                        aria-pressed={sort === option}
-                        onClick={() => {
-                           setSort(option)
-                        }}
-                        className={cn(
-                           'h-8 rounded-full px-3 font-medium transition',
-                           sort === option
-                              ? 'bg-secondary text-foreground'
-                              : 'text-muted-foreground hover:text-foreground'
-                        )}
-                     >
-                        {option === 'newest' ? t('sortNewest') : t('sortOldest')}
-                     </button>
-                  ))}
-               </div>
-            </div>
+                  distribution={distribution}
+                  maxBucket={maxBucket}
+               />
+               <ReviewsFilterBar
+                  filter={filter}
+                  sort={sort}
+                  chips={filterChips}
+                  onFilterChange={setFilter}
+                  onSortChange={setSort}
+                  filterGroupLabel={t('filterAll')}
+                  sortGroupLabel={t('sortLabel')}
+                  sortNewestLabel={t('sortNewest')}
+                  sortOldestLabel={t('sortOldest')}
+               />
+            </>
          ) : null}
 
          {state === 'loading' ? (
@@ -334,7 +424,7 @@ export function UserReviewsSection({
                                     className={cn(
                                        'h-3.5 w-3.5',
                                        star <= review.rating
-                                          ? 'fill-amber-400 text-amber-400'
+                                          ? 'fill-warning text-warning'
                                           : 'text-muted-foreground/30'
                                     )}
                                  />
@@ -345,7 +435,7 @@ export function UserReviewsSection({
                               className="h-3.5 w-3.5 text-success"
                            />
                         </div>
-                        <span className="text-[10px] text-muted-foreground">
+                        <span className="text-3xs text-muted-foreground">
                            {format.dateTime(new Date(review.createdAt), {
                               dateStyle: 'medium',
                            })}
@@ -362,7 +452,7 @@ export function UserReviewsSection({
                               toggle(review.id)
                            }}
                            className={cn(
-                              'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium transition',
+                              'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-2xs font-medium transition',
                               voted.has(review.id)
                                  ? 'border-digikala bg-digikala-soft text-digikala'
                                  : 'border-border text-muted-foreground hover:border-digikala/50 hover:text-digikala'
@@ -375,7 +465,7 @@ export function UserReviewsSection({
                            <button
                               type="button"
                               onClick={() => void deleteReview()}
-                              className="inline-flex items-center gap-1 text-[10px] text-muted-foreground transition hover:text-crimson"
+                              className="inline-flex items-center gap-1 text-3xs text-muted-foreground transition hover:text-crimson"
                            >
                               <Trash2Icon className="h-3.5 w-3.5" aria-hidden="true" />
                               {t('deleteMine')}
@@ -411,7 +501,7 @@ export function UserReviewsSection({
                            className={cn(
                               'h-6 w-6',
                               star <= rating
-                                 ? 'fill-amber-400 text-amber-400'
+                                 ? 'fill-warning text-warning'
                                  : 'text-muted-foreground/40'
                            )}
                         />
@@ -419,7 +509,7 @@ export function UserReviewsSection({
                   ))}
                </div>
                <Textarea
-                  className="mt-2 bg-card"
+                  className="mt-2"
                   rows={3}
                   value={text}
                   maxLength={1000}
@@ -430,7 +520,7 @@ export function UserReviewsSection({
                   }}
                />
                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-[10px] text-muted-foreground">
+                  <p className="text-3xs text-muted-foreground">
                      {t('verifiedPurchaseHint')}
                   </p>
                   <Button

@@ -7,13 +7,20 @@ import { cn } from '@/lib/utils'
  */
 export function Skeleton({
    className,
+   variant = 'default',
    ...props
-}: Readonly<React.HTMLAttributes<HTMLDivElement>>) {
+}: Readonly<
+   React.HTMLAttributes<HTMLDivElement> & {
+      /** `square` fills edge-to-edge media slots (rounded card corners stay). */
+      variant?: 'default' | 'square'
+   }
+>) {
    return (
       <div
          aria-hidden="true"
          className={cn(
             'animate-pulse rounded-lg bg-muted',
+            variant === 'square' && 'rounded-none',
             className
          )}
          {...props}
@@ -28,7 +35,7 @@ export function ProductCardSkeleton() {
          aria-hidden="true"
          className="overflow-hidden rounded-2xl border border-border bg-card"
       >
-         <Skeleton className="aspect-4/5 w-full rounded-none" />
+         <Skeleton variant="square" className="aspect-4/5 w-full" />
          <div className="space-y-2 p-3">
             <Skeleton className="h-3 w-16" />
             <Skeleton className="h-4 w-full" />

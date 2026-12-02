@@ -21,8 +21,11 @@
    --color-crimson: #d32f2f;
    --color-digikala: #ef4056;
    --color-digikala-soft: #fbdde1;
+   --color-offer: #ef394e;
    --color-surface-alt: #f5f5f5;
    --color-warning: #f3a847;
+   --color-warning-soft: #fffbeb;
+   --color-warning-foreground: #b45309;
    --color-brand-twitter: #3ba9ee;
    --color-brand-ink: #18181b;
    --color-muted: hsl(var(--muted));
@@ -42,6 +45,16 @@
    --radius-md: calc(var(--radius) - 2px);
    --radius-lg: var(--radius);
    --radius-xl: calc(var(--radius) + 4px);
+   /* Dense-UI type steps just below text-xs (declared so they stay on the token scale) */
+   --text-2xs: 11px;
+   --text-3xs: 10px;
+   --text-4xs: 9px;
+   /* Cinematic section/hero ratios (16/9 is the built-in aspect-video) */
+   --aspect-wide: 16 / 10;
+   --aspect-ultrawide: 21 / 9;
+   --aspect-superwide: 24 / 9;
+   /* Soft hover lift for elevated tiles */
+   --shadow-lift: 0 4px 16px rgb(0 0 0 / 0.08);
    --font-sans: var(--font-baloo), ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
    --animate-accordion-down: accordion-down 0.2s ease-out;
    --animate-accordion-up: accordion-up 0.2s ease-out;
@@ -53,6 +66,15 @@
    margin-inline: auto;
    padding-inline: 2rem;
    @media (width >= 1400px) { max-width: 1400px; }
+}
+
+/* Brand gradients kept as utilities so class names stay token-driven */
+@utility bg-brand-gradient {
+   background-image: linear-gradient(90deg, var(--color-crimson), var(--color-digikala));
+}
+
+@utility bg-offer-gradient {
+   background-image: linear-gradient(140deg, var(--color-offer) 0%, var(--color-crimson) 100%);
 }
 
 @layer base {

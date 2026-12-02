@@ -31,8 +31,12 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName
 
 const DialogContent = React.forwardRef<
    React.ComponentRef<typeof DialogPrimitive.Content>,
-   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => {
+   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
+      /** `lightbox` is the edge-to-edge black treatment used by the image viewer;
+       *  its close button is recolored for a dark scrim. */
+      variant?: 'default' | 'lightbox'
+   }
+>(({ className, children, variant = 'default', ...props }, ref) => {
    const t = useTranslations('common')
 
    return (
@@ -42,6 +46,8 @@ const DialogContent = React.forwardRef<
             ref={ref}
             className={cn(
                'fixed left-1/2 top-1/2 z-50 grid w-full max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 border bg-background p-6 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-48 data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-48 sm:rounded-lg',
+               variant === 'lightbox' &&
+                  'h-svh w-svw max-w-none gap-0 border-0 bg-black/90 p-0 sm:max-w-none sm:rounded-none [&>button:last-child]:text-white [&>button:last-child]:opacity-90 [&>button:last-child]:hover:opacity-100',
                className
             )}
             {...props}
@@ -87,12 +93,16 @@ DialogFooter.displayName = 'DialogFooter'
 
 const DialogTitle = React.forwardRef<
    React.ComponentRef<typeof DialogPrimitive.Title>,
-   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>
->(({ className, ...props }, ref) => (
+   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title> & {
+      /** `compact` for dense dialog headers where text-lg would overpower. */
+      variant?: 'default' | 'compact'
+   }
+>(({ className, variant = 'default', ...props }, ref) => (
    <DialogPrimitive.Title
       ref={ref}
       className={cn(
          'text-lg font-semibold leading-none tracking-tight',
+         variant === 'compact' && 'text-base font-bold',
          className
       )}
       {...props}
@@ -102,11 +112,18 @@ DialogTitle.displayName = DialogPrimitive.Title.displayName
 
 const DialogDescription = React.forwardRef<
    React.ComponentRef<typeof DialogPrimitive.Description>,
-   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Description>
->(({ className, ...props }, ref) => (
+   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Description> & {
+      /** `compact` for dialog headers where text-sm would overpower. */
+      variant?: 'default' | 'compact'
+   }
+>(({ className, variant = 'default', ...props }, ref) => (
    <DialogPrimitive.Description
       ref={ref}
-      className={cn('text-sm text-muted-foreground', className)}
+      className={cn(
+         'text-sm text-muted-foreground',
+         variant === 'compact' && 'text-xs',
+         className
+      )}
       {...props}
    />
 ))

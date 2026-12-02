@@ -3,6 +3,7 @@
 import { cn } from '@/lib/utils'
 import type { VariantOption, VariantSelection } from '@/types/product'
 import { CheckIcon } from 'lucide-react'
+import type { CSSProperties } from 'react'
 
 /**
  * Controlled variant picker (رنگ/سایز/…). Rendered only when a product
@@ -48,6 +49,7 @@ export function VariantSelector({
                      ) : null}
                   </legend>
                   <div
+                     role="presentation"
                      className="flex flex-wrap items-center gap-2"
                      onKeyDown={(event) => {
                         if (isColor) return
@@ -97,11 +99,11 @@ export function VariantSelector({
                                  }}
                                  className={cn(
                                     common,
-                                    'relative flex h-9 w-9 items-center justify-center rounded-full ring-1 ring-inset ring-black/10',
+                                    'relative flex h-9 w-9 items-center justify-center rounded-full bg-(--swatch) ring-1 ring-inset ring-black/10',
                                     isSelected &&
                                        'ring-2 ring-digikala ring-offset-2 ring-offset-card'
                                  )}
-                                 style={{ backgroundColor: entry.hex }}
+                                 style={{ '--swatch': entry.hex } as CSSProperties}
                               >
                                  {isSelected ? (
                                     <CheckIcon

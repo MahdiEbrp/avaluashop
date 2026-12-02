@@ -1,7 +1,6 @@
 'use client'
 
-import { cn } from '@/lib/utils'
-import { isVariableValid } from '@/lib/utils'
+import { cn, isVariableValid } from '@/lib/utils'
 import { useAuthenticated } from '@/hooks/useAuthentication'
 import { HeartIcon, Loader2Icon } from 'lucide-react'
 import { useRouter } from 'next/navigation'
@@ -24,13 +23,13 @@ export function WishlistHeart({
    const router = useRouter()
    const { authenticated } = useAuthenticated()
    const [active, setActive] = useState(false)
-   const [loading, setLoading] = useState(true)
+   /* Guests never fetch, so they are never loading: derive it instead of
+      clearing a flag inside an effect. */
+   const [fetchState, setFetchState] = useState<'loading' | 'done'>('loading')
+   const loading = authenticated && fetchState === 'loading'
 
    useEffect(() => {
-      if (!authenticated) {
-         setLoading(false)
-         return
-      }
+      if (!authenticated) return
 
       const controller = new AbortController()
       fetch('/api/wishlist', { cache: 'no-store', signal: controller.signal })
@@ -45,10 +44,10 @@ export function WishlistHeart({
                   )
                )
             }
-            setLoading(false)
+            setFetchState('done')
          })
          .catch(() => {
-            setLoading(false)
+            setFetchState('done')
          })
 
       return () => {

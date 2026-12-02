@@ -15,7 +15,6 @@ import userEvent from '@testing-library/user-event'
 import { widgetState } from '../../stubs/next-cloudinary'
 import { last, present } from '../support/assert'
 import { routerMock } from '../support/navigation'
-import { noop } from '../support/noop'
 
 const searchParams = new URLSearchParams()
 const authState = { authenticated: false }

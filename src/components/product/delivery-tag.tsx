@@ -28,7 +28,7 @@ export function DeliveryTag({
                aria-hidden="true"
                className={cn(
                   'h-4 w-4',
-                  isFastDelivery ? 'fill-amber-400 text-amber-500' : 'text-muted-foreground'
+                  isFastDelivery ? 'fill-warning text-warning' : 'text-muted-foreground'
                )}
             />
             {isFastDelivery ? 'ارسال سریع — تحویل در کوتاه‌ترین زمان ممکن' : 'ارسال عادی — تحویل در چند روز کاری'}
@@ -41,7 +41,7 @@ export function DeliveryTag({
    return (
       <span
          className={cn(
-            'inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold leading-4 text-amber-700 ring-1 ring-inset ring-amber-200',
+            'inline-flex items-center gap-1 rounded-md bg-warning-soft px-1.5 py-0.5 text-3xs font-bold leading-4 text-warning-foreground ring-1 ring-inset ring-warning/40',
             className
          )}
       >

@@ -5,6 +5,7 @@ import useEmblaCarousel from 'embla-carousel-react'
 import { ChevronRightIcon, ChevronLeftIcon, ZoomInIcon } from 'lucide-react'
 import Image from 'next/image'
 import { useCallback, useEffect, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { Modal } from '@/components/ui/modal'
 
 const faDigits = new Intl.NumberFormat('fa-IR', { useGrouping: false })
@@ -26,6 +27,7 @@ export function ProductImageGallery({
 }: Readonly<{
    images: string[]
    alt: string
+   /** Accessible name for the "N of M" counter (role=status live region). */
    counterLabel?: string
    zoomLabel?: string
    previousLabel?: string
@@ -114,10 +116,14 @@ export function ProductImageGallery({
                            fill
                            priority={index === 0}
                            sizes="(min-width: 1024px) 35vw, 100vw"
-                           className="object-contain p-4 transition-transform duration-150"
+                           className={cn(
+                              'object-contain p-4 transition-transform duration-150',
+                              zooming && index === selected &&
+                                 'scale-175 origin-(--zoom-origin)'
+                           )}
                            style={
                               zooming && index === selected
-                                 ? { transform: 'scale(1.75)', transformOrigin: origin }
+                                 ? ({ '--zoom-origin': origin } as CSSProperties)
                                  : undefined
                            }
                         />
@@ -125,7 +131,11 @@ export function ProductImageGallery({
                   ))}
                </div>
             </div>
-            <span className="pointer-events-none absolute bottom-3 end-3 rounded-full bg-black/55 px-2 py-0.5 text-[11px] tabular-nums text-white">
+            <span
+               role="status"
+               aria-label={counterLabel}
+               className="pointer-events-none absolute bottom-3 end-3 rounded-full bg-black/55 px-2 py-0.5 text-2xs tabular-nums text-white"
+            >
                {faDigits.format(selected + 1)} از {faDigits.format(images.length)}
             </span>
             <button

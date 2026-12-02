@@ -26,7 +26,7 @@ export function Carousel({
    ariaLabel?: string
    previousLabel?: string
    nextLabel?: string
-   options?: Parameters<typeof useEmblaCarousel>[0]
+   options?: NonNullable<Parameters<typeof useEmblaCarousel>[0]>
    className?: string
    viewportClassName?: string
 }>) {
@@ -49,10 +49,12 @@ export function Carousel({
 
    useEffect(() => {
       if (!emblaApi) return
-      updateButtons()
+      /* Initial sync is deferred a macrotask so mount never setStates synchronously */
+      const immediate = globalThis.setTimeout(updateButtons, 0)
       emblaApi.on('select', updateButtons)
       emblaApi.on('reInit', updateButtons)
       return () => {
+         globalThis.clearTimeout(immediate)
          emblaApi.off('select', updateButtons)
          emblaApi.off('reInit', updateButtons)
       }
@@ -61,7 +63,12 @@ export function Carousel({
    const items = Array.isArray(children) ? children : [children]
 
    return (
-      <div className={cn('relative', className)} aria-roledescription="carousel">
+      <div
+         className={cn('relative', className)}
+         role="group"
+         aria-roledescription="carousel"
+         aria-label={ariaLabel}
+      >
          <div
             className={cn('overflow-hidden', viewportClassName)}
             ref={emblaRef}

@@ -42,7 +42,7 @@ export function NewsletterForm({ className }: Readonly<{ className?: string }>) 
          <span className="text-xs font-bold text-foreground">
             {t('newsletterTitle')}
          </span>
-         <p className="mt-1 text-[10px] leading-4 text-muted-foreground">
+         <p className="mt-1 text-3xs leading-4 text-muted-foreground">
             {t('newsletterHint')}
          </p>
          {state === 'done' ? (
@@ -58,14 +58,14 @@ export function NewsletterForm({ className }: Readonly<{ className?: string }>) 
                type="button"
                onClick={() => void subscribe()}
                disabled={state === 'loading'}
-               className="mt-2 h-10 gap-1.5 rounded-xl px-4 text-xs"
+               className="mt-2 h-10 gap-1.5 px-4"
             >
                <SendIcon className="h-4 w-4" aria-hidden="true" />
                {authenticated ? t('newsletterCta') : t('newsletterLoginCta')}
             </Button>
          )}
          {state === 'error' ? (
-            <p role="alert" className="mt-1 text-[10px] font-semibold text-crimson">
+            <p role="alert" className="mt-1 text-3xs font-semibold text-crimson">
                {t('newsletterError')}
             </p>
          ) : null}

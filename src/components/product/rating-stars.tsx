@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { cn } from '@/lib/utils'
 import { StarIcon } from 'lucide-react'
 
@@ -38,37 +39,37 @@ export function RatingStars({
          aria-label={`امتیاز ${faDigits.format(safeAverage)} از ۵`}
       >
          <span className="relative inline-flex">
-            <span className="flex gap-0.5 text-amber-300">
+            <span className="flex gap-0.5 text-warning/60">
                {Array.from({ length: 5 }, (_, index) => (
                   <StarIcon
                      key={index}
                      aria-hidden="true"
-                     className={cn(star, 'fill-amber-200 text-amber-300')}
+                     className={cn(star, 'fill-warning/20 text-warning/60')}
                      strokeWidth={1.5}
                   />
                ))}
             </span>
             <span
                aria-hidden="true"
-               className="absolute inset-y-0 start-0 overflow-hidden"
-               style={{ width: `${fillPercent}%` }}
+               className="absolute inset-y-0 start-0 w-(--fill) overflow-hidden"
+               style={{ '--fill': `${fillPercent}%` } as CSSProperties}
             >
-               <span className="flex gap-0.5 text-amber-400">
+               <span className="flex gap-0.5 text-warning">
                   {Array.from({ length: 5 }, (_, index) => (
                      <StarIcon
                         key={index}
-                        className={cn(star, 'fill-amber-400 text-amber-500')}
+                        className={cn(star, 'fill-warning text-warning')}
                         strokeWidth={1.5}
                      />
                   ))}
                </span>
             </span>
          </span>
-         <span className="text-xs font-semibold tabular-nums text-amber-600">
+         <span className="text-xs font-semibold tabular-nums text-warning-foreground">
             {faDigits.format(safeAverage)}
          </span>
          {typeof count === 'number' ? (
-            <span className="text-[11px] tabular-nums text-muted-foreground">
+            <span className="text-2xs tabular-nums text-muted-foreground">
                ({faCount.format(count)})
             </span>
          ) : null}

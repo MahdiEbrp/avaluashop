@@ -231,7 +231,7 @@ describe('desktop navigation and cart', () => {
       await act(() => vi.advanceTimersByTimeAsync(200))
       expect(screen.getByRole('region', { name: 'دسته‌بندی کالاها' })).toBeInTheDocument()
       expect(screen.getByText('Shoe')).toBeInTheDocument()
-      fireEvent.mouseEnter(screen.getByRole('option', { name: /Bags/ }))
+      fireEvent.mouseEnter(screen.getByRole('link', { name: /Bags/ }))
       expect(screen.getByText('محصولی در این دسته ثبت نشده است.')).toBeInTheDocument()
 
       fireEvent.pointerDown(document.body)
@@ -813,11 +813,8 @@ describe('layout chrome coverage gaps', () => {
 
       fireEvent.mouseEnter(screen.getByRole('button', { name: 'دسته‌بندی کالاها' }))
       await act(() => vi.advanceTimersByTimeAsync(200))
-      fireEvent.mouseEnter(screen.getByRole('option', { name: /Bags/ }))
-      expect(screen.getByRole('option', { name: /Bags/ })).toHaveAttribute(
-         'aria-selected',
-         'true'
-      )
+      fireEvent.mouseEnter(screen.getByRole('link', { name: /Bags/ }))
+      expect(screen.getByRole('link', { name: /Bags/ })).toHaveAttribute('aria-current', 'true')
 
       rerender(
          <CategoryMegaMenu
@@ -827,10 +824,7 @@ describe('layout chrome coverage gaps', () => {
          />
       )
 
-      expect(screen.getByRole('option', { name: /Fresh/ })).toHaveAttribute(
-         'aria-selected',
-         'true'
-      )
+      expect(screen.getByRole('link', { name: /Fresh/ })).toHaveAttribute('aria-current', 'true')
       vi.useRealTimers()
    })
 
@@ -1079,7 +1073,7 @@ describe('auth button failure status gap', () => {
       render(<CategoryMegaMenu categories={categories} />)
 
       await user.click(screen.getByRole('button', { name: 'دسته‌بندی کالاها' }))
-      fireEvent.focus(screen.getByRole('option', { name: /Bags/ }))
+      fireEvent.focus(screen.getByRole('link', { name: /Bags/ }))
 
       expect(screen.getByRole('heading', { name: 'Bags' })).toBeInTheDocument()
    })

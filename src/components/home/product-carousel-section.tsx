@@ -1,4 +1,3 @@
-import { cn } from '@/lib/utils'
 import type { ProductSummary } from '@/types/product'
 import { ProductCard } from '@/components/product/product-card'
 import { Carousel } from '@/components/ui/carousel'

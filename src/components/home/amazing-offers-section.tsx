@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { cn } from '@/lib/utils'
 import type { AmazingOffer } from '@/types/home'
 import { getPriceBreakdown } from '@/lib/price'
@@ -42,7 +43,7 @@ export function AmazingOffersSection({
          id="amazing-offers"
          aria-label={title}
          className={cn(
-            'overflow-hidden rounded-2xl bg-[linear-gradient(140deg,#ef394e_0%,#d32f2f_100%)] p-3 shadow-md md:rounded-3xl md:p-5',
+            'overflow-hidden rounded-2xl bg-offer-gradient p-3 shadow-md md:rounded-3xl md:p-5',
             className
          )}
       >
@@ -52,13 +53,13 @@ export function AmazingOffersSection({
                   aria-hidden="true"
                   className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-white"
                >
-                  <ZapIcon className="h-6 w-6 fill-amber-300 text-amber-300" />
+                  <ZapIcon className="h-6 w-6 fill-warning text-warning" />
                </span>
                <div>
                   <h2 className="text-base font-black text-white md:text-xl">
                      {title}
                   </h2>
-                  <p className="text-[10px] font-medium text-white/85">
+                  <p className="text-3xs font-medium text-white/85">
                      {endsInLabel}
                   </p>
                </div>
@@ -70,7 +71,7 @@ export function AmazingOffersSection({
             </div>
             <Link
                href={seeAllHref}
-               className="rounded-lg bg-white/15 px-3 py-2 text-[11px] font-bold text-white transition hover:bg-white/25 md:text-xs"
+               className="rounded-lg bg-white/15 px-3 py-2 text-2xs font-bold text-white transition hover:bg-white/25 md:text-xs"
             >
                {seeAllLabel}
             </Link>
@@ -81,7 +82,7 @@ export function AmazingOffersSection({
 
          <Carousel
             ariaLabel={title}
-            itemClassName="basis-[42%] xs:basis-1/3 sm:basis-1/4 lg:basis-1/5 xl:basis-1/6"
+            itemClassName="basis-5/12 sm:basis-1/4 lg:basis-1/5 xl:basis-1/6"
             previousLabel="قبلی"
             nextLabel="بعدی"
          >
@@ -103,7 +104,7 @@ export function AmazingOffersSection({
                               className="object-contain p-1.5"
                            />
                         ) : (
-                           <span className="flex h-full w-full items-center justify-center text-[10px] text-muted-foreground">
+                           <span className="flex h-full w-full items-center justify-center text-3xs text-muted-foreground">
                               بدون تصویر
                            </span>
                         )}
@@ -120,7 +121,7 @@ export function AmazingOffersSection({
                            />
                         ) : null}
                      </span>
-                     <span className="line-clamp-2 min-h-8 text-[10px] font-medium leading-4 text-foreground">
+                     <span className="line-clamp-2 min-h-8 text-3xs font-medium leading-4 text-foreground">
                         {offer.title}
                      </span>
                      <span className="mt-auto flex flex-col gap-1">
@@ -139,11 +140,11 @@ export function AmazingOffersSection({
                               aria-label={soldLabel}
                            >
                               <span
-                                 className="block h-full rounded-full bg-digikala transition-all"
-                                 style={{ width: `${offer.soldPercent}%` }}
+                                 className="block h-full w-(--sold) rounded-full bg-digikala transition-all"
+                                 style={{ '--sold': `${offer.soldPercent}%` } as CSSProperties}
                               />
                            </span>
-                           <span className="whitespace-nowrap text-[9px] tabular-nums text-muted-foreground">
+                           <span className="whitespace-nowrap text-4xs tabular-nums text-muted-foreground">
                               {faDigits.format(offer.soldCount)} {soldLabel}
                            </span>
                         </span>

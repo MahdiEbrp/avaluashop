@@ -31,7 +31,7 @@ export function DescriptionDisclosure({
                onClick={() => {
                   setExpanded((value) => !value)
                }}
-               className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold text-digikala transition hover:text-crimson"
+               className="mt-1 inline-flex items-center gap-1 text-2xs font-bold text-digikala transition hover:text-crimson"
             >
                {expanded ? 'بستن' : 'ادامه توضیحات'}
                {expanded ? (

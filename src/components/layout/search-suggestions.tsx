@@ -94,7 +94,7 @@ export function SearchSuggestions({
                         event.preventDefault()
                         onSelectSuggestion(suggestion)
                      }}
-                     className="rounded-full bg-secondary px-2.5 py-1 text-[11px] font-medium text-foreground transition hover:bg-digikala-soft hover:text-digikala"
+                     className="rounded-full bg-secondary px-2.5 py-1 text-2xs font-medium text-foreground transition hover:bg-digikala-soft hover:text-digikala"
                   >
                      {suggestion}
                   </button>
@@ -139,7 +139,7 @@ export function SearchSuggestions({
                         {product.title}
                      </span>
                      {product.brand ? (
-                        <span className="mt-0.5 block text-[10px] text-muted-foreground">
+                        <span className="mt-0.5 block text-3xs text-muted-foreground">
                            {product.brand}
                         </span>
                      ) : null}

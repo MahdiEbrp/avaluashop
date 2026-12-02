@@ -1,6 +1,5 @@
 import { cn } from '@/lib/utils'
 import type { CategoryTile } from '@/types/home'
-import { ArrowLeftIcon } from 'lucide-react'
 import Link from 'next/link'
 import { SectionHeader } from '@/components/ui/section-header'
 
@@ -60,10 +59,10 @@ export function CategoryGrid({
                   >
                      {category.title.trim().slice(0, 1)}
                   </span>
-                  <span className="line-clamp-2 min-h-8 text-[11px] font-semibold leading-4 text-foreground md:text-xs">
+                  <span className="line-clamp-2 min-h-8 text-2xs font-semibold leading-4 text-foreground md:text-xs">
                      {category.title}
                   </span>
-                  <span className="text-[9px] tabular-nums text-muted-foreground">
+                  <span className="text-4xs tabular-nums text-muted-foreground">
                      {countLabel.replace(
                         '{count}',
                         faCount.format(category.productCount)

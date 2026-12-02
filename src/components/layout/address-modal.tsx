@@ -5,7 +5,7 @@ import { Modal } from '@/components/ui/modal'
 import { IRANIAN_CITIES, useCity } from '@/state/City'
 import { CheckIcon, MapPinIcon, SearchIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 /**
  * City picker: a modal with a searchable grid of the served cities. Selection
@@ -24,11 +24,14 @@ export function AddressModal({
    const t = useTranslations('cityModal')
    const { city, setCity } = useCity()
    const [query, setQuery] = useState('')
+   const [prevIsOpen, setPrevIsOpen] = useState(isOpen)
 
-   /* Reset the filter each time the modal opens. */
-   useEffect(() => {
+   /* Reset the filter each time the modal opens: adjust state during render
+      (the sanctioned alternative to syncing state inside an effect). */
+   if (prevIsOpen !== isOpen) {
+      setPrevIsOpen(isOpen)
       if (isOpen) setQuery('')
-   }, [isOpen])
+   }
 
    const trimmed = query.trim()
    const filtered = trimmed

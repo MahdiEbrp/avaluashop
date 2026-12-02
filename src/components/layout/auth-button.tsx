@@ -49,7 +49,7 @@ export function AuthButton() {
    if (!authenticated) {
       return (
          <Link href="/login" aria-label={t('loginRegister')}>
-            <Button variant="outline" className="h-10 gap-1.5 rounded-xl px-3 md:px-4">
+            <Button variant="outline" className="h-10 gap-1.5 px-3 md:px-4">
                <LogInIcon className="h-5 w-5" aria-hidden="true" />
                <span className="hidden text-xs font-medium sm:inline">
                   {t('loginRegister')}
@@ -64,7 +64,7 @@ export function AuthButton() {
          <DropdownMenuTrigger asChild>
             <Button
                variant="outline"
-               className="h-10 gap-1.5 rounded-xl px-3 md:px-4"
+               className="h-10 gap-1.5 px-3 md:px-4"
                aria-label={t('account')}
             >
                <CircleUserRoundIcon className="h-5 w-5" aria-hidden="true" />
@@ -75,7 +75,7 @@ export function AuthButton() {
             </Button>
          </DropdownMenuTrigger>
          <DropdownMenuContent className="w-60" align="end" sideOffset={8}>
-            <DropdownMenuLabel className="text-[11px] text-muted-foreground">
+            <DropdownMenuLabel variant="muted">
                {config.name}
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
@@ -101,7 +101,8 @@ export function AuthButton() {
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-               className="flex cursor-pointer gap-2 text-crimson focus:text-crimson"
+               variant="danger"
+               className="flex cursor-pointer gap-2"
                onSelect={() => {
                   void logOut()
                }}

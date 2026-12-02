@@ -4,9 +4,35 @@ import { cn } from '@/lib/utils'
 import { SmartphoneIcon, XIcon } from 'lucide-react'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
-import { useEffect, useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 
 const STORAGE_KEY = 'avaluashop:app-install-dismissed'
+
+/* sessionStorage is the cross-mount source of truth; useSyncExternalStore
+   it; getSnapshot is SSR-safe because it guards the storage read. */
+function unsubscribeNoop() {
+   /* sessionStorage never changes behind our back in-tab; nothing to unsubscribe. */
+}
+
+const subscribeNoop = () => unsubscribeNoop
+
+function getSnapshot(): boolean {
+   try {
+      return globalThis.sessionStorage?.getItem(STORAGE_KEY) === '1'
+   } catch {
+      /* Storage blocked — keep showing the bar. */
+      return false
+   }
+}
+
+/** Persisted dismissal; local state covers browsers where storage is blocked. */
+function dismiss() {
+   try {
+      globalThis.sessionStorage?.setItem(STORAGE_KEY, '1')
+   } catch {
+      /* Storage blocked — the bar just reappears next mount. */
+   }
+}
 
 /**
  * Mobile-only «install the app» bar with a link to the real /install wizard.
@@ -14,17 +40,12 @@ const STORAGE_KEY = 'avaluashop:app-install-dismissed'
  */
 export function AppInstallBanner({ className }: Readonly<{ className?: string }>) {
    const t = useTranslations('appInstall')
-   const [dismissed, setDismissed] = useState(false)
-
-   useEffect(() => {
-      try {
-         if (globalThis.sessionStorage?.getItem(STORAGE_KEY) === '1') {
-            setDismissed(true)
-         }
-      } catch {
-         /* Storage blocked — keep showing; harmless. */
-      }
-   }, [])
+   const [dismissedLocally, setDismissedLocally] = useState(false)
+   const dismissedThisSession = useSyncExternalStore(
+      subscribeNoop,
+      getSnapshot
+   )
+   const dismissed = dismissedLocally || dismissedThisSession
 
    if (dismissed) return null
 
@@ -44,16 +65,16 @@ export function AppInstallBanner({ className }: Readonly<{ className?: string }>
             <SmartphoneIcon className="h-5 w-5" />
          </span>
          <span className="flex min-w-0 flex-col leading-4">
-            <span className="text-[11px] font-bold text-foreground">
+            <span className="text-2xs font-bold text-foreground">
                {t('title')}
             </span>
-            <span className="text-[9px] text-muted-foreground">
+            <span className="text-4xs text-muted-foreground">
                {t('subtitle')}
             </span>
          </span>
          <Link
             href="/install"
-            className="ms-auto me-8 inline-flex h-8 shrink-0 items-center rounded-lg bg-digikala px-3 text-[11px] font-bold text-white transition hover:bg-crimson"
+            className="ms-auto me-8 inline-flex h-8 shrink-0 items-center rounded-lg bg-digikala px-3 text-2xs font-bold text-white transition hover:bg-crimson"
          >
             {t('action')}
          </Link>
@@ -61,12 +82,8 @@ export function AppInstallBanner({ className }: Readonly<{ className?: string }>
             type="button"
             aria-label={t('dismiss')}
             onClick={() => {
-               setDismissed(true)
-               try {
-                  globalThis.sessionStorage?.setItem(STORAGE_KEY, '1')
-               } catch {
-                  /* Storage blocked — the bar just reappears next mount. */
-               }
+               setDismissedLocally(true)
+               dismiss()
             }}
             className="absolute end-1.5 inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition hover:bg-secondary hover:text-foreground"
          >

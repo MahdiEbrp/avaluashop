@@ -62,7 +62,7 @@ export function ShortcutIcons({
                   <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-border bg-card text-digikala shadow-sm transition group-hover:-translate-y-0.5 group-hover:border-digikala/40 md:h-16 md:w-16">
                      <Icon className="h-6 w-6 md:h-7 md:w-7" aria-hidden="true" />
                   </span>
-                  <span className="line-clamp-2 max-w-16 text-center text-[10px] font-medium leading-4 text-foreground md:max-w-24 md:text-[11px]">
+                  <span className="line-clamp-2 max-w-16 text-center text-3xs font-medium leading-4 text-foreground md:max-w-24 md:text-2xs">
                      {item.label}
                   </span>
                </Link>

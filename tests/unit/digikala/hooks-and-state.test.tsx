@@ -13,7 +13,7 @@ import {
    MobileMenuProvider,
    useMobileMenu,
 } from '@/state/MobileMenu'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, renderHook, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { act } from 'react'
 
@@ -184,7 +184,7 @@ describe('helpful votes store and hook', () => {
       expect(hasHelpfulVote('x')).toBe(true)
    })
 
-   it('treats storage failures as an empty store and survives quota errors', async () => {
+   it('treats storage failures as an empty store and survives quota errors', () => {
       const getItem = vi
          .spyOn(Storage.prototype, 'getItem')
          .mockImplementation(() => {
@@ -353,17 +353,11 @@ describe('store and hook edge coverage', () => {
    })
 
    it('falls back to a no-op city setter outside the provider', () => {
-      let context: ReturnType<typeof useCity> | undefined
-      function Probe() {
-         context = useCity()
-         return null
-      }
+      const { result } = renderHook(() => useCity())
 
-      render(<Probe />)
-
-      expect(context?.city).toBe('تهران')
+      expect(result.current.city).toBe('تهران')
       act(() => {
-         context?.setCity('شیراز')
+         result.current.setCity('شیراز')
       })
    })
 })

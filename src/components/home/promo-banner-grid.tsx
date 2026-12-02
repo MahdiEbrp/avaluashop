@@ -30,7 +30,7 @@ export function PromoBannerGrid({
             <Link
                key={banner.id}
                href={banner.href}
-               className="group relative aspect-[16/10] overflow-hidden rounded-2xl bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+               className="group relative aspect-wide overflow-hidden rounded-2xl bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
                <Image
                   src={banner.image}

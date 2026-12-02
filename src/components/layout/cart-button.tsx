@@ -51,6 +51,7 @@ function CartButtonInner({ className }: Readonly<{ className?: string }>) {
 
    return (
       <div
+         role="presentation"
          className={cn('relative', className)}
          onMouseEnter={openNow}
          onMouseLeave={scheduleClose}
@@ -64,7 +65,7 @@ function CartButtonInner({ className }: Readonly<{ className?: string }>) {
          >
             <ShoppingBasketIcon className="h-6 w-6" aria-hidden="true" />
             {data.itemsCount > 0 ? (
-               <span className="absolute -end-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-background bg-digikala px-1 text-[10px] font-black tabular-nums leading-none text-white">
+               <span className="absolute -end-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-background bg-digikala px-1 text-3xs font-black tabular-nums leading-none text-white">
                   {faCount.format(data.itemsCount)}
                </span>
             ) : null}
@@ -72,11 +73,7 @@ function CartButtonInner({ className }: Readonly<{ className?: string }>) {
 
          {/* Desktop popover only; mobile taps go straight to /cart */}
          {open ? (
-            <div
-               className="absolute end-0 top-[calc(100%+0.6rem)] z-50 hidden lg:block"
-               onMouseEnter={openNow}
-               onMouseLeave={scheduleClose}
-            >
+            <div className="absolute end-0 top-[calc(100%+0.6rem)] z-50 hidden lg:block">
                <MiniCart
                   data={data}
                   freeShippingNote={t('freeShippingNote')}

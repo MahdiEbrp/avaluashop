@@ -92,6 +92,7 @@ export function CategoryMegaMenu({
    return (
       <div
          ref={rootRef}
+         role="presentation"
          className={cn('relative hidden lg:block', className)}
          onMouseEnter={scheduleOpen}
          onMouseLeave={scheduleClose}
@@ -123,12 +124,11 @@ export function CategoryMegaMenu({
                id="category-mega-panel"
                role="region"
                aria-label={t('trigger')}
-               className="absolute start-0 top-[calc(100%+0.35rem)] z-40 flex h-[26rem] w-[46rem] overflow-hidden rounded-2xl border border-border bg-popover shadow-2xl"
+               className="absolute start-0 top-[calc(100%+0.35rem)] z-40 flex h-104 w-184 overflow-hidden rounded-2xl border border-border bg-popover shadow-2xl"
             >
                {/* Category list (inline-start pane) */}
                <ul
                   className="w-64 shrink-0 overflow-y-auto border-e border-border bg-secondary/40 p-2"
-                  role="listbox"
                   aria-label={t('listLabel')}
                >
                   {categories.map((category) => {
@@ -137,8 +137,7 @@ export function CategoryMegaMenu({
                         <li key={category.id}>
                            <Link
                               href={`/products?category=${encodeURIComponent(category.title)}`}
-                              role="option"
-                              aria-selected={isActive}
+                              aria-current={isActive ? 'true' : undefined}
                               onMouseEnter={() => {
                                  setActiveId(category.id)
                               }}
@@ -153,7 +152,7 @@ export function CategoryMegaMenu({
                               )}
                            >
                               <span className="line-clamp-1">{category.title}</span>
-                              <span className="flex items-center gap-1 text-[10px] font-normal tabular-nums text-muted-foreground">
+                              <span className="flex items-center gap-1 text-3xs font-normal tabular-nums text-muted-foreground">
                                  {faCount.format(category.productCount)}
                                  <ChevronLeftIcon className="h-3.5 w-3.5" aria-hidden="true" />
                               </span>
@@ -171,7 +170,7 @@ export function CategoryMegaMenu({
                      </h2>
                      <Link
                         href={`/products?category=${encodeURIComponent(active.title)}`}
-                        className="text-[11px] font-bold text-digikala hover:underline"
+                        className="text-2xs font-bold text-digikala hover:underline"
                      >
                         {t('viewAll')}
                      </Link>
@@ -182,7 +181,7 @@ export function CategoryMegaMenu({
                            <li key={product.id}>
                               <Link
                                  href={`/products/${product.id}`}
-                                 className="flex items-center gap-2 rounded-lg px-2 py-2 text-[11px] text-foreground transition hover:bg-secondary hover:text-digikala"
+                                 className="flex items-center gap-2 rounded-lg px-2 py-2 text-2xs text-foreground transition hover:bg-secondary hover:text-digikala"
                               >
                                  <PackageIcon
                                     className="h-4 w-4 shrink-0 text-muted-foreground"
