@@ -651,17 +651,3 @@ describe('profile orders loader', () => {
       errorSpy.mockRestore()
    })
 })
-
-describe('google analytics in production', () => {
-   it('renders nothing without a measurement id', async () => {
-      vi.stubEnv('NODE_ENV', 'production')
-      delete process.env.NEXT_PUBLIC_GOOGLE_ANALYTICS_ID
-
-      const { default: GoogleAnalytics } =
-         await import('@/components/native/GoogleAnalytics')
-      const { container } = render(<GoogleAnalytics />)
-
-      expect(container).toBeEmptyDOMElement()
-      vi.unstubAllEnvs()
-   })
-})

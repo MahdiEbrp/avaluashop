@@ -1,4 +1,3 @@
-import { ImageSkeleton } from '@/components/native/icons'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { ProductWithIncludes } from '@/types/prisma'
@@ -16,14 +15,6 @@ export const ProductGrid = ({
    <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-2 md:grid-cols-3 md:gap-5 xl:grid-cols-4">
       {products.map((product) => (
          <Product product={product} key={product.id} />
-      ))}
-   </div>
-)
-
-export const ProductSkeletonGrid = () => (
-   <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
-      {Array.from({ length: 8 }).map((_, i) => (
-         <ProductSkeleton key={i} />
       ))}
    </div>
 )
@@ -105,20 +96,5 @@ export const Product = ({ product }: { product: ProductWithIncludes }) => {
             </CardFooter>
          </Card>
       </Link>
-   )
-}
-
-export function ProductSkeleton() {
-   return (
-      <div className="animate-pulse overflow-hidden rounded-2xl border border-border bg-card">
-         <div className="flex aspect-4/5 w-full items-center justify-center bg-muted">
-            <ImageSkeleton />
-         </div>
-         <div className="space-y-3 p-4">
-            <div className="h-3 w-20 rounded-full bg-muted" />
-            <div className="h-3 w-3/4 rounded-full bg-muted" />
-            <div className="h-3 w-1/2 rounded-full bg-muted" />
-         </div>
-      </div>
    )
 }

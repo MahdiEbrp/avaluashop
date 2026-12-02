@@ -173,16 +173,7 @@ export async function readInstallationState(): Promise<InstallationSnapshot> {
    }
 }
 
-/** `true` only for the wizard's own state — never for an outage. */
-export function isUninstalled(snapshot: InstallationSnapshot): boolean {
-   return snapshot.status === 'uninstalled'
-}
-
 /** Installation is permanent; this is the answer every guard checks first. */
 export function isInstalled(snapshot: InstallationSnapshot): boolean {
    return snapshot.status === 'installed'
-}
-
-export function isUnavailable(snapshot: InstallationSnapshot): boolean {
-   return snapshot.status === 'unavailable'
 }

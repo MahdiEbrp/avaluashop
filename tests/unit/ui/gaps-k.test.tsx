@@ -1,6 +1,5 @@
 import { ProductForm } from '@/app/admin/(dashboard)/products/[productId]/components/product-form'
 import { UserForm as AdminUserForm } from '@/app/admin/(dashboard)/users/[userId]/components/user-form'
-import { toast, useToast } from '@/components/ui/use-toast'
 import { UserContextProvider, useUserContext } from '@/state/User'
 import {
    act,
@@ -249,35 +248,6 @@ describe('user context refresh adapter', () => {
       expect(fetchMock).not.toHaveBeenCalled()
       vi.unstubAllGlobals()
       return Promise.resolve()
-   })
-})
-
-describe('toast retention timer', () => {
-   it('drops a closed toast from the store after the delay', async () => {
-      const { result } = renderHook(() => useToast())
-
-      act(() => {
-         toast({ title: 'expiring' })
-      })
-
-      await waitFor(() => {
-         expect(result.current.toasts.length).toBe(1)
-      })
-
-      const entry = result.current.toasts[0]
-
-      /* Closing schedules REMOVE_TOAST; the removal runs on the retention
-         timer, which is one million milliseconds out. */
-      vi.useFakeTimers()
-      act(() => {
-         entry.onOpenChange?.(false)
-         vi.advanceTimersByTime(1_000_001)
-      })
-      vi.useRealTimers()
-
-      await waitFor(() => {
-         expect(result.current.toasts.length).toBe(0)
-      })
    })
 })
 

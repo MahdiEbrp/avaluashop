@@ -1,5 +1,4 @@
 import { OrderForm as AdminOrderForm } from '@/app/admin/(dashboard)/orders/[orderId]/components/order-form'
-import { PaymentForm } from '@/app/admin/(dashboard)/payments/[paymentId]/components/payment-form'
 import { UserForm as AdminUserForm } from '@/app/admin/(dashboard)/users/[userId]/components/user-form'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -48,72 +47,6 @@ beforeEach(() => {
    setParams({})
    routerMock.replace.mockClear()
    routerMock.push.mockClear()
-})
-
-describe('admin PaymentForm', () => {
-   it('patches the payment and returns to the list', async () => {
-      const fetchMock = vi.fn((_url: string, _init?: RequestInit) =>
-         Promise.resolve(new Response('{}', { status: 200 }))
-      )
-      vi.stubGlobal('fetch', fetchMock)
-      const { toast } = await import('react-hot-toast')
-
-      render(<PaymentForm initialData={orderData as never} />)
-
-      await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
-
-      await waitFor(() => {
-         expect(fetchMock).toHaveBeenCalled()
-      })
-      expect(fetchMock.mock.calls[0][0]).toBe('/api/admin/payments/pay1')
-      expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'PATCH' })
-      await waitFor(() => {
-         expect(toast.success).toHaveBeenCalledWith(
-            'اطلاعات پرداخت به‌روزرسانی شد.'
-         )
-      })
-      vi.unstubAllGlobals()
-   })
-
-   it('starts from zeroed defaults without a payment', () => {
-      render(<PaymentForm initialData={null} />)
-
-      expect(screen.getAllByRole('spinbutton').length).toBeGreaterThanOrEqual(3)
-   })
-
-   it('surfaces the API message when the patch fails', async () => {
-      vi.stubGlobal(
-         'fetch',
-         vi.fn(() =>
-            Promise.resolve(Response.json({ message: 'NOPE' }, { status: 409 }))
-         )
-      )
-      const { toast } = await import('react-hot-toast')
-
-      render(<PaymentForm initialData={orderData as never} />)
-      await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
-
-      await waitFor(() => {
-         expect(toast.error).toHaveBeenCalledWith('NOPE')
-      })
-      vi.unstubAllGlobals()
-   })
-
-   it('falls back to the status code when the body is unreadable', async () => {
-      vi.stubGlobal(
-         'fetch',
-         vi.fn(() => Promise.resolve(new Response('not json', { status: 500 })))
-      )
-      const { toast } = await import('react-hot-toast')
-
-      render(<PaymentForm initialData={orderData as never} />)
-      await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
-
-      await waitFor(() => {
-         expect(toast.error).toHaveBeenCalledWith('500')
-      })
-      vi.unstubAllGlobals()
-   })
 })
 
 describe('admin OrderForm', () => {

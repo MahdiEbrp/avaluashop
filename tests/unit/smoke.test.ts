@@ -1,5 +1,5 @@
 import requestConfig from '@/i18n/request'
-import { cn, isVariableValid, validateBoolean } from '@/lib/utils'
+import { cn, isVariableValid } from '@/lib/utils'
 import messages from '@/message/fa.json'
 import { format } from 'date-fns-jalali'
 
@@ -15,7 +15,6 @@ describe('utils smoke', () => {
    it('validates variables', () => {
       expect(isVariableValid(0)).toBe(true)
       expect(isVariableValid(null)).toBe(false)
-      expect(validateBoolean(true, true)).toBe(true)
    })
 
    it('configures next-intl request config with fa locale and messages', async () => {

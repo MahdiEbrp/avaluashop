@@ -1,10 +1,3 @@
-import {
-   DropdownMenu as AdminDropdownMenu,
-   DropdownMenuContent as AdminDropdownMenuContent,
-   DropdownMenuItem as AdminDropdownMenuItem,
-   DropdownMenuLabel as AdminDropdownMenuLabel,
-   DropdownMenuTrigger as AdminDropdownMenuTrigger,
-} from '@/components/admin/ui/dropdown-menu'
 import Carousel from '@/components/native/Carousel'
 import {
    DropdownMenu,
@@ -27,21 +20,6 @@ describe('inset dropdown items', () => {
                <DropdownMenuItem inset>Indented</DropdownMenuItem>
             </DropdownMenuContent>
          </DropdownMenu>
-      )
-
-      expect(screen.getByText('Indented')).toHaveClass('pl-8')
-      expect(screen.getByText('Section')).toHaveClass('pl-8')
-   })
-
-   it('indents an admin item and label', () => {
-      render(
-         <AdminDropdownMenu open>
-            <AdminDropdownMenuTrigger>open</AdminDropdownMenuTrigger>
-            <AdminDropdownMenuContent>
-               <AdminDropdownMenuLabel inset>Section</AdminDropdownMenuLabel>
-               <AdminDropdownMenuItem inset>Indented</AdminDropdownMenuItem>
-            </AdminDropdownMenuContent>
-         </AdminDropdownMenu>
       )
 
       expect(screen.getByText('Indented')).toHaveClass('pl-8')

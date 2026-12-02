@@ -3,8 +3,6 @@ import {
    UNINSTALLED,
    classifyDatabaseError,
    isInstalled,
-   isUnavailable,
-   isUninstalled,
    legacyInstallationDetected,
    readInstallationState,
 } from '@/lib/install-state'
@@ -230,16 +228,9 @@ function snapshot(status: 'uninstalled' | 'installed' | 'unavailable') {
 }
 
 describe('state predicates', () => {
-   it('discriminates the three states without overlap', () => {
-      expect(isUninstalled(snapshot('uninstalled'))).toBe(true)
+   it('isInstalled is true only for the installed state', () => {
       expect(isInstalled(snapshot('uninstalled'))).toBe(false)
-      expect(isUnavailable(snapshot('uninstalled'))).toBe(false)
-
       expect(isInstalled(snapshot('installed'))).toBe(true)
-      expect(isUninstalled(snapshot('installed'))).toBe(false)
-
-      expect(isUnavailable(snapshot('unavailable'))).toBe(true)
       expect(isInstalled(snapshot('unavailable'))).toBe(false)
-      expect(isUninstalled(snapshot('unavailable'))).toBe(false)
    })
 })

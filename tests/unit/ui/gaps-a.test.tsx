@@ -1,11 +1,6 @@
 import { Item } from '@/app/(store)/(routes)/cart/components/item'
 import { ButtonComponent } from '@/app/(store)/(routes)/products/[productId]/components/cart_button'
-import {
-   AvailableToggle as AdminAvailableToggle,
-   SortBy as AdminSortBy,
-   BrandCombobox,
-   CategoriesCombobox,
-} from '@/app/admin/(dashboard)/orders/components/options'
+import { SortBy as AdminSortBy } from '@/app/admin/(dashboard)/orders/components/options'
 import { ProductForm } from '@/app/admin/(dashboard)/products/[productId]/components/product-form'
 import AdminImageUpload from '@/components/admin/ui/image-upload'
 import StoreImageUpload from '@/components/native/image-upload'
@@ -282,56 +277,6 @@ describe('admin order filter chrome', () => {
       })
    })
 
-   it('narrows the order list by category', async () => {
-      render(
-         <CategoriesCombobox
-            initialCategory=""
-            categories={[{ id: 'c1', title: 'Shoes' }]}
-         />
-      )
-
-      await user().click(screen.getByRole('combobox'))
-      await user().click(await screen.findByText('Shoes'))
-
-      expect(routerMock.replace).toHaveBeenCalledWith(
-         '/admin/orders?category=Shoes',
-         {
-            scroll: false,
-         }
-      )
-   })
-
-   it('narrows the order list by brand', async () => {
-      render(
-         <BrandCombobox
-            initialBrand=""
-            brands={[{ id: 'b1', title: 'Acme' }]}
-         />
-      )
-
-      await user().click(screen.getByRole('combobox'))
-      await user().click(await screen.findByText('Acme'))
-
-      expect(routerMock.replace).toHaveBeenCalledWith(
-         '/admin/orders?brand=Acme',
-         {
-            scroll: false,
-         }
-      )
-   })
-
-   it('filters to paid orders only', async () => {
-      render(<AdminAvailableToggle initialData="false" />)
-
-      await user().click(screen.getByRole('switch'))
-
-      expect(routerMock.replace).toHaveBeenCalledWith(
-         '/admin/orders?isAvailable=true',
-         {
-            scroll: false,
-         }
-      )
-   })
 })
 
 describe('product form image field', () => {

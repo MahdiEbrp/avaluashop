@@ -1,4 +1,3 @@
-import { ImageSkeleton } from '@/components/native/icons'
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { useTranslations } from 'next-intl'
 import Image from 'next/image'
@@ -10,26 +9,6 @@ export interface BlogPost {
    slug: string
    /* Prisma `User.name` is nullable; the card already renders `author?.name`. */
    author?: { name: string | null } | null
-}
-
-export function BlogPostGrid({ blogs }: Readonly<{ blogs: BlogPost[] }>) {
-   return (
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-         {blogs.map((post: BlogPost) => (
-            <BlogPostCard key={post.slug} post={post} />
-         ))}
-      </div>
-   )
-}
-
-export function BlogPostSkeletonGrid() {
-   return (
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-         {Array.from({ length: 3 }).map((_, i) => (
-            <BlogPostSkeleton key={i} />
-         ))}
-      </div>
-   )
 }
 
 export function BlogPostCard({ post }: Readonly<{ post: BlogPost }>) {
@@ -59,30 +38,6 @@ export function BlogPostCard({ post }: Readonly<{ post: BlogPost }>) {
                </p>
             </CardFooter>
          </Card>
-      </Link>
-   )
-}
-
-export const BlogPostSkeleton = () => {
-   return (
-      <Link href="#">
-         <div className="animate-pulse rounded-lg border border-border bg-card">
-            <div className="relative h-full w-full">
-               <div className="flex h-40 w-full items-center justify-center rounded bg-muted ">
-                  <ImageSkeleton />
-               </div>
-            </div>
-            <div className="p-5">
-               <div className="w-full">
-                  <div className="mb-4 h-2.5 w-48 rounded-full bg-muted"></div>
-                  <div className="mb-2.5 h-2 max-w-120 rounded-full bg-muted"></div>
-                  <div className="mb-2.5 h-2 rounded-full bg-muted"></div>
-                  <div className="mb-2.5 h-2 max-w-110 rounded-full bg-muted"></div>
-                  <div className="mb-2.5 h-2 max-w-115 rounded-full bg-muted"></div>
-                  <div className="h-2 max-w-90 rounded-full bg-muted"></div>
-               </div>
-            </div>
-         </div>
       </Link>
    )
 }

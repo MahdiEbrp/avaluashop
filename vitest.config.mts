@@ -66,8 +66,6 @@ export default defineConfig({
          exclude: [
             'src/generated/**',
             'src/types/**',
-            'src/lib/shipping-carriers/adapter.ts',
-            'src/lib/shipping-carriers/index.ts',
          ],
          thresholds: {
             lines: 100,

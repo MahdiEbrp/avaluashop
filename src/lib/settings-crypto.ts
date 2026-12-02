@@ -175,7 +175,3 @@ export function decryptSettingSecret(
    throw new Error('INVALID_ENCRYPTED_SETTING')
 }
 
-/** Whether a stored blob still uses the pre-AAD layout. */
-export function isLegacySettingSecret(value: string): boolean {
-   return value.split('.', 1)[0] === LEGACY_VERSION
-}

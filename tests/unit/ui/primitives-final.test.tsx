@@ -1,21 +1,5 @@
 import { MainNav } from '@/components/admin/main-nav'
 import {
-   Avatar,
-   AvatarFallback,
-   AvatarImage,
-} from '@/components/admin/ui/avatar'
-import {
-   Command,
-   CommandDialog,
-   CommandEmpty,
-   CommandGroup,
-   CommandInput,
-   CommandItem,
-   CommandList,
-   CommandSeparator,
-   CommandShortcut,
-} from '@/components/admin/ui/command'
-import {
    Dialog,
    DialogContent,
    DialogFooter,
@@ -40,16 +24,6 @@ import {
 } from '@/components/admin/ui/table'
 import { CommandMenu } from '@/components/composites/command'
 import { UserNav } from '@/components/native/nav/user'
-import {
-   Toast,
-   ToastAction,
-   ToastClose,
-   ToastDescription,
-   ToastProvider,
-   ToastTitle,
-   ToastViewport,
-} from '@/components/ui/toast'
-import { Toaster } from '@/components/ui/toaster'
 import { ThemeProvider } from '@/providers/theme-provider'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -72,42 +46,6 @@ vi.mock('next/navigation', async (importOriginal) => {
 })
 
 const user = () => userEvent.setup({ pointerEventsCheck: 0 })
-
-describe('admin command palette pieces', () => {
-   it('renders a separator, shortcut and item', () => {
-      render(
-         <Command>
-            <CommandInput placeholder="Admin search" />
-            <CommandList>
-               <CommandEmpty>Empty</CommandEmpty>
-               <CommandGroup heading="Group">
-                  <CommandItem>
-                     Item
-                     <CommandShortcut>⌘K</CommandShortcut>
-                  </CommandItem>
-               </CommandGroup>
-               <CommandSeparator />
-            </CommandList>
-         </Command>
-      )
-
-      expect(screen.getByText('Item')).toBeInTheDocument()
-      expect(screen.getByText('⌘K')).toBeInTheDocument()
-   })
-
-   it('opens the dialog variant', () => {
-      render(
-         <CommandDialog open>
-            <CommandInput placeholder="Admin search" />
-            <CommandList>
-               <CommandItem>Dialog entry</CommandItem>
-            </CommandList>
-         </CommandDialog>
-      )
-
-      expect(screen.getByText('Dialog entry')).toBeInTheDocument()
-   })
-})
 
 describe('admin dialog and table chrome', () => {
    it('renders the footer', () => {
@@ -164,19 +102,6 @@ describe('admin select with a label', () => {
    })
 })
 
-describe('admin avatar image', () => {
-   it('falls back when the image cannot load', () => {
-      render(
-         <Avatar>
-            <AvatarImage src="/missing.png" alt="avatar" />
-            <AvatarFallback>FB</AvatarFallback>
-         </Avatar>
-      )
-
-      expect(screen.getAllByText(/FB|avatar/).length).toBeGreaterThan(0)
-   })
-})
-
 describe('command menu secondary actions', () => {
    it('navigates to a config link', async () => {
       render(<CommandMenu />)
@@ -200,32 +125,6 @@ describe('command menu secondary actions', () => {
 
    /* The storefront palette no longer carries theme actions; those live in the
       admin navbar and are covered by the theme-toggle suites. */
-})
-
-describe('toaster', () => {
-   it('renders the empty notification region', () => {
-      render(<Toaster />)
-
-      expect(screen.getByLabelText('Notifications (F8)')).toBeInTheDocument()
-   })
-
-   it('renders the toast slot chrome directly', () => {
-      render(
-         <ToastProvider>
-            <Toast open>
-               <ToastTitle>Saved</ToastTitle>
-               <ToastDescription>All good</ToastDescription>
-               <ToastAction altText="undo">Undo</ToastAction>
-               <ToastClose />
-            </Toast>
-            <ToastViewport />
-         </ToastProvider>
-      )
-
-      expect(screen.getByText('Saved')).toBeInTheDocument()
-      expect(screen.getByText('All good')).toBeInTheDocument()
-      expect(screen.getByText('Undo')).toBeInTheDocument()
-   })
 })
 
 describe('admin main nav active state', () => {

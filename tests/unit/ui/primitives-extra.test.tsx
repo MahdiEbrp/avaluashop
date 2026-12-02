@@ -1,31 +1,20 @@
 import * as AdminAccordion from '@/components/admin/ui/accordion'
-import * as AdminAlert from '@/components/admin/ui/alert'
-import { ApiAlert } from '@/components/admin/ui/api-alert'
-import * as AdminAvatar from '@/components/admin/ui/avatar'
 import * as AdminBadge from '@/components/admin/ui/badge'
 import * as AdminCard from '@/components/admin/ui/card'
 import * as AdminCheckbox from '@/components/admin/ui/checkbox'
-import * as AdminCommand from '@/components/admin/ui/command'
 import * as AdminDialog from '@/components/admin/ui/dialog'
-import * as AdminDropdown from '@/components/admin/ui/dropdown-menu'
 import * as AdminForm from '@/components/admin/ui/form'
 import { Heading } from '@/components/admin/ui/heading'
 import * as AdminInput from '@/components/admin/ui/input'
 import * as AdminLabel from '@/components/admin/ui/label'
 import { Loader as AdminLoader } from '@/components/admin/ui/loader'
 import { Modal as AdminModal } from '@/components/admin/ui/modal'
-import * as AdminPopover from '@/components/admin/ui/popover'
 import * as AdminSelect from '@/components/admin/ui/select'
 import * as AdminSeparator from '@/components/admin/ui/separator'
-import * as AdminSwitch from '@/components/admin/ui/switch'
 import * as AdminTable from '@/components/admin/ui/table'
-import * as AdminTabs from '@/components/admin/ui/tabs'
-import * as AccordionUI from '@/components/ui/accordion'
-import * as AvatarUI from '@/components/ui/avatar'
 import { Badge, badgeVariants } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
 import * as CardUI from '@/components/ui/card'
-import { Checkbox } from '@/components/ui/checkbox'
 import * as CommandUI from '@/components/ui/command'
 import * as DialogUI from '@/components/ui/dialog'
 import * as DropdownUI from '@/components/ui/dropdown-menu'
@@ -39,12 +28,10 @@ import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area'
 import * as SelectUI from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import * as SheetUI from '@/components/ui/sheet'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import * as TableUI from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
-import { Toggle, toggleVariants } from '@/components/ui/toggle'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 const noop = () => {
@@ -159,9 +146,6 @@ describe('separators, badges, buttons and skeletons', () => {
       expect(badgeVariants({ variant: 'destructive' })).toContain(
          'bg-destructive'
       )
-      expect(toggleVariants({ variant: 'outline', size: 'lg' })).toContain(
-         'border'
-      )
    })
 
    it('renders loaders', () => {
@@ -169,7 +153,6 @@ describe('separators, badges, buttons and skeletons', () => {
          <>
             <Loader />
             <AdminLoader />
-            <Skeleton />
          </>
       )
 
@@ -177,7 +160,7 @@ describe('separators, badges, buttons and skeletons', () => {
    })
 })
 
-describe('heading and api alert', () => {
+describe('heading', () => {
    it('renders an admin heading', () => {
       render(<Heading title="Products" description="All of them" />)
 
@@ -187,55 +170,20 @@ describe('heading and api alert', () => {
       expect(screen.getByText('All of them')).toBeInTheDocument()
    })
 
-   it('renders an api alert and copies the route', () => {
-      const writeText = vi.fn(() => {
-         return Promise.resolve()
-      })
-      Object.defineProperty(navigator, 'clipboard', {
-         value: { writeText },
-         configurable: true,
-      })
-
-      render(
-         <ApiAlert
-            title="Products"
-            description="/api/products"
-            variant="admin"
-         />
-      )
-
-      expect(screen.getByText('Products')).toBeInTheDocument()
-      expect(screen.getByText('مدیر')).toBeInTheDocument()
-      expect(screen.getByText('/api/products')).toBeInTheDocument()
-
-      /* userEvent.setup() swaps in its own clipboard stub, so click raw. */
-      fireEvent.click(screen.getAllByRole('button')[0])
-
-      expect(writeText).toHaveBeenCalledWith('/api/products')
-      return Promise.resolve()
-   })
 })
 
 describe('checkbox and switch', () => {
    it('toggles both controls', async () => {
       render(
          <>
-            <Checkbox aria-label="tos" />
             <AdminCheckbox.Checkbox aria-label="admin tos" />
             <Switch aria-label="live" />
-            <AdminSwitch.Switch aria-label="admin live" />
          </>
       )
 
-      await userEvent.setup().click(screen.getByLabelText('tos'))
       await userEvent.setup().click(screen.getByLabelText('admin tos'))
       await userEvent.setup().click(screen.getByLabelText('live'))
-      await userEvent.setup().click(screen.getByLabelText('admin live'))
 
-      expect(screen.getByLabelText('tos')).toHaveAttribute(
-         'data-state',
-         'checked'
-      )
       expect(screen.getByLabelText('admin tos')).toHaveAttribute(
          'data-state',
          'checked'
@@ -244,51 +192,10 @@ describe('checkbox and switch', () => {
          'data-state',
          'checked'
       )
-      expect(screen.getByLabelText('admin live')).toHaveAttribute(
-         'data-state',
-         'checked'
-      )
-   })
-})
-
-describe('avatar', () => {
-   it('renders image and fallback', () => {
-      render(
-         <>
-            <AvatarUI.Avatar>
-               <AvatarUI.AvatarImage src="/a.png" alt="me" />
-               <AvatarUI.AvatarFallback>ME</AvatarUI.AvatarFallback>
-            </AvatarUI.Avatar>
-            <AdminAvatar.Avatar>
-               <AdminAvatar.AvatarFallback>AD</AdminAvatar.AvatarFallback>
-            </AdminAvatar.Avatar>
-         </>
-      )
-
-      expect(screen.getAllByText(/ME|AD/).length).toBeGreaterThan(0)
    })
 })
 
 describe('accordions', () => {
-   it('opens a storefront accordion item', async () => {
-      render(
-         <AccordionUI.Accordion type="single" collapsible>
-            <AccordionUI.AccordionItem value="a">
-               <AccordionUI.AccordionTrigger>
-                  Trigger
-               </AccordionUI.AccordionTrigger>
-               <AccordionUI.AccordionContent>
-                  Panel
-               </AccordionUI.AccordionContent>
-            </AccordionUI.AccordionItem>
-         </AccordionUI.Accordion>
-      )
-
-      await userEvent.setup().click(screen.getByText('Trigger'))
-
-      expect(screen.getByText('Panel')).toBeInTheDocument()
-   })
-
    it('opens an admin accordion item', async () => {
       render(
          <AdminAccordion.Accordion type="single" collapsible>
@@ -306,22 +213,6 @@ describe('accordions', () => {
       await userEvent.setup().click(screen.getByText('Admin trigger'))
 
       expect(screen.getByText('Admin panel')).toBeInTheDocument()
-   })
-})
-
-describe('alert', () => {
-   it('renders title and description', () => {
-      render(
-         <AdminAlert.Alert>
-            <AdminAlert.AlertTitle>Careful</AdminAlert.AlertTitle>
-            <AdminAlert.AlertDescription>
-               Something happened
-            </AdminAlert.AlertDescription>
-         </AdminAlert.Alert>
-      )
-
-      expect(screen.getByText('Careful')).toBeInTheDocument()
-      expect(screen.getByText('Something happened')).toBeInTheDocument()
    })
 })
 
@@ -464,25 +355,6 @@ describe('dropdown menus', () => {
       expect(screen.getByText('Radio A')).toBeInTheDocument()
       expect(screen.getByText('More')).toBeInTheDocument()
    })
-
-   it('opens an admin menu', async () => {
-      render(
-         <AdminDropdown.DropdownMenu>
-            <AdminDropdown.DropdownMenuTrigger>
-               Admin actions
-            </AdminDropdown.DropdownMenuTrigger>
-            <AdminDropdown.DropdownMenuContent>
-               <AdminDropdown.DropdownMenuItem>
-                  Delete
-               </AdminDropdown.DropdownMenuItem>
-            </AdminDropdown.DropdownMenuContent>
-         </AdminDropdown.DropdownMenu>
-      )
-
-      await userEvent.setup().click(screen.getByText('Admin actions'))
-
-      expect(screen.getByText('Delete')).toBeInTheDocument()
-   })
 })
 
 describe('popovers', () => {
@@ -499,22 +371,6 @@ describe('popovers', () => {
       expect(screen.getByText('Panel')).toBeInTheDocument()
    })
 
-   it('opens the admin popover', async () => {
-      render(
-         <AdminPopover.Popover>
-            <AdminPopover.PopoverTrigger>
-               Admin filters
-            </AdminPopover.PopoverTrigger>
-            <AdminPopover.PopoverContent>
-               Admin panel
-            </AdminPopover.PopoverContent>
-         </AdminPopover.Popover>
-      )
-
-      await userEvent.setup().click(screen.getByText('Admin filters'))
-
-      expect(screen.getByText('Admin panel')).toBeInTheDocument()
-   })
 })
 
 describe('selects', () => {
@@ -607,25 +463,6 @@ describe('tables', () => {
    })
 })
 
-describe('tabs', () => {
-   it('switches panels', async () => {
-      render(
-         <AdminTabs.Tabs defaultValue="one">
-            <AdminTabs.TabsList>
-               <AdminTabs.TabsTrigger value="one">One</AdminTabs.TabsTrigger>
-               <AdminTabs.TabsTrigger value="two">Two</AdminTabs.TabsTrigger>
-            </AdminTabs.TabsList>
-            <AdminTabs.TabsContent value="one">Panel one</AdminTabs.TabsContent>
-            <AdminTabs.TabsContent value="two">Panel two</AdminTabs.TabsContent>
-         </AdminTabs.Tabs>
-      )
-
-      expect(screen.getByText('Panel one')).toBeInTheDocument()
-      await userEvent.setup().click(screen.getByText('Two'))
-      expect(screen.getByText('Panel two')).toBeInTheDocument()
-   })
-})
-
 describe('scroll area', () => {
    it('renders the vertical and horizontal chrome', () => {
       render(
@@ -637,16 +474,6 @@ describe('scroll area', () => {
       )
 
       expect(screen.getByText('scrollable')).toBeInTheDocument()
-   })
-})
-
-describe('toggle', () => {
-   it('toggles pressed state', async () => {
-      render(<Toggle aria-label="bold">B</Toggle>)
-
-      await userEvent.setup().click(screen.getByLabelText('bold'))
-
-      expect(screen.getByLabelText('bold')).toHaveAttribute('data-state', 'on')
    })
 })
 
@@ -738,23 +565,6 @@ describe('command palette', () => {
       return Promise.resolve()
    })
 
-   it('renders the admin command palette', () => {
-      render(
-         <AdminCommand.Command>
-            <AdminCommand.CommandInput placeholder="Admin search" />
-            <AdminCommand.CommandList>
-               <AdminCommand.CommandEmpty>Empty</AdminCommand.CommandEmpty>
-               <AdminCommand.CommandGroup>
-                  <AdminCommand.CommandItem>
-                     Admin item
-                  </AdminCommand.CommandItem>
-               </AdminCommand.CommandGroup>
-            </AdminCommand.CommandList>
-         </AdminCommand.Command>
-      )
-
-      expect(screen.getByText('Admin item')).toBeInTheDocument()
-   })
 })
 
 describe('form primitives', () => {

@@ -77,8 +77,6 @@ export const completeInstallSchema = z.object({
    mail: mailConfigSchema.optional(),
 })
 
-export type CompleteInstallInput = z.input<typeof completeInstallSchema>
-
 export interface MailValidationFailure {
    field: 'service' | 'host' | 'user' | 'password'
    message: string
@@ -204,7 +202,7 @@ async function mailPasswordStored(): Promise<boolean> {
  *
  * `installable` is only true for the *uninstalled* state: an outage is never
  * reported as "ready to install", which is what would let an operator create
- * an administrator against a database that is about to be reseeded.
+ * an administrator against a database that is about to be reset.
  */
 export async function installStatusPayload(): Promise<InstallStatusPayload> {
    const snapshot = await readInstallationState()
@@ -326,26 +324,6 @@ export async function readMailSettingRow(): Promise<MailSettingRow | null> {
          passwordEncrypted: true,
       },
    })
-}
-
-/**
- * Persists SMTP configuration before a test message is sent, so the settings
- * that were just proven to work are exactly the settings the next page load
- * reads. Idempotent: the singleton is upserted.
- */
-export async function saveMailSetting(
-   input: z.output<typeof mailConfigSchema>
-): Promise<{ passwordConfigured: boolean }> {
-   const stored = await readMailSettingRow()
-   const data = buildMailSettingData(input, stored)
-
-   await prisma.mailSetting.upsert({
-      where: { id: MAIL_SETTING_ID },
-      create: data,
-      update: data,
-   })
-
-   return { passwordConfigured: true }
 }
 
 export interface CompletedInstallation {

@@ -28,16 +28,6 @@ export function isVariableValid<T>(
    return variable !== null && variable !== undefined
 }
 
-export function validateBoolean<T>(
-   variable: T | null | undefined,
-   value: T
-): variable is T {
-   return isVariableValid(variable) && variable === value
-}
-
-export function isMacOs() {
-   return globalThis.navigator.userAgent.includes('Mac')
-}
 
 export function getErrorResponse(
    status = 500,

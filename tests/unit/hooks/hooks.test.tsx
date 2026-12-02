@@ -1,9 +1,5 @@
-import { useActiveStore } from '@/hooks/use-active-store'
-import { useCategoryModal } from '@/hooks/use-category-modal'
 import { useIsClient } from '@/hooks/use-is-client'
 import { publishLocalCart, useLocalCart } from '@/hooks/use-local-cart'
-import { useOrigin } from '@/hooks/use-origin'
-import { useProductModal } from '@/hooks/use-product-modal'
 import { useSyncedState } from '@/hooks/use-synced-state'
 import { useAuthenticated } from '@/hooks/useAuthentication'
 import { ModalProvider } from '@/providers/modal-provider'
@@ -21,80 +17,10 @@ import { useTheme } from 'next-themes'
 import { present } from '../support/assert'
 import { setCookie } from '../support/cookies'
 
-describe('zustand stores', () => {
-   beforeEach(() => {
-      useActiveStore.setState({ id: undefined })
-      useCategoryModal.setState({
-         isOpen: false,
-         isEdit: false,
-         editId: undefined,
-      })
-      useProductModal.setState({
-         isOpen: false,
-         isEdit: false,
-         editId: undefined,
-      })
-   })
-
-   it('useActiveStore tracks the active row id', () => {
-      useActiveStore.getState().set('row-1')
-      expect(useActiveStore.getState().id).toBe('row-1')
-
-      useActiveStore.getState().reset()
-      expect(useActiveStore.getState().id).toBeUndefined()
-   })
-
-   it('useCategoryModal opens, edits and closes', () => {
-      useCategoryModal.getState().onOpen()
-      expect(useCategoryModal.getState()).toMatchObject({
-         isOpen: true,
-         isEdit: false,
-      })
-
-      useCategoryModal.getState().onEdit('cat-9')
-      expect(useCategoryModal.getState()).toMatchObject({
-         isOpen: true,
-         isEdit: true,
-         editId: 'cat-9',
-      })
-
-      useCategoryModal.getState().onClose()
-      expect(useCategoryModal.getState()).toMatchObject({
-         isOpen: false,
-         isEdit: false,
-         editId: undefined,
-      })
-   })
-
-   it('useProductModal opens, edits and closes', () => {
-      useProductModal.getState().onOpen()
-      expect(useProductModal.getState().isOpen).toBe(true)
-
-      useProductModal.getState().onEdit('prod-3')
-      expect(useProductModal.getState()).toMatchObject({
-         isEdit: true,
-         editId: 'prod-3',
-      })
-
-      useProductModal.getState().onClose()
-      expect(useProductModal.getState()).toMatchObject({
-         isOpen: false,
-         editId: undefined,
-      })
-   })
-})
-
 describe('useIsClient', () => {
    it('is true after hydration', () => {
       const { result } = renderHook(() => useIsClient())
       expect(result.current).toBe(true)
-   })
-})
-
-describe('useOrigin', () => {
-   it('reports the browser origin', () => {
-      const { result } = renderHook(() => useOrigin())
-      expect(result.current).toBe(globalThis.location.origin)
    })
 })
 

@@ -2,7 +2,6 @@ import {
    type SettingSecretPurpose,
    decryptSettingSecret,
    encryptSettingSecret,
-   isLegacySettingSecret,
 } from '@/lib/settings-crypto'
 import { createCipheriv } from 'node:crypto'
 
@@ -171,14 +170,10 @@ describe('settings-crypto', () => {
       expect(decryptSettingSecret(blob, TABAPAY)).toBe('rotating')
    })
 
-   it('reads a pre-AAD row after the upgrade and never marks a v2 row as legacy', () => {
+   it('reads a pre-AAD row after the upgrade', () => {
       const blob = legacyBlob('old-merchant-key')
 
-      expect(isLegacySettingSecret(blob)).toBe(true)
       expect(decryptSettingSecret(blob, TABAPAY)).toBe('old-merchant-key')
-      expect(isLegacySettingSecret(encryptSettingSecret('x', TABAPAY))).toBe(
-         false
-      )
    })
 
    it('tries every key before giving up on a legacy blob', () => {

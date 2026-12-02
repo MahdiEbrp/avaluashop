@@ -80,8 +80,11 @@ Run this against staging, with production values only after the sandbox pass is 
 - [ ] Each active method has a price, and the checkout shows exactly that price.
 - [ ] Fulfilment requires a tracking number before an order can move to `Shipped` or `Delivered`; the
       customer receives it in the shipping email.
-- [ ] Revisit `docs/shipping-carrier-adapters.md` before enabling a live carrier: it needs the official
-      API contract, credential encryption, timeouts, retries and parcel weight/dimensions first.
+- [ ] Before enabling a live carrier, build the adapter from the official provider API contract:
+      credentials encrypted server-side and entered in the admin panel, allowlisted endpoints,
+      timeouts, retries and idempotency, plus parcel weight/dimensions. (The internal carrier
+      contract and registry that shipped with PR #40 were removed as unused; a live adapter must
+      not re-add placeholder endpoints.)
 
 ## 6. Support and policy
 

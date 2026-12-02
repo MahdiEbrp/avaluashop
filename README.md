@@ -282,7 +282,7 @@ else must live in the primitive. `no-arbitrary-values` allows only intrinsically
 geometry — viewport units, percentages, `calc()`, `inherit` — everything else must be a token.
 
 **There are no warnings.** `npm run lint` is `eslint . --max-warnings 0`, so a single warning fails
-the build exactly like an error does. The current run is **0 problems across 238 files**.
+the build exactly like an error does. The current run is **0 problems across the tree**.
 
 That covers all **729 rules: 601 at `error`, 0 at `warn`, 128 off** (each off-rule for a stated
 reason). Eight plugins are stacked on top of `eslint-config-next`: `typescript-eslint`
@@ -311,15 +311,13 @@ findings; all three idioms behind them were replaced rather than muted:
 The guest cart is now a real external store (`useLocalCart`), and `loading` in the user context is
 `authenticated && user === null` instead of a second piece of state kept in sync by hand.
 
-Two narrowly-scoped exemptions remain, both because the rule cannot physically be satisfied:
+One narrowly-scoped exemption remains, because the rule cannot physically be satisfied:
 
 - `src/emails/**` — react-email renders through its own `<Tailwind>` runtime, which knows the stock
   palette but not this project's `@theme` tokens; a semantic token would emit
   `hsl(var(--…))` into an email client with no stylesheet to resolve it. `no-inline-styles`,
-  `no-raw-colors` and `no-arbitrary-values` are off for these three files. The other three rules
+  `no-raw-colors` and `no-arbitrary-values` are off for these files. The other three rules
   still apply.
-- `src/components/native/CompareImage.tsx` — a before/after slider that measures natural pixel
-  dimensions at runtime and writes them into transforms. Only `no-inline-styles` is off.
 
 ### What the linter actually caught
 
@@ -339,10 +337,10 @@ Three suites. The unit suite is fast and hermetic; the other two are real: they 
 build (`next start`) against a live PostgreSQL and talk to it over HTTP.
 
 ```bash
-npm run test:unit            # Vitest, 1,534 tests across 81 files
+npm run test:unit            # Vitest, 1,706 tests across 88 files
 npm run test:unit:coverage   # the same, gated at 100% on every metric
-npm run test:e2e             # 79 assertions
-npm run test:stress          # 9 assertions, ~55s
+npm run test:e2e             # 139 assertions
+npm run test:stress          # 15 assertions
 npm test                     # e2e then stress
 ```
 

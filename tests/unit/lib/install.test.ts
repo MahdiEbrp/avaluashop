@@ -10,7 +10,6 @@ import {
    mailConfigSchema,
    mailInputProblem,
    readMailSettingRow,
-   saveMailSetting,
    sealedPasswordAvailableFor,
    validateAdminInput,
    validateMailInput,
@@ -447,16 +446,6 @@ describe('mail setting persistence', () => {
             null
          )
       ).toThrow('MAIL_PASSWORD_REQUIRED')
-   })
-
-   it('upserts the singleton and reports the password as configured', async () => {
-      await expect(
-         saveMailSetting(mailConfigSchema.parse(VALID_MAIL))
-      ).resolves.toEqual({ passwordConfigured: true })
-
-      expect(prismaMock.mailSetting.upsert).toHaveBeenCalledWith(
-         expect.objectContaining({ where: { id: 'default' } })
-      )
    })
 
    it('reads the stored row with only the fields the loader needs', async () => {

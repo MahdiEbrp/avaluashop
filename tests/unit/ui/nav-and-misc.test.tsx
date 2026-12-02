@@ -2,20 +2,15 @@ import { LogoutButton } from '@/components/admin/logout-button'
 import { MainNav as AdminMainNav } from '@/components/admin/main-nav'
 import { Overview } from '@/components/admin/overview'
 import { ThemeToggle as AdminThemeToggle } from '@/components/admin/theme-toggle'
-import { UserNav as AdminUserNav } from '@/components/admin/user-nav'
 import { CommandMenu } from '@/components/composites/command'
 import Carousel from '@/components/native/Carousel'
-import CompareImage from '@/components/native/CompareImage'
-import GoogleAnalytics from '@/components/native/GoogleAnalytics'
 import ConsCard from '@/components/native/mdx/ConsCard'
 import MDXComponents from '@/components/native/mdx/MDXComponents'
 import ProsCard from '@/components/native/mdx/ProsCard'
 import Step from '@/components/native/mdx/Step'
-import Tweet from '@/components/native/mdx/Tweet'
 import { MainNav } from '@/components/native/nav/desktop'
 import { MobileNav } from '@/components/native/nav/mobile'
 import Header from '@/components/native/nav/parent'
-import { SidebarNav } from '@/components/native/nav/sidebar'
 import { UserNav } from '@/components/native/nav/user'
 import { ModalProvider } from '@/providers/modal-provider'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -164,15 +159,6 @@ describe('admin chrome', () => {
       errorSpy.mockRestore()
    })
 
-   it('admin user nav opens its shortcut menu', async () => {
-      render(<AdminUserNav />)
-
-      await userEvent.setup().click(screen.getByRole('button'))
-
-      expect(await screen.findByText('مدیر فروشگاه')).toBeInTheDocument()
-      expect(screen.getByText('admin@avaluashop.com')).toBeInTheDocument()
-   })
-
    it('overview chart receives the series', () => {
       render(
          <Overview
@@ -259,21 +245,6 @@ describe('storefront shell navigation', () => {
          expect(
             screen.queryByRole('link', { name: 'فروشگاه اکسسوری' })
          ).not.toBeInTheDocument()
-      )
-   })
-
-   it('sidebar nav marks the current page', () => {
-      render(
-         <SidebarNav
-            items={[
-               { href: '/', title: 'Home' },
-               { href: '/x', title: 'X' },
-            ]}
-         />
-      )
-
-      expect(screen.getByRole('link', { name: 'Home' }).className).toContain(
-         'bg-muted'
       )
    })
 
@@ -381,51 +352,6 @@ describe('MDX components', () => {
       expect(screen.getByAltText('diagram')).toBeInTheDocument()
    })
 
-   it('renders a tweet with its metrics', () => {
-      render(
-         <Tweet
-            id="1"
-            text="Hello https://x.co &amp; bye"
-            created_at="2024-01-01T00:00:00Z"
-            author={{
-               username: 'ada',
-               name: 'Ada',
-               profile_image_url: '/a.png',
-               verified: true,
-            }}
-            media={[]}
-            public_metrics={{ like_count: 3, retweet_count: 1, reply_count: 2 }}
-            referenced_tweets={[
-               {
-                  type: 'quoted',
-                  id: '2',
-                  text: 'Quoted',
-                  created_at: '2024-01-01T00:00:00Z',
-                  author: {
-                     username: 'bob',
-                     name: 'Bob',
-                     profile_image_url: '/b.png',
-                     verified: false,
-                  },
-                  public_metrics: {
-                     like_count: 0,
-                     retweet_count: 0,
-                     reply_count: 0,
-                  },
-               },
-            ]}
-         />
-      )
-
-      expect(screen.getAllByText('Quoted').length).toBeGreaterThan(0)
-      expect(
-         screen
-            .getAllByRole('link')
-            .filter((link) =>
-               present(link.getAttribute('href')).includes('tweet_id=1')
-            ).length
-      ).toBeGreaterThan(0)
-   })
 })
 
 describe('carousel', () => {
@@ -463,61 +389,6 @@ describe('carousel', () => {
       const dots = container.querySelectorAll('div.rounded-full')
       expect(dots).toHaveLength(2)
       expect(dots[0].className).toContain('bg-primary-foreground')
-   })
-})
-
-describe('compare image slider', () => {
-   it('renders both images with the labels', () => {
-      render(
-         <CompareImage
-            leftImage="/left.png"
-            rightImage="/right.png"
-            leftImageAlt="left-image"
-            rightImageAlt="right-image"
-            leftImageLabel="Before"
-            rightImageLabel="After"
-         />
-      )
-
-      expect(screen.getByAltText('left-image')).toBeInTheDocument()
-      expect(screen.getByAltText('right-image')).toBeInTheDocument()
-      expect(screen.getByText('Before')).toBeInTheDocument()
-   })
-
-   it('moves the slider with a drag', () => {
-      const onSliderPositionChange = vi.fn()
-      const { container } = render(
-         <CompareImage
-            leftImage="/left.png"
-            rightImage="/right.png"
-            onSliderPositionChange={onSliderPositionChange}
-         />
-      )
-
-      const slider = present(container.firstElementChild)
-      fireEvent.mouseMove(slider, { clientX: 50, buttons: 1 })
-      fireEvent.mouseDown(slider)
-      act(() => {
-         fireEvent.mouseUp(document)
-      })
-
-      expect(slider).toBeInTheDocument()
-   })
-})
-
-describe('google analytics', () => {
-   it('renders nothing outside production', () => {
-      const { container } = render(<GoogleAnalytics />)
-
-      expect(container).toBeEmptyDOMElement()
-   })
-
-   it('renders nothing without a measurement id', () => {
-      vi.stubEnv('NODE_ENV', 'production')
-      const { container } = render(<GoogleAnalytics />)
-
-      expect(container).toBeEmptyDOMElement()
-      vi.unstubAllEnvs()
    })
 })
 
