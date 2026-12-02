@@ -105,13 +105,18 @@ describe('empty storefront listings reveal their empty states', () => {
       Persian "collection coming soon" panel when the shelf is empty. */
    it('home page falls back to its empty shelf', async () => {
       prismaMock.product.findMany.mockResolvedValue([])
+      prismaMock.banner.findMany.mockResolvedValue([])
 
       render(await Index())
 
-      expect(screen.getByText('اکسسوری‌های منتخب')).toBeInTheDocument()
+      /* With no banners and no products the page falls back to the hero. */
       expect(
-         screen.getByText('مجموعه آوالونا شاپ در حال تکمیل است')
+         screen.getByRole('heading', { name: 'جزئیات کوچک، زیبایی ماندگار' })
       ).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'مشاهده فروشگاه' })).toHaveAttribute(
+         'href',
+         '/products'
+      )
    })
 
    it('products page falls back to its empty catalogue panel', async () => {
@@ -377,7 +382,7 @@ describe('admin form upload and delete wiring', () => {
    })
 })
 
-describe('wishlist button while the request is in flight', () => {
+describe('wishlist heart while the request is in flight', () => {
    it('renders a spinner', async () => {
       setCookie('logged-in=true')
       let release: (value: Response) => void = noop
@@ -389,9 +394,10 @@ describe('wishlist button while the request is in flight', () => {
          vi.fn(() => pending)
       )
 
-      const { default: WishlistButton } =
-         await import('@/app/(store)/(routes)/products/[productId]/components/wishlist_button')
-      render(<WishlistButton product={{ id: 'p1' }} />)
+      const { WishlistHeart } = await import(
+         '@/components/product/wishlist-heart'
+      )
+      render(<WishlistHeart productId="p1" />)
 
       await waitFor(() => expect(screen.getByRole('button')).toBeDisabled())
 

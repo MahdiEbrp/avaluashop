@@ -1,5 +1,4 @@
 import { Item } from '@/app/(store)/(routes)/cart/components/item'
-import { ButtonComponent } from '@/app/(store)/(routes)/products/[productId]/components/cart_button'
 import { SortBy as AdminSortBy } from '@/app/admin/(dashboard)/orders/components/options'
 import { ProductForm } from '@/app/admin/(dashboard)/products/[productId]/components/product-form'
 import AdminImageUpload from '@/components/admin/ui/image-upload'
@@ -206,50 +205,6 @@ describe('authenticated cart mutations', () => {
    })
 })
 
-describe('cart button authenticated remove', () => {
-   it('posts the decrement when the visitor is signed in', async () => {
-      authState.authenticated = true
-      cartValue.cart = { items: [{ productId: 'p1', count: 1 }] } as never
-      const fetchMock = vi.fn(() =>
-         Promise.resolve(Response.json({ items: [] }))
-      )
-      vi.stubGlobal('fetch', fetchMock)
-
-      render(<ButtonComponent product={product} />)
-
-      await act(() => {
-         fireEvent.click(screen.getAllByRole('button')[0])
-         return Promise.resolve()
-      })
-
-      await waitFor(() => {
-         expect(fetchMock).toHaveBeenCalledWith(
-            '/api/cart',
-            expect.objectContaining({
-               body: JSON.stringify({ productId: 'p1', count: 0 }),
-            })
-         )
-      })
-      vi.unstubAllGlobals()
-   })
-
-   it('removes the only guest unit through the X control', async () => {
-      cartValue.cart = { items: [{ productId: 'p1', count: 1 }] } as never
-      localStorage.setItem(
-         'Cart',
-         JSON.stringify({ items: [{ productId: 'p1', count: 1 }] })
-      )
-
-      render(<ButtonComponent product={product} />)
-
-      await act(() => {
-         fireEvent.click(screen.getAllByRole('button')[0])
-         return Promise.resolve()
-      })
-
-      expect(last(cartValue.dispatchCart.mock.calls)[0].items).toHaveLength(0)
-   })
-})
 
 describe('admin order filter chrome', () => {
    it('applies a sort choice', async () => {

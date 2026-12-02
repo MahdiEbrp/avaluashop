@@ -1,4 +1,6 @@
-import { ProductGrid } from '@/components/native/Product'
+import { ProductCard } from '@/components/product/product-card'
+import { getRatingSummaries } from '@/lib/ratings'
+import { toProductSummary } from '@/lib/product-mapper'
 import { Heading } from '@/components/native/heading'
 import prisma from '@/lib/prisma'
 import { normalizeSearchInput, searchVariants } from '@/lib/search'
@@ -193,6 +195,11 @@ export default async function Products({
       include: { brand: true, categories: true },
    })
 
+   const ratings = await getRatingSummaries(products.map((product) => product.id))
+   const summaries = products.map((product) =>
+      toProductSummary(product, ratings.get(product.id))
+   )
+
    const filters = {
       q: query,
       sort,
@@ -266,8 +273,12 @@ export default async function Products({
                <p className="truncate">{t('resultsFor', { query })}</p>
             ) : null}
          </div>
-         {products.length > 0 ? (
-            <ProductGrid products={products} />
+         {summaries.length > 0 ? (
+            <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-4">
+               {summaries.map((summary) => (
+                  <ProductCard key={summary.id} product={summary} />
+               ))}
+            </div>
          ) : (
             <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center">
                <p className="font-semibold">

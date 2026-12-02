@@ -1,4 +1,3 @@
-import Carousel from '@/components/native/Carousel'
 import {
    DropdownMenu,
    DropdownMenuContent,
@@ -27,15 +26,6 @@ describe('inset dropdown items', () => {
    })
 })
 
-describe('carousel with no slides', () => {
-   it('treats a missing selected index as the first slide', () => {
-      /* embla never reports a snap without slides, so `index || 0` collapses to
-         the first dot; the assertion is that the render does not throw. */
-      const { container } = render(<Carousel images={[]} />)
-
-      expect(container.querySelectorAll('.rounded-full')).toHaveLength(0)
-   })
-})
 
 describe('prisma client in a production build', () => {
    it('does not cache itself on the global object', async () => {

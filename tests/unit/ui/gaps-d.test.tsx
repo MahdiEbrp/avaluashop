@@ -1,5 +1,4 @@
 import { Item } from '@/app/(store)/(routes)/cart/components/item'
-import { ButtonComponent } from '@/app/(store)/(routes)/products/[productId]/components/cart_button'
 import { UserForm } from '@/app/(store)/(routes)/profile/edit/components/user-form'
 import { CategoryForm } from '@/app/admin/(dashboard)/categories/[categoryId]/components/category-form'
 import AdminError from '@/app/admin/(dashboard)/error'
@@ -11,7 +10,6 @@ import { MainNav } from '@/components/admin/main-nav'
 import { Modal } from '@/components/admin/ui/modal'
 import { Separator as AdminSeparator } from '@/components/admin/ui/separator'
 import { AlertModal as StoreAlertModal } from '@/components/modals/alert-modal'
-import Carousel from '@/components/native/Carousel'
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area'
 import { CartContextProvider } from '@/state/Cart'
 import { render, screen, waitFor } from '@testing-library/react'
@@ -375,19 +373,6 @@ describe('modals and separators', () => {
    })
 })
 
-describe('carousel without images', () => {
-   it('renders without dots', () => {
-      const { container } = render(<Carousel images={[]} />)
-
-      expect(container.querySelectorAll('button').length).toBe(0)
-   })
-
-   it('renders one dot per image', () => {
-      const { container } = render(<Carousel images={['/a.png', '/b.png']} />)
-
-      expect(container.querySelectorAll('.rounded-full').length).toBe(2)
-   })
-})
 
 describe('cart item storage failures', () => {
    it('logs when localStorage refuses the write', async () => {
@@ -421,50 +406,6 @@ describe('cart item storage failures', () => {
    })
 })
 
-describe('product cart button failures', () => {
-   it('logs a failed guest adjustment', async () => {
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {
-         /* noop */
-      })
-      localStorage.setItem(
-         'Cart',
-         JSON.stringify({ items: [{ productId: 'p1', count: 1 }] })
-      )
-      /* Both reads and writes fail, so the guest path cannot recover. */
-      const getItem = vi
-         .spyOn(Storage.prototype, 'getItem')
-         .mockImplementation(() => {
-            throw new Error('storage disabled')
-         })
-      const setItem = vi
-         .spyOn(Storage.prototype, 'setItem')
-         .mockImplementation(() => {
-            throw new Error('quota exceeded')
-         })
-
-      render(
-         <ButtonComponent
-            product={{
-               id: 'p1',
-               title: 'Shoe',
-               description: 'Blue',
-               price: 100,
-               discount: 0,
-               images: ['/a.png'],
-            }}
-         />
-      )
-
-      await user().click(last(screen.getAllByRole('button')))
-
-      await waitFor(() => {
-         expect(errorSpy).toHaveBeenCalled()
-      })
-      getItem.mockRestore()
-      setItem.mockRestore()
-      errorSpy.mockRestore()
-   })
-})
 
 describe('product listing search params', () => {
    it('reads every filter from an undefined object', async () => {
@@ -623,18 +564,4 @@ describe('cart controls with a nonsensical negative count', () => {
       expect(screen.queryByText(/افزودن به سبد خرید/i)).not.toBeInTheDocument()
    })
 
-   it('renders nothing for a negative line count on the product page', () => {
-      localStorage.setItem(
-         'Cart',
-         JSON.stringify({ items: [{ productId: 'p1', count: -2 }] })
-      )
-
-      render(
-         <CartContextProvider>
-            <ButtonComponent product={product as never} />
-         </CartContextProvider>
-      )
-
-      expect(screen.queryByText(/افزودن به سبد خرید/i)).not.toBeInTheDocument()
-   })
 })

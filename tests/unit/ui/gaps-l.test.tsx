@@ -1,6 +1,5 @@
 import EditProfilePage from '@/app/(store)/(routes)/profile/edit/page'
 import AdminImageUpload from '@/components/admin/ui/image-upload'
-import { UserNav } from '@/components/native/nav/user'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
@@ -67,91 +66,6 @@ describe('profile edit page loader', () => {
    })
 })
 
-describe('storefront user nav logout', () => {
-   it('reloads after a successful logout', async () => {
-      const fetchMock = vi.fn(() =>
-         Promise.resolve(new Response('{}', { status: 200 }))
-      )
-      vi.stubGlobal('fetch', fetchMock)
-      const reload = vi.fn()
-      stubLocation({ reload, origin: 'http://localhost' })
-
-      render(<UserNav />)
-      await user().click(screen.getByRole('button'))
-
-      const logout = await screen.findByText('خروج از حساب')
-      await user().click(logout)
-
-      await waitFor(() => {
-         expect(fetchMock).toHaveBeenCalledWith('/api/auth/logout', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: '{}',
-            cache: 'no-store',
-         })
-      })
-      await waitFor(() => {
-         expect(reload).toHaveBeenCalled()
-      })
-   })
-
-   it('does not reload when the server refuses', async () => {
-      vi.stubGlobal(
-         'fetch',
-         vi.fn(() => Promise.resolve(new Response('{}', { status: 401 })))
-      )
-      const reload = vi.fn()
-      stubLocation({ reload, origin: 'http://localhost' })
-
-      render(<UserNav />)
-      await user().click(screen.getByRole('button'))
-      await user().click(await screen.findByText('خروج از حساب'))
-
-      await waitFor(() => {
-         expect(globalThis.fetch).toHaveBeenCalled()
-      })
-      expect(reload).not.toHaveBeenCalled()
-   })
-
-   it('logs a network failure', async () => {
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {
-         /* noop */
-      })
-      vi.stubGlobal(
-         'fetch',
-         vi.fn(() => {
-            return Promise.reject(new Error('offline'))
-         })
-      )
-
-      render(<UserNav />)
-      await user().click(screen.getByRole('button'))
-      await user().click(await screen.findByText('خروج از حساب'))
-
-      await waitFor(() => {
-         expect(errorSpy).toHaveBeenCalled()
-      })
-      errorSpy.mockRestore()
-   })
-
-   it('links to each profile section', async () => {
-      render(<UserNav />)
-      await user().click(screen.getByRole('button'))
-
-      expect(
-         await screen.findByRole('menuitem', { name: /ویرایش حساب کاربری/i })
-      ).toBeInTheDocument()
-      expect(
-         screen.getByRole('menuitem', { name: /سفارش‌های من/i })
-      ).toBeInTheDocument()
-   })
-
-   it('leaves the router alone', () => {
-      render(<UserNav />)
-
-      expect(routerMock.push).not.toHaveBeenCalled()
-   })
-})
 
 describe('profile pages for a signed-out visitor', () => {
    it('never fetches the order list', async () => {

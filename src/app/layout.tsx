@@ -1,5 +1,6 @@
 import config from '@/config/site'
 import messages from '@/message/fa.json'
+import { CityProvider } from '@/state/City'
 import { ModalProvider } from '@/providers/modal-provider'
 import { ThemeProvider } from '@/providers/theme-provider'
 import { ToastProvider } from '@/providers/toast-provider'
@@ -51,7 +52,7 @@ export default function RootLayout({
                >
                   <ToastProvider />
                   <ModalProvider />
-                  {children}
+                  <CityProvider>{children}</CityProvider>
                </ThemeProvider>
             </NextIntlClientProvider>
          </body>
