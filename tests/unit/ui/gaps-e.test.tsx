@@ -1,21 +1,4 @@
 import { AlertModal as AdminAlertModal } from '@/components/admin/modals/alert-modal'
-import {
-   CommandDialog as AdminCommandDialog,
-   CommandInput as AdminCommandInput,
-   CommandItem as AdminCommandItem,
-   CommandList as AdminCommandList,
-} from '@/components/admin/ui/command'
-import {
-   DropdownMenu as AdminDropdownMenu,
-   DropdownMenuCheckboxItem as AdminDropdownMenuCheckboxItem,
-   DropdownMenuContent as AdminDropdownMenuContent,
-   DropdownMenuRadioGroup as AdminDropdownMenuRadioGroup,
-   DropdownMenuRadioItem as AdminDropdownMenuRadioItem,
-   DropdownMenuSub as AdminDropdownMenuSub,
-   DropdownMenuSubContent as AdminDropdownMenuSubContent,
-   DropdownMenuSubTrigger as AdminDropdownMenuSubTrigger,
-   DropdownMenuTrigger as AdminDropdownMenuTrigger,
-} from '@/components/admin/ui/dropdown-menu'
 import { useFormField as useAdminFormField } from '@/components/admin/ui/form'
 import AdminImageUpload from '@/components/admin/ui/image-upload'
 import { Modal } from '@/components/admin/ui/modal'
@@ -35,10 +18,8 @@ import {
    DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useFormField } from '@/components/ui/form'
-import { toast, useToast } from '@/components/ui/use-toast'
 import { useIsClient } from '@/hooks/use-is-client'
 import { useLocalCart } from '@/hooks/use-local-cart'
-import { useOrigin } from '@/hooks/use-origin'
 import { useAuthenticated } from '@/hooks/useAuthentication'
 import { ModalProvider } from '@/providers/modal-provider'
 import { CartContextProvider, useCartContext } from '@/state/Cart'
@@ -71,14 +52,6 @@ describe('server snapshots', () => {
       }
 
       expect(renderToString(<Probe />)).toContain('false')
-   })
-
-   it('useOrigin is empty while server rendering', () => {
-      function Probe() {
-         return <p>origin:&quot;{useOrigin()}&quot;</p>
-      }
-
-      expect(renderToString(<Probe />)).toContain('origin:&quot;<!-- -->&quot;')
    })
 
    it('useLocalCart is null while server rendering', () => {
@@ -278,55 +251,6 @@ describe('useFormField outside a form', () => {
    })
 })
 
-describe('toast removal queue', () => {
-   it('removes a toast after the retention delay', async () => {
-      const { result } = renderHook(() => useToast())
-
-      act(() => {
-         toast({ title: 'queued' })
-      })
-
-      await waitFor(() => {
-         expect(result.current.toasts.length).toBe(1)
-      })
-
-      /* Dismissing schedules the removal timer that clears the queue. */
-      act(() => {
-         toast({ title: 'second' })
-      })
-
-      const item = result.current.toasts[0]
-      act(() => {
-         item.onOpenChange?.(false)
-      })
-
-      await waitFor(() => {
-         expect(result.current.toasts.every((t) => !t.open)).toBe(true)
-      })
-   })
-
-   it('exposes a dismiss handle that closes its toast', async () => {
-      const { result } = renderHook(() => useToast())
-
-      let handle!: ReturnType<typeof toast>
-      act(() => {
-         handle = toast({ title: 'dismissable' })
-      })
-
-      await waitFor(() => {
-         expect(result.current.toasts.length).toBe(1)
-      })
-
-      act(() => {
-         handle.dismiss()
-      })
-
-      await waitFor(() => {
-         expect(result.current.toasts.every((t) => !t.open)).toBe(true)
-      })
-   })
-})
-
 describe('dropdown submenus', () => {
    it('renders the storefront inset sub-trigger', async () => {
       render(
@@ -370,35 +294,6 @@ describe('dropdown submenus', () => {
       expect(screen.getAllByText('Option A').length).toBeGreaterThan(0)
    })
 
-   it('renders the admin inset sub-trigger and radio item', async () => {
-      render(
-         <AdminDropdownMenu open>
-            <AdminDropdownMenuTrigger>open</AdminDropdownMenuTrigger>
-            <AdminDropdownMenuContent>
-               <AdminDropdownMenuSub open>
-                  <AdminDropdownMenuSubTrigger inset>
-                     More
-                  </AdminDropdownMenuSubTrigger>
-                  <AdminDropdownMenuSubContent>
-                     <p>nested</p>
-                  </AdminDropdownMenuSubContent>
-               </AdminDropdownMenuSub>
-               <AdminDropdownMenuRadioGroup value="a">
-                  <AdminDropdownMenuRadioItem value="a">
-                     Admin A
-                  </AdminDropdownMenuRadioItem>
-               </AdminDropdownMenuRadioGroup>
-               <AdminDropdownMenuCheckboxItem checked>
-                  Admin check
-               </AdminDropdownMenuCheckboxItem>
-            </AdminDropdownMenuContent>
-         </AdminDropdownMenu>
-      )
-
-      const findAllByTextResult = await screen.findAllByText('More')
-      expect(findAllByTextResult.length).toBeGreaterThan(0)
-      expect(screen.getAllByText('Admin A').length).toBeGreaterThan(0)
-   })
 })
 
 describe('select separator', () => {
@@ -414,95 +309,6 @@ describe('select separator', () => {
       )
 
       expect(container.querySelector('[data-orientation]')).toBeInTheDocument()
-   })
-})
-
-describe('admin command dialog chrome', () => {
-   it('renders inside a portal when open', async () => {
-      render(
-         <AdminCommandDialog open>
-            <AdminCommandInput placeholder="Admin search" />
-            <AdminCommandList>
-               <AdminCommandItem>Palette entry</AdminCommandItem>
-            </AdminCommandList>
-         </AdminCommandDialog>
-      )
-
-      expect(await screen.findByText('Palette entry')).toBeInTheDocument()
-   })
-})
-
-describe('tweet media grid', () => {
-   const baseTweet = {
-      id: '1',
-      text: 'hello world',
-      created_at: '2024-01-01T00:00:00.000Z',
-      author: {
-         username: 'ada',
-         name: 'Ada',
-         profile_image_url: 'https://cdn/p.png',
-         verified: false,
-      },
-      public_metrics: { reply_count: 1, like_count: 2, retweet_count: 3 },
-      media: [
-         {
-            media_key: 'm1',
-            type: 'photo',
-            url: 'https://cdn/a.png',
-            height: 100,
-            width: 100,
-         },
-         {
-            media_key: 'm2',
-            type: 'photo',
-            url: 'https://cdn/b.png',
-            height: 100,
-            width: 100,
-         },
-      ],
-   }
-
-   it('uses the two-column grid for multiple images', async () => {
-      const { default: Tweet } = await import('@/components/native/mdx/Tweet')
-      const AnyTweet = Tweet as unknown as (props: object) => React.ReactElement
-
-      const { container } = render(<AnyTweet {...baseTweet} />)
-
-      expect(container.querySelector('.grid-cols-2')).toBeInTheDocument()
-   })
-
-   it('uses the single-column grid for one image', async () => {
-      const { default: Tweet } = await import('@/components/native/mdx/Tweet')
-      const AnyTweet = Tweet as unknown as (props: object) => React.ReactElement
-
-      const { container } = render(
-         <AnyTweet {...{ ...baseTweet, media: [baseTweet.media[0]] }} />
-      )
-
-      expect(container.querySelector('.grid-cols-1')).toBeInTheDocument()
-   })
-})
-
-describe('toast open-change callback', () => {
-   it('ignores an open transition', async () => {
-      const { result } = renderHook(() => useToast())
-
-      act(() => {
-         toast({ title: 'stays' })
-      })
-
-      await waitFor(() => {
-         expect(result.current.toasts.length).toBe(1)
-      })
-
-      const entry = result.current.toasts[0]
-
-      /* Radix reports both transitions; only the closing one dismisses. */
-      act(() => {
-         entry.onOpenChange?.(true)
-      })
-
-      expect(result.current.toasts[0].open).toBe(true)
    })
 })
 

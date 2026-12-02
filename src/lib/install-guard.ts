@@ -21,7 +21,7 @@ export const INSTALL_PATH = '/install'
  *     where the wizard shows a diagnostic instead of a form. Treating an
  *     outage as "not installed" is exactly the failure this must not have: it
  *     would let an operator create an administrator in a database that is
- *     about to be reseeded.
+ *     about to be reset.
  *   - Once `InstallationState.completedAt` is set it is permanent, so the
  *     redirect only ever happens before the first installation.
  */

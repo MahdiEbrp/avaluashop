@@ -109,15 +109,6 @@ const config = [
       },
    },
 
-   /* The before/after slider measures the natural pixel geometry of the two
-      images at runtime and writes it into transforms, so that one style
-      attribute cannot be expressed as a class. */
-   {
-      files: ['src/components/native/CompareImage.tsx'],
-      rules: {
-         'shadcn/no-inline-styles': 'off',
-      },
-   },
 
    /* eslint-config-next ships these at "warn". Nothing may sit at warn, so they
       are raised to "error" like everything else. */
@@ -319,15 +310,6 @@ const config = [
       files: ['**/*.tsx'],
       rules: {
          ...jsxA11y.flatConfigs.strict.rules,
-      },
-   },
-
-   /* `prisma/seed.ts` is compiled to CommonJS by `tsx`, so it cannot use
-      top-level await; the rule's only suggested fix is unavailable there. */
-   {
-      files: ['prisma/seed.ts'],
-      rules: {
-         'unicorn/prefer-top-level-await': 'off',
       },
    },
 

@@ -26,11 +26,6 @@ export const INSTALL_COMPLETE_POLICY: LimitPolicy = {
    limit: 10,
    windowMs: 60 * 60_000,
 }
-/** Guards the public status endpoint against being used as a DB probe. */
-export const INSTALL_STATUS_POLICY: LimitPolicy = {
-   limit: 120,
-   windowMs: 60_000,
-}
 
 /** Returns a 429 response when the caller is over budget, otherwise `null`. */
 export async function installRateLimit(

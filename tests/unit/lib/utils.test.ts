@@ -3,9 +3,7 @@ import {
    cn,
    formatter,
    getErrorResponse,
-   isMacOs,
    isVariableValid,
-   validateBoolean,
 } from '@/lib/utils'
 import { z } from 'zod'
 
@@ -26,7 +24,7 @@ describe('cn', () => {
 
 describe('absoluteUrl', () => {
    /* `absoluteUrl` now delegates to `resolveSiteUrl`, which prefers the
-      publicly-inlined `NEXT_PUBLIC_URL`. `tests/setup.ts` seeds that with
+      publicly-inlined `NEXT_PUBLIC_URL`. `tests/setup.ts` pins that to
       http://localhost:3000, so a bare call uses it. */
    it('prefixes the resolved site url', () => {
       expect(absoluteUrl('/cart')).toBe('http://localhost:3000/cart')
@@ -49,38 +47,6 @@ describe('isVariableValid', () => {
       [{}, true],
    ])('isVariableValid(%s) is %s', (value, expected) => {
       expect(isVariableValid(value)).toBe(expected)
-   })
-})
-
-describe('validateBoolean', () => {
-   it('is true only when the variable exists and matches', () => {
-      expect(validateBoolean(true, true)).toBe(true)
-      expect(validateBoolean(false, false)).toBe(true)
-      expect(validateBoolean(true, false)).toBe(false)
-      expect(validateBoolean(undefined, false)).toBe(false)
-      expect(validateBoolean(null, false)).toBe(false)
-   })
-})
-
-describe('isMacOs', () => {
-   it('detects the platform from the user agent', () => {
-      const original = globalThis.navigator.userAgent
-      Object.defineProperty(globalThis.navigator, 'userAgent', {
-         configurable: true,
-         value: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
-      })
-      expect(isMacOs()).toBe(true)
-
-      Object.defineProperty(globalThis.navigator, 'userAgent', {
-         configurable: true,
-         value: 'Mozilla/5.0 (X11; Linux x86_64)',
-      })
-      expect(isMacOs()).toBe(false)
-
-      Object.defineProperty(globalThis.navigator, 'userAgent', {
-         configurable: true,
-         value: original,
-      })
    })
 })
 

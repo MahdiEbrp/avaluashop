@@ -8,7 +8,6 @@ import { OrdersTable } from '@/app/(store)/(routes)/profile/orders/components/ta
 import { BannerForm } from '@/app/admin/(dashboard)/banners/[bannerId]/components/banner-form'
 import { BrandForm } from '@/app/admin/(dashboard)/brands/[brandId]/components/brand-form'
 import { CategoryForm } from '@/app/admin/(dashboard)/categories/[categoryId]/components/category-form'
-import { PaymentForm } from '@/app/admin/(dashboard)/payments/[paymentId]/components/payment-form'
 import { ProductForm } from '@/app/admin/(dashboard)/products/[productId]/components/product-form'
 import { UserForm as AdminUserForm } from '@/app/admin/(dashboard)/users/[userId]/components/user-form'
 import { LogoutButton } from '@/components/admin/logout-button'
@@ -546,36 +545,6 @@ describe('admin forms request failures', () => {
 
       await waitFor(() => {
          expect(toast.error).toHaveBeenCalledWith('503')
-      })
-      vi.unstubAllGlobals()
-   })
-
-   it('payment form falls back to the generic failure copy', async () => {
-      vi.stubGlobal(
-         'fetch',
-         vi.fn(() => Promise.resolve(Response.json({}, { status: 400 })))
-      )
-      const { toast } = await import('react-hot-toast')
-
-      render(
-         <PaymentForm
-            initialData={
-               {
-                  id: 'o1',
-                  status: 'Processing',
-                  shipping: 10,
-                  payable: 100,
-                  discount: 0,
-                  isPaid: false,
-                  isCompleted: false,
-               } as never
-            }
-         />
-      )
-      await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
-
-      await waitFor(() => {
-         expect(toast.error).toHaveBeenCalledWith('400')
       })
       vi.unstubAllGlobals()
    })

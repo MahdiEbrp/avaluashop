@@ -1,10 +1,9 @@
 import EditProfilePage from '@/app/(store)/(routes)/profile/edit/page'
 import AdminImageUpload from '@/components/admin/ui/image-upload'
 import { UserNav } from '@/components/native/nav/user'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-import { present } from '../support/assert'
 import { setCookie } from '../support/cookies'
 import { stubLocation } from '../support/location'
 import { routerMock } from '../support/navigation'
@@ -151,83 +150,6 @@ describe('storefront user nav logout', () => {
       render(<UserNav />)
 
       expect(routerMock.push).not.toHaveBeenCalled()
-   })
-})
-
-describe('compare image without a position callback', () => {
-   /* The default `noop` handler is only reachable when the caller omits
-      onSliderPositionChange, which no real page does. */
-   it('slides without a callback', async () => {
-      const { default: CompareImage } =
-         await import('@/components/native/CompareImage')
-
-      class Observer {
-         static readonly live: Observer[] = []
-         cb: ResizeObserverCallback
-         constructor(cb: ResizeObserverCallback) {
-            this.cb = cb
-            Observer.live.push(this)
-         }
-         observe() {
-            /* noop */
-         }
-         unobserve() {
-            /* noop */
-         }
-         disconnect() {
-            /* noop */
-         }
-         fire(width: number) {
-            this.cb(
-               [
-                  {
-                     target: {
-                        getBoundingClientRect: () => ({ width, height: width }),
-                     },
-                  },
-               ] as never,
-               this
-            )
-         }
-      }
-
-      vi.stubGlobal('ResizeObserver', Observer)
-      Object.defineProperty(HTMLImageElement.prototype, 'complete', {
-         configurable: true,
-         get: () => false,
-      })
-
-      const { container } = render(
-         <CompareImage leftImage="/l.png" rightImage="/r.png" />
-      )
-
-      const left = present(
-         container.querySelector('[data-testid="left-image"]')
-      )
-      const right = present(
-         container.querySelector('[data-testid="right-image"]')
-      )
-
-      await act(() => {
-         fireEvent.load(left)
-         fireEvent.load(right)
-         return Promise.resolve()
-      })
-      await act(() => {
-         for (const observer of Observer.live) observer.fire(400)
-         return Promise.resolve()
-      })
-
-      const surface = present(
-         container.querySelector('[data-testid="container"]')
-      )
-      await act(() => {
-         fireEvent.mouseDown(surface, { pageX: 200, pageY: 0 })
-         fireEvent.mouseUp(document)
-         return Promise.resolve()
-      })
-
-      expect(surface).toBeInTheDocument()
    })
 })
 

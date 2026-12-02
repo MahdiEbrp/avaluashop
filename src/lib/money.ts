@@ -41,7 +41,7 @@ export function isTomanAmount(value: unknown): value is number {
 }
 
 /**
- * Startup/seed guard: refuse to persist a fractional or out-of-range price.
+ * Startup/invariant guard: refuse to persist a fractional or out-of-range price.
  * `Number.isSafeInteger` rejects both `NaN`/`Infinity` and `12.5`.
  */
 export function assertToman(value: unknown): number {
@@ -75,20 +75,3 @@ export function tomanToRial(toman: number): number {
    return rial
 }
 
-/**
- * Rial → Toman, e.g. for a gateway report that still speaks Rial.
- * Rial amounts that are not a whole Toman are floored, never rounded up, so a
- * display conversion can never claim more money than actually moved.
- */
-export function rialToToman(rial: unknown): number {
-   if (
-      typeof rial !== 'number' ||
-      !Number.isSafeInteger(rial) ||
-      rial < 0 ||
-      rial > MAX_TOMAN * RIAL_PER_TOMAN
-   ) {
-      throw new InvalidTomanAmountError(rial)
-   }
-
-   return Math.floor(rial / RIAL_PER_TOMAN)
-}

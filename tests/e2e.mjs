@@ -3,6 +3,9 @@
  *
  * Boots the production build against a real PostgreSQL and walks the app the
  * way a browser and the admin panel would:
+ *   0. bootstrap — on a fresh database the install wizard creates the first
+ *      administrator, the admin API creates one purchasable product, and a
+ *      real checkout creates the order (there is no seed script)
  *   1. route inventory — every route renders, no accidental redirects
  *   2. API acceptance — every /api route answers with a non-empty body
  *   3. auth matrix — anonymous / invalid / valid tokens
@@ -10,8 +13,17 @@
  *   5. admin contract — full create → read → update → delete cycle
  *   6. layout contract — RTL + brand font
  *
+ * The suite is self-bootstrapping but destructive by design: point it at a
+ * throwaway database, never at one with data you need.
+ *
  *   npm run test:e2e
  */
+import {
+   ensureInstalled,
+   adminCookieFor,
+   createCatalogProduct,
+   createCheckoutOrder,
+} from './bootstrap.mjs'
 import {
    annotate,
    check,
@@ -78,6 +90,35 @@ async function main() {
    await startServer()
 
    /* ---------------------------------------------------------------- */
+   section('0. Bootstrap — installation, catalog and checkout')
+
+   /* No seed script exists, so the suite builds its own world: the install
+      wizard creates the first administrator on a fresh database, the admin
+      API creates one purchasable product. Without both, the admin and
+      storefront halves of this suite have nothing to stand on. */
+   const installed = await ensureInstalled()
+   const fixtureCookie = installed
+      ? await adminCookieFor(installed.ownerEmail)
+      : null
+   const fixtureProductId = fixtureCookie
+      ? await createCatalogProduct(fixtureCookie)
+      : null
+
+   if (!installed || !fixtureCookie || !fixtureProductId) {
+      check(
+         'bootstrap: fixtures are ready',
+         false,
+         'the suite cannot continue without an administrator and a product'
+      )
+      const ok = summary()
+      stopServer()
+      await closeDb()
+      process.exit(ok ? 0 : 1)
+      return
+   }
+   const ownerEmail = installed.ownerEmail
+
+   /* ---------------------------------------------------------------- */
    section('1. Public routes render (no redirects)')
 
    for (const path of PUBLIC_PAGES) {
@@ -141,14 +182,12 @@ async function main() {
    /* ---------------------------------------------------------------- */
    section('5. Authentication handshake (real OTP, no shortcuts)')
 
-   const [user] = await dbQuery(
-      'SELECT id, email FROM "User" ORDER BY "createdAt" LIMIT 1'
-   )
-   check('a seeded user exists', Boolean(user?.id), user?.email ?? '')
-
+   /* A real sign-up: there is no seeded user, the OTP try endpoint is the
+      registration flow, and it creates the account row on first use. */
+   const userEmail = `e2e-customer-${Date.now()}@example.com`
    const otpTry = await req('/api/auth/otp/email/try', {
       method: 'POST',
-      body: { email: user.email },
+      body: { email: userEmail },
    })
    check(
       'POST /api/auth/otp/email/try → 200 JSON',
@@ -156,9 +195,15 @@ async function main() {
       `${otpTry.status} · delivered=${otpTry.json?.delivered}`
    )
 
+   const [user] = await dbQuery(
+      'SELECT id, email FROM "User" WHERE email = $1',
+      [userEmail]
+   )
+   check('a real account row exists for that address', Boolean(user?.id), userEmail)
+
    /* The code is never persisted in plaintext, so it is recovered by hashing
       candidates with the same pepper the server uses. */
-   const issued = await currentOtp('User', user.email)
+   const issued = await currentOtp('User', userEmail)
    check(
       'a 6-digit OTP was persisted (hashed) for that address',
       /^\d{6}$/.test(String(issued)),
@@ -167,7 +212,7 @@ async function main() {
 
    const verify = await req('/api/auth/otp/email/verify', {
       method: 'POST',
-      body: { email: user.email, OTP: issued },
+      body: { email: userEmail, OTP: issued },
    })
    const sessionCookie = verify.setCookie
       .find((c) => c.startsWith('token='))
@@ -184,7 +229,7 @@ async function main() {
    const me = await req('/api/profile', { cookie })
    check(
       'the fresh session can read /api/profile',
-      me.status === 200 && me.json?.email === user.email,
+      me.status === 200 && me.json?.email === userEmail,
       `${me.status} · ${me.json?.email ?? me.text.slice(0, 40)}`
    )
 
@@ -223,12 +268,10 @@ async function main() {
       `${userOnAdminApi.status} ${userOnAdminApi.text.slice(0, 40)}`
    )
 
-   /* The real admin handshake — same OTP flow the panel uses. */
-   const [owner] = await dbQuery(
-      'SELECT id, email FROM "Owner" ORDER BY "createdAt" LIMIT 1'
-   )
-   check('a seeded owner exists', Boolean(owner?.id), owner?.email ?? '')
-
+   /* The real admin handshake — same OTP flow the panel uses. The address is
+      the one the bootstrap just installed (or the pre-existing owner of an
+      already-installed database). */
+   const owner = { email: ownerEmail }
    const adminTry = await req('/api/admin/auth/otp/email/try', {
       method: 'POST',
       body: { email: owner.email },
@@ -302,7 +345,7 @@ async function main() {
 
    const listPage = await req('/products', { cookie })
    check(
-      'storefront /products lists a seeded product title',
+      'storefront /products lists the product title',
       listPage.status === 200 && listPage.text.includes(target.title),
       `"${String(target.title).slice(0, 40)}"`
    )
@@ -403,9 +446,32 @@ async function main() {
    check(
       'GET /api/profile keeps the internal id out of the payload',
       profile.status === 200 &&
-         profile.json?.email === user.email &&
+         profile.json?.email === userEmail &&
          typeof profile.json?.id === 'undefined',
       `${profile.status} · keys: ${Object.keys(profile.json ?? {}).join(',')}`
+   )
+
+   /* A real checkout: address over HTTP, one line back into the cart, order
+      created by the orders endpoint, then the two settlement writes the
+      gateway callback would normally own (see tests/bootstrap.mjs). */
+   const checkoutOrderId = await createCheckoutOrder({
+      cookie,
+      productId: target.id,
+      userEmail,
+   })
+   check(
+      'bootstrap: the fixture order exists',
+      Boolean(checkoutOrderId),
+      checkoutOrderId ?? 'order creation failed'
+   )
+
+   const ordersAfterCheckout = await req('/api/orders', { cookie })
+   check(
+      'GET /api/orders lists the order just placed',
+      ordersAfterCheckout.status === 200 &&
+         Array.isArray(ordersAfterCheckout.json) &&
+         ordersAfterCheckout.json.some((o) => o.id === checkoutOrderId),
+      `${ordersAfterCheckout.status} · ${Array.isArray(ordersAfterCheckout.json) ? ordersAfterCheckout.json.length : '?'} orders`
    )
 
    /* ---------------------------------------------------------------- */
@@ -728,15 +794,12 @@ async function main() {
 
    section('16. Guest cart survives sign-in (and junk in it is dropped)')
 
-   const userEmail =
-      (
-         await dbQuery('SELECT email FROM "User" ORDER BY "createdAt" LIMIT 1')
-      )[0]?.email ?? null
-
+   /* Reuses the account created at sign-up; the checkout fixture left its
+      cart empty, which the merge assertion below relies on. */
    check(
-      'a seeded user address is available',
+      'a registered address is available',
       Boolean(userEmail),
-      userEmail ?? ''
+      userEmail
    )
 
    const resend = await req('/api/auth/otp/email/try', {
@@ -985,15 +1048,16 @@ async function main() {
    /* ---------------------------------------------------------------- */
    section('18. The install surface locks itself after installation')
 
-   /* This database was seeded, so it already has an owner and no wizard
-     record: a legacy installation. The wizard must refuse, and it must refuse
-     the same way for both of its write endpoints. */
+   /* Installation is permanent. Either the suite's bootstrap completed the
+      wizard on a fresh database (legacy=false) or it adopted a pre-existing
+      installation (legacy whatever that deployment reports). Either way the
+      wizard must refuse, identically for both of its write endpoints. */
    const installStatus = await req('/api/install/status')
    check(
-      'GET /api/install/status reports the seeded database as installed (legacy)',
+      'GET /api/install/status reports the database as installed',
       installStatus.status === 200 &&
          installStatus.json?.status === 'installed' &&
-         installStatus.json?.legacy === true &&
+         installStatus.json?.legacy === installed.legacy &&
          installStatus.json?.installable === false,
       `${installStatus.status} · ${installStatus.json?.status ?? '?'} · legacy=${installStatus.json?.legacy ?? '?'}`
    )
@@ -1028,6 +1092,7 @@ async function main() {
       `${installPage.bytes}B`
    )
 
+   const ownersBefore = await dbQuery('SELECT COUNT(*)::int AS count FROM "Owner"')
    const completeAfterInstall = await req('/api/install/complete', {
       method: 'POST',
       body: {
@@ -1046,11 +1111,11 @@ async function main() {
       `${completeAfterInstall.status} ${completeAfterInstall.json?.message ?? ''}`
    )
 
-   const owners = await dbQuery('SELECT COUNT(*)::int AS count FROM "Owner"')
+   const ownersAfter = await dbQuery('SELECT COUNT(*)::int AS count FROM "Owner"')
    check(
       'a refused completion created no administrator',
-      owners[0].count === 1,
-      `${owners[0].count} owner row(s)`
+      ownersAfter[0].count === ownersBefore[0].count,
+      `${ownersBefore[0].count} → ${ownersAfter[0].count} owner row(s)`
    )
 
    const testMailAfterInstall = await req('/api/install/test-email', {

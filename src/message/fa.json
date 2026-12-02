@@ -28,10 +28,6 @@
       "uploadUnavailable": "آپلود تصویر غیرفعال است (Cloudinary تنظیم نشده)",
       "alertTitle": "آیا مطمئن هستید؟",
       "alertDescription": "این عملیات قابل بازگشت نیست.",
-      "zero": "۰",
-      "yes": "بله",
-      "no": "خیر",
-      "percentValue": "{value}٪",
       "listSeparator": "، "
    },
    "orderStatus": {
@@ -48,7 +44,6 @@
    },
    "api": {
       "otpSubject": "کد تأیید ورود به آوالونا شاپ",
-      "paymentPending": "وضعیت پرداخت در حال بررسی است.",
       "tabapayOrderDescription": "سفارش شماره #{orderNumber} آوالونا شاپ",
       "tabapayProviderDescription": "درگاه پرداخت تاباپی",
       "discountCodeMinField": "حداقل یک فیلد برای ویرایش لازم است",
@@ -92,7 +87,6 @@
       "metaTitle": "ورود مدیران",
       "metaDescription": "ورود به پنل مدیریت فروشگاه آوالونا شاپ.",
       "heading": "ورود به پنل مدیریت",
-      "subheading": "ایمیل مدیریت خود را برای دریافت کد یک‌بارمصرف وارد کنید.",
       "tooMany": "تعداد تلاش‌ها بیش از حد مجاز است. چند دقیقه دیگر دوباره تلاش کنید.",
       "requestFailed": "ارسال کد انجام نشد. نشانی ایمیل را بررسی کرده و دوباره تلاش کنید.",
       "invalidCode": "کد واردشده نادرست یا منقضی شده است.",
@@ -102,7 +96,6 @@
       "otpLabel": "کد تأیید یک‌بارمصرف",
       "verifyAndLogin": "تأیید و ورود",
       "useAnotherEmail": "استفاده از ایمیل دیگر",
-      "headingPassword": "ورود با گذرواژه",
       "subheadingPassword": "نشانی ایمیل و گذرواژه مدیر خود را وارد کنید.",
       "password": "گذرواژه",
       "loginWithPassword": "ورود با گذرواژه",
@@ -114,14 +107,7 @@
       "verifyPreview": "کد تأیید ورود به حساب کاربری",
       "verifyIntro": "برای اطمینان از تعلق این نشانی ایمیل به حساب کاربری شما، کد زیر ارسال شده است.",
       "verifyOutro": "کد تأیید شما در بالا درج شده است. آن را در پنجره باز مرورگر خود وارد کنید تا وارد حساب شوید. اگر شما درخواست ورود ثبت نکرده‌اید، این ایمیل را نادیده بگیرید.",
-      "copyright": "© {year} {name}. تمامی حقوق محفوظ است.",
-      "orderPreview": "سفارش شماره #{orderNum} به مبلغ {payable} تومان ثبت شد.",
-      "orderHeading": "ثبت سفارش جدید",
-      "orderGreeting": "سلام!",
-      "orderSummary": "سفارش شماره #{orderNum} به مبلغ {payable} تومان در فروشگاه ثبت شد.",
-      "viewOrder": "مشاهده سفارش",
-      "orCopyLink": "یا این نشانی را در مرورگر خود باز کنید:",
-      "securityNotice": "اگر این پیام برای شما آشنا نیست، می‌توانید این ایمیل را نادیده بگیرید. در صورت نیاز به بررسی امنیت حساب خود، به همین ایمیل پاسخ دهید."
+      "copyright": "© {year} {name}. تمامی حقوق محفوظ است."
    },
    "adminNav": {
       "panelTitle": "پنل مدیریت",
@@ -136,18 +122,7 @@
       "shipping": "ارسال",
       "users": "مشتریان",
       "brands": "برندها",
-      "codes": "کدهای تخفیف",
-      "storeManager": "مدیر فروشگاه",
-      "managerInitials": "مد",
-      "profile": "پروفایل",
-      "billing": "امور مالی",
-      "newTeam": "تیم جدید",
-      "logout": "خروج"
-   },
-   "adminUi": {
-      "public": "عمومی",
-      "admin": "مدیر",
-      "apiRouteCopied": "مسیر API در حافظه کپی شد."
+      "codes": "کدهای تخفیف"
    },
    "storeNav": {
       "allAccessories": "همه اکسسوری‌ها",
@@ -206,23 +181,8 @@
       "dotsAria": "انتخاب تصویر محصول"
    },
    "mdx": {
-      "verifiedAccount": "حساب تأییدشده",
       "prosHeading": "مزایای استفاده از {title}:",
-      "consHeading": "مواردی که شاید {title} مناسب شما نباشد:",
-      "publishedAt": "زمان انتشار: {date}"
-   },
-   "catalogCategories": {
-      "womensAccessories": "اکسسوری زنانه",
-      "girlsAccessories": "اکسسوری دخترانه",
-      "jewelry": "زیورآلات",
-      "costumeJewelry": "بدلیجات",
-      "womensBag": "کیف زنانه",
-      "handbag": "کیف دستی",
-      "shoulderBag": "کیف دوشی",
-      "womensSunglasses": "عینک آفتابی زنانه",
-      "scarves": "شال و روسری",
-      "hairAccessories": "اکسسوری مو",
-      "womensWatch": "ساعت زنانه"
+      "consHeading": "مواردی که شاید {title} مناسب شما نباشد:"
    },
    "home": {
       "heroBadge": "انتخابی ظریف برای هر روز",
@@ -344,10 +304,6 @@
       "addressDeleted": "نشانی حذف شد.",
       "addressDeleteFailed": "امکان حذف این نشانی در حال حاضر وجود ندارد.",
       "deleteAddressAria": "حذف نشانی",
-      "invalidMobileError": "شماره موبایل باید با ۰۹ شروع شود و ۱۱ رقم باشد.",
-      "invalidPostalError": "کد پستی باید ۱۰ رقم باشد.",
-      "invalidCityError": "نام شهر را وارد کنید.",
-      "invalidAddressLineError": "نشانی دقیق را کامل‌تر بنویسید.",
       "cityPlaceholder": "تهران",
       "phonePlaceholder": "۰۹۱۲۳۴۵۶۷۸۹",
       "postalPlaceholder": "۱۲۳۴۵۶۷۸۹۰",
@@ -358,17 +314,7 @@
       "fullNamePlaceholder": "نام کامل",
       "emailLabel": "ایمیل",
       "mobileLabel": "شماره موبایل",
-      "orderUpdated": "سفارش به‌روزرسانی شد.",
       "shippingCostLabel": "هزینه ارسال",
-      "shippingPlaceholder": "۵۰۰۰۰",
-      "payableLabel": "مبلغ قابل پرداخت",
-      "payablePlaceholder": "۲۵۰۰۰۰",
-      "discountLabel": "تخفیف",
-      "zeroPlaceholder": "۰",
-      "paidLabel": "پرداخت‌شده",
-      "paidDesc": "وضعیت پرداخت این سفارش تأیید شده است.",
-      "completedLabel": "تکمیل‌شده",
-      "completedDesc": "فرایند این سفارش تکمیل شده است.",
       "noOrdersTitle": "هنوز سفارشی ثبت نکرده‌اید.",
       "noOrdersDesc": "پس از ثبت سفارش، وضعیت و جزئیات آن را از این بخش دنبال کنید.",
       "colOrderNumber": "شماره سفارش",
@@ -594,13 +540,6 @@
       "sortNewest": "جدیدترین سفارش",
       "sortHighest": "بیشترین مبلغ",
       "sortLowest": "کمترین مبلغ",
-      "selectCategoryPlaceholder": "انتخاب دسته‌بندی...",
-      "searchCategoryPlaceholder": "جستجوی دسته‌بندی...",
-      "noCategoryFound": "دسته‌بندی پیدا نشد.",
-      "selectBrandPlaceholder": "انتخاب برند...",
-      "searchBrandPlaceholder": "جستجوی برند...",
-      "noBrandFound": "برندی پیدا نشد.",
-      "availableOnly": "فقط موجودها",
       "detailTitle": "جزئیات سفارش",
       "detailDesc": "اطلاعات مشتری و مدیریت وضعیت ارسال سفارش.",
       "customerInfoTitle": "اطلاعات مشتری",
@@ -644,18 +583,7 @@
       "colSuccessful": "موفق",
       "detailTitle": "جزئیات پرداخت",
       "notFoundDesc": "این تراکنش پرداخت پیدا نشد.",
-      "detailDesc": "اطلاعات تراکنش و وضعیت تسویه پرداخت.",
-      "updatedToast": "اطلاعات پرداخت به‌روزرسانی شد.",
-      "shippingLabel": "هزینه ارسال",
-      "shippingPlaceholder": "۵۰۰۰۰",
-      "payableLabel": "مبلغ قابل پرداخت",
-      "payablePlaceholder": "۲۵۰۰۰۰",
-      "discountLabel": "تخفیف",
-      "zeroPlaceholder": "۰",
-      "paidLabel": "پرداخت‌شده",
-      "paidDesc": "وضعیت پرداخت این سفارش تأیید شده است.",
-      "completedLabel": "تکمیل‌شده",
-      "completedDesc": "فرایند این سفارش تکمیل شده است."
+      "detailDesc": "اطلاعات تراکنش و وضعیت تسویه پرداخت."
    },
    "adminUsers": {
       "pageTitle": "مشتریان ({count})",
@@ -954,8 +882,6 @@
       "unavailableDatabase": "ارتباط با پایگاه داده برقرار نشد. تا زمانی که این مشکل برطرف نشود، ساخت حساب مدیر مجاز نیست.",
       "unavailableSchema": "جدول‌های برنامه ساخته نشده‌اند. ابتدا طرح پایگاه داده را اعمال کنید (npm run db:push) و سپس دوباره تلاش کنید.",
       "unavailableHint": "هیچ حسابی ساخته نشد. وضعیت اتصال و مهاجرت پایگاه داده را بررسی کنید.",
-      "alreadyInstalled": "این فروشگاه پیش‌تر نصب شده است.",
-      "toLogin": "رفتن به صفحه ورود",
       "mailTitle": "تنظیم ارسال ایمیل (SMTP)",
       "mailHint": "ایمیل یک‌بارمصرف ورود مدیر فقط با این تنظیمات ارسال می‌شود؛ بدون آزمایش موفق نمی‌توانید ادامه دهید.",
       "mailService": "سرویس ایمیل (اختیاری، مانند Gmail)",
@@ -969,7 +895,6 @@
       "mailSendTest": "ارسال ایمیل آزمایشی",
       "mailSending": "در حال ارسال...",
       "mailTestOk": "ایمیل آزمایشی با موفقیت ارسال شد.",
-      "mailTestFailed": "ارسال ایمیل آزمایشی ناموفق بود. تنظیمات را بررسی کنید.",
       "mailTestErrors": {
          "MAIL_SMTP_CREDENTIALS_NOT_CONFIGURED": "نام کاربری یا گذرواژه ایمیل تنظیم نشده است.",
          "SMTP_AUTH_FAILED": "نام کاربری یا گذرواژه ایمیل پذیرفته نشد.",
@@ -994,9 +919,7 @@
       "summaryMail": "ایمیل",
       "summaryAdmin": "مدیر",
       "summaryReady": "آماده",
-      "summaryNotReady": "آماده نیست",
       "summaryLock": "با تکمیل نصب، این بخش برای همیشه بسته می‌شود و ساخت مجدد حساب مدیر از این صفحه امکان‌پذیر نیست.",
-      "backToMail": "بازگشت به تنظیم ایمیل",
       "errorGeneric": "خطایی رخ داد. دوباره تلاش کنید.",
       "errors": {
          "ADMIN_EMAIL_INVALID": "نشانی ایمیل مدیر معتبر نیست.",
@@ -1015,10 +938,6 @@
          "INVALID_EMAIL": "نشانی ایمیل معتبر نیست.",
          "TOO MANY REQUESTS": "تعداد تلاش‌ها بیش از حد مجاز است.",
          "MAIL_TEST_FAILED": "آزمایش ایمیل انجام نشد."
-      },
-      "stepState": {
-         "done": "انجام شد",
-         "pending": "در انتظار"
       }
    }
 }

@@ -133,12 +133,12 @@ boot() {
    if [ "$rows" = "0" ]; then
       say "pushing the Prisma schema (as ${PGMIGRATOR_ROLE})"
       ( cd "$ROOT" && DATABASE_URL="$MIGRATE_URL" npx prisma db push >/dev/null )
-      grant_runtime_privileges
-      say "seeding demo data (as least-privilege ${PGUSER_ROLE})"
-      ( cd "$ROOT" && DATABASE_URL="$URL" npx prisma db seed 2>&1 | tail -3 )
+   fi
+   grant_runtime_privileges
+   if [ "$rows" = "0" ]; then
+      say "schema applied; no demo data is installed — create the real catalog from the admin panel"
    else
-      grant_runtime_privileges
-      say "already seeded ($rows products)"
+      say "schema applied ($rows products present)"
    fi
 
    say "DATABASE_URL=$URL"

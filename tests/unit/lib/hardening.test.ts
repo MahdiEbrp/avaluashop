@@ -13,7 +13,6 @@ import {
    RIAL_PER_TOMAN,
    assertToman,
    isTomanAmount,
-   rialToToman,
    roundToman,
    tomanToRial,
 } from '@/lib/money'
@@ -217,17 +216,6 @@ describe('Toman authority', () => {
          guard below is only reachable for a value that is not a safe integer
          in the first place. */
       expect(tomanToRial(MAX_TOMAN)).toBe(MAX_TOMAN * RIAL_PER_TOMAN)
-   })
-
-   it('converts Rial back to whole Toman by flooring', () => {
-      expect(rialToToman(250_000)).toBe(25_000)
-      expect(rialToToman(250_009)).toBe(25_000)
-      expect(() => rialToToman(12.5)).toThrow(InvalidTomanAmountError)
-      expect(() => rialToToman(-10)).toThrow(InvalidTomanAmountError)
-      expect(() => rialToToman(MAX_TOMAN * RIAL_PER_TOMAN + 1)).toThrow(
-         InvalidTomanAmountError
-      )
-      expect(() => rialToToman('1000')).toThrow(InvalidTomanAmountError)
    })
 })
 

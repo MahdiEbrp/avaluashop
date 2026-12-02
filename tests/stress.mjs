@@ -22,7 +22,7 @@ import {
    PORT,
    check,
    closeDb,
-   dbQuery,
+   currentOtp,
    req,
    section,
    serverRssMiB,
@@ -30,6 +30,11 @@ import {
    stopServer,
    summary,
 } from './harness.mjs'
+import {
+   adminCookieFor,
+   createCatalogProduct,
+   ensureInstalled,
+} from './bootstrap.mjs'
 
 const agent = new http.Agent({ keepAlive: true, maxSockets: Infinity })
 
@@ -135,24 +140,39 @@ async function main() {
    console.log('booting production server…')
    await startServer()
 
-   const [product] = await dbQuery(
-      'SELECT id FROM "Product" WHERE "isAvailable" = true LIMIT 1'
-   )
-   const [user] = await dbQuery(
-      'SELECT id, email FROM "User" ORDER BY "createdAt" LIMIT 1'
-   )
+   /* No seed script exists, so the suite builds the same real fixtures the
+      e2e suite does: an installed database (wizard on a fresh one) and one
+      purchasable product through the admin API. */
+   const installed = await ensureInstalled()
+   const adminCookie = installed
+      ? await adminCookieFor(installed.ownerEmail)
+      : null
+   const productId = adminCookie
+      ? await createCatalogProduct(adminCookie)
+      : null
+   if (!productId) {
+      check(
+         'bootstrap: fixtures are ready',
+         false,
+         'the suite cannot continue without an administrator and a product'
+      )
+      const ok = summary()
+      stopServer()
+      await closeDb()
+      process.exit(ok ? 0 : 1)
+   }
+   const product = { id: productId }
 
-   /* A real session for the authenticated burst — go through the OTP route. */
+   /* A real customer through the real OTP sign-up — there is no seeded user. */
+   const userEmail = `stress-customer-${Date.now()}@example.com`
    await req('/api/auth/otp/email/try', {
       method: 'POST',
-      body: { email: user.email },
+      body: { email: userEmail },
    })
-   const [issued] = await dbQuery('SELECT "OTP" FROM "User" WHERE email = $1', [
-      user.email,
-   ])
+   const issued = await currentOtp('User', userEmail)
    const verify = await req('/api/auth/otp/email/verify', {
       method: 'POST',
-      body: { email: user.email, OTP: issued.OTP },
+      body: { email: userEmail, OTP: issued },
    })
    const cookie = verify.setCookie
       .find((c) => c.startsWith('token='))

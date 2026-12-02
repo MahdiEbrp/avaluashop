@@ -3,31 +3,16 @@ import { Heading as AdminHeading } from '@/components/admin/ui/heading'
 import { Loader as AdminLoader } from '@/components/admin/ui/loader'
 import { Modal as AdminModal } from '@/components/admin/ui/modal'
 import { AlertModal } from '@/components/modals/alert-modal'
-import {
-   BlogPostGrid,
-   BlogPostSkeletonGrid,
-} from '@/components/native/BlogCard'
+import { BlogPostCard } from '@/components/native/BlogCard'
 import Carousel from '@/components/native/Carousel'
 import Footer from '@/components/native/Footer'
-import GoogleAnalytics from '@/components/native/GoogleAnalytics'
-import {
-   ProductGrid,
-   ProductSkeleton,
-   ProductSkeletonGrid,
-} from '@/components/native/Product'
+import { ProductGrid } from '@/components/native/Product'
 import Toast from '@/components/native/Toast'
 import { Heading } from '@/components/native/heading'
-import {
-   Checkbox,
-   Spinner,
-   TomanIcon,
-   VerifiedAccount,
-} from '@/components/native/icons'
+import { Spinner } from '@/components/native/icons'
 import { Modal } from '@/components/native/modal'
 import { Separator } from '@/components/native/separator'
-import { Skeleton } from '@/components/ui/skeleton'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { useState } from 'react'
 
 const product = {
    id: 'p1',
@@ -64,12 +49,6 @@ describe('presentational primitives', () => {
       expect(rule).toHaveClass('my-8')
    })
 
-   it('Skeleton renders a pulse block', () => {
-      const { container } = render(<Skeleton className="h-4" />)
-
-      expect(container.firstChild).toHaveClass('animate-pulse', 'h-4')
-   })
-
    it('both Loaders render an svg', () => {
       const { container } = render(
          <div>
@@ -82,17 +61,9 @@ describe('presentational primitives', () => {
    })
 
    it('icons render their svg shapes', () => {
-      const { container } = render(
-         <div>
-            <Spinner />
-            <VerifiedAccount />
-            <Checkbox colorCode="text-success" />
-            <TomanIcon />
-         </div>
-      )
+      const { container } = render(<Spinner />)
 
-      expect(container.querySelectorAll('svg')).toHaveLength(4)
-      expect(container.querySelector('svg.text-success')).not.toBeNull()
+      expect(container.querySelectorAll('svg')).toHaveLength(1)
    })
 })
 
@@ -234,45 +205,25 @@ describe('product and blog cards', () => {
       expect(screen.queryByText('A very blue shoe')).toBeNull()
    })
 
-   it('renders the skeleton grids', () => {
-      const { container } = render(
-         <div>
-            <ProductSkeletonGrid />
-            <ProductSkeleton />
-         </div>
-      )
-
-      /* The skeleton grid renders eight cards plus the standalone one; each
-         card carries its own pulse wrapper plus three pulsing lines. */
-      expect(
-         container.querySelectorAll('.animate-pulse').length
-      ).toBeGreaterThan(8)
-   })
-
-   it('renders blog cards and skeletons', () => {
-      const { container } = render(
-         <div>
-            <BlogPostGrid
-               blogs={[
-                  {
-                     title: 'Post',
-                     image: '/p.png',
-                     slug: 'post',
-                     author: { name: 'Ada' },
-                  },
-               ]}
-            />
-            <BlogPostSkeletonGrid />
-         </div>
+   it('renders a blog card with title, author and link', () => {
+      render(
+         <BlogPostCard
+            post={{
+               title: 'Post',
+               image: '/p.png',
+               slug: 'post',
+               author: { name: 'Ada' },
+            }}
+         />
       )
 
       expect(screen.getByText('Post')).toBeInTheDocument()
       expect(screen.getByText('Ada')).toBeInTheDocument()
-      expect(container.querySelectorAll('.animate-pulse')).toHaveLength(3)
+      expect(screen.getByRole('link')).toHaveAttribute('href', '/blog/post')
    })
 })
 
-describe('footer and analytics', () => {
+describe('footer', () => {
    it('Footer links every configured destination', () => {
       render(<Footer />)
 
@@ -300,44 +251,6 @@ describe('footer and analytics', () => {
       expect(screen.getAllByText(/©/).length).toBeGreaterThan(0)
    })
 
-   it('GoogleAnalytics renders nothing without an id', () => {
-      delete process.env.NEXT_PUBLIC_GOOGLE_ANALYTICS_ID
-      const { container } = render(<GoogleAnalytics />)
-
-      expect(container).toBeEmptyDOMElement()
-   })
-
-   it('GoogleAnalytics renders nothing while the id is missing', () => {
-      delete process.env.NEXT_PUBLIC_GOOGLE_ANALYTICS_ID
-
-      const { container } = render(<GoogleAnalytics />)
-
-      expect(container).toBeEmptyDOMElement()
-   })
-
-   it('GoogleAnalytics stays silent outside production even with an id', () => {
-      process.env.NEXT_PUBLIC_GOOGLE_ANALYTICS_ID = 'G-TEST'
-
-      const { container } = render(<GoogleAnalytics />)
-
-      expect(container).toBeEmptyDOMElement()
-
-      delete process.env.NEXT_PUBLIC_GOOGLE_ANALYTICS_ID
-   })
-
-   it('GoogleAnalytics mounts its scripts in production', () => {
-      vi.stubEnv('NODE_ENV', 'production')
-      process.env.NEXT_PUBLIC_GOOGLE_ANALYTICS_ID = 'G-TEST'
-
-      const { container } = render(<GoogleAnalytics />)
-
-      /* next/script renders no markup under jsdom; mounting the fragment is the
-         observable part of the production branch. */
-      expect(container).toBeEmptyDOMElement()
-
-      vi.unstubAllEnvs()
-      delete process.env.NEXT_PUBLIC_GOOGLE_ANALYTICS_ID
-   })
 })
 
 describe('Toast', () => {
@@ -373,74 +286,6 @@ describe('carousel', () => {
 
       expect(container.querySelectorAll('img')).toHaveLength(3)
       expect(container.querySelectorAll('.rounded-full')).toHaveLength(3)
-   })
-})
-
-describe('useToast store', () => {
-   it('adds, updates, dismisses and removes a toast', async () => {
-      const { useToast } = await import('@/components/ui/use-toast')
-
-      function Probe() {
-         const { toasts, toast, dismiss } = useToast()
-
-         return (
-            <div>
-               <span data-testid="count">{toasts.length}</span>
-               <span data-testid="title">{toasts[0]?.title ?? ''}</span>
-               <button onClick={() => toast({ title: 'first' })}>add</button>
-               <button onClick={() => toast({ title: 'replaced' })}>
-                  replace
-               </button>
-               <button
-                  onClick={() => {
-                     const { id } = toast({ title: 'dismissable' })
-                     dismiss(id)
-                  }}
-               >
-                  dismiss
-               </button>
-               <button
-                  onClick={() => {
-                     dismiss()
-                  }}
-               >
-                  dismiss all
-               </button>
-            </div>
-         )
-      }
-
-      render(<Probe />)
-
-      fireEvent.click(screen.getByText('add'))
-      expect(screen.getByTestId('title')).toHaveTextContent('first')
-
-      fireEvent.click(screen.getByText('replace'))
-      expect(screen.getByTestId('count')).toHaveTextContent('1')
-      expect(screen.getByTestId('title')).toHaveTextContent('replaced')
-
-      fireEvent.click(screen.getByText('dismiss'))
-      fireEvent.click(screen.getByText('dismiss all'))
-      expect(screen.getByTestId('count')).toHaveTextContent('1')
-   })
-
-   it('renders active toasts through the Toaster', async () => {
-      const { Toaster } = await import('@/components/ui/toaster')
-      const { useToast } = await import('@/components/ui/use-toast')
-
-      function Trigger() {
-         const { toast } = useToast()
-         useState(() => {
-            toast({ title: 'Visible', description: 'Body' })
-            return null
-         })
-         return <Toaster />
-      }
-
-      render(<Trigger />)
-
-      expect(await screen.findByText('Visible')).toBeInTheDocument()
-      expect(screen.getByText('Body')).toBeInTheDocument()
    })
 })
 

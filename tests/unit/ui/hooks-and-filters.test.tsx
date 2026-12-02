@@ -6,10 +6,8 @@ import {
 import { DataTable as AdminDataTable } from '@/components/admin/ui/data-table'
 import StoreImageUpload from '@/components/native/image-upload'
 import { DataTable } from '@/components/ui/data-table'
-import { reducer, toast, useToast } from '@/components/ui/use-toast'
 import { useIsClient } from '@/hooks/use-is-client'
 import { publishLocalCart, useLocalCart } from '@/hooks/use-local-cart'
-import { useOrigin } from '@/hooks/use-origin'
 import { useAuthenticated } from '@/hooks/useAuthentication'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -289,131 +287,6 @@ describe('data tables', () => {
    })
 })
 
-describe('toast store', () => {
-   it('the reducer caps the stack at one toast', () => {
-      const state = reducer(
-         { toasts: [{ id: '1', open: true }] },
-         { type: 'ADD_TOAST', toast: { id: '2', open: true } }
-      )
-
-      expect(state.toasts).toHaveLength(1)
-      expect(state.toasts[0].id).toBe('2')
-   })
-
-   it('updates a toast in place', () => {
-      const state = reducer(
-         { toasts: [{ id: '1', open: true, title: 'old' }] },
-         { type: 'UPDATE_TOAST', toast: { id: '1', title: 'new' } }
-      )
-
-      expect(state.toasts[0].title).toBe('new')
-   })
-
-   it('leaves other toasts untouched when the id does not match', () => {
-      const untouched = { id: '2', open: true, title: 'keep' }
-      const state = reducer(
-         { toasts: [untouched] },
-         { type: 'UPDATE_TOAST', toast: { id: '1', title: 'new' } }
-      )
-
-      expect(state.toasts[0]).toBe(untouched)
-   })
-
-   it('dismisses every toast when no id is given', () => {
-      const state = reducer(
-         {
-            toasts: [
-               { id: '1', open: true },
-               { id: '2', open: true },
-            ],
-         },
-         { type: 'DISMISS_TOAST' }
-      )
-
-      expect(state.toasts.every((item) => item.open === false)).toBe(true)
-   })
-
-   it('removes every toast when no id is given', () => {
-      const state = reducer(
-         { toasts: [{ id: '1', open: false }] },
-         { type: 'REMOVE_TOAST' }
-      )
-
-      expect(state.toasts).toEqual([])
-   })
-
-   it('removes only the matching toast', () => {
-      const state = reducer(
-         {
-            toasts: [
-               { id: '1', open: false },
-               { id: '2', open: false },
-            ],
-         },
-         { type: 'REMOVE_TOAST', toastId: '1' }
-      )
-
-      expect(state.toasts.map((item) => item.id)).toEqual(['2'])
-   })
-
-   it('a toast can be updated and dismissed through its handle', async () => {
-      const handle = toast({ title: 'hello' })
-
-      act(() => {
-         handle.update({ id: handle.id, title: 'updated' })
-      })
-
-      await waitFor(() => {
-         expect(handle.id).toBeTruthy()
-      })
-      act(() => {
-         handle.dismiss()
-      })
-   })
-
-   it('useToast exposes the live state and dispatch helpers', async () => {
-      const Harness = () => {
-         const { toasts, toast: push, dismiss } = useToast()
-
-         return (
-            <div>
-               <p data-testid="count">{toasts.length}</p>
-               <button
-                  onClick={() => {
-                     push({ title: 'pushed' })
-                  }}
-               >
-                  push
-               </button>
-               <button
-                  onClick={() => {
-                     dismiss()
-                  }}
-               >
-                  dismiss all
-               </button>
-               <button
-                  onClick={() => {
-                     dismiss('1')
-                  }}
-               >
-                  dismiss one
-               </button>
-            </div>
-         )
-      }
-
-      render(<Harness />)
-      await user().click(screen.getByText('push'))
-      await waitFor(() =>
-         expect(screen.getByTestId('count')).toHaveTextContent('1')
-      )
-
-      await user().click(screen.getByText('dismiss one'))
-      await user().click(screen.getByText('dismiss all'))
-   })
-})
-
 describe('browser-state hooks', () => {
    it('useIsClient is true after hydration', () => {
       const Harness = () => <p>{String(useIsClient())}</p>
@@ -421,14 +294,6 @@ describe('browser-state hooks', () => {
       render(<Harness />)
 
       expect(screen.getByText('true')).toBeInTheDocument()
-   })
-
-   it('useOrigin reports the jsdom origin', () => {
-      const Harness = () => <p>{useOrigin()}</p>
-
-      render(<Harness />)
-
-      expect(screen.getByText(globalThis.location.origin)).toBeInTheDocument()
    })
 
    it('useAuthenticated reads the cookie synchronously', () => {

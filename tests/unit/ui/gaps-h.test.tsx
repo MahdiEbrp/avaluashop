@@ -2,7 +2,6 @@ import { BannerForm } from '@/app/admin/(dashboard)/banners/[bannerId]/component
 import { BrandForm } from '@/app/admin/(dashboard)/brands/[brandId]/components/brand-form'
 import { CategoryForm } from '@/app/admin/(dashboard)/categories/[categoryId]/components/category-form'
 import { OrderForm as AdminOrderForm } from '@/app/admin/(dashboard)/orders/[orderId]/components/order-form'
-import { PaymentForm } from '@/app/admin/(dashboard)/payments/[paymentId]/components/payment-form'
 import { ProductForm } from '@/app/admin/(dashboard)/products/[productId]/components/product-form'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -229,43 +228,6 @@ describe('admin order form error handling', () => {
       )
 
       render(<AdminOrderForm initialData={initialData as never} />)
-      await user().click(screen.getByRole('button', { name: /ذخیره تغییرات/i }))
-
-      await waitFor(() => {
-         expect(toast.error).toHaveBeenCalledWith(
-            'خطایی رخ داد. دوباره تلاش کنید.'
-         )
-      })
-      vi.unstubAllGlobals()
-   })
-})
-
-describe('admin payment form error handling', () => {
-   it('falls back to a generic message for a thrown non-Error', async () => {
-      const { toast } = await import('react-hot-toast')
-      vi.stubGlobal(
-         'fetch',
-         vi.fn(() => {
-            return rejectWith('offline')
-         })
-      )
-
-      render(
-         <PaymentForm
-            initialData={
-               {
-                  id: 'pay1',
-                  status: 'Paid',
-                  shipping: 10,
-                  payable: 100,
-                  discount: 0,
-                  isPaid: true,
-                  isCompleted: false,
-               } as never
-            }
-         />
-      )
-
       await user().click(screen.getByRole('button', { name: /ذخیره تغییرات/i }))
 
       await waitFor(() => {
