@@ -4,12 +4,10 @@ import { Package } from 'lucide-react'
 
 const base = {
    icon: Package,
-   tone: 'blue' as const,
    label: 'محصولات',
    value: '۴۲',
-   deltaLabel: 'نسبت به ماه قبل',
-   actionHref: '/admin/products',
-   actionLabel: 'مدیریت محصولات',
+   href: '/admin/products',
+   deltaLabel: 'نسبت به دوره قبل',
 }
 
 describe('admin KPI card', () => {
@@ -18,9 +16,10 @@ describe('admin KPI card', () => {
 
       expect(screen.getByText('+۱۲٪')).toBeInTheDocument()
       expect(screen.getByText('۳ دارای موجودی')).toBeInTheDocument()
-      expect(
-         screen.getByRole('link', { name: /مدیریت محصولات/ })
-      ).toHaveAttribute('href', '/admin/products')
+      expect(screen.getByRole('link')).toHaveAttribute(
+         'href',
+         '/admin/products'
+      )
    })
 
    it('renders a negative delta with the trend-down badge', () => {
@@ -36,15 +35,15 @@ describe('admin KPI card', () => {
       expect(screen.getByText('۰٪')).toBeInTheDocument()
    })
 
-   it('renders a dash when there is no month-over-month baseline', () => {
+   it('hides the trend badge entirely when there is no baseline', () => {
       render(<KpiCard {...base} deltaPct={null} />)
 
-      expect(screen.getByText('—')).toBeInTheDocument()
+      expect(screen.queryByText('٪')).not.toBeInTheDocument()
    })
 
    it('exposes the delta tooltip via the badge title', () => {
       render(<KpiCard {...base} deltaPct={5} />)
 
-      expect(screen.getByTitle('نسبت به ماه قبل')).toBeInTheDocument()
+      expect(screen.getByTitle('نسبت به دوره قبل')).toBeInTheDocument()
    })
 })

@@ -7,7 +7,7 @@ import PrivacyPage from '@/app/(store)/(routes)/privacy/page'
 import StoreLayout from '@/app/(store)/layout'
 import AdminError from '@/app/admin/(dashboard)/error'
 import AdminDashboardLayout from '@/app/admin/(dashboard)/layout'
-import AdminDashboard from '@/app/admin/(dashboard)/page'
+import AdminDashboard from '@/app/admin/(dashboard)/(index)/page'
 import AdminLoginLayout from '@/app/admin/login/layout'
 import AdminLoginPage from '@/app/admin/login/page'
 import StorefrontError from '@/app/error'
@@ -17,6 +17,7 @@ import LoginPage from '@/app/login/page'
 import NotFound from '@/app/not-found'
 import robots from '@/app/robots'
 import sitemap from '@/app/sitemap'
+import { resolveDashboardRange } from '@/lib/dashboard-range'
 import { signJWT } from '@/lib/jwt'
 import { revokeTokenJti } from '@/lib/session-store'
 import { render, screen } from '@testing-library/react'
@@ -364,55 +365,279 @@ describe('dashboard shell', () => {
       ).rejects.toThrow(RedirectError)
    })
 
-   it('renders the section cards with live stats', async () => {
-      prismaMock.order.findMany.mockResolvedValue([
+   it('renders the redesigned premium dashboard with live data', async () => {
+      const range = resolveDashboardRange({})
+      const daysAgo = (days: number) =>
+         new Date(Date.now() - days * 86_400_000)
+      const paidAt = daysAgo(2)
+      const previousPaidAt = new Date(range.previousFrom.getTime() + 3_600_000)
+
+      prismaMock.order.findMany.mockImplementation((args?: {
+         select?: Record<string, unknown>
+         where?: { createdAt?: { gte?: Date; lt?: Date }; isPaid?: boolean }
+      }) => {
+         const select = args?.select ?? {}
+         // «سفارش‌های اخیر» می‌پرسد user را join کند
+         if (select.user) {
+            return Promise.resolve([
+               {
+                  id: 'order-1',
+                  number: 4321,
+                  payable: 900_000,
+                  status: 'Processing',
+                  isPaid: true,
+                  createdAt: paidAt,
+                  user: { name: 'علی رضایی', email: 'a@example.com', phone: null },
+               },
+            ])
+         }
+         // «فعالیت اخیر»
+         if (select.number && !select.payable) {
+            return Promise.resolve([
+               { id: 'order-act', number: 555, createdAt: paidAt },
+            ])
+         }
+         // نمای کلی درآمد: پنجرهٔ فعلی یا قبلی
+         const gte = args?.where?.createdAt?.gte?.getTime() ?? 0
+         return Promise.resolve(
+            gte >= range.from.getTime()
+               ? [{ createdAt: paidAt, payable: 250_000 }]
+               : [{ createdAt: previousPaidAt, payable: 100_000 }]
+         )
+      })
+      prismaMock.order.aggregate.mockImplementation((args?: {
+         where?: { createdAt?: { gte?: Date } }
+      }) => {
+         const gte = args?.where?.createdAt?.gte?.getTime?.() ?? 0
+         return Promise.resolve({
+            _sum: { payable: gte >= range.from.getTime() ? 250_000 : 100_000 },
+         })
+      })
+      prismaMock.order.count.mockImplementation((args?: {
+         where?: {
+            status?: string
+            isPaid?: boolean
+            createdAt?: { gte?: Date; lt?: Date }
+         }
+      }) => {
+         const where = args?.where
+         if (!where) return Promise.resolve(3)
+         if (where.status === 'Processing') {
+            return Promise.resolve(where.createdAt?.gte ? 2 : 3)
+         }
+         if (where.isPaid) {
+            const gte = where.createdAt?.gte?.getTime() ?? 0
+            return Promise.resolve(gte >= range.from.getTime() ? 4 : 2)
+         }
+         return Promise.resolve(0)
+      })
+      prismaMock.payment.count.mockImplementation((args?: {
+         where?: {
+            status?: { in?: string[] }
+            isSuccessful?: boolean
+            createdAt?: { gte?: Date }
+         }
+      }) => {
+         const where = args?.where
+         if (where?.status?.in) return Promise.resolve(1)
+         if (where?.isSuccessful) {
+            const gte = where.createdAt?.gte?.getTime() ?? 0
+            return Promise.resolve(gte >= range.from.getTime() ? 6 : 3)
+         }
+         return Promise.resolve(0)
+      })
+      prismaMock.user.count.mockImplementation((args?: {
+         where?: { createdAt?: { gte?: Date } }
+      }) => {
+         const gte = args?.where?.createdAt?.gte?.getTime?.() ?? 0
+         return Promise.resolve(gte >= range.from.getTime() ? 9 : 5)
+      })
+      prismaMock.product.count.mockImplementation((args?: {
+         where?: { stock?: { lte?: number; gt?: number } }
+      }) => {
+         const where = args?.where
+         if (!where) return Promise.resolve(5)
+         if (where.stock?.lte !== undefined) return Promise.resolve(2)
+         return Promise.resolve(4)
+      })
+      prismaMock.category.count.mockResolvedValue(7)
+      prismaMock.brand.count.mockResolvedValue(6)
+      prismaMock.banner.count.mockResolvedValue(3)
+      prismaMock.shippingMethod.count.mockResolvedValue(1)
+      prismaMock.paymentProvider.count.mockResolvedValue(1)
+      prismaMock.orderItem.groupBy.mockResolvedValue([
+         { productId: 'product-1', _sum: { count: 11 } },
+      ])
+      prismaMock.product.findMany.mockResolvedValue([
+         { id: 'product-1', title: 'هدفون بی‌سیم', images: ['/p1.jpg'] },
+      ])
+      prismaMock.user.findMany.mockResolvedValue([
          {
-            createdAt: new Date('2024-05-01'),
-            payable: 100,
-            orderItems: [{ price: 100 }],
+            id: 'user-1',
+            name: 'علی رضایی',
+            email: 'a@example.com',
+            phone: null,
+            createdAt: paidAt,
          },
       ])
-      prismaMock.order.count.mockResolvedValue(7)
-      prismaMock.product.count.mockImplementation((args?: { where?: unknown }) =>
-         Promise.resolve(args ? 3 : 42)
+      prismaMock.payment.findMany.mockResolvedValue([
+         { id: 'payment-1', number: 77, createdAt: paidAt },
+      ])
+
+      render(await AdminDashboard({ searchParams: Promise.resolve({}) }))
+
+      // ۱) خوشامد و انتخاب بازه
+      expect(
+         screen.getByRole('heading', { level: 1, name: /سلام، امروز/ })
+      ).toBeInTheDocument()
+      expect(
+         screen.getByRole('button', { name: 'انتخاب بازه زمانی' })
+      ).toBeInTheDocument()
+      // ۲) نوار «نیازمند توجه»
+      expect(screen.getByText('نیازمند توجه')).toBeInTheDocument()
+      expect(
+         screen.getByText('سفارش‌های در انتظار پردازش')
+      ).toBeInTheDocument()
+      expect(screen.getByText('ارسال‌های معوق')).toBeInTheDocument()
+      expect(screen.getByText('پرداخت‌های ناموفق')).toBeInTheDocument()
+      expect(screen.getByText('محصولات با موجودی کم')).toBeInTheDocument()
+      // ۳) شاخص‌های کلیدی
+      expect(screen.getByText('درآمد فروش')).toBeInTheDocument()
+      expect(screen.getByText('۲۵۰٬۰۰۰ تومان')).toBeInTheDocument()
+      expect(screen.getByText('+۱۵۰٪')).toBeInTheDocument()
+      expect(screen.getByText('سفارش‌های پرداخت‌شده')).toBeInTheDocument()
+      expect(screen.getByText('تراکنش‌های موفق')).toBeInTheDocument()
+      expect(screen.getByText('مشتریان جدید')).toBeInTheDocument()
+      // ۴) نمودار درآمد
+      expect(screen.getByText('روند درآمد')).toBeInTheDocument()
+      // ۵) سفارش‌های اخیر + پرفروش‌ترین‌ها
+      expect(screen.getByText('سفارش‌های اخیر')).toBeInTheDocument()
+      expect(screen.getByText('علی رضایی')).toBeInTheDocument()
+      expect(screen.getByText('#۴۳۲۱')).toBeInTheDocument()
+      expect(screen.getByText('پرفروش‌ترین محصولات')).toBeInTheDocument()
+      expect(screen.getByText('هدفون بی‌سیم')).toBeInTheDocument()
+      expect(screen.getByText('۱۱ فروش')).toBeInTheDocument()
+      // ۶) فعالیت اخیر + نوار موجودی
+      expect(screen.getByText('فعالیت اخیر')).toBeInTheDocument()
+      expect(screen.getByText('موجودی فروشگاه')).toBeInTheDocument()
+   })
+
+   it('renders with no search params at all', async () => {
+      prismaMock.order.findMany.mockResolvedValue([])
+      prismaMock.product.count.mockResolvedValue(3)
+      prismaMock.shippingMethod.count.mockResolvedValue(1)
+      prismaMock.paymentProvider.count.mockResolvedValue(1)
+
+      render(await AdminDashboard({}))
+
+      expect(
+         screen.getByRole('heading', { level: 1, name: /سلام، امروز/ })
+      ).toBeInTheDocument()
+   })
+
+   it('honours a valid custom range from the URL', async () => {
+      const range = resolveDashboardRange({
+         range: 'custom',
+         from: '2026-11-01',
+         to: '2026-11-20',
+      })
+      const paidAt = new Date(range.from.getTime() + 2 * 86_400_000)
+
+      prismaMock.order.findMany.mockImplementation((args?: {
+         select?: Record<string, unknown>
+      }) => {
+         const select = args?.select ?? {}
+         if (select.user) return Promise.resolve([])
+         if (select.number && !select.payable) return Promise.resolve([])
+         return Promise.resolve([{ createdAt: paidAt, payable: 80_000 }])
+      })
+      prismaMock.order.aggregate.mockResolvedValue({ _sum: { payable: 80_000 } })
+      prismaMock.orderItem.groupBy.mockResolvedValue([])
+      prismaMock.product.count.mockResolvedValue(2)
+
+      render(
+         await AdminDashboard({
+            searchParams: Promise.resolve({
+               range: 'custom',
+               from: '2026-11-01',
+               to: '2026-11-20',
+            }),
+         })
       )
-      prismaMock.category.count.mockResolvedValue(8)
-      prismaMock.brand.count.mockResolvedValue(9)
-      prismaMock.payment.count.mockResolvedValue(11)
-      prismaMock.user.count.mockResolvedValue(13)
-      prismaMock.banner.count.mockResolvedValue(2)
-      prismaMock.discountCode.count.mockResolvedValue(5)
-      prismaMock.shippingMethod.count.mockResolvedValue(6)
 
-      const { container } = render(await AdminDashboard())
+      expect(
+         screen.getByRole('button', { name: 'انتخاب بازه زمانی' })
+      ).toBeInTheDocument()
+      expect(screen.getByText('درآمد فروش')).toBeInTheDocument()
+   })
 
-      expect(screen.getByText('شاخص‌های کلیدی فروشگاه')).toBeInTheDocument()
-      expect(screen.getByText('محصولات')).toBeInTheDocument()
-      expect(screen.getByText('سفارش پرداخت‌شده')).toBeInTheDocument()
-      expect(screen.getByText('تنظیمات فروشگاه')).toBeInTheDocument()
-      expect(screen.getByText('۱۰۰ تومان')).toBeInTheDocument()
-      expect(screen.getByText('۴۲')).toBeInTheDocument()
-      expect(screen.getByText('۳ دارای موجودی')).toBeInTheDocument()
+   it('shows the setup checklist instead of zeros for a brand-new store', async () => {
+      prismaMock.order.findMany.mockResolvedValue([])
+      prismaMock.product.count.mockResolvedValue(0)
+      prismaMock.order.count.mockResolvedValue(0)
+      prismaMock.shippingMethod.count.mockResolvedValue(0)
+      prismaMock.paymentProvider.count.mockResolvedValue(0)
 
-      const linkHrefs = [...container.querySelectorAll('a')].map((a) =>
-         a.getAttribute('href')
-      )
-      for (const href of [
-         '/admin/products',
-         '/admin/orders',
-         '/admin/payments',
-         '/admin/categories',
-         '/admin/brands',
-         '/admin/users',
-         '/admin/banners',
-         '/admin/codes',
-         '/admin/shipping',
-         '/admin/settings',
-      ]) {
-         expect(linkHrefs).toContain(href)
-      }
+      render(await AdminDashboard({ searchParams: Promise.resolve({}) }))
 
-      prismaMock.product.count.mockReset()
+      expect(screen.getByText('فروشگاهتان را تکمیل کنید')).toBeInTheDocument()
+      expect(screen.getByText('محصول اول را اضافه کن')).toBeInTheDocument()
+      expect(screen.getByText('روش ارسال را تنظیم کن')).toBeInTheDocument()
+      expect(screen.getByText('درگاه پرداخت را وصل کن')).toBeInTheDocument()
+      expect(screen.getByText('هنوز فروشی ثبت نشده')).toBeInTheDocument()
+      expect(screen.queryByText('سفارش‌های اخیر')).not.toBeInTheDocument()
+   })
+
+   it('keeps the page alive when the revenue query fails', async () => {
+      const range = resolveDashboardRange({})
+      const paidAt = new Date(Date.now() - 2 * 86_400_000)
+
+      prismaMock.order.findMany.mockImplementation((args?: {
+         select?: Record<string, unknown>
+         where?: { createdAt?: { gte?: Date } }
+      }) => {
+         const select = args?.select ?? {}
+         if (select.user) {
+            return Promise.resolve([
+               {
+                  id: 'order-1',
+                  number: 9001,
+                  payable: 100_000,
+                  status: 'Delivered',
+                  isPaid: true,
+                  createdAt: paidAt,
+                  user: { name: null, email: 'nobody@example.com', phone: null },
+               },
+            ])
+         }
+         if (select.number && !select.payable) return Promise.resolve([])
+         return Promise.reject(new Error('connection reset'))
+      })
+      prismaMock.order.aggregate.mockImplementation((args?: {
+         where?: { createdAt?: { gte?: Date } }
+      }) => {
+         const gte = args?.where?.createdAt?.gte?.getTime?.() ?? 0
+         return Promise.resolve({
+            _sum: { payable: gte >= range.from.getTime() ? 250_000 : 100_000 },
+         })
+      })
+      prismaMock.orderItem.groupBy.mockResolvedValue([])
+      prismaMock.product.count.mockImplementation((args?: {
+         where?: { stock?: { lte?: number; gt?: number } }
+      }) => Promise.resolve(args?.where ? 1 : 5))
+      prismaMock.shippingMethod.count.mockResolvedValue(1)
+      prismaMock.paymentProvider.count.mockResolvedValue(1)
+
+      render(await AdminDashboard({ searchParams: Promise.resolve({}) }))
+
+      // نمودار درآمد خطا می‌دهد…
+      expect(
+         screen.getByText('دریافت اطلاعات این بخش انجام نشد')
+      ).toBeInTheDocument()
+      // …اما کارت درآمد KPI از کوئری تجمع زنده می‌ماند
+      expect(screen.getByText('۲۵۰٬۰۰۰ تومان')).toBeInTheDocument()
+      expect(screen.getByText('سفارش‌های اخیر')).toBeInTheDocument()
+      expect(screen.getByText('nobody@example.com')).toBeInTheDocument()
    })
 })
 

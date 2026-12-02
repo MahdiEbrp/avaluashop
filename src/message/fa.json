@@ -474,35 +474,97 @@
     "policyAgreement": "با ثبت سفارش، <terms>شرایط و قوانین</terms>، <shipping>شرایط ارسال</shipping> و <returns>بازگشت کالا و وجه</returns> را می‌پذیرم."
   },
   "adminDashboard": {
-    "title": "داشبورد فروشگاه",
-    "description": "آمار زنده‌ی فروشگاه در یک نگاه",
-    "sectionsOverview": "شاخص‌های کلیدی فروشگاه",
-    "vsLastMonth": "نسبت به ماه قبل",
-    "settingsDescription": "اطلاعات تماس، درگاه پرداخت و شبکه‌های اجتماعی",
+    "greeting": "سلام، امروز {date}",
+    "range": {
+      "today": "امروز",
+      "7d": "۷ روز اخیر",
+      "30d": "۳۰ روز اخیر",
+      "custom": "بازه دلخواه",
+      "from": "از",
+      "to": "تا",
+      "apply": "اعمال",
+      "previousMonth": "ماه قبل",
+      "nextMonth": "ماه بعد",
+      "selectRange": "انتخاب بازه زمانی"
+    },
+    "prevPeriod": "نسبت به دوره قبل",
+    "attention": {
+      "title": "نیازمند توجه",
+      "allClear": "همه‌چیز مرتب است",
+      "pendingProcessing": "سفارش‌های در انتظار پردازش",
+      "delayedShipments": "ارسال‌های معوق",
+      "failedPayments": "پرداخت‌های ناموفق",
+      "lowStock": "محصولات با موجودی کم"
+    },
     "kpis": {
       "revenue": "درآمد فروش",
-      "paidOrders": "سفارش پرداخت‌شده",
-      "products": "محصولات",
-      "inStock": "{count} دارای موجودی",
-      "payments": "تراکنش موفق",
-      "categories": "دسته‌بندی‌ها",
-      "brands": "برندها",
-      "customers": "مشتریان",
-      "banners": "بنرها",
-      "codes": "کدهای تخفیف فعال",
-      "shipping": "روش‌های ارسال فعال"
+      "paidOrders": "سفارش‌های پرداخت‌شده",
+      "successfulPayments": "تراکنش‌های موفق",
+      "newCustomers": "مشتریان جدید"
     },
-    "actions": {
-      "orders": "مدیریت سفارش‌ها",
-      "payments": "مشاهده تراکنش‌ها",
-      "products": "مدیریت محصولات",
-      "categories": "مدیریت دسته‌ها",
-      "brands": "مدیریت برندها",
-      "users": "مدیریت مشتریان",
-      "banners": "مدیریت بنرها",
-      "codes": "مدیریت کدها",
-      "shipping": "روش‌های ارسال",
-      "settings": "تنظیمات فروشگاه"
+    "chart": {
+      "title": "روند درآمد",
+      "currentPeriod": "دوره انتخاب‌شده",
+      "previousPeriod": "دوره قبل",
+      "empty": "هنوز فروشی ثبت نشده",
+      "emptyDesc": "با اولین پرداخت موفق، این نمودار زنده می‌شود."
+    },
+    "orders": {
+      "title": "سفارش‌های اخیر",
+      "viewAll": "همه سفارش‌ها",
+      "empty": "هنوز سفارشی ثبت نشده",
+      "emptyDesc": "اولین سفارش‌ها اینجا نمایش داده می‌شوند.",
+      "colOrder": "سفارش",
+      "colCustomer": "مشتری",
+      "colAmount": "مبلغ",
+      "colStatus": "وضعیت",
+      "colTime": "زمان",
+      "openOrder": "باز کردن سفارش #{number}",
+      "unknownCustomer": "مشتری"
+    },
+    "products": {
+      "title": "پرفروش‌ترین محصولات",
+      "empty": "هنوز فروشی ثبت نشده",
+      "emptyDesc": "پرفروش‌ترین‌ها پس از اولین سفارش‌ها اینجا ظاهر می‌شوند.",
+      "salesCount": "{count} فروش"
+    },
+    "activity": {
+      "title": "فعالیت اخیر",
+      "empty": "هنوز فعالیتی ثبت نشده",
+      "order": "سفارش جدید #{number}",
+      "customer": "مشتری جدید: {name}",
+      "failedPayment": "پرداخت ناموفق #{number}"
+    },
+    "counters": {
+      "title": "موجودی فروشگاه",
+      "products": "محصول",
+      "inStock": "{count} دارای موجودی",
+      "categories": "دسته‌بندی",
+      "brands": "برند",
+      "banners": "بنر"
+    },
+    "setup": {
+      "title": "فروشگاهتان را تکمیل کنید",
+      "description": "سه قدم تا اولین فروش فاصله دارید.",
+      "product": "محصول اول را اضافه کن",
+      "shipping": "روش ارسال را تنظیم کن",
+      "payment": "درگاه پرداخت را وصل کن"
+    },
+    "errors": {
+      "section": "دریافت اطلاعات این بخش انجام نشد",
+      "retry": "تلاش دوباره"
+    },
+    "orderStatuses": {
+      "PendingPayment": "در انتظار پرداخت",
+      "Processing": "در حال پردازش",
+      "Shipped": "ارسال شده",
+      "Delivered": "تحویل شده",
+      "ReturnProcessing": "بازگشت وجه در جریان",
+      "ReturnCompleted": "بازگشت وجه انجام شد",
+      "Cancelled": "لغو شده",
+      "RefundProcessing": "بازگشت وجه در جریان",
+      "RefundCompleted": "بازگشت وجه انجام شد",
+      "Denied": "رد شده"
     }
   },
   "adminBanners": {
