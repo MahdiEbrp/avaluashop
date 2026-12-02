@@ -1,14 +1,13 @@
 import { getAdminDashboardStats } from '@/actions/get-admin-dashboard-stats'
+import { KpiCard, type KpiTone } from '@/components/admin/kpi-card'
 import { Heading } from '@/components/admin/ui/heading'
 import { Separator } from '@/components/admin/ui/separator'
 import { formatter } from '@/lib/utils'
 import {
    ArrowLeft,
-   Check,
    CreditCard,
    Image,
    Layers,
-   type LucideIcon,
    Package,
    Percent,
    Settings,
@@ -16,6 +15,8 @@ import {
    Tag,
    Truck,
    Users,
+   Wallet,
+   type LucideIcon,
 } from 'lucide-react'
 import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
@@ -24,9 +25,10 @@ export const dynamic = 'force-dynamic'
 
 const fmt = (value: number) => new Intl.NumberFormat('fa-IR').format(value)
 
-type CardKey =
-   | 'products'
+type KpiKey =
+   | 'revenue'
    | 'orders'
+   | 'products'
    | 'payments'
    | 'categories'
    | 'brands'
@@ -34,14 +36,98 @@ type CardKey =
    | 'banners'
    | 'codes'
    | 'shipping'
-   | 'settings'
 
-interface DashboardCard {
-   key: CardKey
+type ActionKey =
+   | 'orders'
+   | 'payments'
+   | 'products'
+   | 'categories'
+   | 'brands'
+   | 'users'
+   | 'banners'
+   | 'codes'
+   | 'shipping'
+
+interface KpiDefinition {
+   key: KpiKey
    href: string
+   actionKey: ActionKey
    icon: LucideIcon
-   stats: { value: string; label: string }[]
+   tone: KpiTone
 }
+
+const KPIS: KpiDefinition[] = [
+   {
+      key: 'revenue',
+      href: '/admin/orders',
+      actionKey: 'orders',
+      icon: Wallet,
+      tone: 'emerald',
+   },
+   {
+      key: 'orders',
+      href: '/admin/orders',
+      actionKey: 'orders',
+      icon: ShoppingCart,
+      tone: 'blue',
+   },
+   {
+      key: 'products',
+      href: '/admin/products',
+      actionKey: 'products',
+      icon: Package,
+      tone: 'violet',
+   },
+   {
+      key: 'payments',
+      href: '/admin/payments',
+      actionKey: 'payments',
+      icon: CreditCard,
+      tone: 'cyan',
+   },
+   {
+      key: 'categories',
+      href: '/admin/categories',
+      actionKey: 'categories',
+      icon: Layers,
+      tone: 'amber',
+   },
+   {
+      key: 'brands',
+      href: '/admin/brands',
+      actionKey: 'brands',
+      icon: Tag,
+      tone: 'slate',
+   },
+   {
+      key: 'users',
+      href: '/admin/users',
+      actionKey: 'users',
+      icon: Users,
+      tone: 'indigo',
+   },
+   {
+      key: 'banners',
+      href: '/admin/banners',
+      actionKey: 'banners',
+      icon: Image,
+      tone: 'rose',
+   },
+   {
+      key: 'codes',
+      href: '/admin/codes',
+      actionKey: 'codes',
+      icon: Percent,
+      tone: 'orange',
+   },
+   {
+      key: 'shipping',
+      href: '/admin/shipping',
+      actionKey: 'shipping',
+      icon: Truck,
+      tone: 'teal',
+   },
+]
 
 export default async function DashboardPage() {
    const [t, stats] = await Promise.all([
@@ -49,91 +135,66 @@ export default async function DashboardPage() {
       getAdminDashboardStats(),
    ])
 
-   const cards: DashboardCard[] = [
-      {
-         key: 'products',
-         href: '/admin/products',
-         icon: Package,
-         stats: [
-            { value: fmt(stats.products), label: t('stats.products') },
-            { value: fmt(stats.inStockProducts), label: t('stats.inStock') },
-         ],
+   const vsLastMonth = t('vsLastMonth')
+
+   const values: Record<KpiKey, {
+      label: string
+      value: string
+      sub?: string
+      deltaPct: number | null
+   }> = {
+      revenue: {
+         label: t('kpis.revenue'),
+         value: formatter.format(Math.round(stats.revenue.value)),
+         deltaPct: stats.revenue.deltaPct,
       },
-      {
-         key: 'orders',
-         href: '/admin/orders',
-         icon: ShoppingCart,
-         stats: [
-            { value: fmt(stats.paidOrders), label: t('stats.paidOrders') },
-            {
-               value: formatter.format(Math.round(stats.revenue)),
-               label: t('stats.revenue'),
-            },
-         ],
+      orders: {
+         label: t('kpis.paidOrders'),
+         value: fmt(stats.paidOrders.value),
+         deltaPct: stats.paidOrders.deltaPct,
       },
-      {
-         key: 'payments',
-         href: '/admin/payments',
-         icon: CreditCard,
-         stats: [
-            {
-               value: fmt(stats.successfulPayments),
-               label: t('stats.payments'),
-            },
-         ],
+      products: {
+         label: t('kpis.products'),
+         value: fmt(stats.products.value),
+         sub: t('kpis.inStock', { count: fmt(stats.inStockProducts) }),
+         deltaPct: stats.products.deltaPct,
       },
-      {
-         key: 'categories',
-         href: '/admin/categories',
-         icon: Layers,
-         stats: [
-            { value: fmt(stats.categories), label: t('stats.categories') },
-         ],
+      payments: {
+         label: t('kpis.payments'),
+         value: fmt(stats.successfulPayments.value),
+         deltaPct: stats.successfulPayments.deltaPct,
       },
-      {
-         key: 'brands',
-         href: '/admin/brands',
-         icon: Tag,
-         stats: [{ value: fmt(stats.brands), label: t('stats.brands') }],
+      categories: {
+         label: t('kpis.categories'),
+         value: fmt(stats.categories.value),
+         deltaPct: stats.categories.deltaPct,
       },
-      {
-         key: 'users',
-         href: '/admin/users',
-         icon: Users,
-         stats: [{ value: fmt(stats.customers), label: t('stats.customers') }],
+      brands: {
+         label: t('kpis.brands'),
+         value: fmt(stats.brands.value),
+         deltaPct: stats.brands.deltaPct,
       },
-      {
-         key: 'banners',
-         href: '/admin/banners',
-         icon: Image,
-         stats: [{ value: fmt(stats.banners), label: t('stats.banners') }],
+      users: {
+         label: t('kpis.customers'),
+         value: fmt(stats.customers.value),
+         deltaPct: stats.customers.deltaPct,
       },
-      {
-         key: 'codes',
-         href: '/admin/codes',
-         icon: Percent,
-         stats: [
-            { value: fmt(stats.activeDiscountCodes), label: t('stats.codes') },
-         ],
+      banners: {
+         label: t('kpis.banners'),
+         value: fmt(stats.banners.value),
+         deltaPct: stats.banners.deltaPct,
       },
-      {
-         key: 'shipping',
-         href: '/admin/shipping',
-         icon: Truck,
-         stats: [
-            {
-               value: fmt(stats.activeShippingMethods),
-               label: t('stats.shipping'),
-            },
-         ],
+      codes: {
+         label: t('kpis.codes'),
+         value: fmt(stats.activeDiscountCodes.value),
+         deltaPct: stats.activeDiscountCodes.deltaPct,
       },
-      {
-         key: 'settings',
-         href: '/admin/settings',
-         icon: Settings,
-         stats: [],
+      shipping: {
+         label: t('kpis.shipping'),
+         value: fmt(stats.activeShippingMethods.value),
+         deltaPct: stats.activeShippingMethods.deltaPct,
       },
-   ]
+   }
 
    return (
       <div className="flex-col">
@@ -144,62 +205,46 @@ export default async function DashboardPage() {
                {t('sectionsOverview')}
             </h2>
             <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-               {cards.map((card) => {
-                  const Icon = card.icon
+               {KPIS.map(({ key, href, actionKey, icon, tone }) => {
+                  const kpi = values[key]
                   return (
-                     <Link
-                        key={card.key}
-                        href={card.href}
-                        className="group flex h-full flex-col rounded-lg border bg-muted-foreground/5 p-4 text-card-foreground shadow-sm transition-all hover:border-primary/50 hover:shadow-md sm:p-5"
-                     >
-                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary sm:h-11 sm:w-11">
-                           <Icon
-                              className="h-5 w-5 sm:h-6 sm:w-6"
-                              aria-hidden
-                           />
-                        </div>
-                        <h3 className="mt-3 text-base font-semibold">
-                           {t(`cards.${card.key}.title`)}
-                        </h3>
-                        <p className="mt-1 text-xs leading-6 text-muted-foreground">
-                           {t(`cards.${card.key}.description`)}
-                        </p>
-                        <ul className="mt-3 space-y-1.5">
-                           {([1, 2, 3] as const).map((feature) => (
-                              <li
-                                 key={feature}
-                                 className="flex items-center gap-1.5 text-xs text-muted-foreground"
-                              >
-                                 <Check
-                                    className="h-3.5 w-3.5 shrink-0 text-primary"
-                                    aria-hidden
-                                 />
-                                 {t(`cards.${card.key}.feature${feature}`)}
-                              </li>
-                           ))}
-                        </ul>
-                        <div className="mt-auto flex items-end justify-between gap-3 border-t pt-3">
-                           <div className="flex flex-wrap gap-x-4 gap-y-2 sm:gap-x-5">
-                              {card.stats.map((stat) => (
-                                 <div key={stat.label}>
-                                    <p className="break-words text-base font-bold leading-6 sm:text-lg">
-                                       {stat.value}
-                                    </p>
-                                    <p className="text-xs leading-4 text-muted-foreground">
-                                       {stat.label}
-                                    </p>
-                                 </div>
-                              ))}
-                           </div>
-                           <ArrowLeft
-                              className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:-translate-x-1"
-                              aria-hidden
-                           />
-                        </div>
-                     </Link>
+                     <KpiCard
+                        key={key}
+                        icon={icon}
+                        tone={tone}
+                        label={kpi.label}
+                        value={kpi.value}
+                        sub={kpi.sub}
+                        deltaPct={kpi.deltaPct}
+                        deltaLabel={vsLastMonth}
+                        actionHref={href}
+                        actionLabel={t(`actions.${actionKey}`)}
+                     />
                   )
                })}
             </div>
+            <Link
+               href="/admin/settings"
+               className="kpi-card group flex items-center justify-between gap-4 rounded-2xl border border-border bg-card p-4 text-card-foreground transition-all"
+            >
+               <span className="flex items-center gap-3">
+                  <span className="grid h-11 w-11 place-items-center rounded-xl bg-slate-500/10 text-slate-600">
+                     <Settings className="h-6 w-6" aria-hidden />
+                  </span>
+                  <span>
+                     <span className="block text-sm font-bold">
+                        {t('actions.settings')}
+                     </span>
+                     <span className="mt-0.5 block text-xs text-muted-foreground">
+                        {t('settingsDescription')}
+                     </span>
+                  </span>
+               </span>
+               <ArrowLeft
+                  className="h-5 w-5 text-muted-foreground transition-all group-hover:-translate-x-1 group-hover:text-foreground"
+                  aria-hidden
+               />
+            </Link>
          </div>
       </div>
    )

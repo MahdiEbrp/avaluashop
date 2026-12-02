@@ -386,14 +386,13 @@ describe('dashboard shell', () => {
 
       const { container } = render(await AdminDashboard())
 
-      expect(screen.getByText('بخش‌های پنل مدیریت')).toBeInTheDocument()
+      expect(screen.getByText('شاخص‌های کلیدی فروشگاه')).toBeInTheDocument()
       expect(screen.getByText('محصولات')).toBeInTheDocument()
-      expect(screen.getByText('سفارش‌ها')).toBeInTheDocument()
-      expect(screen.getByText('تنظیمات')).toBeInTheDocument()
-      expect(screen.getByText('افزودن و ویرایش محصول')).toBeInTheDocument()
+      expect(screen.getByText('سفارش پرداخت‌شده')).toBeInTheDocument()
+      expect(screen.getByText('تنظیمات فروشگاه')).toBeInTheDocument()
       expect(screen.getByText('۱۰۰ تومان')).toBeInTheDocument()
       expect(screen.getByText('۴۲')).toBeInTheDocument()
-      expect(screen.getByText('۳')).toBeInTheDocument()
+      expect(screen.getByText('۳ دارای موجودی')).toBeInTheDocument()
 
       const linkHrefs = [...container.querySelectorAll('a')].map((a) =>
          a.getAttribute('href')

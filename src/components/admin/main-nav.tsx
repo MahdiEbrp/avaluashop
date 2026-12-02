@@ -13,25 +13,31 @@ export function MainNav({
 }: Readonly<React.HTMLAttributes<HTMLElement>>) {
    const t = useTranslations('adminNav')
    const pathname = usePathname()
-   const routes = buildAdminNavRoutes(t)
+   const routes = buildAdminNavRoutes(t, pathname)
 
    return (
       <nav
-         className={cn('flex items-center gap-4 lg:gap-6', className)}
+         aria-label={t('sectionsAria')}
+         className={cn(
+            'scrollbar-none flex items-center gap-1.5 overflow-x-auto whitespace-nowrap',
+            className
+         )}
          {...props}
       >
-         {routes.map((route) => (
+         {routes.map(({ href, label, icon: Icon, active }) => (
             <Link
-               key={route.href}
-               href={route.href}
+               key={href}
+               href={href}
+               aria-current={active ? 'page' : undefined}
                className={cn(
-                  'text-sm transition-colors hover:text-primary',
-                  pathname.startsWith(route.href)
-                     ? 'font-semibold'
-                     : 'font-light text-muted-foreground'
+                  'inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs transition-all',
+                  active
+                     ? 'bg-primary font-semibold text-primary-foreground shadow-sm'
+                     : 'font-light text-muted-foreground hover:bg-muted hover:text-foreground'
                )}
             >
-               {route.label}
+               <Icon className="h-4 w-4 shrink-0" aria-hidden />
+               {label}
             </Link>
          ))}
       </nav>
