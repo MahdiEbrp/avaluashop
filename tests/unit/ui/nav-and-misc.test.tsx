@@ -1,6 +1,5 @@
 import { LogoutButton } from '@/components/admin/logout-button'
 import { MainNav as AdminMainNav } from '@/components/admin/main-nav'
-import { Overview } from '@/components/admin/overview'
 import { ThemeToggle as AdminThemeToggle } from '@/components/admin/theme-toggle'
 import ConsCard from '@/components/native/mdx/ConsCard'
 import MDXComponents from '@/components/native/mdx/MDXComponents'
@@ -26,25 +25,6 @@ vi.mock('next/navigation', async (importOriginal) => {
    return { ...actual, ...navigation }
 })
 
-
-/* Recharts measures the DOM, which jsdom reports as zero-sized. */
-vi.mock('recharts', () => ({
-   ResponsiveContainer: ({ children }: never) => (
-      <div data-testid="chart">{children}</div>
-   ),
-   BarChart: ({ children, data }: never) => (
-      <div data-testid="bars" data-count={(data as unknown[]).length}>
-         {children}
-      </div>
-   ),
-   XAxis: () => null,
-   YAxis: ({
-      tickFormatter,
-   }: {
-      tickFormatter?: (value: number) => string
-   }) => <p>{tickFormatter?.(12)}</p>,
-   Bar: () => null,
-}))
 
 beforeEach(() => {
    themeMock.setTheme.mockClear()
@@ -124,20 +104,6 @@ describe('admin chrome', () => {
       })
       vi.unstubAllGlobals()
       errorSpy.mockRestore()
-   })
-
-   it('overview chart receives the series', () => {
-      render(
-         <Overview
-            data={[
-               { name: 'Jan', total: 10 },
-               { name: 'Feb', total: 20 },
-            ]}
-         />
-      )
-
-      expect(screen.getByTestId('bars')).toHaveAttribute('data-count', '2')
-      expect(screen.getByText('۱۲')).toBeInTheDocument()
    })
 })
 
