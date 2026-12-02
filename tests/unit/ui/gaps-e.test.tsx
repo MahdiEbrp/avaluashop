@@ -24,6 +24,9 @@ import { useAuthenticated } from '@/hooks/useAuthentication'
 import { ModalProvider } from '@/providers/modal-provider'
 import { CartContextProvider, useCartContext } from '@/state/Cart'
 import { UserContextProvider, useUserContext } from '@/state/User'
+import { AppInstallBanner } from '@/components/layout/app-install-banner'
+import { PromoTopBanner } from '@/components/layout/promo-top-banner'
+import { CityProvider, useCity } from '@/state/City'
 import {
    act,
    fireEvent,
@@ -61,6 +64,20 @@ describe('server snapshots', () => {
       }
 
       expect(renderToString(<Probe />)).toContain('cart:<!-- -->null')
+   })
+
+   it('promo banners render their content on the server pass', () => {
+      expect(renderToString(<PromoTopBanner />)).toContain('role="region"')
+      expect(renderToString(<AppInstallBanner />)).toContain('role="region"')
+   })
+
+   it('CityProvider falls back to the default city on the server pass', () => {
+      function Probe() {
+         const { city } = useCity()
+         return <p>city:{city}</p>
+      }
+
+      expect(renderToString(<CityProvider><Probe /></CityProvider>)).toContain('تهران')
    })
 
    it('useAuthenticated is false while server rendering', () => {

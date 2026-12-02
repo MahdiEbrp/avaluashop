@@ -41,9 +41,10 @@ const STORAGE_KEY = 'avaluashop:city'
 const DEFAULT_CITY = 'تهران'
 
 /* localStorage is the cross-mount source of truth; useSyncExternalStore reads
-   it; getSnapshot is SSR-safe because it guards the storage read. */
+   it after hydration (server snapshot stays null so SSR markup matches the
+   first client render). */
 function unsubscribeNoop() {
-   /* sessionStorage never changes behind our back in-tab; nothing to unsubscribe. */
+   /* localStorage never changes behind our back in-tab; nothing to unsubscribe. */
 }
 
 const subscribeNoop = () => unsubscribeNoop
@@ -57,6 +58,9 @@ function getSnapshot(): string | null {
    }
 }
 
+function getServerSnapshot(): string | null {
+   return null
+}
 
 interface CityContextValue {
    city: string
@@ -76,7 +80,8 @@ export function CityProvider({
    const [selected, setSelected] = useState<string | null>(null)
    const storedCity = useSyncExternalStore(
       subscribeNoop,
-      getSnapshot
+      getSnapshot,
+      getServerSnapshot
    )
    const city = selected ?? storedCity ?? DEFAULT_CITY
 

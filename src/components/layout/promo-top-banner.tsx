@@ -9,7 +9,8 @@ import { useState, useSyncExternalStore } from 'react'
 const STORAGE_KEY = 'avaluashop:promo-top-dismissed'
 
 /* sessionStorage is the cross-mount source of truth; useSyncExternalStore
-   it; getSnapshot is SSR-safe because it guards the storage read. */
+   reads it after hydration (server snapshot stays `false` so SSR markup matches the
+   first client render). */
 function unsubscribeNoop() {
    /* sessionStorage never changes behind our back in-tab; nothing to unsubscribe. */
 }
@@ -23,6 +24,10 @@ function getSnapshot(): boolean {
       /* Storage blocked — keep showing the bar. */
       return false
    }
+}
+
+function getServerSnapshot(): boolean {
+   return false
 }
 
 /** Persisted dismissal; local state covers browsers where storage is blocked. */
@@ -43,7 +48,8 @@ export function PromoTopBanner({ className }: Readonly<{ className?: string }>) 
    const [dismissedLocally, setDismissedLocally] = useState(false)
    const dismissedThisSession = useSyncExternalStore(
       subscribeNoop,
-      getSnapshot
+      getSnapshot,
+      getServerSnapshot
    )
    const dismissed = dismissedLocally || dismissedThisSession
 
