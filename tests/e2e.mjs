@@ -82,6 +82,7 @@ const API_ROUTES = [
    '/api/admin/products',
    '/api/admin/categories',
    '/api/admin/brands',
+   '/api/admin/orders',
    '/api/admin/auth/logout',
 ]
 
@@ -476,6 +477,44 @@ async function main() {
 
    /* ---------------------------------------------------------------- */
    section('9. Admin read endpoints')
+
+   const ordersAdmin = await req('/api/admin/orders', {
+      cookie: adminCookie,
+   })
+   check(
+      'GET /api/admin/orders (admin) → 200 + paginated envelope',
+      ordersAdmin.status === 200 &&
+         Array.isArray(ordersAdmin.json?.orders) &&
+         typeof ordersAdmin.json?.total === 'number',
+      `${ordersAdmin.status} · total=${ordersAdmin.json?.total ?? 'n/a'}`
+   )
+
+   /* The newest order in the fixture database is the checkout order from
+      section 0 — fetching by its number exercises the same code path the
+      admin orders search uses for شماره سفارش. */
+   const newestOrder = ordersAdmin.json?.orders?.[0]
+   if (newestOrder) {
+      const byNumber = await req(`/api/admin/orders?number=${newestOrder.number}`, {
+         cookie: adminCookie,
+      })
+      check(
+         'GET /api/admin/orders?number=… narrows to exactly that order',
+         byNumber.status === 200 &&
+            byNumber.json?.orders?.length === 1 &&
+            byNumber.json?.orders?.[0]?.id === newestOrder.id,
+         `${byNumber.status} · ${byNumber.json?.orders?.length ?? 'n/a'} rows`
+      )
+
+      const noMatch = await req(
+         '/api/admin/orders?q=zzz-no-such-customer-zzz',
+         { cookie: adminCookie }
+      )
+      check(
+         'GET /api/admin/orders?q=… matches nobody for an unknown name',
+         noMatch.status === 200 && noMatch.json?.total === 0,
+         `${noMatch.status} · total=${noMatch.json?.total ?? 'n/a'}`
+      )
+   }
 
    for (const path of [
       '/api/admin/products',

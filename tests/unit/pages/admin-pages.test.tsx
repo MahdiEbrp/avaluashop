@@ -248,6 +248,10 @@ describe('admin list pages', () => {
                page: '2',
                minPayable: '10',
                maxPayable: '100',
+               q: 'علی',
+               number: '۴۲',
+               from: '2026-11-01',
+               to: '2026-12-01',
             }),
          })
       )
@@ -258,7 +262,95 @@ describe('admin list pages', () => {
       expect(args.where).toMatchObject({
          userId: 'u1',
          isPaid: true,
+         number: 42,
+         user: { name: { contains: 'علی', mode: 'insensitive' } },
       })
+      expect(args.where.createdAt.gte).toBeInstanceOf(Date)
+      expect(args.where.createdAt.lte).toBeInstanceOf(Date)
+      expect(args.where.createdAt.lte.getTime()).toBeGreaterThan(
+         args.where.createdAt.gte.getTime()
+      )
+   })
+
+   it('orders list treats isPaid=false as a paid-status filter and swaps a reversed date range', async () => {
+      prismaMock.order.findMany.mockResolvedValue([])
+
+      render(
+         await OrdersPage({
+            searchParams: Promise.resolve({
+               isPaid: 'false',
+               from: '2026-12-10',
+               to: '2026-12-01',
+            }),
+         })
+      )
+
+      const where = prismaMock.order.findMany.mock.calls[0][0].where
+      expect(where.isPaid).toBe(false)
+      expect(where.createdAt.gte.getTime()).toBeLessThan(
+         where.createdAt.lte.getTime()
+      )
+   })
+
+   it('orders list keeps a from-only and a to-only date bound independently', async () => {
+      prismaMock.order.findMany.mockResolvedValue([])
+      prismaMock.order.count.mockResolvedValue(0)
+
+      const { unmount } = render(
+         await OrdersPage({
+            searchParams: Promise.resolve({ from: '2026-11-01' }),
+         })
+      )
+      expect(
+         prismaMock.order.findMany.mock.calls[0][0].where.createdAt.gte
+      ).toBeInstanceOf(Date)
+      expect(
+         prismaMock.order.findMany.mock.calls[0][0].where.createdAt.lte
+      ).toBeUndefined()
+      unmount()
+
+      render(
+         await OrdersPage({
+            searchParams: Promise.resolve({ to: '2026-12-01' }),
+         })
+      )
+      expect(
+         prismaMock.order.findMany.mock.calls[1][0].where.createdAt.lte
+      ).toBeInstanceOf(Date)
+      expect(
+         prismaMock.order.findMany.mock.calls[1][0].where.createdAt.gte
+      ).toBeUndefined()
+   })
+
+   it('orders list ignores malformed and overflowing query values', async () => {
+      prismaMock.order.findMany.mockResolvedValue([])
+
+      render(
+         await OrdersPage({
+            searchParams: Promise.resolve({
+               number: '12a3',
+               from: 'not-a-date',
+               to: '2026-13-31',
+               page: '0',
+            }),
+         })
+      )
+
+      const args = prismaMock.order.findMany.mock.calls[0][0]
+      expect(args.where).toEqual({})
+      expect(args.skip).toBe(0)
+   })
+
+   it('orders list rejects order numbers beyond the Int range', async () => {
+      prismaMock.order.findMany.mockResolvedValue([])
+
+      render(
+         await OrdersPage({
+            searchParams: Promise.resolve({ number: '99999999999999999999' }),
+         })
+      )
+
+      expect(prismaMock.order.findMany.mock.calls[0][0].where).toEqual({})
    })
 
    it('orders list defaults to the first page with no filters, invalid page, or multi-page results', async () => {

@@ -1,5 +1,5 @@
 import { OrderFilters } from '@/app/admin/(dashboard)/orders/components/filters'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { routerMock } from '../support/navigation'
@@ -56,59 +56,42 @@ describe('admin order filters', () => {
       expect(routerMock.push).toHaveBeenCalledWith('/admin/orders')
    })
 
-   it('applies the amount range on submit', async () => {
+   it('applies name / order number / date range / amounts on submit', async () => {
       render(<OrderFilters />)
 
+      await user().type(screen.getByLabelText('نام کاربر'), 'علی')
+      await user().type(screen.getByLabelText('شماره سفارش'), '۴۲')
+      fireEvent.change(screen.getByLabelText('از تاریخ'), {
+         target: { value: '2026-11-01' },
+      })
+      fireEvent.change(screen.getByLabelText('تا تاریخ'), {
+         target: { value: '2026-12-01' },
+      })
       await user().type(screen.getByLabelText('حداقل مبلغ'), '1000')
       await user().type(screen.getByLabelText('حداکثر مبلغ'), '5000')
       await user().click(screen.getByRole('button', { name: /اعمال فیلترها/ }))
 
       expect(routerMock.push).toHaveBeenCalledWith(
-         '/admin/orders?minPayable=1000&maxPayable=5000'
+         '/admin/orders?q=%D8%B9%D9%84%DB%8C&number=42&from=2026-11-01&to=2026-12-01&minPayable=1000&maxPayable=5000'
       )
    })
 
-   it('toggles the advanced row and applies brand/category filters', async () => {
+   it('hydrates every field from the URL and keeps a userId deep link', async () => {
+      searchParams.set('userId', 'u1')
+      searchParams.set('q', 'علی')
+      searchParams.set('number', '42')
+      searchParams.set('from', '2026-11-01')
+      searchParams.set('to', '2026-12-01')
       render(<OrderFilters />)
 
-      const toggle = screen.getByRole('button', { name: /فیلتر پیشرفته/ })
-      expect(toggle).toHaveAttribute('aria-expanded', 'false')
-      await user().click(toggle)
-      expect(toggle).toHaveAttribute('aria-expanded', 'true')
+      expect(screen.getByLabelText('نام کاربر')).toHaveValue('علی')
+      expect(screen.getByLabelText('شماره سفارش')).toHaveValue('42')
+      expect(screen.getByLabelText('از تاریخ')).toHaveValue('2026-11-01')
 
-      await user().type(screen.getByLabelText('برند'), 'Acme')
-      await user().type(screen.getByLabelText('دسته‌بندی'), 'Shoes')
       await user().click(screen.getByRole('button', { name: /اعمال فیلترها/ }))
 
       expect(routerMock.push).toHaveBeenCalledWith(
-         '/admin/orders?brand=Acme&category=Shoes'
-      )
-   })
-
-   it('keeps the advanced row open when the URL carries a brand filter', () => {
-      searchParams.set('brand', 'Acme')
-      render(<OrderFilters />)
-
-      expect(
-         screen.getByRole('button', { name: /فیلتر پیشرفته/ })
-      ).toHaveAttribute('aria-expanded', 'true')
-   })
-
-   it('normalizes unknown query values and preserves a userId filter', async () => {
-      searchParams.set('userId', 'u1')
-      searchParams.set('isPaid', 'banana')
-      searchParams.set('sort', 'banana')
-      render(<OrderFilters />)
-
-      expect(
-         screen.getByRole('combobox', { name: 'وضعیت پرداخت' })
-      ).toHaveTextContent('همه')
-
-      await user().click(screen.getByRole('combobox', { name: 'مرتب‌سازی' }))
-      await user().click(await screen.findByRole('option', { name: 'کمترین مبلغ' }))
-
-      expect(routerMock.push).toHaveBeenCalledWith(
-         '/admin/orders?userId=u1&sort=lowest_payable'
+         '/admin/orders?userId=u1&q=%D8%B9%D9%84%DB%8C&number=42&from=2026-11-01&to=2026-12-01'
       )
    })
 
@@ -135,21 +118,43 @@ describe('admin order filters', () => {
       )
    })
 
-   it('clears every filter and keeps only the userId', async () => {
+   it('normalizes unknown query values and preserves a userId filter', async () => {
+      searchParams.set('userId', 'u1')
+      searchParams.set('isPaid', 'banana')
+      searchParams.set('sort', 'banana')
+      render(<OrderFilters />)
+
+      expect(
+         screen.getByRole('combobox', { name: 'وضعیت پرداخت' })
+      ).toHaveTextContent('همه')
+
+      await user().click(screen.getByRole('combobox', { name: 'مرتب‌سازی' }))
+      await user().click(await screen.findByRole('option', { name: 'کمترین مبلغ' }))
+
+      expect(routerMock.push).toHaveBeenCalledWith(
+         '/admin/orders?userId=u1&sort=lowest_payable'
+      )
+   })
+
+   it('clears every field and keeps only the userId', async () => {
       searchParams.set('userId', 'u1')
       searchParams.set('isPaid', 'true')
       searchParams.set('sort', 'highest_payable')
+      searchParams.set('q', 'علی')
+      searchParams.set('number', '42')
+      searchParams.set('from', '2026-11-01')
+      searchParams.set('to', '2026-12-01')
       searchParams.set('minPayable', '100')
       searchParams.set('maxPayable', '900')
-      searchParams.set('brand', 'Acme')
-      searchParams.set('category', 'Shoes')
       render(<OrderFilters />)
 
       await user().click(screen.getByRole('button', { name: /پاک‌سازی/ }))
 
       expect(routerMock.push).toHaveBeenCalledWith('/admin/orders?userId=u1')
+      expect(screen.getByLabelText('نام کاربر')).toHaveValue('')
+      expect(screen.getByLabelText('شماره سفارش')).toHaveValue('')
+      expect(screen.getByLabelText('از تاریخ')).toHaveValue('')
       expect(screen.getByLabelText('حداقل مبلغ')).toHaveValue(null)
-      expect(screen.getByLabelText('برند')).toHaveValue('')
    })
 
    it('clears to a bare /admin/orders when there is no userId to keep', async () => {
