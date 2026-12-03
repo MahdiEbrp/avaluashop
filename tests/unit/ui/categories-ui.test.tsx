@@ -1,0 +1,865 @@
+import { AddCategoryDialog } from '@/app/admin/(dashboard)/categories/components/add-category-dialog'
+import { CategoriesManager } from '@/app/admin/(dashboard)/categories/components/categories-manager'
+import { QuickEditDialog } from '@/app/admin/(dashboard)/categories/components/quick-edit-dialog'
+import { CategoryTree } from '@/app/admin/(dashboard)/categories/components/tree'
+import type { CategoryNode } from '@/lib/category-tree'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+
+import { routerMock } from '../support/navigation'
+
+vi.mock('next/navigation', async () => {
+   const navigation = await import('../support/navigation')
+
+   return { ...navigation, useRouter: () => routerMock }
+})
+vi.mock('react-hot-toast', () => ({
+   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
+}))
+
+const user = () => userEvent.setup({ pointerEventsCheck: 0 })
+
+const node = (
+   id: string,
+   parentId: string | null,
+   sortOrder: number,
+   title: string,
+   children: CategoryNode[] = [],
+   extra: Partial<CategoryNode> = {}
+): CategoryNode => ({
+   id,
+   title,
+   description: null,
+   image: null,
+   parentId,
+   sortOrder,
+   isActive: true,
+   productCount: 0,
+   children,
+   ...extra,
+})
+
+const twoRoots = (): CategoryNode[] => [
+   node('r1', null, 0, 'ریشه یک', [
+      node('c1', 'r1', 0, 'فرزند اول'),
+      node('c2', 'r1', 1, 'فرزند دوم'),
+   ]),
+   node('r2', null, 1, 'ریشه دو'),
+]
+
+const flatOf = (tree: CategoryNode[]) => {
+   const flat: {
+      id: string
+      title: string
+      description: string | null
+      image: string | null
+      parentId: string | null
+      sortOrder: number
+      isActive: boolean
+      productCount: number
+   }[] = []
+   const walk = (items: CategoryNode[]) => {
+      for (const item of items) {
+         flat.push(item)
+         walk(item.children)
+      }
+   }
+   walk(tree)
+   return flat
+}
+
+const fetchMock = (responses: (() => Promise<Response>)[]) => {
+   const fetch = vi.fn(async (_url: string, _init?: RequestInit) => {
+      const next = responses.shift()
+      if (!next) throw new Error('unexpected fetch call')
+      return next()
+   })
+   vi.stubGlobal('fetch', fetch)
+   return fetch
+}
+const okJson = () => Promise.resolve(Response.json({}, { status: 200 }))
+const failJson = (status = 500) =>
+   Promise.resolve(Response.json({}, { status }))
+
+afterEach(() => {
+   vi.unstubAllGlobals()
+   vi.clearAllMocks()
+})
+
+describe('CategoryTree', () => {
+   it('renders rows, and filters them with the search box', async () => {
+      render(
+         <CategoryTree
+            tree={twoRoots()}
+            onQuickEdit={vi.fn()}
+            onAddChild={vi.fn()}
+            onDeleted={vi.fn()}
+            onChanged={vi.fn()}
+         />
+      )
+
+      expect(screen.getByText('ریشه یک')).toBeInTheDocument()
+      expect(screen.getByText('فرزند اول')).toBeInTheDocument()
+      expect(screen.getByText('ریشه دو')).toBeInTheDocument()
+
+      await user().type(
+         screen.getByRole('textbox', { name: 'جستجو در دسته‌بندی‌ها…' }),
+         'ریشه دو'
+      )
+
+      expect(screen.queryByText('ریشه یک')).not.toBeInTheDocument()
+      expect(screen.getByText('ریشه دو')).toBeInTheDocument()
+
+      await user().clear(
+         screen.getByRole('textbox', { name: 'جستجو در دسته‌بندی‌ها…' })
+      )
+      await user().type(
+         screen.getByRole('textbox', { name: 'جستجو در دسته‌بندی‌ها…' }),
+         'چیزی‌نیست'
+      )
+
+      expect(
+         screen.getByText('دسته‌بندی‌ای با این مشخصات یافت نشد.')
+      ).toBeInTheDocument()
+   })
+
+   it('filters down to matching children inside a parent', async () => {
+      const onQuickEdit = vi.fn()
+
+      render(
+         <CategoryTree
+            tree={twoRoots()}
+            onQuickEdit={onQuickEdit}
+            onAddChild={vi.fn()}
+            onDeleted={vi.fn()}
+            onChanged={vi.fn()}
+         />
+      )
+
+      await user().type(
+         screen.getByRole('textbox', { name: 'جستجو در دسته‌بندی‌ها…' }),
+         'فرزند دوم'
+      )
+
+      expect(screen.getByText('فرزند دوم')).toBeInTheDocument()
+      expect(screen.queryByText('فرزند اول')).not.toBeInTheDocument()
+      /* Parent still visible because a child matches. */
+      expect(screen.getByText('ریشه یک')).toBeInTheDocument()
+
+      await user().click(
+         screen.getAllByRole('button', { name: 'ویرایش سریع' })[0]
+      )
+
+      expect(onQuickEdit).toHaveBeenCalledWith(
+         expect.objectContaining({ id: 'r1' })
+      )
+   })
+
+   it('collapses and expands a branch', async () => {
+      render(
+         <CategoryTree
+            tree={twoRoots()}
+            onQuickEdit={vi.fn()}
+            onAddChild={vi.fn()}
+            onDeleted={vi.fn()}
+            onChanged={vi.fn()}
+         />
+      )
+
+      await user().click(
+         screen.getAllByRole('button', { name: 'بستن شاخه' })[0]
+      )
+
+      expect(screen.queryByText('فرزند اول')).not.toBeInTheDocument()
+
+      await user().click(
+         screen.getAllByRole('button', { name: 'باز کردن شاخه' })[0]
+      )
+
+      expect(screen.getByText('فرزند اول')).toBeInTheDocument()
+   })
+
+   it('reorders siblings by swapping sort keys', async () => {
+      const fetch = fetchMock([okJson])
+      const onChanged = vi.fn()
+
+      render(
+         <CategoryTree
+            tree={twoRoots()}
+            onQuickEdit={vi.fn()}
+            onAddChild={vi.fn()}
+            onDeleted={vi.fn()}
+            onChanged={onChanged}
+         />
+      )
+
+      const moveDown = screen.getAllByRole('button', {
+         name: 'انتقال به پایین',
+      })[0]
+
+      await user().click(moveDown)
+
+      await waitFor(() => {
+         expect(onChanged).toHaveBeenCalled()
+      })
+      const [, init] = fetch.mock.calls[0]
+      const body = JSON.parse(init?.body as string)
+      expect(body.items).toEqual([
+         { id: 'r1', parentId: null, sortOrder: 1 },
+         { id: 'r2', parentId: null, sortOrder: 0 },
+      ])
+   })
+
+   it('reorders nested children inside a parent branch', async () => {
+      const fetch = fetchMock([okJson])
+      const onChanged = vi.fn()
+
+      render(
+         <CategoryTree
+            tree={twoRoots()}
+            onQuickEdit={vi.fn()}
+            onAddChild={vi.fn()}
+            onDeleted={vi.fn()}
+            onChanged={onChanged}
+         />
+      )
+
+      await user().click(
+         screen.getAllByRole('button', { name: 'انتقال به پایین' })[1]
+      )
+
+      await waitFor(() => {
+         expect(onChanged).toHaveBeenCalled()
+      })
+      const [, init] = fetch.mock.calls[0]
+      const body = JSON.parse(init?.body as string)
+      expect(body.items).toEqual([
+         { id: 'c1', parentId: 'r1', sortOrder: 1 },
+         { id: 'c2', parentId: 'r1', sortOrder: 0 },
+      ])
+   })
+
+   it('does nothing at the ends of the list', async () => {
+      const fetch = fetchMock([])
+
+      render(
+         <CategoryTree
+            tree={twoRoots()}
+            onQuickEdit={vi.fn()}
+            onAddChild={vi.fn()}
+            onDeleted={vi.fn()}
+            onChanged={vi.fn()}
+         />
+      )
+
+      const up = screen.getAllByRole('button', { name: 'انتقال به بالا' })
+      const down = screen.getAllByRole('button', { name: 'انتقال به پایین' })
+
+      /* First row cannot move up; the last row cannot move down. */
+      const first = up[0]
+      const lastDown = down.at(-1)
+
+      if (!first || !lastDown) throw new Error('expected reorder buttons')
+      await user().click(first)
+      await user().click(lastDown)
+
+      expect(fetch).not.toHaveBeenCalled()
+   })
+
+   it('keeps quiet state and shows a toast when the reorder fails', async () => {
+      fetchMock([() => failJson()])
+      const onChanged = vi.fn()
+      const { toast } = await import('react-hot-toast')
+
+      render(
+         <CategoryTree
+            tree={twoRoots()}
+            onQuickEdit={vi.fn()}
+            onAddChild={vi.fn()}
+            onDeleted={vi.fn()}
+            onChanged={onChanged}
+         />
+      )
+
+      await user().click(
+         screen.getAllByRole('button', { name: 'انتقال به پایین' })[0]
+      )
+
+      await waitFor(() => {
+         expect(toast.error).toHaveBeenCalled()
+      })
+      expect(onChanged).not.toHaveBeenCalled()
+   })
+
+   it('toggles active state via the API', async () => {
+      const fetch = fetchMock([okJson])
+      const onChanged = vi.fn()
+
+      render(
+         <CategoryTree
+            tree={twoRoots()}
+            onQuickEdit={vi.fn()}
+            onAddChild={vi.fn()}
+            onDeleted={vi.fn()}
+            onChanged={onChanged}
+         />
+      )
+
+      await user().click(screen.getAllByRole('checkbox', { name: 'فعال' })[0])
+
+      await waitFor(() => {
+         expect(onChanged).toHaveBeenCalled()
+      })
+      const [, init] = fetch.mock.calls[0]
+      const body = JSON.parse(init?.body as string)
+      expect(body).toEqual({ isActive: false })
+   })
+
+   it('shows a toast when the active toggle fails', async () => {
+      fetchMock([() => failJson()])
+      const { toast } = await import('react-hot-toast')
+      const onChanged = vi.fn()
+
+      render(
+         <CategoryTree
+            tree={twoRoots()}
+            onQuickEdit={vi.fn()}
+            onAddChild={vi.fn()}
+            onDeleted={vi.fn()}
+            onChanged={onChanged}
+         />
+      )
+
+      await user().click(screen.getAllByRole('checkbox', { name: 'فعال' })[0])
+
+      await waitFor(() => {
+         expect(toast.error).toHaveBeenCalled()
+      })
+      expect(onChanged).not.toHaveBeenCalled()
+   })
+
+   it('deletes a node via the API', async () => {
+      const fetch = fetchMock([okJson])
+      const onDeleted = vi.fn()
+
+      render(
+         <CategoryTree
+            tree={twoRoots()}
+            onQuickEdit={vi.fn()}
+            onAddChild={vi.fn()}
+            onDeleted={onDeleted}
+            onChanged={vi.fn()}
+         />
+      )
+
+      await user().click(screen.getAllByRole('button', { name: 'حذف' })[0])
+
+      await waitFor(() => {
+         expect(onDeleted).toHaveBeenCalled()
+      })
+      expect(fetch.mock.calls[0][0]).toContain(
+         '/api/admin/categories/r1'
+      )
+   })
+
+   it('shows a toast when the delete fails', async () => {
+      fetchMock([() => failJson()])
+      const { toast } = await import('react-hot-toast')
+      const onDeleted = vi.fn()
+
+      render(
+         <CategoryTree
+            tree={twoRoots()}
+            onQuickEdit={vi.fn()}
+            onAddChild={vi.fn()}
+            onDeleted={onDeleted}
+            onChanged={vi.fn()}
+         />
+      )
+
+      await user().click(screen.getAllByRole('button', { name: 'حذف' })[0])
+
+      await waitFor(() => {
+         expect(toast.error).toHaveBeenCalled()
+      })
+      expect(onDeleted).not.toHaveBeenCalled()
+   })
+
+   it('forwards add-child requests to the parent id', async () => {
+      const onAddChild = vi.fn()
+
+      render(
+         <CategoryTree
+            tree={twoRoots()}
+            onQuickEdit={vi.fn()}
+            onAddChild={onAddChild}
+            onDeleted={vi.fn()}
+            onChanged={vi.fn()}
+         />
+      )
+
+      await user().click(
+         screen.getAllByRole('button', { name: 'افزودن زیر‌دسته' })[0]
+      )
+
+      expect(onAddChild).toHaveBeenCalledWith('r1')
+   })
+})
+
+describe('AddCategoryDialog', () => {
+   const renderDialog = (
+      overrides: Partial<Parameters<typeof AddCategoryDialog>[0]> = {}
+   ) => {
+      const props = {
+         isOpen: true,
+         parentId: null as string | null,
+         parentTitle: null as string | null,
+         onOpenChange: vi.fn(),
+         onSaved: vi.fn(),
+         ...overrides,
+      }
+      render(<AddCategoryDialog {...props} />)
+      return props
+   }
+
+   it('creates a root category from the form', async () => {
+      const fetch = fetchMock([okJson])
+      const props = renderDialog()
+
+      await user().type(
+         screen.getByLabelText('عنوان دسته‌بندی'),
+         'کفش ورزشی'
+      )
+      await user().click(screen.getByRole('button', { name: 'ایجاد' }))
+
+      await waitFor(() => {
+         expect(props.onSaved).toHaveBeenCalled()
+      })
+      expect(props.onOpenChange).toHaveBeenCalledWith(false)
+      const [url, init] = fetch.mock.calls[0]
+      expect(url).toEqual('/api/admin/categories')
+      expect(JSON.parse(init?.body as string)).toEqual({ title: 'کفش ورزشی' })
+   })
+
+   it('falls back to an empty parent name when none is provided', () => {
+      renderDialog({ parentId: 'p1', parentTitle: null })
+
+      expect(
+         screen.getByRole('heading', { name: 'زیر‌دستهٔ «»' })
+      ).toBeInTheDocument()
+   })
+
+   it('creates a child category with the parent id', async () => {
+      const fetch = fetchMock([okJson])
+      const props = renderDialog({ parentId: 'p1', parentTitle: 'کفش' })
+
+      expect(
+         screen.getByRole('heading', { name: /کفش/ })
+      ).toBeInTheDocument()
+
+      await user().type(screen.getByLabelText('عنوان دسته‌بندی'), 'پیاده‌روی')
+      await user().click(screen.getByRole('button', { name: 'ایجاد' }))
+
+      await waitFor(() => {
+         expect(props.onSaved).toHaveBeenCalled()
+      })
+      const [, init] = fetch.mock.calls[0]
+      expect(JSON.parse(init?.body as string)).toEqual({
+         title: 'پیاده‌روی',
+         parentId: 'p1',
+      })
+   })
+
+   it('saves on Enter', async () => {
+      fetchMock([okJson])
+      const props = renderDialog()
+
+      const input = screen.getByLabelText('عنوان دسته‌بندی')
+
+      await user().type(input, 'لباس{Enter}')
+
+      await waitFor(() => {
+         expect(props.onSaved).toHaveBeenCalled()
+      })
+   })
+
+   it('rejects a too-short title without calling the API', async () => {
+      const fetch = fetchMock([])
+      const { toast } = await import('react-hot-toast')
+      const props = renderDialog()
+
+      await user().type(screen.getByLabelText('عنوان دسته‌بندی'), 'ک')
+      await user().click(screen.getByRole('button', { name: 'ایجاد' }))
+
+      expect(toast.error).toHaveBeenCalled()
+      expect(fetch).not.toHaveBeenCalled()
+      expect(props.onSaved).not.toHaveBeenCalled()
+   })
+
+   it('reports duplicates with 409', async () => {
+      fetchMock([() => failJson(409)])
+      const { toast } = await import('react-hot-toast')
+      const props = renderDialog()
+
+      await user().type(screen.getByLabelText('عنوان دسته‌بندی'), 'کفش')
+      await user().click(screen.getByRole('button', { name: 'ایجاد' }))
+
+      await waitFor(() => {
+         expect(toast.error).toHaveBeenCalled()
+      })
+      expect(props.onSaved).not.toHaveBeenCalled()
+   })
+
+   it('reports other failures generically', async () => {
+      fetchMock([() => failJson(500)])
+      const { toast } = await import('react-hot-toast')
+      const props = renderDialog()
+
+      await user().type(screen.getByLabelText('عنوان دسته‌بندی'), 'کفش')
+      await user().click(screen.getByRole('button', { name: 'ایجاد' }))
+
+      await waitFor(() => {
+         expect(toast.error).toHaveBeenCalled()
+      })
+      expect(props.onSaved).not.toHaveBeenCalled()
+   })
+
+   it('closes without saving via the cancel button', async () => {
+      const props = renderDialog()
+
+      await user().click(screen.getByRole('button', { name: 'انصراف' }))
+
+      expect(props.onOpenChange).toHaveBeenCalledWith(false)
+   })
+
+   it('resets the typed title when closed via Escape', async () => {
+      const props = renderDialog()
+      const input = screen.getByLabelText('عنوان دسته‌بندی')
+
+      await user().type(input, 'کفش')
+      expect(input).toHaveValue('کفش')
+
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+
+      expect(props.onOpenChange).toHaveBeenCalledWith(false)
+      expect(input).toHaveValue('')
+   })
+})
+
+describe('QuickEditDialog', () => {
+   const target = { id: 'q1', title: 'عنوان قدیم', description: 'توضیح قدیم', parentId: null }
+   const renderDialog = (overrides: Partial<Parameters<typeof QuickEditDialog>[0]> = {}) => {
+      const props = {
+         target,
+         onOpenChange: vi.fn(),
+         onSaved: vi.fn(),
+         ...overrides,
+      }
+      render(<QuickEditDialog {...props} />)
+      return props
+   }
+
+   it('renders the target values and saves the edits', async () => {
+      const fetch = fetchMock([okJson])
+      const props = renderDialog()
+
+      const title = screen.getByLabelText('عنوان دسته‌بندی')
+
+      expect(title).toHaveValue('عنوان قدیم')
+
+      await user().clear(title)
+      await user().type(title, 'عنوان جدید')
+      const description = screen.getByLabelText('توضیحات')
+
+      await user().clear(description)
+      await user().click(screen.getByRole('button', { name: 'ذخیره' }))
+
+      await waitFor(() => {
+         expect(props.onSaved).toHaveBeenCalled()
+      })
+      expect(props.onOpenChange).toHaveBeenCalledWith(false)
+      const [url, init] = fetch.mock.calls[0]
+
+      expect(url).toEqual('/api/admin/categories/q1')
+      expect(JSON.parse(init?.body as string)).toEqual({
+         title: 'عنوان جدید',
+         description: null,
+      })
+   })
+
+   it('keeps a non-empty trimmed description', async () => {
+      const fetch = fetchMock([okJson])
+      const props = renderDialog()
+
+      await user().click(screen.getByRole('button', { name: 'ذخیره' }))
+
+      await waitFor(() => {
+         expect(props.onSaved).toHaveBeenCalled()
+      })
+      const [, init] = fetch.mock.calls[0]
+
+      expect(JSON.parse(init?.body as string).description).toEqual('توضیح قدیم')
+   })
+
+   it('rejects a too-short title without calling the API', async () => {
+      const fetch = fetchMock([])
+      const { toast } = await import('react-hot-toast')
+      const props = renderDialog()
+      const title = screen.getByLabelText('عنوان دسته‌بندی')
+
+      await user().clear(title)
+      await user().type(title, 'ک')
+      await user().click(screen.getByRole('button', { name: 'ذخیره' }))
+
+      expect(toast.error).toHaveBeenCalled()
+      expect(fetch).not.toHaveBeenCalled()
+      expect(props.onSaved).not.toHaveBeenCalled()
+   })
+
+   it('reports duplicates with 409', async () => {
+      fetchMock([() => failJson(409)])
+      const { toast } = await import('react-hot-toast')
+      const props = renderDialog()
+
+      await user().click(screen.getByRole('button', { name: 'ذخیره' }))
+
+      await waitFor(() => {
+         expect(toast.error).toHaveBeenCalled()
+      })
+      expect(props.onSaved).not.toHaveBeenCalled()
+   })
+
+   it('reports other failures generically', async () => {
+      fetchMock([() => failJson(500)])
+      const { toast } = await import('react-hot-toast')
+      const props = renderDialog()
+
+      await user().click(screen.getByRole('button', { name: 'ذخیره' }))
+
+      await waitFor(() => {
+         expect(toast.error).toHaveBeenCalled()
+      })
+      expect(props.onSaved).not.toHaveBeenCalled()
+   })
+
+   it('closes without saving via the cancel button', async () => {
+      const props = renderDialog()
+
+      await user().click(screen.getByRole('button', { name: 'انصراف' }))
+
+      expect(props.onOpenChange).toHaveBeenCalledWith(false)
+   })
+
+   it('does not fetch while closed', () => {
+      fetchMock([])
+
+      render(<QuickEditDialog target={null} onOpenChange={vi.fn()} onSaved={vi.fn()} />)
+
+      expect(screen.queryByLabelText('عنوان دسته‌بندی')).not.toBeInTheDocument()
+   })
+})
+
+describe('CategoriesManager', () => {
+   const renderManager = (tree = twoRoots()) =>
+      render(<CategoriesManager tree={tree} flat={flatOf(tree)} />)
+
+   it('renders the stats and the tree', () => {
+      renderManager()
+
+      expect(screen.getByText('ریشه یک')).toBeInTheDocument()
+      expect(screen.getByText('کل دسته‌ها')).toBeInTheDocument()
+      expect(screen.getByText('دسته‌های اصلی')).toBeInTheDocument()
+   })
+
+   it('opens the add dialog for a root category and refreshes on save', async () => {
+      const fetch = fetchMock([okJson])
+
+      renderManager()
+      await user().click(
+         screen.getByRole('button', { name: 'افزودن دسته‌بندی جدید' })
+      )
+
+      expect(
+         screen.getByRole('heading', { name: 'دسته‌بندی اصلی جدید' })
+      ).toBeInTheDocument()
+
+      await user().type(screen.getByLabelText('عنوان دسته‌بندی'), 'جدید')
+      await user().click(screen.getByRole('button', { name: 'ایجاد' }))
+
+      await waitFor(() => {
+         expect(routerMock.refresh).toHaveBeenCalled()
+      })
+      const [, init] = fetch.mock.calls[0]
+      expect(JSON.parse(init?.body as string)).toEqual({ title: 'جدید' })
+   })
+
+   it('finds the title of a child behind a non-matching subtree', async () => {
+      const fetch = fetchMock([okJson])
+
+      renderManager()
+      const addButtons = screen.getAllByRole('button', {
+         name: 'افزودن زیر‌دسته',
+      })
+
+      /* c2 sits behind the c1 subtree: the search has to recurse through it. */
+      await user().click(addButtons[2])
+
+      expect(
+         screen.getByRole('heading', { name: 'زیر‌دستهٔ «فرزند دوم»' })
+      ).toBeInTheDocument()
+
+      await user().type(screen.getByLabelText('عنوان دسته‌بندی'), 'نوه')
+      await user().click(screen.getByRole('button', { name: 'ایجاد' }))
+
+      await waitFor(() => {
+         expect(routerMock.refresh).toHaveBeenCalled()
+      })
+      const [, init] = fetch.mock.calls[0]
+
+      expect(JSON.parse(init?.body as string)).toEqual({
+         title: 'نوه',
+         parentId: 'c2',
+      })
+   })
+
+   it('opens the add dialog for a child with the parent locked in', async () => {
+      const fetch = fetchMock([okJson])
+
+      renderManager()
+      await user().click(
+         screen.getAllByRole('button', { name: 'افزودن زیر‌دسته' })[1]
+      )
+
+      expect(
+         screen.getByRole('heading', { name: 'زیر‌دستهٔ «فرزند اول»' })
+      ).toBeInTheDocument()
+
+      await user().type(screen.getByLabelText('عنوان دسته‌بندی'), 'نوه')
+      await user().click(screen.getByRole('button', { name: 'ایجاد' }))
+
+      await waitFor(() => {
+         expect(routerMock.refresh).toHaveBeenCalled()
+      })
+      const [, init] = fetch.mock.calls[0]
+      expect(JSON.parse(init?.body as string)).toEqual({ title: 'نوه', parentId: 'c1' })
+   })
+
+   it('opens the quick-edit dialog from the tree and refreshes on save', async () => {
+      const fetch = fetchMock([okJson])
+
+      renderManager()
+      await user().click(
+         screen.getAllByRole('button', { name: 'ویرایش سریع' })[1]
+      )
+
+      const title = screen.getByLabelText('عنوان دسته‌بندی')
+
+      expect(title).toHaveValue('فرزند اول')
+
+      await user().clear(title)
+      await user().type(title, 'فرزند تغییر کرده')
+      await user().click(screen.getByRole('button', { name: 'ذخیره' }))
+
+      await waitFor(() => {
+         expect(routerMock.refresh).toHaveBeenCalled()
+      })
+      const [url] = fetch.mock.calls[0]
+
+      expect(url).toEqual('/api/admin/categories/c1')
+   })
+
+   it('closes the quick-edit dialog via Escape', async () => {
+      renderManager()
+      await user().click(
+         screen.getAllByRole('button', { name: 'ویرایش سریع' })[0]
+      )
+
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+
+      await waitFor(() => {
+         expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      })
+   })
+
+   it('counts inactive categories in the warning stat', () => {
+      const tree = twoRoots()
+
+      tree[0].isActive = false
+      renderManager(tree)
+
+      expect(screen.getAllByText('غیرفعال').length).toBeGreaterThan(0)
+   })
+})
+
+describe('CategoryTree reorder regression', () => {
+   it('reorders the second root sibling', async () => {
+      const fetch = fetchMock([okJson])
+      const onChanged = vi.fn()
+
+      render(
+         <CategoryTree
+            tree={twoRoots()}
+            onQuickEdit={vi.fn()}
+            onAddChild={vi.fn()}
+            onDeleted={vi.fn()}
+            onChanged={onChanged}
+         />
+      )
+
+      const downButtons = screen.getAllByRole('button', {
+         name: 'انتقال به پایین',
+      })
+
+      /* Roots are rendered first: the second root's "down" is on the r2 row,
+         which used to be unreachable because the search stopped after r1. */
+      await user().click(downButtons.at(-1) as HTMLButtonElement)
+
+      expect(fetch).not.toHaveBeenCalled()
+
+      await user().click(
+         screen.getAllByRole('button', { name: 'انتقال به بالا' }).at(-1) as HTMLButtonElement
+      )
+
+      await waitFor(() => {
+         expect(onChanged).toHaveBeenCalled()
+      })
+      const [, init] = fetch.mock.calls[0]
+
+      expect(JSON.parse(init?.body as string).items).toEqual([
+         { id: 'r2', parentId: null, sortOrder: 0 },
+         { id: 'r1', parentId: null, sortOrder: 1 },
+      ])
+   })
+
+   it('reorders the second nested child', async () => {
+      const fetch = fetchMock([okJson])
+      const onChanged = vi.fn()
+
+      render(
+         <CategoryTree
+            tree={twoRoots()}
+            onQuickEdit={vi.fn()}
+            onAddChild={vi.fn()}
+            onDeleted={vi.fn()}
+            onChanged={onChanged}
+         />
+      )
+
+      /* c2 is the second child of r1; moving it up must work. */
+      await user().click(
+         screen.getAllByRole('button', { name: 'انتقال به بالا' })[2]
+      )
+
+      await waitFor(() => {
+         expect(onChanged).toHaveBeenCalled()
+      })
+      const [, init] = fetch.mock.calls[0]
+
+      expect(JSON.parse(init?.body as string).items).toEqual([
+         { id: 'c2', parentId: 'r1', sortOrder: 0 },
+         { id: 'c1', parentId: 'r1', sortOrder: 1 },
+      ])
+   })
+})

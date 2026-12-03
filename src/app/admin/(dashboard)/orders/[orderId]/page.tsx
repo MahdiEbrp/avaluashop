@@ -9,6 +9,7 @@ import { Heading } from '@/components/admin/ui/heading'
 import prisma from '@/lib/prisma'
 import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
+import { notFound } from 'next/navigation'
 
 import { OrderForm } from './components/order-form'
 import { RefundPanel } from './components/refund-panel'
@@ -57,6 +58,8 @@ const ProductPage = async ({
          refund: true,
       },
    })
+
+   if (!order) notFound()
 
    function UserCard() {
       return (

@@ -53,7 +53,7 @@ export default async function DashboardLayout({
    return (
       <>
          <Navbar />
-         <div className="px-5.5 md:px-16 lg:px-24 xl:px-32 2xl:px-48">
+         <div className="mx-auto w-full max-w-400 px-4 sm:px-6 md:px-10 lg:px-14 xl:px-20 2xl:px-24">
             {children}
          </div>
       </>

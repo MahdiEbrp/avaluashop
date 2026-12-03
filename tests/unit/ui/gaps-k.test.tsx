@@ -44,6 +44,10 @@ describe('admin product form image list', () => {
          />
       )
 
+      /* The upload control lives on the media step of the wizard; the step
+         pills navigate freely between steps. */
+      await user().click(screen.getByRole('button', { name: 'تصاویر' }))
+
       act(() => {
          widgetState.onSuccess?.({
             info: {
@@ -145,22 +149,27 @@ describe('admin product form image list', () => {
          />
       )
 
-      /* price, stock, category and brand are required before the submit handler runs */
+      /* Wizard flow: basics → media → pricing → categories → review. */
       await user().type(screen.getByPlaceholderText('عنوان محصول'), 'Shoe')
+      await user().click(screen.getAllByRole('combobox')[0])
+      const findAllByTextResult2 = await screen.findAllByText('Nike')
+      await user().click(last(findAllByTextResult2))
+
+      await user().click(screen.getByRole('button', { name: 'مرحله بعد' }))
+      await user().click(screen.getByRole('button', { name: 'مرحله بعد' }))
       await user().type(screen.getByPlaceholderText('۲۵۰۰۰۰'), '100')
 
       const stock = screen.getByPlaceholderText('۱۰')
       await user().clear(stock)
       await user().type(stock, '5')
 
-      await user().click(screen.getAllByRole('combobox')[0])
-      const findAllByTextResult = await screen.findAllByText('Shoes')
-      await user().click(last(findAllByTextResult))
-      await user().click(screen.getAllByRole('combobox')[1])
-      const findAllByTextResult2 = await screen.findAllByText('Nike')
-      await user().click(last(findAllByTextResult2))
+      await user().click(screen.getByRole('button', { name: 'مرحله بعد' }))
+      await user().click(screen.getByRole('checkbox', { name: 'Shoes' }))
 
-      await user().click(screen.getByRole('button', { name: 'ایجاد محصول' }))
+      await user().click(screen.getByRole('button', { name: 'مرحله بعد' }))
+      await user().click(
+         screen.getByRole('button', { name: 'ذخیره و انتشار' })
+      )
 
       await waitFor(() => {
          expect(hot.error).toHaveBeenCalledWith(

@@ -1,6 +1,7 @@
 'use client'
 
 import { Button } from '@/components/admin/ui/button'
+import { Input } from '@/components/admin/ui/input'
 import {
    Table,
    TableBody,
@@ -32,6 +33,7 @@ interface DataTableProps<TData extends RowData> {
 export function DataTable<TData extends RowData>({
    columns,
    data,
+   searchKey,
 }: Readonly<DataTableProps<TData>>) {
    const t = useTranslations('common')
    const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
@@ -47,7 +49,20 @@ export function DataTable<TData extends RowData>({
 
    return (
       <div>
-         <div className="rounded-md border">
+         <div className="flex items-center py-4">
+            <Input
+               placeholder={t('searchPlaceholder')}
+               aria-label={t('searchPlaceholder')}
+               value={
+                  (table.getColumn(searchKey)?.getFilterValue() as string) ?? ''
+               }
+               onChange={(event) => {
+                  table.getColumn(searchKey)?.setFilterValue(event.target.value)
+               }}
+               className="max-w-sm"
+            />
+         </div>
+         <div className="overflow-x-auto rounded-md border">
             <Table>
                <TableHeader>
                   {table.getHeaderGroups().map((headerGroup) => (

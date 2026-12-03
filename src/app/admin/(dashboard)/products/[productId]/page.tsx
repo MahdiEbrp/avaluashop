@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma'
+import { notFound } from 'next/navigation'
 
 import { ProductForm } from './components/product-form'
 
@@ -20,6 +21,8 @@ export default async function ProductPage({
          brand: true,
       },
    })
+
+   if (!product) notFound()
 
    const [categories, brands] = await Promise.all([
       prisma.category.findMany({ orderBy: { title: 'asc' } }),

@@ -18,6 +18,8 @@ interface ImageUploadProps {
    onChange: (value: string) => void
    onRemove: (value: string) => void
    value: string[]
+   /** Render the built-in thumbnail row. Pass false when the caller renders its own. */
+   showGallery?: boolean
 }
 
 const WIDGET_OPTIONS = {
@@ -32,6 +34,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
    onChange,
    onRemove,
    value,
+   showGallery = true,
 }) => {
    const t = useTranslations('common')
    const isMounted = useIsClient()
@@ -57,7 +60,8 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
 
    return (
       <div>
-         <div className="mb-4 flex items-center gap-4">
+         {showGallery ? (
+         <div className="mb-4 flex flex-wrap items-center gap-4">
             {value.map((url) => (
                <div
                   key={url}
@@ -85,6 +89,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
                </div>
             ))}
          </div>
+         ) : null}
          {cloudinaryReady ? (
             <CldUploadWidget
                onSuccess={onUpload}

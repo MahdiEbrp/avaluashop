@@ -2,7 +2,7 @@ import { Item } from '@/app/(store)/(routes)/cart/components/item'
 import { AddressForm } from '@/app/(store)/(routes)/profile/addresses/[addressId]/components/address-form'
 import { UserCombobox } from '@/app/(store)/(routes)/profile/components/switcher'
 import { OrdersTable } from '@/app/(store)/(routes)/profile/orders/components/table'
-import { BannerForm } from '@/app/admin/(dashboard)/banners/[bannerId]/components/banner-form'
+import { BannerForm } from '@/app/admin/(dashboard)/banners/components/banner-form'
 import { BrandForm } from '@/app/admin/(dashboard)/brands/[brandId]/components/brand-form'
 import { CategoryForm } from '@/app/admin/(dashboard)/categories/[categoryId]/components/category-form'
 import { ProductForm } from '@/app/admin/(dashboard)/products/[productId]/components/product-form'
@@ -12,7 +12,7 @@ import { Modal } from '@/components/native/modal'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-import { widgetState } from '../../stubs/next-cloudinary'
+import { widgetStateSuccessAll } from '../../stubs/next-cloudinary'
 import { last, present } from '../support/assert'
 import { routerMock } from '../support/navigation'
 
@@ -205,7 +205,7 @@ describe('admin forms request failures', () => {
 
       render(<BannerForm initialData={null} />)
       widgetStateSuccess()
-      await user().type(screen.getByPlaceholderText('عنوان بنر'), 'Sale')
+      await user().type(screen.getByPlaceholderText('مثلاً حراج زمستانه'), 'Sale')
       await user().click(screen.getByRole('button', { name: 'ایجاد بنر' }))
 
       await waitFor(() => {
@@ -493,7 +493,7 @@ describe('logout failure paths', () => {
 })
 
 function widgetStateSuccess() {
-   widgetState.onSuccess?.({
+   widgetStateSuccessAll({
       info: {
          secure_url: 'https://res.cloudinary.com/demo/image/upload/v1/x.png',
       },

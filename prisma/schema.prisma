@@ -68,18 +68,18 @@ model CartItem {
 }
 
 model Owner {
-  id           String    @id @default(cuid())
-  email        String    @unique
-  phone        String?   @unique
-  name         String?
-  avatar       String?
-  otpHash      String?
-  otpExpiresAt DateTime?
-  otpAttempts  Int       @default(0)
+  id                String    @id @default(cuid())
+  email             String    @unique
+  phone             String?   @unique
+  name              String?
+  avatar            String?
+  otpHash           String?
+  otpExpiresAt      DateTime?
+  otpAttempts       Int       @default(0)
   /// Argon2id hash of the administrator password. Nullable because OTP sign-in
   /// predates it: every row created before the install wizard, and every
   /// OTP-only operator, keeps working with no password at all.
-  passwordHash String?   @db.Text
+  passwordHash      String?   @db.Text
   passwordUpdatedAt DateTime?
 
   createdAt DateTime @default(now())
@@ -94,11 +94,11 @@ model Owner {
 /// wizard. A row that exists with `completedAt = null` means "the wizard is
 /// still available".
 model InstallationState {
-  id String @id @default("default")
+  id          String    @id @default("default")
   /// Set exactly once, by `POST /api/install/complete`.
   completedAt DateTime?
   /// Application version that completed the installation (audit trail).
-  version String?
+  version     String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -111,14 +111,14 @@ model InstallationState {
 /// `MAIL_SMTP_*` environment variables remain the fallback so an existing
 /// deployment keeps sending without touching this table.
 model MailSetting {
-  id       String  @id @default("default")
-  service  String?
-  host     String?
-  port     Int?
-  secure   Boolean @default(true)
-  user     String?
+  id                String    @id @default("default")
+  service           String?
+  host              String?
+  port              Int?
+  secure            Boolean   @default(true)
+  user              String?
   /// Sealed SMTP password. Never expose this field through any read path.
-  passwordEncrypted String? @db.Text
+  passwordEncrypted String?   @db.Text
   passwordUpdatedAt DateTime?
 
   updatedAt DateTime @updatedAt
@@ -162,9 +162,9 @@ model Product {
   discount Int @default(0)
   stock    Int @default(0)
 
-  isPhysical  Boolean @default(true)
-  isAvailable Boolean @default(false)
-  isFeatured  Boolean @default(false)
+  isPhysical     Boolean @default(true)
+  isAvailable    Boolean @default(false)
+  isFeatured     Boolean @default(false)
   /// Fast/Jet fulfilment: the PDP and product cards show an express-delivery
   /// tag and the landing page lists these under "ارسال سریع".
   isFastDelivery Boolean @default(false)
@@ -191,12 +191,22 @@ model Category {
   id          String  @id @default(cuid())
   title       String  @unique
   description String?
+  image       String?
+
+  parentId String?
+  parent   Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children Category[] @relation("CategoryHierarchy")
+
+  sortOrder Int     @default(0)
+  isActive  Boolean @default(true)
 
   products Product[]
   banners  Banner[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([parentId, sortOrder])
 }
 
 model ProductReview {
@@ -346,10 +356,10 @@ model DiscountCode {
 }
 
 model Refund {
-  id     String @id @default(cuid())
+  id             String           @id @default(cuid())
   /// Requested refund, in Toman, never above the order's payable.
-  amount Int
-  reason String
+  amount         Int
+  reason         String
   /// Fulfilment status the order had before it entered `RefundProcessing`.
   /// A denied refund restores it, because `Denied` has no fulfilment path and
   /// a shipped or delivered order would otherwise stay stuck there forever.
@@ -544,8 +554,12 @@ model Blog {
 model Banner {
   id String @id @default(cuid())
 
-  label String
-  image String
+  label       String
+  image       String
+  mobileImage String?
+  linkUrl     String?
+  isActive    Boolean @default(true)
+  sortOrder   Int     @default(0)
 
   categories Category[]
 

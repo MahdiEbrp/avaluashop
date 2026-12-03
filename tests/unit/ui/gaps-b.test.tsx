@@ -5,7 +5,7 @@ import AddressesPage from '@/app/(store)/(routes)/profile/addresses/page'
 import EditProfilePage from '@/app/(store)/(routes)/profile/edit/page'
 import ProfileOrdersPage from '@/app/(store)/(routes)/profile/orders/page'
 import WishlistPage from '@/app/(store)/(routes)/wishlist/page'
-import { BannerForm } from '@/app/admin/(dashboard)/banners/[bannerId]/components/banner-form'
+import { BannerForm } from '@/app/admin/(dashboard)/banners/components/banner-form'
 import BannersPage from '@/app/admin/(dashboard)/banners/page'
 import { BrandForm } from '@/app/admin/(dashboard)/brands/[brandId]/components/brand-form'
 import BrandsPage from '@/app/admin/(dashboard)/brands/page'
@@ -67,36 +67,56 @@ afterEach(signOut)
 
 describe('empty admin collections still render their headings', () => {
    it.each([
-      ['banners', () => prismaMock.banner.findMany, 'بنرها (۰)', BannersPage],
-      ['brands', () => prismaMock.brand.findMany, 'برندها (۰)', BrandsPage],
+      [
+         'banners',
+         () => prismaMock.banner.findMany,
+         'بنرها (۰)',
+         'هنوز بنری ثبت نشده است. اولین بنر را بسازید.',
+         BannersPage,
+      ],
+      [
+         'brands',
+         () => prismaMock.brand.findMany,
+         'برندها (۰)',
+         'موردی یافت نشد.',
+         BrandsPage,
+      ],
       [
          'categories',
          () => prismaMock.category.findMany,
          'دسته‌بندی‌ها (۰)',
+         'دسته‌بندی‌ای با این مشخصات یافت نشد.',
          CategoriesPage,
       ],
       [
          'products',
          () => prismaMock.product.findMany,
          'محصولات (۰)',
+         'موردی یافت نشد.',
          ProductsPage,
       ],
-      ['users', () => prismaMock.user.findMany, 'مشتریان (۰)', UsersPage],
-      ['orders', () => prismaMock.order.findMany, 'سفارش‌ها (۰)', OrdersPage],
+      ['users', () => prismaMock.user.findMany, 'مشتریان (۰)', 'موردی یافت نشد.', UsersPage],
+      ['orders', () => prismaMock.order.findMany, 'سفارش‌ها (۰)', 'موردی یافت نشد.', OrdersPage],
       [
          'payments',
          () => prismaMock.payment.findMany,
          'پرداخت‌ها (۰)',
+         'موردی یافت نشد.',
          PaymentsPage,
       ],
-   ])('%s', async (_name, getDelegate, heading, Page) => {
+   ])('%s', async (_name, getDelegate, heading, emptyText, Page) => {
       getDelegate().mockResolvedValue([])
+      /* The new pages join extra lookups; keep them empty-but-valid. */
+      prismaMock.category.findMany.mockResolvedValue([])
+      prismaMock.brand.findMany.mockResolvedValue([])
+      prismaMock.product.count.mockResolvedValue(0)
+      prismaMock.product.findMany.mockResolvedValue([])
 
       const element = await (Page as () => Promise<never>)()
       render(element)
 
       expect(screen.getByText(heading)).toBeInTheDocument()
-      expect(screen.getByText('موردی یافت نشد.')).toBeInTheDocument()
+      expect(screen.getByText(emptyText)).toBeInTheDocument()
    })
 })
 
@@ -310,7 +330,7 @@ describe('admin form upload and delete wiring', () => {
          .find((button) => button.className.includes('destructive'))
       expect(removeButton).toBeUndefined()
 
-      await user().type(screen.getByPlaceholderText('عنوان بنر'), 'Sale')
+      await user().type(screen.getByPlaceholderText('مثلاً حراج زمستانه'), 'Sale')
       vi.unstubAllGlobals()
    })
 

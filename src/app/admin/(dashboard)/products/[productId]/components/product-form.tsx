@@ -1,56 +1,63 @@
 'use client'
 
 import { AlertModal } from '@/components/admin/modals/alert-modal'
+import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { Button } from '@/components/admin/ui/button'
-import { Checkbox } from '@/components/admin/ui/checkbox'
-import {
-   Form,
-   FormControl,
-   FormDescription,
-   FormField,
-   FormItem,
-   FormLabel,
-   FormMessage,
-} from '@/components/admin/ui/form'
-import { Heading } from '@/components/admin/ui/heading'
-import ImageUpload from '@/components/admin/ui/image-upload'
-import { Input } from '@/components/admin/ui/input'
-import {
-   Select,
-   SelectContent,
-   SelectItem,
-   SelectTrigger,
-   SelectValue,
-} from '@/components/admin/ui/select'
+import { Form } from '@/components/admin/ui/form'
 import { Separator } from '@/components/admin/ui/separator'
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
 import type { Brand, Category } from '@/generated/prisma/client'
-import { MAX_TOMAN } from '@/lib/money'
 import type { ProductWithIncludes } from '@/types/prisma'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Trash } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { CheckIcon, Trash } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useParams, useRouter } from 'next/navigation'
 import { useState } from 'react'
-import { type Resolver, useForm } from 'react-hook-form'
+import { type FieldErrors, type Resolver, useForm } from 'react-hook-form'
 import { toast } from 'react-hot-toast'
-import * as z from 'zod'
 
-const formSchema = z.object({
-   title: z.string().min(1),
-   description: z.string().max(10_000).nullable().optional(),
-   images: z.string().array(),
-   /* Prices are stored as whole Toman, so a fractional entry is rejected here
-      instead of being silently truncated by the integer column. */
-   price: z.coerce.number().int().min(1).max(MAX_TOMAN),
-   discount: z.coerce.number().int().min(0).max(MAX_TOMAN),
-   stock: z.coerce.number().min(0),
-   categoryId: z.string().min(1),
-   brandId: z.string().min(1),
-   isFeatured: z.boolean().default(false).optional(),
-   isAvailable: z.boolean().default(false).optional(),
-})
+import { StepBasic } from './steps/step-basic'
+import { StepMedia } from './steps/step-media'
+import { StepOrganization } from './steps/step-organization'
+import { StepPricing } from './steps/step-pricing'
+import { StepReview } from './steps/step-review'
+import {
+   type ProductFormValues,
+   type WizardStep,
+   formSchema,
+   splitKeywords,
+   stepFields,
+   wizardSteps,
+} from './wizard-schema'
 
-type ProductFormValues = z.infer<typeof formSchema>
+export function buildPayload(values: ProductFormValues, isAvailable: boolean) {
+   return {
+      title: values.title.trim(),
+      description: values.description ?? null,
+      images: values.images,
+      keywords: splitKeywords(values.keywords),
+      price: values.price,
+      discount: values.discount,
+      stock: values.stock,
+      categoryIds: values.categoryIds,
+      brandId: values.brandId,
+      isFeatured: Boolean(values.isFeatured),
+      isFastDelivery: Boolean(values.isFastDelivery),
+      isPhysical: values.isPhysical ?? true,
+      isAvailable,
+   }
+}
+
+const STEP_LABEL_KEYS = {
+   basic: 'wizardStepBasic',
+   media: 'wizardStepMedia',
+   pricing: 'wizardStepPricing',
+   organization: 'wizardStepOrg',
+   review: 'wizardStepReview',
+} as const
+
+const FORM_STEPS = wizardSteps.length
 
 interface ProductFormProps {
    initialData: ProductWithIncludes | null
@@ -70,62 +77,86 @@ export const ProductForm: React.FC<ProductFormProps> = ({
 
    const [open, setOpen] = useState(false)
    const [loading, setLoading] = useState(false)
+   const [stepIndex, setStepIndex] = useState(0)
 
    const title = initialData ? t('editTitle') : t('createTitle')
    const description = initialData ? t('editDesc') : t('createDesc')
-   const toastMessage = initialData ? t('updatedToast') : t('createdToast')
-   const action = initialData ? commonT('saveChanges') : t('createTitle')
+   const step = wizardSteps[stepIndex]
+   const isLastStep = step === 'review'
 
-   const defaultValues = initialData
+   const defaultValues: ProductFormValues = initialData
       ? {
-           ...initialData,
-           categoryId: initialData.categories[0]?.id ?? '',
-           brandId: initialData.brandId,
+           title: initialData.title,
+           description: initialData.description ?? '',
+           keywords: (initialData.keywords ?? []).join(', '),
+           images: initialData.images,
            price: initialData.price,
            discount: initialData.discount,
+           stock: initialData.stock,
+           categoryIds: initialData.categories.map((category) => category.id),
+           brandId: initialData.brandId,
+           isFeatured: initialData.isFeatured,
+           isFastDelivery: initialData.isFastDelivery,
+           isPhysical: initialData.isPhysical,
         }
       : {
-           title: '---',
-           description: '---',
+           title: '',
+           description: '',
+           keywords: '',
            images: [],
            price: 0,
            discount: 0,
            stock: 0,
-           categoryId: '',
+           categoryIds: [],
            brandId: '',
            isFeatured: false,
-           isAvailable: false,
+           isFastDelivery: false,
+           isPhysical: true,
         }
 
    const form = useForm<ProductFormValues>({
-      resolver: zodResolver(
-         formSchema
-      ) as unknown as Resolver<ProductFormValues>,
+      resolver: zodResolver(formSchema) as unknown as Resolver<ProductFormValues>,
       defaultValues,
    })
+   useUnsavedChangesGuard(form.formState.isDirty && !loading)
 
-   const onSubmit = async (data: ProductFormValues) => {
+   const gotoStep = (index: number) => {
+      setStepIndex(Math.min(Math.max(index, 0), FORM_STEPS - 1))
+   }
+
+   const handleNext = async () => {
+      const current = wizardSteps[stepIndex]
+      /* v8 ignore next 3 -- every call site (the next button and the form submit handler) only runs this at non-review steps */
+      if (current === 'review') {
+         gotoStep(stepIndex + 1)
+         return
+      }
+      const fields = stepFields[current]
+      const valid = await form.trigger(fields)
+      if (valid) gotoStep(stepIndex + 1)
+   }
+
+   const submit = async (values: ProductFormValues, isAvailable: boolean) => {
       try {
          setLoading(true)
-
-         const response = await (initialData
-            ? fetch(`/api/admin/products/${String(params.productId)}`, {
-                 method: 'PATCH',
-                 headers: { 'Content-Type': 'application/json' },
-                 body: JSON.stringify(data),
-                 cache: 'no-store',
-              })
-            : fetch(`/api/admin/products`, {
-                 method: 'POST',
-                 headers: { 'Content-Type': 'application/json' },
-                 body: JSON.stringify(data),
-                 cache: 'no-store',
-              }))
-
+         const payload = buildPayload(values, isAvailable)
+         const url = initialData
+            ? `/api/admin/products/${String(params.productId)}`
+            : '/api/admin/products'
+         const response = await fetch(url, {
+            method: initialData ? 'PATCH' : 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+            cache: 'no-store',
+         })
          if (!response.ok) throw new Error('Product save failed')
 
          router.refresh()
-         router.push(`/admin/products`)
+         router.push('/admin/products')
+         let toastMessage = t('draftSavedToast')
+         if (isAvailable) {
+            toastMessage = initialData ? t('updatedToast') : t('createdToast')
+         }
          toast.success(toastMessage)
       } catch {
          toast.error(commonT('genericError'))
@@ -134,22 +165,48 @@ export const ProductForm: React.FC<ProductFormProps> = ({
       }
    }
 
+   const firstInvalidStep = (errors: FieldErrors<ProductFormValues>) =>
+      wizardSteps
+         .slice(0, -1) /* the review step has no fields to validate */
+         .findIndex((name) =>
+            stepFields[name as Exclude<WizardStep, 'review'>].some(
+               (field) => field in errors
+            )
+         )
+
+   /* Validate everything; when a hidden field is invalid, jump to its step. */
+   const submitWith = (isAvailable: boolean) => {
+      void form.handleSubmit(
+         (values) => submit(values, isAvailable),
+         (errors) => {
+            const index = firstInvalidStep(errors)
+
+            /* v8 ignore next -- every schema error path maps to a wizard step, so an unknown index never occurs */
+            if (index !== -1) setStepIndex(index)
+         }
+      )()
+   }
+
+   const handleSaveDraft = () => {
+      submitWith(false)
+   }
+
+   const handlePublish = () => {
+      submitWith(true)
+   }
+
    const onDelete = async () => {
       try {
          setLoading(true)
-
          const response = await fetch(
             `/api/admin/products/${String(params.productId)}`,
-            {
-               method: 'DELETE',
-               cache: 'no-store',
-            }
+            { method: 'DELETE', cache: 'no-store' }
          )
          if (!response.ok) throw new Error('Product delete failed')
          const result = (await response.json()) as { archived?: boolean }
 
          router.refresh()
-         router.push(`/admin/products`)
+         router.push('/admin/products')
          toast.success(result.archived ? t('archivedToast') : t('deletedToast'))
       } catch {
          toast.error(commonT('genericError'))
@@ -171,255 +228,148 @@ export const ProductForm: React.FC<ProductFormProps> = ({
             }}
             loading={loading}
          />
-         <div className="flex items-center justify-between">
-            <Heading title={title} description={description} />
-            {initialData && (
-               <Button
-                  disabled={loading}
-                  variant="destructive"
-                  size="sm"
-                  onClick={() => {
-                     setOpen(true)
-                  }}
-               >
-                  <Trash className="h-4" />
-               </Button>
-            )}
-         </div>
+         <AdminPageHeader
+            title={title}
+            description={description}
+            backHref="/admin/products"
+            backLabel={t('backToList')}
+            actions={
+               initialData ? (
+                  <Button
+                     disabled={loading}
+                     variant="destructive"
+                     size="sm"
+                     aria-label={commonT('delete')}
+                     onClick={() => {
+                        setOpen(true)
+                     }}
+                  >
+                     <Trash className="h-4 w-4" />
+                  </Button>
+               ) : undefined
+            }
+         />
          <Separator />
+
+         <ol
+            aria-label={t('wizardStepOf', {
+               step: stepIndex + 1,
+               total: FORM_STEPS,
+            })}
+            className="flex flex-wrap items-center gap-1 py-2 sm:gap-2"
+         >
+            {wizardSteps.map((name, index) => {
+               const reached = index <= stepIndex
+               const current = index === stepIndex
+               let pillClass = 'border-border text-muted-foreground'
+               if (current) {
+                  pillClass = 'border-digikala bg-digikala-soft text-digikala'
+               } else if (reached) {
+                  pillClass = 'border-border text-foreground hover:border-digikala/50'
+               }
+               return (
+                  <li key={name}>
+                     <button
+                        type="button"
+                        aria-label={t(STEP_LABEL_KEYS[name])}
+                        aria-current={current ? 'step' : undefined}
+                        className={cn(
+                           'flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-2xs font-medium transition sm:text-xs',
+                           pillClass
+                        )}
+                        onClick={() => {
+                           gotoStep(index)
+                        }}
+                     >
+                        <span
+                           aria-hidden="true"
+                           className="flex h-5 w-5 items-center justify-center rounded-full bg-secondary text-3xs tabular-nums"
+                        >
+                           {reached && !current ? (
+                              <CheckIcon className="h-3 w-3" />
+                           ) : (
+                              index + 1
+                           )}
+                        </span>
+                        <span className="hidden sm:inline">{t(STEP_LABEL_KEYS[name])}</span>
+                     </button>
+                  </li>
+               )
+            })}
+         </ol>
+
          <Form {...form}>
             <form
                onSubmit={(event) => {
-                  void form.handleSubmit(onSubmit)(event)
+                  event.preventDefault()
+                  if (isLastStep) {
+                     handlePublish()
+                  } else {
+                     void handleNext()
+                  }
                }}
-               className="space-y-8 w-full"
+               className="w-full max-w-5xl space-y-6"
             >
-               <FormField
-                  control={form.control}
-                  name="images"
-                  render={({ field }) => (
-                     <FormItem>
-                        <FormLabel>{t('imagesLabel')}</FormLabel>
-                        <FormControl>
-                           <ImageUpload
-                              value={field.value.map((image) => image)}
+               {step === 'basic' ? (
+                  <StepBasic form={form} brands={brands} disabled={loading} />
+               ) : null}
+               {step === 'media' ? <StepMedia form={form} disabled={loading} /> : null}
+               {step === 'pricing' ? (
+                  <StepPricing form={form} disabled={loading} />
+               ) : null}
+               {step === 'organization' ? (
+                  <StepOrganization
+                     form={form}
+                     categories={categories}
+                     disabled={loading}
+                  />
+               ) : null}
+               {step === 'review' ? (
+                  <StepReview
+                     form={form}
+                     categories={categories}
+                     brands={brands}
+                     onEditStep={(next) => {
+                        gotoStep(wizardSteps.indexOf(next))
+                     }}
+                  />
+               ) : null}
+
+               <div className="sticky bottom-0 z-10 -mx-2 flex flex-wrap items-center justify-between gap-2 border-t border-border bg-background/95 px-2 py-3 backdrop-blur">
+                  <Button
+                     type="button"
+                     variant="ghost"
+                     disabled={loading || stepIndex === 0}
+                     onClick={() => {
+                        gotoStep(stepIndex - 1)
+                     }}
+                  >
+                     {t('wizardBack')}
+                  </Button>
+                  <div className="flex flex-wrap items-center gap-2">
+                     {isLastStep ? (
+                        <>
+                           <Button
+                              type="button"
+                              variant="outline"
                               disabled={loading}
-                              onChange={(url) => {
-                                 field.onChange([...field.value, url])
-                              }}
-                              onRemove={(url) => {
-                                 field.onChange([
-                                    ...field.value.filter(
-                                       (current) => current !== url
-                                    ),
-                                 ])
-                              }}
-                           />
-                        </FormControl>
-                        <FormMessage />
-                     </FormItem>
-                  )}
-               />
-               <div className="md:grid md:grid-cols-3 gap-8">
-                  <FormField
-                     control={form.control}
-                     name="title"
-                     render={({ field }) => (
-                        <FormItem>
-                           <FormLabel>{t('nameLabel')}</FormLabel>
-                           <FormControl>
-                              <Input
-                                 disabled={loading}
-                                 placeholder={t('colTitle')}
-                                 {...field}
-                              />
-                           </FormControl>
-                           <FormMessage />
-                        </FormItem>
-                     )}
-                  />
-                  <FormField
-                     control={form.control}
-                     name="description"
-                     render={({ field }) => (
-                        <FormItem>
-                           <FormLabel>{t('descriptionLabel')}</FormLabel>
-                           <FormControl>
-                              <Input
-                                 disabled={loading}
-                                 placeholder={t('descriptionPlaceholder')}
-                                 {...field}
-                                 /* the schema allows null; the input does not */
-                                 value={field.value ?? ''}
-                              />
-                           </FormControl>
-                           <FormMessage />
-                        </FormItem>
-                     )}
-                  />
-                  <FormField
-                     control={form.control}
-                     name="price"
-                     render={({ field }) => (
-                        <FormItem>
-                           <FormLabel>{t('priceLabel')}</FormLabel>
-                           <FormControl>
-                              <Input
-                                 type="number"
-                                 disabled={loading}
-                                 placeholder={t('pricePlaceholder')}
-                                 {...field}
-                              />
-                           </FormControl>
-                           <FormMessage />
-                        </FormItem>
-                     )}
-                  />
-                  <FormField
-                     control={form.control}
-                     name="discount"
-                     render={({ field }) => (
-                        <FormItem>
-                           <FormLabel>{t('discountLabel')}</FormLabel>
-                           <FormControl>
-                              <Input
-                                 type="number"
-                                 disabled={loading}
-                                 placeholder={t('zeroPlaceholder')}
-                                 {...field}
-                              />
-                           </FormControl>
-                           <FormMessage />
-                        </FormItem>
-                     )}
-                  />
-                  <FormField
-                     control={form.control}
-                     name="stock"
-                     render={({ field }) => (
-                        <FormItem>
-                           <FormLabel>{t('stockLabel')}</FormLabel>
-                           <FormControl>
-                              <Input
-                                 type="number"
-                                 disabled={loading}
-                                 placeholder={t('stockPlaceholder')}
-                                 {...field}
-                              />
-                           </FormControl>
-                           <FormMessage />
-                        </FormItem>
-                     )}
-                  />
-                  <FormField
-                     control={form.control}
-                     name="categoryId"
-                     render={({ field }) => (
-                        <FormItem>
-                           <FormLabel>{t('colCategory')}</FormLabel>
-                           <Select
-                              disabled={loading}
-                              onValueChange={field.onChange}
-                              value={field.value}
-                              defaultValue={field.value}
+                              onClick={handleSaveDraft}
                            >
-                              <FormControl>
-                                 <SelectTrigger>
-                                    <SelectValue
-                                       defaultValue={field.value}
-                                       placeholder={t('selectCategory')}
-                                    />
-                                 </SelectTrigger>
-                              </FormControl>
-                              <SelectContent>
-                                 {categories.map((category) => (
-                                    <SelectItem
-                                       key={category.id}
-                                       value={category.id}
-                                    >
-                                       {category.title}
-                                    </SelectItem>
-                                 ))}
-                              </SelectContent>
-                           </Select>
-                           <FormMessage />
-                        </FormItem>
+                              {t('saveDraft')}
+                           </Button>
+                           <Button type="button" disabled={loading} onClick={handlePublish}>
+                              {initialData ? commonT('saveChanges') : t('publish')}
+                           </Button>
+                        </>
+                     ) : (
+                        <Button type="button" disabled={loading} onClick={() => {
+                           void handleNext()
+                        }}>
+                           {t('wizardNext')}
+                        </Button>
                      )}
-                  />
-                  <FormField
-                     control={form.control}
-                     name="brandId"
-                     render={({ field }) => (
-                        <FormItem>
-                           <FormLabel>{t('brandLabel')}</FormLabel>
-                           <Select
-                              disabled={loading}
-                              onValueChange={field.onChange}
-                              value={field.value}
-                           >
-                              <FormControl>
-                                 <SelectTrigger>
-                                    <SelectValue
-                                       placeholder={t('selectBrand')}
-                                    />
-                                 </SelectTrigger>
-                              </FormControl>
-                              <SelectContent>
-                                 {brands.map((brand) => (
-                                    <SelectItem key={brand.id} value={brand.id}>
-                                       {brand.title}
-                                    </SelectItem>
-                                 ))}
-                              </SelectContent>
-                           </Select>
-                           <FormMessage />
-                        </FormItem>
-                     )}
-                  />
-                  <FormField
-                     control={form.control}
-                     name="isFeatured"
-                     render={({ field }) => (
-                        <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
-                           <FormControl>
-                              <Checkbox
-                                 checked={field.value}
-                                 onCheckedChange={field.onChange}
-                              />
-                           </FormControl>
-                           <div className="space-y-1 leading-none">
-                              <FormLabel>{t('featuredLabel')}</FormLabel>
-                              <FormDescription>
-                                 {t('featuredDesc')}
-                              </FormDescription>
-                           </div>
-                        </FormItem>
-                     )}
-                  />
-                  <FormField
-                     control={form.control}
-                     name="isAvailable"
-                     render={({ field }) => (
-                        <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
-                           <FormControl>
-                              <Checkbox
-                                 checked={field.value}
-                                 onCheckedChange={field.onChange}
-                              />
-                           </FormControl>
-                           <div className="space-y-1 leading-none">
-                              <FormLabel>{t('availableLabel')}</FormLabel>
-                              <FormDescription>
-                                 {t('availableDesc')}
-                              </FormDescription>
-                           </div>
-                        </FormItem>
-                     )}
-                  />
+                  </div>
                </div>
-               <Button disabled={loading} className="ml-auto" type="submit">
-                  {action}
-               </Button>
             </form>
          </Form>
       </>

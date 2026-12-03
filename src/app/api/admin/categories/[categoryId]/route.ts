@@ -1,4 +1,6 @@
 import { CATALOG_TAG } from '@/lib/catalog'
+import { wouldCreateCycle } from '@/lib/category-cycle'
+import { mediaUrlSchema } from '@/lib/cloudinary'
 import prisma from '@/lib/prisma'
 import { adminId } from '@/lib/require-admin'
 import { revalidateTag } from 'next/cache'
@@ -13,6 +15,10 @@ const categoryPatchSchema = z
    .object({
       title: z.string().trim().min(2).max(100).optional(),
       description: z.string().trim().max(500).nullable().optional(),
+      image: mediaUrlSchema.nullable().optional(),
+      parentId: z.string().trim().min(1).nullable().optional(),
+      isActive: z.boolean().optional(),
+      sortOrder: z.number().int().min(0).max(100_000).optional(),
    })
    .refine((value) => Object.keys(value).length > 0, {
       message: 'At least one field is required',
@@ -64,6 +70,15 @@ export async function PATCH(req: Request, context: RouteContext) {
             { status: 400 }
          )
       const input = categoryPatchSchema.parse(await req.json())
+      if (
+         input.parentId !== undefined &&
+         (await wouldCreateCycle(categoryId, input.parentId ?? null))
+      ) {
+         return NextResponse.json(
+            { message: 'CATEGORY_CYCLE' },
+            { status: 400 }
+         )
+      }
       const category = await prisma.category.update({
          where: { id: categoryId },
          data: input,

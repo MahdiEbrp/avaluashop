@@ -18,10 +18,17 @@ const productSchema = z
       price: z.number().int().positive().max(MAX_TOMAN),
       discount: z.number().int().min(0).max(MAX_TOMAN),
       stock: z.number().int().min(0).max(1_000_000),
-      categoryId: z.string().min(1),
+      categoryId: z.string().min(1).optional(),
+      categoryIds: z.array(z.string().min(1)).min(1).max(20).optional(),
       brandId: z.string().min(1),
       isFeatured: z.boolean().default(false),
       isAvailable: z.boolean().default(false),
+      isFastDelivery: z.boolean().default(false),
+      isPhysical: z.boolean().default(true),
+   })
+   .refine((value) => Boolean(value.categoryId) || Boolean(value.categoryIds?.length), {
+      message: 'At least one category is required',
+      path: ['categoryIds'],
    })
    .refine((value) => value.discount <= value.price, {
       message: 'Discount cannot exceed price',
@@ -71,18 +78,23 @@ export async function POST(req: Request) {
 
    try {
       const input = productSchema.parse(await req.json())
-      const [brand, category] = await Promise.all([
+      /* The schema refine guarantees at least one of the two shapes below. */
+      const categoryIds = [
+         ...(input.categoryIds ?? []),
+         ...(input.categoryId ? [input.categoryId] : []),
+      ]
+      const [brand, categories] = await Promise.all([
          prisma.brand.findUnique({
             where: { id: input.brandId },
             select: { id: true },
          }),
-         prisma.category.findUnique({
-            where: { id: input.categoryId },
+         prisma.category.findMany({
+            where: { id: { in: categoryIds } },
             select: { id: true },
          }),
       ])
 
-      if (!brand || !category) {
+      if (!brand || categories.length !== categoryIds.length) {
          return NextResponse.json(
             { message: 'BRAND_OR_CATEGORY_NOT_FOUND' },
             { status: 400 }
@@ -100,8 +112,10 @@ export async function POST(req: Request) {
             stock: input.stock,
             isFeatured: input.isFeatured,
             isAvailable: input.isAvailable && input.stock > 0,
+            isFastDelivery: input.isFastDelivery,
+            isPhysical: input.isPhysical,
             brand: { connect: { id: input.brandId } },
-            categories: { connect: { id: input.categoryId } },
+            categories: { connect: categoryIds.map((id) => ({ id })) },
          },
          include: { categories: true, brand: true },
       })
