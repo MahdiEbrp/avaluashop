@@ -6,7 +6,7 @@ import { Plus } from 'lucide-react'
 import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 
-import { BrandColumn, BrandsClient } from './components/table'
+import { type BrandColumn, BrandsClient } from './components/table'
 
 export const dynamic = 'force-dynamic'
 
