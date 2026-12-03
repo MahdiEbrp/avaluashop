@@ -3,7 +3,13 @@ import { AdminStats } from '@/components/admin/shared/stats'
 import { Button } from '@/components/admin/ui/button'
 import prisma from '@/lib/prisma'
 import type { Prisma } from '@/generated/prisma/client'
-import { Plus } from 'lucide-react'
+import {
+   AlertTriangleIcon,
+   BadgePercentIcon,
+   CheckCircle2Icon,
+   PackageIcon,
+   PlusIcon,
+} from 'lucide-react'
 import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 
@@ -52,6 +58,16 @@ function buildWhere(params: SearchParams): Prisma.ProductWhereInput {
    return where
 }
 
+const hasActiveFilters = (params: SearchParams): boolean =>
+   Boolean(
+      params.q?.trim() ||
+         params.category ||
+         params.brand ||
+         params.availability ||
+         params.discount === '1' ||
+         params.stock
+   )
+
 function buildPageUrl(params: SearchParams, page: number) {
    const query = new URLSearchParams()
    for (const [key, value] of Object.entries({ ...params, page: String(page) })) {
@@ -68,6 +84,7 @@ export default async function ProductsPage({
    const params = (await searchParams) ?? {}
    const page = parsePage(params.page)
    const where = buildWhere(params)
+   const filtersActive = hasActiveFilters(params)
    const [t, commonT] = await Promise.all([
       getTranslations('adminProducts'),
       getTranslations('common'),
@@ -134,7 +151,7 @@ export default async function ProductsPage({
    }))
 
    return (
-      <div className="my-6 block space-y-4">
+      <div className="space-y-4 py-5 sm:py-6">
          <AdminPageHeader
             title={t('pageTitle', { count: nf.format(filteredCount) })}
             description={t('pageDescription')}
@@ -153,7 +170,7 @@ export default async function ProductsPage({
                   }))} />
                   <Link href="/admin/products/new">
                      <Button>
-                        <Plus className="me-2 h-4 w-4" aria-hidden="true" /> {t('addNew')}
+                        <PlusIcon className="me-2 h-4 w-4" aria-hidden="true" /> {t('addNew')}
                      </Button>
                   </Link>
                </>
@@ -162,39 +179,47 @@ export default async function ProductsPage({
 
          <AdminStats
             items={[
-               { id: 'total', label: t('statsTotal'), value: nf.format(totalProducts) },
+               {
+                  id: 'total',
+                  label: t('statsTotal'),
+                  value: nf.format(totalProducts),
+                  icon: PackageIcon,
+               },
                {
                   id: 'available',
                   label: t('statsAvailable'),
                   value: nf.format(totalAvailable),
                   tone: 'success',
+                  icon: CheckCircle2Icon,
                },
                {
                   id: 'low',
                   label: t('statsLowStock'),
                   value: nf.format(totalLowStock),
                   tone: 'warning',
+                  icon: AlertTriangleIcon,
                },
                {
                   id: 'discounted',
                   label: t('statsDiscounted'),
                   value: nf.format(totalDiscounted),
+                  icon: BadgePercentIcon,
                },
             ]}
          />
 
          <ProductsFilters categories={categories} brands={brands} />
 
-         <ProductsTable data={formattedProducts} />
+         <ProductsTable data={formattedProducts} hasActiveFilters={filtersActive} />
 
          <div className="flex items-center justify-between text-sm">
-            <span>
+            <span className="text-muted-foreground">
                {t('pageOf', { page: nf.format(page), totalPages: nf.format(totalPages) })}
             </span>
             <div className="flex gap-2">
                {page > 1 ? (
                   <Link
-                     className="rounded-md border px-3 py-2"
+                     className="rounded-lg border border-border px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                      href={buildPageUrl(params, page - 1)}
                   >
                      {commonT('previous')}
@@ -202,14 +227,14 @@ export default async function ProductsPage({
                ) : (
                   <span
                      aria-disabled="true"
-                     className="rounded-md border px-3 py-2 text-muted-foreground"
+                     className="rounded-lg border border-border px-3 py-2 text-muted-foreground/60"
                   >
                      {commonT('previous')}
                   </span>
                )}
                {page < totalPages ? (
                   <Link
-                     className="rounded-md border px-3 py-2"
+                     className="rounded-lg border border-border px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                      href={buildPageUrl(params, page + 1)}
                   >
                      {commonT('next')}
@@ -217,7 +242,7 @@ export default async function ProductsPage({
                ) : (
                   <span
                      aria-disabled="true"
-                     className="rounded-md border px-3 py-2 text-muted-foreground"
+                     className="rounded-lg border border-border px-3 py-2 text-muted-foreground/60"
                   >
                      {commonT('next')}
                   </span>

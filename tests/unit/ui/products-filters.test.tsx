@@ -82,8 +82,7 @@ describe('ProductsFilters', () => {
    it.each([
       { label: 'دسته‌بندی', option: 'Shoes', expected: '/admin/products?category=c1' },
       { label: 'برند', option: 'Acme', expected: '/admin/products?brand=br1' },
-      { label: 'وضعیت انتشار', option: 'غیرفعال', expected: '/admin/products?availability=unavailable' },
-      { label: 'تخفیف', option: 'فقط تخفیف‌دار', expected: '/admin/products?discount=1' },
+      { label: 'وضعیت', option: 'غیرفعال', expected: '/admin/products?availability=unavailable' },
       { label: 'موجودی', option: 'ناموجود', expected: '/admin/products?stock=out' },
    ])('selects an option in $label', async ({ label, option, expected }) => {
       render(<ProductsFilters categories={categories} brands={brands} />)
@@ -97,8 +96,7 @@ describe('ProductsFilters', () => {
    it.each([
       { label: 'دسته‌بندی', param: 'category=c1' },
       { label: 'برند', param: 'brand=br1' },
-      { label: 'وضعیت انتشار', param: 'availability=unavailable' },
-      { label: 'تخفیف', param: 'discount=1' },
+      { label: 'وضعیت', param: 'availability=unavailable' },
       { label: 'موجودی', param: 'stock=out' },
    ])('clears a previously selected $label', async ({ label, param }) => {
       currentSearchParams = new URLSearchParams(param)
@@ -108,6 +106,64 @@ describe('ProductsFilters', () => {
       await user().click(
          await screen.findByRole('option', { name: 'همه' })
       )
+
+      expect(routerMock.push).toHaveBeenCalledWith('/admin/products')
+   })
+
+   it('hides the discount filter until the advanced section is opened', async () => {
+      render(<ProductsFilters categories={categories} brands={brands} />)
+
+      expect(
+         screen.queryByRole('combobox', { name: 'تخفیف' })
+      ).not.toBeInTheDocument()
+
+      const toggle = screen.getByRole('button', { name: 'فیلتر پیشرفته' })
+
+      expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      await user().click(toggle)
+      expect(toggle).toHaveAttribute('aria-expanded', 'true')
+      expect(
+         screen.getByRole('combobox', { name: 'تخفیف' })
+      ).toBeInTheDocument()
+
+      await user().click(toggle)
+      expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      expect(
+         screen.queryByRole('combobox', { name: 'تخفیف' })
+      ).not.toBeInTheDocument()
+   })
+
+   it('keeps the advanced section open when a discount filter is already active', () => {
+      currentSearchParams = new URLSearchParams('discount=1')
+      render(<ProductsFilters categories={categories} brands={brands} />)
+
+      expect(screen.getByRole('button', { name: 'فیلتر پیشرفته' })).toHaveAttribute(
+         'aria-expanded',
+         'true'
+      )
+      expect(
+         screen.getByRole('combobox', { name: 'تخفیف' })
+      ).toBeInTheDocument()
+   })
+
+   it('selects a discount option after opening the advanced section', async () => {
+      render(<ProductsFilters categories={categories} brands={brands} />)
+
+      await user().click(screen.getByRole('button', { name: 'فیلتر پیشرفته' }))
+      await user().click(screen.getByRole('combobox', { name: 'تخفیف' }))
+      await user().click(
+         await screen.findByRole('option', { name: 'فقط تخفیف‌دار' })
+      )
+
+      expect(routerMock.push).toHaveBeenCalledWith('/admin/products?discount=1')
+   })
+
+   it('clears a previously selected discount after opening the advanced section', async () => {
+      currentSearchParams = new URLSearchParams('discount=1')
+      render(<ProductsFilters categories={categories} brands={brands} />)
+
+      await user().click(screen.getByRole('combobox', { name: 'تخفیف' }))
+      await user().click(await screen.findByRole('option', { name: 'همه' }))
 
       expect(routerMock.push).toHaveBeenCalledWith('/admin/products')
    })

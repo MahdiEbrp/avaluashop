@@ -92,7 +92,7 @@ describe('empty admin collections still render their headings', () => {
          'products',
          () => prismaMock.product.findMany,
          'محصولات (۰)',
-         'موردی یافت نشد.',
+         'هنوز محصولی ثبت نشده',
          ProductsPage,
       ],
       ['users', () => prismaMock.user.findMany, 'مشتریان (۰)', 'موردی یافت نشد.', UsersPage],
