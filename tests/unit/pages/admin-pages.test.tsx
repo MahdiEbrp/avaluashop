@@ -208,6 +208,45 @@ describe('admin list pages', () => {
       expect(screen.getByText('دسته‌بندی‌ها (۱)')).toBeInTheDocument()
    })
 
+   it('categories list prunes the tree by status and reports the visible count', async () => {
+      prismaMock.category.findMany.mockResolvedValue([
+         { ...category, id: 'r1', title: 'زیورآلات', isActive: true, parentId: null, _count: { products: 2 } },
+         { ...category, id: 'c1', title: 'گردنبند', isActive: true, parentId: 'r1', sortOrder: 0, _count: { products: 1 } },
+         { ...category, id: 'c2', title: 'گوشواره', isActive: false, parentId: 'r1', sortOrder: 1, _count: { products: 0 } },
+         { ...category, id: 'r2', title: 'کیف', isActive: false, parentId: null, sortOrder: 1, _count: { products: 0 } },
+      ])
+
+      render(
+         await CategoriesPage({
+            searchParams: Promise.resolve({ status: 'inactive' }),
+         })
+      )
+
+      /* The inactive branches survive (r2 plus c2), keeping r1 as the
+         container — three visible nodes total. */
+      expect(screen.getByText('دسته‌بندی‌ها (۳)')).toBeInTheDocument()
+      expect(screen.getByText('گوشواره')).toBeInTheDocument()
+      expect(screen.getByText('کیف')).toBeInTheDocument()
+   })
+
+   it('categories list prunes the tree by search query, keeping ancestors', async () => {
+      prismaMock.category.findMany.mockResolvedValue([
+         { ...category, id: 'r1', title: 'زیورآلات', isActive: true, parentId: null, _count: { products: 2 } },
+         { ...category, id: 'c1', title: 'گردنبند', isActive: true, parentId: 'r1', sortOrder: 0, _count: { products: 1 } },
+         { ...category, id: 'r2', title: 'کیف', isActive: true, parentId: null, sortOrder: 1, _count: { products: 4 } },
+      ])
+
+      render(
+         await CategoriesPage({
+            searchParams: Promise.resolve({ q: 'گردنبند' }),
+         })
+      )
+
+      expect(screen.getByText('دسته‌بندی‌ها (۲)')).toBeInTheDocument()
+      expect(screen.getByText('گردنبند')).toBeInTheDocument()
+      expect(screen.queryByText('کیف')).not.toBeInTheDocument()
+   })
+
    it('products list', async () => {
       prismaMock.product.count.mockResolvedValue(2)
       prismaMock.product.findMany.mockResolvedValue([
@@ -436,11 +475,102 @@ describe('admin list pages', () => {
 
    it('payments list', async () => {
       prismaMock.payment.findMany.mockResolvedValue([payment])
+      prismaMock.payment.count.mockResolvedValue(1)
+      prismaMock.payment.aggregate.mockResolvedValue({ _sum: { payable: 120 } })
 
-      render(await PaymentsPage())
+      render(await PaymentsPage({ searchParams: Promise.resolve({}) }))
 
       expect(screen.getByText('پرداخت‌ها (۱)')).toBeInTheDocument()
-      expect(screen.getByText('پرداخت #۷')).toBeInTheDocument()
+      expect(screen.getAllByText('پرداخت #۷').length).toBeGreaterThan(0)
+      const args = prismaMock.payment.findMany.mock.calls[0][0]
+
+      expect(args.skip).toBe(0)
+      expect(args.orderBy).toEqual({ createdAt: 'desc' })
+   })
+
+   it('payments list paginates forwards and backwards', async () => {
+      prismaMock.payment.findMany.mockResolvedValue([payment])
+      prismaMock.payment.count.mockResolvedValue(25)
+      prismaMock.payment.aggregate.mockResolvedValue({ _sum: { payable: 120 } })
+
+      const first = render(
+         await PaymentsPage({ searchParams: Promise.resolve({ page: '1' }) })
+      )
+
+      expect(screen.getByRole('link', { name: 'بعدی' })).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'قبلی' })).not.toBeInTheDocument()
+      first.unmount()
+
+      prismaMock.payment.findMany.mockClear()
+      const last = render(
+         await PaymentsPage({ searchParams: Promise.resolve({ page: '3' }) })
+      )
+
+      expect(screen.getByRole('link', { name: 'قبلی' })).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'بعدی' })).not.toBeInTheDocument()
+      last.unmount()
+   })
+
+   it('payments list honours every filter', async () => {
+      prismaMock.payment.findMany.mockResolvedValue([])
+
+      render(
+         await PaymentsPage({
+            searchParams: Promise.resolve({
+               sort: 'highest_payable',
+               status: 'Paid',
+               page: '2',
+               minAmount: '10',
+               maxAmount: '100',
+               q: 'علی',
+               number: '۴۲',
+               from: '2026-11-01',
+               to: '2026-12-01',
+            }),
+         })
+      )
+
+      const args = prismaMock.payment.findMany.mock.calls[0][0]
+
+      expect(args.skip).toBe(12)
+      expect(args.orderBy).toEqual({ payable: 'desc' })
+      expect(args.where).toMatchObject({
+         status: 'Paid',
+         number: 42,
+         payable: { gte: 10, lte: 100 },
+         user: { name: { contains: 'علی', mode: 'insensitive' } },
+      })
+      expect(args.where.createdAt.gte).toBeInstanceOf(Date)
+      expect(args.where.createdAt.lte).toBeInstanceOf(Date)
+   })
+
+   it('payments list swaps a reversed date range and ignores malformed values', async () => {
+      prismaMock.payment.findMany.mockResolvedValue([])
+
+      render(
+         await PaymentsPage({
+            searchParams: Promise.resolve({
+               status: 'banana',
+               number: '12a3',
+               page: '0',
+               from: 'not-a-date',
+               to: '2026-13-31',
+            }),
+         })
+      )
+      expect(prismaMock.payment.findMany.mock.calls[0][0].where).toEqual({})
+      expect(prismaMock.payment.findMany.mock.calls[0][0].skip).toBe(0)
+
+      render(
+         await PaymentsPage({
+            searchParams: Promise.resolve({ from: '2026-12-10', to: '2026-12-01' }),
+         })
+      )
+      const where = prismaMock.payment.findMany.mock.calls[1][0].where
+
+      expect(where.createdAt.gte.getTime()).toBeLessThan(
+         where.createdAt.lte.getTime()
+      )
    })
 })
 

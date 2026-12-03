@@ -2,6 +2,7 @@ import { AddCategoryDialog } from '@/app/admin/(dashboard)/categories/components
 import { CategoriesManager } from '@/app/admin/(dashboard)/categories/components/categories-manager'
 import { QuickEditDialog } from '@/app/admin/(dashboard)/categories/components/quick-edit-dialog'
 import { CategoryTree } from '@/app/admin/(dashboard)/categories/components/tree'
+import { countCategoryNodes } from '@/lib/admin/categories'
 import type { CategoryNode } from '@/lib/category-tree'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -87,8 +88,8 @@ afterEach(() => {
 })
 
 describe('CategoryTree', () => {
-   it('renders rows, and filters them with the search box', async () => {
-      render(
+   it('renders rows, and offers a filter reset when the tree is empty', () => {
+      const { unmount } = render(
          <CategoryTree
             tree={twoRoots()}
             onQuickEdit={vi.fn()}
@@ -102,20 +103,38 @@ describe('CategoryTree', () => {
       expect(screen.getByText('فرزند اول')).toBeInTheDocument()
       expect(screen.getByText('ریشه دو')).toBeInTheDocument()
 
-      await user().type(
-         screen.getByRole('textbox', { name: 'جستجو در دسته‌بندی‌ها…' }),
-         'ریشه دو'
+      unmount()
+
+      /* Filters that match nothing prune on the server; the tree renders
+         the reset-empty state instead of the search-box-era message. */
+      render(
+         <CategoryTree
+            tree={[]}
+            hasActiveFilters
+            onQuickEdit={vi.fn()}
+            onAddChild={vi.fn()}
+            onDeleted={vi.fn()}
+            onChanged={vi.fn()}
+         />
       )
 
-      expect(screen.queryByText('ریشه یک')).not.toBeInTheDocument()
-      expect(screen.getByText('ریشه دو')).toBeInTheDocument()
+      expect(
+         screen.getByText('با این فیلترها دسته‌بندی‌ای پیدا نشد.')
+      ).toBeInTheDocument()
+      expect(
+         screen.getByRole('link', { name: /پاک‌سازی/ })
+      ).toHaveAttribute('href', '/admin/categories')
+   })
 
-      await user().clear(
-         screen.getByRole('textbox', { name: 'جستجو در دسته‌بندی‌ها…' })
-      )
-      await user().type(
-         screen.getByRole('textbox', { name: 'جستجو در دسته‌بندی‌ها…' }),
-         'چیزی‌نیست'
+   it('shows the plain empty state when nothing is stored yet', () => {
+      render(
+         <CategoryTree
+            tree={[]}
+            onQuickEdit={vi.fn()}
+            onAddChild={vi.fn()}
+            onDeleted={vi.fn()}
+            onChanged={vi.fn()}
+         />
       )
 
       expect(
@@ -123,12 +142,16 @@ describe('CategoryTree', () => {
       ).toBeInTheDocument()
    })
 
-   it('filters down to matching children inside a parent', async () => {
+   it('renders a pre-pruned tree keeping only matching branches', async () => {
       const onQuickEdit = vi.fn()
+      const pruned = [
+         node('r1', null, 0, 'ریشه یک', [node('c2', 'r1', 1, 'فرزند دوم')]),
+      ]
 
       render(
          <CategoryTree
-            tree={twoRoots()}
+            tree={pruned}
+            hasActiveFilters
             onQuickEdit={onQuickEdit}
             onAddChild={vi.fn()}
             onDeleted={vi.fn()}
@@ -136,14 +159,9 @@ describe('CategoryTree', () => {
          />
       )
 
-      await user().type(
-         screen.getByRole('textbox', { name: 'جستجو در دسته‌بندی‌ها…' }),
-         'فرزند دوم'
-      )
-
       expect(screen.getByText('فرزند دوم')).toBeInTheDocument()
       expect(screen.queryByText('فرزند اول')).not.toBeInTheDocument()
-      /* Parent still visible because a child matches. */
+      /* Ancestor of the match stays visible as a container. */
       expect(screen.getByText('ریشه یک')).toBeInTheDocument()
 
       await user().click(
@@ -661,7 +679,15 @@ describe('QuickEditDialog', () => {
 
 describe('CategoriesManager', () => {
    const renderManager = (tree = twoRoots()) =>
-      render(<CategoriesManager tree={tree} flat={flatOf(tree)} />)
+      render(
+         <CategoriesManager
+            tree={tree}
+            flat={flatOf(tree)}
+            visibleCount={countCategoryNodes(tree)}
+            sort="default"
+            hasActiveFilters={false}
+         />
+      )
 
    it('renders the stats and the tree', () => {
       renderManager()
@@ -861,5 +887,44 @@ describe('CategoryTree reorder regression', () => {
          { id: 'c2', parentId: 'r1', sortOrder: 0 },
          { id: 'c1', parentId: 'r1', sortOrder: 1 },
       ])
+   })
+})
+
+describe('CategoryTree sort handling', () => {
+   it('hides the reorder buttons when the tree is sorted by title', () => {
+      render(
+         <CategoryTree
+            tree={twoRoots()}
+            sort="title"
+            onQuickEdit={vi.fn()}
+            onAddChild={vi.fn()}
+            onDeleted={vi.fn()}
+            onChanged={vi.fn()}
+         />
+      )
+
+      expect(
+         screen.queryByRole('button', { name: 'انتقال به بالا' })
+      ).not.toBeInTheDocument()
+      expect(
+         screen.queryByRole('button', { name: 'انتقال به پایین' })
+      ).not.toBeInTheDocument()
+   })
+
+   it('keeps the reorder buttons in the default sort', () => {
+      render(
+         <CategoryTree
+            tree={twoRoots()}
+            sort="default"
+            onQuickEdit={vi.fn()}
+            onAddChild={vi.fn()}
+            onDeleted={vi.fn()}
+            onChanged={vi.fn()}
+         />
+      )
+
+      expect(
+         screen.getAllByRole('button', { name: 'انتقال به بالا' }).length
+      ).toBeGreaterThan(0)
    })
 })
