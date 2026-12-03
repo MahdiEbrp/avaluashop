@@ -1,4 +1,6 @@
 import {
+   CATEGORIES_PAGE_SIZE,
+   buildCategoriesPageUrl,
    countCategoryNodes,
    filterCategoryTree,
    hasActiveCategoryFilters,
@@ -41,6 +43,7 @@ describe('parseCategoriesQuery', () => {
          isActive: undefined,
          hasProducts: undefined,
          sort: 'default',
+         page: 1,
       })
    })
 
@@ -191,5 +194,43 @@ describe('countCategoryNodes', () => {
    it('counts nested nodes', () => {
       expect(countCategoryNodes(tree())).toBe(4)
       expect(countCategoryNodes([])).toBe(0)
+   })
+})
+
+describe('parseCategoriesQuery page handling', () => {
+   it('defaults to page 1', () => {
+      expect(parseCategoriesQuery({}).page).toBe(1)
+   })
+
+   it('parses a positive page number', () => {
+      expect(parseCategoriesQuery({ page: '3' }).page).toBe(3)
+      expect(parseCategoriesQuery({ page: '42' }).page).toBe(42)
+   })
+
+   it('falls back to page 1 for zero, negatives and junk', () => {
+      expect(parseCategoriesQuery({ page: '0' }).page).toBe(1)
+      expect(parseCategoriesQuery({ page: '-2' }).page).toBe(1)
+      expect(parseCategoriesQuery({ page: 'abc' }).page).toBe(1)
+      expect(parseCategoriesQuery({ page: '2.5' }).page).toBe(2)
+   })
+})
+
+describe('buildCategoriesPageUrl', () => {
+   it('carries the params plus the requested page', () => {
+      expect(
+         buildCategoriesPageUrl({ q: 'کیف', status: 'active' }, 3)
+      ).toBe('/admin/categories?q=%DA%A9%DB%8C%D9%81&status=active&page=3')
+   })
+
+   it('skips empty values', () => {
+      expect(buildCategoriesPageUrl({ q: '', sort: 'title' }, 2)).toBe(
+         '/admin/categories?sort=title&page=2'
+      )
+   })
+})
+
+describe('CATEGORIES_PAGE_SIZE', () => {
+   it('matches the orders page size', () => {
+      expect(CATEGORIES_PAGE_SIZE).toBe(12)
    })
 })

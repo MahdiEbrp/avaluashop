@@ -1,10 +1,10 @@
 import { AddCategoryDialog } from '@/app/admin/(dashboard)/categories/components/add-category-dialog'
 import { CategoriesManager } from '@/app/admin/(dashboard)/categories/components/categories-manager'
 import { QuickEditDialog } from '@/app/admin/(dashboard)/categories/components/quick-edit-dialog'
-import { CategoryTree } from '@/app/admin/(dashboard)/categories/components/tree'
+import { CategoryTable } from '@/app/admin/(dashboard)/categories/components/table'
 import { countCategoryNodes } from '@/lib/admin/categories'
 import type { CategoryNode } from '@/lib/category-tree'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { routerMock } from '../support/navigation'
@@ -19,6 +19,9 @@ vi.mock('react-hot-toast', () => ({
 }))
 
 const user = () => userEvent.setup({ pointerEventsCheck: 0 })
+
+/** Desktop table — mobile cards render a duplicate interactive copy. */
+const table = () => within(screen.getByRole('table'))
 
 const node = (
    id: string,
@@ -87,10 +90,10 @@ afterEach(() => {
    vi.clearAllMocks()
 })
 
-describe('CategoryTree', () => {
+describe('CategoryTable', () => {
    it('renders rows, and offers a filter reset when the tree is empty', () => {
       const { unmount } = render(
-         <CategoryTree
+         <CategoryTable
             tree={twoRoots()}
             onQuickEdit={vi.fn()}
             onAddChild={vi.fn()}
@@ -99,16 +102,16 @@ describe('CategoryTree', () => {
          />
       )
 
-      expect(screen.getByText('ریشه یک')).toBeInTheDocument()
-      expect(screen.getByText('فرزند اول')).toBeInTheDocument()
-      expect(screen.getByText('ریشه دو')).toBeInTheDocument()
+      expect(screen.getAllByText('ریشه یک').length).toBeGreaterThan(0)
+      expect(screen.getAllByText('فرزند اول').length).toBeGreaterThan(0)
+      expect(screen.getAllByText('ریشه دو').length).toBeGreaterThan(0)
 
       unmount()
 
       /* Filters that match nothing prune on the server; the tree renders
          the reset-empty state instead of the search-box-era message. */
       render(
-         <CategoryTree
+         <CategoryTable
             tree={[]}
             hasActiveFilters
             onQuickEdit={vi.fn()}
@@ -119,16 +122,16 @@ describe('CategoryTree', () => {
       )
 
       expect(
-         screen.getByText('با این فیلترها دسته‌بندی‌ای پیدا نشد.')
+         screen.getByText('دسته‌بندی‌ای پیدا نشد')
       ).toBeInTheDocument()
       expect(
-         screen.getByRole('link', { name: /پاک‌سازی/ })
+         screen.getByRole('link', { name: /پاک‌کردن فیلترها/ })
       ).toHaveAttribute('href', '/admin/categories')
    })
 
    it('shows the plain empty state when nothing is stored yet', () => {
       render(
-         <CategoryTree
+         <CategoryTable
             tree={[]}
             onQuickEdit={vi.fn()}
             onAddChild={vi.fn()}
@@ -138,7 +141,7 @@ describe('CategoryTree', () => {
       )
 
       expect(
-         screen.getByText('دسته‌بندی‌ای با این مشخصات یافت نشد.')
+         screen.getByText('هنوز دسته‌بندی‌ای ثبت نشده')
       ).toBeInTheDocument()
    })
 
@@ -149,7 +152,7 @@ describe('CategoryTree', () => {
       ]
 
       render(
-         <CategoryTree
+         <CategoryTable
             tree={pruned}
             hasActiveFilters
             onQuickEdit={onQuickEdit}
@@ -159,10 +162,10 @@ describe('CategoryTree', () => {
          />
       )
 
-      expect(screen.getByText('فرزند دوم')).toBeInTheDocument()
-      expect(screen.queryByText('فرزند اول')).not.toBeInTheDocument()
+      expect(screen.getAllByText('فرزند دوم').length).toBeGreaterThan(0)
+      expect(screen.queryAllByText('فرزند اول')).toHaveLength(0)
       /* Ancestor of the match stays visible as a container. */
-      expect(screen.getByText('ریشه یک')).toBeInTheDocument()
+      expect(screen.getAllByText('ریشه یک').length).toBeGreaterThan(0)
 
       await user().click(
          screen.getAllByRole('button', { name: 'ویرایش سریع' })[0]
@@ -175,7 +178,7 @@ describe('CategoryTree', () => {
 
    it('collapses and expands a branch', async () => {
       render(
-         <CategoryTree
+         <CategoryTable
             tree={twoRoots()}
             onQuickEdit={vi.fn()}
             onAddChild={vi.fn()}
@@ -185,16 +188,16 @@ describe('CategoryTree', () => {
       )
 
       await user().click(
-         screen.getAllByRole('button', { name: 'بستن شاخه' })[0]
+         table().getAllByRole('button', { name: 'بستن شاخه' })[0]
       )
 
-      expect(screen.queryByText('فرزند اول')).not.toBeInTheDocument()
+      expect(screen.queryAllByText('فرزند اول')).toHaveLength(0)
 
       await user().click(
-         screen.getAllByRole('button', { name: 'باز کردن شاخه' })[0]
+         table().getAllByRole('button', { name: 'باز کردن شاخه' })[0]
       )
 
-      expect(screen.getByText('فرزند اول')).toBeInTheDocument()
+      expect(screen.getAllByText('فرزند اول').length).toBeGreaterThan(0)
    })
 
    it('reorders siblings by swapping sort keys', async () => {
@@ -202,7 +205,7 @@ describe('CategoryTree', () => {
       const onChanged = vi.fn()
 
       render(
-         <CategoryTree
+         <CategoryTable
             tree={twoRoots()}
             onQuickEdit={vi.fn()}
             onAddChild={vi.fn()}
@@ -211,7 +214,7 @@ describe('CategoryTree', () => {
          />
       )
 
-      const moveDown = screen.getAllByRole('button', {
+      const moveDown = table().getAllByRole('button', {
          name: 'انتقال به پایین',
       })[0]
 
@@ -233,7 +236,7 @@ describe('CategoryTree', () => {
       const onChanged = vi.fn()
 
       render(
-         <CategoryTree
+         <CategoryTable
             tree={twoRoots()}
             onQuickEdit={vi.fn()}
             onAddChild={vi.fn()}
@@ -243,7 +246,7 @@ describe('CategoryTree', () => {
       )
 
       await user().click(
-         screen.getAllByRole('button', { name: 'انتقال به پایین' })[1]
+         table().getAllByRole('button', { name: 'انتقال به پایین' })[1]
       )
 
       await waitFor(() => {
@@ -261,7 +264,7 @@ describe('CategoryTree', () => {
       const fetch = fetchMock([])
 
       render(
-         <CategoryTree
+         <CategoryTable
             tree={twoRoots()}
             onQuickEdit={vi.fn()}
             onAddChild={vi.fn()}
@@ -270,8 +273,8 @@ describe('CategoryTree', () => {
          />
       )
 
-      const up = screen.getAllByRole('button', { name: 'انتقال به بالا' })
-      const down = screen.getAllByRole('button', { name: 'انتقال به پایین' })
+      const up = table().getAllByRole('button', { name: 'انتقال به بالا' })
+      const down = table().getAllByRole('button', { name: 'انتقال به پایین' })
 
       /* First row cannot move up; the last row cannot move down. */
       const first = up[0]
@@ -290,7 +293,7 @@ describe('CategoryTree', () => {
       const { toast } = await import('react-hot-toast')
 
       render(
-         <CategoryTree
+         <CategoryTable
             tree={twoRoots()}
             onQuickEdit={vi.fn()}
             onAddChild={vi.fn()}
@@ -300,7 +303,7 @@ describe('CategoryTree', () => {
       )
 
       await user().click(
-         screen.getAllByRole('button', { name: 'انتقال به پایین' })[0]
+         table().getAllByRole('button', { name: 'انتقال به پایین' })[0]
       )
 
       await waitFor(() => {
@@ -314,7 +317,7 @@ describe('CategoryTree', () => {
       const onChanged = vi.fn()
 
       render(
-         <CategoryTree
+         <CategoryTable
             tree={twoRoots()}
             onQuickEdit={vi.fn()}
             onAddChild={vi.fn()}
@@ -323,7 +326,7 @@ describe('CategoryTree', () => {
          />
       )
 
-      await user().click(screen.getAllByRole('checkbox', { name: 'فعال' })[0])
+      await user().click(table().getAllByRole('checkbox', { name: 'فعال' })[0])
 
       await waitFor(() => {
          expect(onChanged).toHaveBeenCalled()
@@ -339,7 +342,7 @@ describe('CategoryTree', () => {
       const onChanged = vi.fn()
 
       render(
-         <CategoryTree
+         <CategoryTable
             tree={twoRoots()}
             onQuickEdit={vi.fn()}
             onAddChild={vi.fn()}
@@ -348,7 +351,7 @@ describe('CategoryTree', () => {
          />
       )
 
-      await user().click(screen.getAllByRole('checkbox', { name: 'فعال' })[0])
+      await user().click(table().getAllByRole('checkbox', { name: 'فعال' })[0])
 
       await waitFor(() => {
          expect(toast.error).toHaveBeenCalled()
@@ -361,7 +364,7 @@ describe('CategoryTree', () => {
       const onDeleted = vi.fn()
 
       render(
-         <CategoryTree
+         <CategoryTable
             tree={twoRoots()}
             onQuickEdit={vi.fn()}
             onAddChild={vi.fn()}
@@ -386,7 +389,7 @@ describe('CategoryTree', () => {
       const onDeleted = vi.fn()
 
       render(
-         <CategoryTree
+         <CategoryTable
             tree={twoRoots()}
             onQuickEdit={vi.fn()}
             onAddChild={vi.fn()}
@@ -407,7 +410,7 @@ describe('CategoryTree', () => {
       const onAddChild = vi.fn()
 
       render(
-         <CategoryTree
+         <CategoryTable
             tree={twoRoots()}
             onQuickEdit={vi.fn()}
             onAddChild={onAddChild}
@@ -692,7 +695,7 @@ describe('CategoriesManager', () => {
    it('renders the stats and the tree', () => {
       renderManager()
 
-      expect(screen.getByText('ریشه یک')).toBeInTheDocument()
+      expect(screen.getAllByText('ریشه یک').length).toBeGreaterThan(0)
       expect(screen.getByText('کل دسته‌ها')).toBeInTheDocument()
       expect(screen.getByText('دسته‌های اصلی')).toBeInTheDocument()
    })
@@ -819,13 +822,98 @@ describe('CategoriesManager', () => {
    })
 })
 
-describe('CategoryTree reorder regression', () => {
+const listScope = () => within(screen.getByRole('list'))
+
+describe('CategoryTable mobile cards', () => {
+   it('collapses and expands a branch from the mobile cards', async () => {
+      render(
+         <CategoryTable
+            tree={twoRoots()}
+            onQuickEdit={vi.fn()}
+            onAddChild={vi.fn()}
+            onDeleted={vi.fn()}
+            onChanged={vi.fn()}
+         />
+      )
+
+      await user().click(listScope().getByRole('button', { name: 'بستن شاخه' }))
+
+      expect(screen.queryAllByText('فرزند اول')).toHaveLength(0)
+
+      await user().click(listScope().getByRole('button', { name: 'باز کردن شاخه' }))
+
+      expect(screen.getAllByText('فرزند اول').length).toBeGreaterThan(0)
+   })
+
+   it('wires the mobile row actions and the description line', async () => {
+      const fetch = fetchMock([okJson, okJson, okJson])
+      const onQuickEdit = vi.fn()
+      const onAddChild = vi.fn()
+      const onDeleted = vi.fn()
+      const onChanged = vi.fn()
+      const described = twoRoots()
+
+      const [child] = described[0].children
+
+      if (child) {
+         child.description = 'توضیح فرزند'
+      }
+
+      render(
+         <CategoryTable
+            tree={described}
+            onQuickEdit={onQuickEdit}
+            onAddChild={onAddChild}
+            onDeleted={onDeleted}
+            onChanged={onChanged}
+         />
+      )
+
+      expect(listScope().getByText('توضیح فرزند')).toBeInTheDocument()
+
+      await user().click(listScope().getAllByRole('button', { name: 'ویرایش سریع' })[0])
+
+      expect(onQuickEdit).toHaveBeenCalledWith(
+         expect.objectContaining({ id: 'r1' })
+      )
+
+      await user().click(listScope().getAllByRole('button', { name: 'افزودن زیر‌دسته' })[0])
+
+      expect(onAddChild).toHaveBeenCalledWith('r1')
+
+      await user().click(listScope().getAllByRole('button', { name: 'انتقال به پایین' })[0])
+
+      await waitFor(() => {
+         expect(onChanged).toHaveBeenCalled()
+      })
+
+      await user().click(listScope().getAllByRole('button', { name: 'حذف' })[0])
+
+      await waitFor(() => {
+         expect(onDeleted).toHaveBeenCalled()
+      })
+
+      await user().click(listScope().getAllByRole('checkbox', { name: 'فعال' })[0])
+
+      await waitFor(() => {
+         expect(onChanged).toHaveBeenCalledTimes(2)
+      })
+
+      const urls = fetch.mock.calls.map((call) => call[0])
+
+      expect(urls[0]).toBe('/api/admin/categories/reorder')
+      expect(urls[1]).toBe('/api/admin/categories/r1')
+      expect(urls[2]).toBe('/api/admin/categories/r1')
+   })
+})
+
+describe('CategoryTable reorder regression', () => {
    it('reorders the second root sibling', async () => {
       const fetch = fetchMock([okJson])
       const onChanged = vi.fn()
 
       render(
-         <CategoryTree
+         <CategoryTable
             tree={twoRoots()}
             onQuickEdit={vi.fn()}
             onAddChild={vi.fn()}
@@ -834,7 +922,7 @@ describe('CategoryTree reorder regression', () => {
          />
       )
 
-      const downButtons = screen.getAllByRole('button', {
+      const downButtons = table().getAllByRole('button', {
          name: 'انتقال به پایین',
       })
 
@@ -845,7 +933,7 @@ describe('CategoryTree reorder regression', () => {
       expect(fetch).not.toHaveBeenCalled()
 
       await user().click(
-         screen.getAllByRole('button', { name: 'انتقال به بالا' }).at(-1) as HTMLButtonElement
+         table().getAllByRole('button', { name: 'انتقال به بالا' }).at(-1) as HTMLButtonElement
       )
 
       await waitFor(() => {
@@ -864,7 +952,7 @@ describe('CategoryTree reorder regression', () => {
       const onChanged = vi.fn()
 
       render(
-         <CategoryTree
+         <CategoryTable
             tree={twoRoots()}
             onQuickEdit={vi.fn()}
             onAddChild={vi.fn()}
@@ -875,7 +963,7 @@ describe('CategoryTree reorder regression', () => {
 
       /* c2 is the second child of r1; moving it up must work. */
       await user().click(
-         screen.getAllByRole('button', { name: 'انتقال به بالا' })[2]
+         table().getAllByRole('button', { name: 'انتقال به بالا' })[2]
       )
 
       await waitFor(() => {
@@ -890,10 +978,10 @@ describe('CategoryTree reorder regression', () => {
    })
 })
 
-describe('CategoryTree sort handling', () => {
+describe('CategoryTable sort handling', () => {
    it('hides the reorder buttons when the tree is sorted by title', () => {
       render(
-         <CategoryTree
+         <CategoryTable
             tree={twoRoots()}
             sort="title"
             onQuickEdit={vi.fn()}
@@ -913,7 +1001,7 @@ describe('CategoryTree sort handling', () => {
 
    it('keeps the reorder buttons in the default sort', () => {
       render(
-         <CategoryTree
+         <CategoryTable
             tree={twoRoots()}
             sort="default"
             onQuickEdit={vi.fn()}
