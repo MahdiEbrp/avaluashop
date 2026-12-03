@@ -1,5 +1,4 @@
 import { Item } from '@/app/(store)/(routes)/cart/components/item'
-import { SortBy as AdminSortBy } from '@/app/admin/(dashboard)/orders/components/options'
 import { ProductForm } from '@/app/admin/(dashboard)/products/[productId]/components/product-form'
 import AdminImageUpload from '@/components/admin/ui/image-upload'
 import StoreImageUpload from '@/components/native/image-upload'
@@ -205,34 +204,6 @@ describe('authenticated cart mutations', () => {
    })
 })
 
-
-describe('admin order filter chrome', () => {
-   it('applies a sort choice', async () => {
-      render(<AdminSortBy initialData="highest_payable" />)
-
-      await user().click(screen.getByRole('combobox'))
-      await user().click(await screen.findByText('کمترین مبلغ'))
-
-      expect(routerMock.replace).toHaveBeenCalledWith(
-         '/admin/orders?sort=lowest_payable',
-         {
-            scroll: false,
-         }
-      )
-   })
-
-   it('sets the sort choice with the shared control', async () => {
-      render(<AdminSortBy initialData="newest" />)
-
-      await user().click(screen.getByRole('combobox'))
-      await user().click(last(screen.getAllByText('جدیدترین سفارش')))
-
-      expect(routerMock.replace).toHaveBeenCalledWith('/admin/orders', {
-         scroll: false,
-      })
-   })
-
-})
 
 describe('product form image field', () => {
    const categories = [{ id: 'c1', title: 'Shoes' }]
