@@ -127,18 +127,23 @@ describe('buildPaymentWhere', () => {
          payable: { gte: 10, lte: 100 },
          user: { name: { contains: 'علی', mode: 'insensitive' } },
       })
-      expect(where.createdAt?.gte).toBeInstanceOf(Date)
-      expect(where.createdAt?.lte).toBeInstanceOf(Date)
+      const createdAt = where.createdAt as { gte?: Date; lte?: Date }
+
+      expect(createdAt.gte).toBeInstanceOf(Date)
+      expect(createdAt.lte).toBeInstanceOf(Date)
    })
 
    it('builds single-sided date ranges', () => {
       const fromOnly = buildPaymentWhere(parsePaymentsQuery({ from: '2026-11-01' }))
       const toOnly = buildPaymentWhere(parsePaymentsQuery({ to: '2026-11-30' }))
 
-      expect(fromOnly.createdAt).toEqual({ gte: fromOnly.createdAt?.gte })
-      expect(fromOnly.createdAt?.lte).toBeUndefined()
-      expect(toOnly.createdAt).toEqual({ lte: toOnly.createdAt?.lte })
-      expect(toOnly.createdAt?.gte).toBeUndefined()
+      const fromCreatedAt = fromOnly.createdAt as { gte?: Date; lte?: Date }
+      const toCreatedAt = toOnly.createdAt as { gte?: Date; lte?: Date }
+
+      expect(fromCreatedAt).toEqual({ gte: fromCreatedAt.gte })
+      expect(fromCreatedAt.lte).toBeUndefined()
+      expect(toCreatedAt).toEqual({ lte: toCreatedAt.lte })
+      expect(toCreatedAt.gte).toBeUndefined()
    })
 
    it('supports a min-only and a max-only payable filter', () => {
