@@ -78,7 +78,7 @@ describe('empty admin collections still render their headings', () => {
          'brands',
          () => prismaMock.brand.findMany,
          'برندها (۰)',
-         'موردی یافت نشد.',
+         'هنوز برندی ثبت نشده',
          BrandsPage,
       ],
       [

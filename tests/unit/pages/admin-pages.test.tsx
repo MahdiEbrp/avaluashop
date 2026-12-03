@@ -193,11 +193,18 @@ describe('admin list pages', () => {
 
    it('brands list', async () => {
       prismaMock.brand.findMany.mockResolvedValue([brand])
+      prismaMock.brand.count
+         .mockResolvedValueOnce(5)
+         .mockResolvedValueOnce(2)
+         .mockResolvedValueOnce(1)
 
       render(await BrandsPage())
 
+      expect(screen.getByText('۳')).toBeInTheDocument()
+
       expect(screen.getByText('برندها (۱)')).toBeInTheDocument()
-      expect(screen.getByText('Acme')).toBeInTheDocument()
+      expect(screen.getAllByText('Acme').length).toBeGreaterThan(0)
+      expect(screen.getByText('صفحه ۱ از ۱')).toBeInTheDocument()
    })
 
    it('categories list', async () => {
@@ -206,6 +213,45 @@ describe('admin list pages', () => {
       render(await CategoriesPage())
 
       expect(screen.getByText('دسته‌بندی‌ها (۱)')).toBeInTheDocument()
+   })
+
+   it('brands list paginates past a page of brands', async () => {
+      const many = Array.from({ length: 13 }, (_, index) => ({
+         ...brand,
+         id: `br-${index + 1}`,
+         title: `برند ${index + 1}`,
+         _count: { products: 1 },
+      }))
+
+      prismaMock.brand.findMany.mockResolvedValue(many.slice(0, 12))
+      prismaMock.brand.count.mockResolvedValue(13)
+
+      render(await BrandsPage({ searchParams: Promise.resolve({}) }))
+
+      expect(screen.getByText('برندها (۱۳)')).toBeInTheDocument()
+      expect(screen.getByText('صفحه ۱ از ۲')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'بعدی' })).toHaveAttribute(
+         'href',
+         '/admin/brands?page=2'
+      )
+   })
+
+   it('brands list shows the previous-page link on page 2', async () => {
+      prismaMock.brand.findMany.mockResolvedValue([brand])
+      prismaMock.brand.count.mockResolvedValue(13)
+
+      render(
+         await BrandsPage({ searchParams: Promise.resolve({ page: '2' }) })
+      )
+
+      expect(screen.getByText('صفحه ۲ از ۲')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'قبلی' })).toHaveAttribute(
+         'href',
+         '/admin/brands?page=1'
+      )
+      expect(
+         screen.queryByRole('link', { name: 'بعدی' })
+      ).not.toBeInTheDocument()
    })
 
    it('categories list paginates the roots, keeping subtrees with their root', async () => {
