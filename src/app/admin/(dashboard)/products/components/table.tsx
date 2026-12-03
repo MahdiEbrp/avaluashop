@@ -4,6 +4,7 @@ import { Badge } from '@/components/admin/ui/badge'
 import { Button } from '@/components/admin/ui/button'
 import messages from '@/message/fa.json'
 import { getPriceBreakdown } from '@/lib/price'
+import { LOW_STOCK_THRESHOLD } from './constants'
 import { formatter } from '@/lib/utils'
 import { CheckIcon, EditIcon, XIcon } from 'lucide-react'
 import { createTranslator } from 'next-intl'
@@ -23,8 +24,6 @@ export interface ProductColumn {
    isAvailable: boolean
    image: string | null
 }
-
-export const LOW_STOCK_THRESHOLD = 5
 
 const productsT = createTranslator({
    locale: 'fa',

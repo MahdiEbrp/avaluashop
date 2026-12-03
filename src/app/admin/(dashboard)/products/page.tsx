@@ -9,7 +9,8 @@ import Link from 'next/link'
 
 import { ExportCsvButton } from './components/export-csv-button'
 import { ProductsFilters } from './components/filters'
-import { LOW_STOCK_THRESHOLD, type ProductColumn, ProductsTable } from './components/table'
+import { LOW_STOCK_THRESHOLD } from './components/constants'
+import { type ProductColumn, ProductsTable } from './components/table'
 
 export const dynamic = 'force-dynamic'
 

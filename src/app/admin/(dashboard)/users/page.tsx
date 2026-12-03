@@ -4,7 +4,7 @@ import prisma from '@/lib/prisma'
 import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 
-import { UserColumn, UsersTable } from './components/table'
+import { type UserColumn, UsersTable } from './components/table'
 
 export const dynamic = 'force-dynamic'
 
