@@ -152,6 +152,7 @@ export const JalaliRangeCalendar = ({
             </span>
             {canApply && from && to ? (
                <Button
+                  type="button"
                   size="sm"
                   onClick={() => {
                      onApply(gregorianIso(from), gregorianIso(to))
@@ -160,7 +161,7 @@ export const JalaliRangeCalendar = ({
                   {t('apply')}
                </Button>
             ) : (
-               <Button size="sm" disabled>
+               <Button size="sm" type="button" disabled>
                   {t('apply')}
                </Button>
             )}

@@ -9,10 +9,18 @@ import {
    SelectTrigger,
    SelectValue,
 } from '@/components/admin/ui/select'
+import { JalaliRangeCalendar } from '@/components/admin/dashboard/jalali-range-calendar'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { cn } from '@/lib/utils'
 import { toLatinDigits } from '@/lib/digits'
+import { parseIsoDate, toFaDigits } from '@/lib/dashboard-range'
 import messages from '@/message/fa.json'
+import { format as formatJalali } from 'date-fns-jalali'
+import { faIR } from 'date-fns-jalali/locale'
 import {
+   CalendarDaysIcon,
    CheckIcon,
+   ChevronDownIcon,
    ListFilterIcon,
    XIcon,
 } from 'lucide-react'
@@ -43,15 +51,36 @@ const digits = (value: string): string | undefined => {
 }
 
 /** Label-over-control field — the label is part of the hit target. */
-function Field({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
+function Field({
+   label,
+   children,
+   className,
+}: Readonly<{ label: string; children: ReactNode; className?: string }>) {
    return (
-      <label className="block">
+      <label className={cn('block', className)}>
          <span className="mb-1.5 block text-2xs leading-4 font-medium text-muted-foreground">
             {label}
          </span>
          {children}
       </label>
    )
+}
+
+const dayLabel = (iso: string | undefined): string | null => {
+   const date = parseIsoDate(iso)
+
+   return date ? toFaDigits(formatJalali(date, 'd MMMM yyyy', { locale: faIR })) : null
+}
+
+/** «۱ آذر ۱۴۰۵ – ۵ آذر ۱۴۰۵» for the trigger; falls back to partial labels. */
+function jalaliRangeLabel(from?: string, to?: string): string | null {
+   const fromLabel = dayLabel(from)
+   const toLabel = dayLabel(to)
+   if (fromLabel && toLabel) return `${fromLabel} – ${toLabel}`
+   if (fromLabel) return `از ${fromLabel}`
+   if (toLabel) return `تا ${toLabel}`
+
+   return null
 }
 
 /**
@@ -72,9 +101,11 @@ export function OrderFilters() {
    const [to, setTo] = useState(searchParams.get('to') ?? '')
    const [minPayable, setMinPayable] = useState(searchParams.get('minPayable') ?? '')
    const [maxPayable, setMaxPayable] = useState(searchParams.get('maxPayable') ?? '')
+   const [dateRangeOpen, setDateRangeOpen] = useState(false)
 
    const payment = normalizePaid(searchParams.get('isPaid'))
    const sort = normalizeSort(searchParams.get('sort'))
+   const rangeLabel = jalaliRangeLabel(from, to)
 
    function push(next: Record<string, string | undefined>) {
       const params = new URLSearchParams()
@@ -187,28 +218,50 @@ export function OrderFilters() {
                </Select>
             </Field>
 
-            <Field label={ordersT('filterDateFrom')}>
-               <Input
-                  type="date"
-                  value={from}
-                  onChange={(event) => {
-                     setFrom(event.target.value)
-                  }}
-                  aria-label={ordersT('filterDateFrom')}
-                  className="h-10"
-               />
-            </Field>
-
-            <Field label={ordersT('filterDateTo')}>
-               <Input
-                  type="date"
-                  value={to}
-                  onChange={(event) => {
-                     setTo(event.target.value)
-                  }}
-                  aria-label={ordersT('filterDateTo')}
-                  className="h-10"
-               />
+            <Field label={ordersT('filterDateRange')} className="col-span-2">
+               <Popover open={dateRangeOpen} onOpenChange={setDateRangeOpen}>
+                  <PopoverTrigger asChild>
+                     <button
+                        type="button"
+                        aria-label={ordersT('filterDateRange')}
+                        aria-expanded={dateRangeOpen}
+                        className="flex h-10 w-full items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 text-sm shadow-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                     >
+                        <span
+                           className={cn(
+                              'flex min-w-0 items-center gap-2 truncate',
+                              !rangeLabel && 'text-muted-foreground'
+                           )}
+                        >
+                           <CalendarDaysIcon
+                              className="h-4 w-4 shrink-0"
+                              aria-hidden="true"
+                           />
+                           <span className="truncate tabular-nums">
+                              {rangeLabel ?? ordersT('filterDateRangePlaceholder')}
+                           </span>
+                        </span>
+                        <ChevronDownIcon
+                           className={cn(
+                              'h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200',
+                              dateRangeOpen && 'rotate-180'
+                           )}
+                           aria-hidden="true"
+                        />
+                     </button>
+                  </PopoverTrigger>
+                  <PopoverContent align="start" className="w-auto p-2">
+                     <JalaliRangeCalendar
+                        fromIso={from || undefined}
+                        toIso={to || undefined}
+                        onApply={(fromIso, toIso) => {
+                           setFrom(fromIso)
+                           setTo(toIso)
+                           setDateRangeOpen(false)
+                        }}
+                     />
+                  </PopoverContent>
+               </Popover>
             </Field>
 
             <Field label={ordersT('filterAmountMin')}>
