@@ -66,7 +66,7 @@ const Probe = ({
 
 describe('splitKeywords', () => {
    it('splits, trims, drops empties and dedupes', () => {
-      expect(splitKeywords(undefined)).toEqual([])
+      expect(splitKeywords()).toEqual([])
       expect(splitKeywords('کفش,  ورزش ,, کفش ,')).toEqual(['کفش', 'ورزش'])
    })
 })

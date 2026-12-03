@@ -41,7 +41,7 @@ export const stepFields: Record<Exclude<WizardStep, 'review'>, (keyof ProductFor
    organization: ['categoryIds'],
 }
 
-export function splitKeywords(raw: string | undefined): string[] {
+export function splitKeywords(raw?: string): string[] {
    if (!raw) return []
    return [
       ...new Set(
