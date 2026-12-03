@@ -19,6 +19,16 @@ vi.mock('next/navigation', async () => {
 
 const user = () => userEvent.setup({ pointerEventsCheck: 0 })
 
+const filtersTrigger = () =>
+   screen.getByRole('button', { name: 'فیلتر محصولات' })
+
+/** Opens the collapsed filter card unless a filter is already active in the URL. */
+async function openFilters() {
+   if (filtersTrigger().getAttribute('aria-expanded') === 'false') {
+      await user().click(filtersTrigger())
+   }
+}
+
 const categories = [{ id: 'c1', title: 'Shoes' }]
 const brands = [{ id: 'br1', title: 'Acme' }]
 
@@ -28,27 +38,28 @@ beforeEach(() => {
 })
 
 describe('ProductsFilters', () => {
-   it('initialises the query field from the search params', () => {
+   it('initialises the query field from the search params', async () => {
       currentSearchParams = new URLSearchParams('q=Runner&category=c1')
 
       render(<ProductsFilters categories={categories} brands={brands} />)
+      await openFilters()
 
       expect(screen.getByRole('textbox')).toHaveValue('Runner')
    })
 
    it('pushes the trimmed query on submit', async () => {
       render(<ProductsFilters categories={categories} brands={brands} />)
+      await openFilters()
 
       await user().type(screen.getByRole('textbox'), '  Runner  ')
       await user().click(screen.getByRole('button', { name: 'اعمال فیلترها' }))
 
-      expect(routerMock.push).toHaveBeenCalledWith(
-         '/admin/products?q=Runner'
-      )
+      expect(routerMock.push).toHaveBeenCalledWith('/admin/products?q=Runner')
    })
 
-   it('omits the query string entirely when nothing is set', () => {
+   it('omits the query string entirely when nothing is set', async () => {
       render(<ProductsFilters categories={categories} brands={brands} />)
+      await openFilters()
 
       const textbox = screen.getByRole('textbox')
       const form = textbox.closest('form')
@@ -64,6 +75,7 @@ describe('ProductsFilters', () => {
          'category=c1&brand=br1&availability=available&discount=1&stock=low'
       )
       render(<ProductsFilters categories={categories} brands={brands} />)
+      await openFilters()
 
       await user().type(screen.getByRole('textbox'), 'Runner')
       await user().click(screen.getByRole('button', { name: 'اعمال فیلترها' }))
@@ -78,14 +90,26 @@ describe('ProductsFilters', () => {
       expect(pushed).toContain('stock=low')
    })
 
-
    it.each([
-      { label: 'دسته‌بندی', option: 'Shoes', expected: '/admin/products?category=c1' },
+      {
+         label: 'دسته‌بندی',
+         option: 'Shoes',
+         expected: '/admin/products?category=c1',
+      },
       { label: 'برند', option: 'Acme', expected: '/admin/products?brand=br1' },
-      { label: 'وضعیت', option: 'غیرفعال', expected: '/admin/products?availability=unavailable' },
-      { label: 'موجودی', option: 'ناموجود', expected: '/admin/products?stock=out' },
+      {
+         label: 'وضعیت',
+         option: 'غیرفعال',
+         expected: '/admin/products?availability=unavailable',
+      },
+      {
+         label: 'موجودی',
+         option: 'ناموجود',
+         expected: '/admin/products?stock=out',
+      },
    ])('selects an option in $label', async ({ label, option, expected }) => {
       render(<ProductsFilters categories={categories} brands={brands} />)
+      await openFilters()
 
       await user().click(screen.getByRole('combobox', { name: label }))
       await user().click(await screen.findByRole('option', { name: option }))
@@ -101,17 +125,17 @@ describe('ProductsFilters', () => {
    ])('clears a previously selected $label', async ({ label, param }) => {
       currentSearchParams = new URLSearchParams(param)
       render(<ProductsFilters categories={categories} brands={brands} />)
+      await openFilters()
 
       await user().click(screen.getByRole('combobox', { name: label }))
-      await user().click(
-         await screen.findByRole('option', { name: 'همه' })
-      )
+      await user().click(await screen.findByRole('option', { name: 'همه' }))
 
       expect(routerMock.push).toHaveBeenCalledWith('/admin/products')
    })
 
    it('hides the discount filter until the advanced section is opened', async () => {
       render(<ProductsFilters categories={categories} brands={brands} />)
+      await openFilters()
 
       expect(
          screen.queryByRole('combobox', { name: 'تخفیف' })
@@ -133,14 +157,14 @@ describe('ProductsFilters', () => {
       ).not.toBeInTheDocument()
    })
 
-   it('keeps the advanced section open when a discount filter is already active', () => {
+   it('keeps the advanced section open when a discount filter is already active', async () => {
       currentSearchParams = new URLSearchParams('discount=1')
       render(<ProductsFilters categories={categories} brands={brands} />)
+      await openFilters()
 
-      expect(screen.getByRole('button', { name: 'فیلتر پیشرفته' })).toHaveAttribute(
-         'aria-expanded',
-         'true'
-      )
+      expect(
+         screen.getByRole('button', { name: 'فیلتر پیشرفته' })
+      ).toHaveAttribute('aria-expanded', 'true')
       expect(
          screen.getByRole('combobox', { name: 'تخفیف' })
       ).toBeInTheDocument()
@@ -148,6 +172,7 @@ describe('ProductsFilters', () => {
 
    it('selects a discount option after opening the advanced section', async () => {
       render(<ProductsFilters categories={categories} brands={brands} />)
+      await openFilters()
 
       await user().click(screen.getByRole('button', { name: 'فیلتر پیشرفته' }))
       await user().click(screen.getByRole('combobox', { name: 'تخفیف' }))
@@ -161,6 +186,7 @@ describe('ProductsFilters', () => {
    it('clears a previously selected discount after opening the advanced section', async () => {
       currentSearchParams = new URLSearchParams('discount=1')
       render(<ProductsFilters categories={categories} brands={brands} />)
+      await openFilters()
 
       await user().click(screen.getByRole('combobox', { name: 'تخفیف' }))
       await user().click(await screen.findByRole('option', { name: 'همه' }))
@@ -168,9 +194,64 @@ describe('ProductsFilters', () => {
       expect(routerMock.push).toHaveBeenCalledWith('/admin/products')
    })
 
+   it('starts collapsed and reveals the fields only after opening', async () => {
+      render(<ProductsFilters categories={categories} brands={brands} />)
+
+      expect(filtersTrigger()).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+
+      await user().click(filtersTrigger())
+
+      expect(filtersTrigger()).toHaveAttribute('aria-expanded', 'true')
+      expect(screen.getByRole('textbox')).toBeInTheDocument()
+
+      await user().click(filtersTrigger())
+
+      expect(filtersTrigger()).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+   })
+
+   it('auto-opens with a count chip while filters are active in the URL', () => {
+      currentSearchParams = new URLSearchParams('q=Runner&category=c1')
+      render(<ProductsFilters categories={categories} brands={brands} />)
+
+      expect(filtersTrigger()).toHaveAttribute('aria-expanded', 'true')
+      expect(screen.getByText('۲ فیلتر فعال')).toBeInTheDocument()
+   })
+
+   it('lets the user collapse the card even while filters stay active', async () => {
+      currentSearchParams = new URLSearchParams('q=Runner')
+      render(<ProductsFilters categories={categories} brands={brands} />)
+
+      expect(filtersTrigger()).toHaveAttribute('aria-expanded', 'true')
+      await user().click(filtersTrigger())
+
+      expect(filtersTrigger()).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+      expect(screen.getByText('۱ فیلتر فعال')).toBeInTheDocument()
+   })
+
+   it('re-opens automatically when the active state flips to active', async () => {
+      const { rerender } = render(
+         <ProductsFilters categories={categories} brands={brands} />
+      )
+
+      /* Manually open the empty card; the manual choice must not survive
+         the transition to "filters are active". */
+      await user().click(filtersTrigger())
+      expect(filtersTrigger()).toHaveAttribute('aria-expanded', 'true')
+
+      currentSearchParams = new URLSearchParams('q=Runner')
+      rerender(<ProductsFilters categories={categories} brands={brands} />)
+
+      expect(filtersTrigger()).toHaveAttribute('aria-expanded', 'true')
+      expect(screen.getByText('۱ فیلتر فعال')).toBeInTheDocument()
+   })
+
    it('clears everything with the clear button', async () => {
       currentSearchParams = new URLSearchParams('q=Runner&category=c1')
       render(<ProductsFilters categories={categories} brands={brands} />)
+      await openFilters()
 
       await user().click(screen.getByRole('button', { name: 'پاک‌سازی' }))
 
