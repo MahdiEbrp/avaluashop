@@ -19,7 +19,7 @@ export function MainNav({
       <nav
          aria-label={t('sectionsAria')}
          className={cn(
-            'scrollbar-none flex items-center gap-1.5 overflow-x-auto whitespace-nowrap',
+            'scrollbar-none flex items-center gap-1 overflow-x-auto whitespace-nowrap',
             className
          )}
          {...props}
@@ -30,10 +30,10 @@ export function MainNav({
                href={href}
                aria-current={active ? 'page' : undefined}
                className={cn(
-                  'inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs transition-all',
+                  'inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-2xs transition-colors',
                   active
-                     ? 'bg-primary font-semibold text-primary-foreground shadow-sm'
-                     : 'font-light text-muted-foreground hover:bg-muted hover:text-foreground'
+                     ? 'bg-foreground font-semibold text-background'
+                     : 'font-normal text-muted-foreground hover:bg-muted hover:text-foreground'
                )}
             >
                <Icon className="h-4 w-4 shrink-0" aria-hidden />

@@ -5,8 +5,15 @@ import { Button } from '@/components/admin/ui/button'
 import messages from '@/message/fa.json'
 import { getPriceBreakdown } from '@/lib/price'
 import { LOW_STOCK_THRESHOLD } from './constants'
-import { formatter } from '@/lib/utils'
-import { CheckIcon, EditIcon, XIcon } from 'lucide-react'
+import { cn, formatter } from '@/lib/utils'
+import {
+   CheckIcon,
+   EditIcon,
+   PackageOpenIcon,
+   PlusIcon,
+   SearchXIcon,
+   XIcon,
+} from 'lucide-react'
 import { createTranslator } from 'next-intl'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -34,6 +41,11 @@ const commonT = createTranslator({ locale: 'fa', messages, namespace: 'common' }
 
 interface ProductsTableProps {
    data: ProductColumn[]
+   /**
+    * Distinguishes «store has no products yet» from «filters matched nothing»
+    * so the empty state can offer the right recovery.
+    */
+   hasActiveFilters?: boolean
 }
 
 function StockCell({ stock }: Readonly<{ stock: number }>) {
@@ -48,7 +60,7 @@ function StockCell({ stock }: Readonly<{ stock: number }>) {
       )
    }
    return (
-      <span className="tabular-nums">
+      <span className="tabular-nums text-muted-foreground">
          {productsT('inStockBadge', { count: formatter.format(stock) })}
       </span>
    )
@@ -56,18 +68,23 @@ function StockCell({ stock }: Readonly<{ stock: number }>) {
 
 function AvailabilityCell({ value }: Readonly<{ value: boolean }>) {
    return (
-      <span className="inline-flex items-center gap-1.5">
+      <span
+         className={cn(
+            'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-2xs font-semibold',
+            value
+               ? 'bg-success/10 text-success'
+               : 'bg-muted text-muted-foreground'
+         )}
+      >
          {value ? (
             <>
-               <CheckIcon className="h-4 w-4 text-success" aria-hidden="true" />
-               <span className="text-sm">{productsT('statusActive')}</span>
+               <CheckIcon className="h-3.5 w-3.5" aria-hidden="true" />
+               <span className="text-2xs">{productsT('statusActive')}</span>
             </>
          ) : (
             <>
-               <XIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-               <span className="text-sm text-muted-foreground">
-                  {productsT('statusInactive')}
-               </span>
+               <XIcon className="h-3.5 w-3.5" aria-hidden="true" />
+               <span className="text-2xs">{productsT('statusInactive')}</span>
             </>
          )}
       </span>
@@ -78,17 +95,17 @@ function PriceCell({ item }: Readonly<{ item: ProductColumn }>) {
    const breakdown = getPriceBreakdown(item.priceValue, item.discountValue)
    if (breakdown.discount <= 0) {
       return (
-         <div className="whitespace-nowrap tabular-nums">
+         <div className="whitespace-nowrap tabular-nums font-semibold text-foreground">
             {commonT('toman', { amount: formatter.format(breakdown.finalPrice) })}
          </div>
       )
    }
    return (
       <div className="whitespace-nowrap leading-tight">
-         <div className="tabular-nums font-medium">
+         <div className="tabular-nums font-semibold text-foreground">
             {commonT('toman', { amount: formatter.format(breakdown.finalPrice) })}
          </div>
-         <div className="text-xs tabular-nums text-muted-foreground line-through">
+         <div className="text-2xs tabular-nums text-muted-foreground line-through">
             {commonT('toman', { amount: formatter.format(item.priceValue) })}
          </div>
       </div>
@@ -103,7 +120,7 @@ function RowActions({ id }: Readonly<{ id: string }>) {
             aria-label={productsT('viewAction')}
             title={productsT('viewAction')}
          >
-            <Button size="icon" variant="outline">
+            <Button size="icon" variant="ghost" className="text-muted-foreground hover:text-foreground">
                <ImageViewIcon />
             </Button>
          </Link>
@@ -112,7 +129,7 @@ function RowActions({ id }: Readonly<{ id: string }>) {
             aria-label={productsT('editAction')}
             title={productsT('editAction')}
          >
-            <Button size="icon" variant="outline">
+            <Button size="icon" variant="ghost" className="text-muted-foreground hover:text-foreground">
                <EditIcon className="h-4 w-4" />
             </Button>
          </Link>
@@ -141,13 +158,13 @@ function ImageViewIcon() {
 
 function Thumb({ item }: Readonly<{ item: ProductColumn }>) {
    return (
-      <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-md border border-border bg-secondary">
+      <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-border bg-secondary">
          {item.image ? (
             <Image
                src={item.image}
                alt={item.title}
                fill
-               sizes="48px"
+               sizes="56px"
                className="object-contain p-1"
             />
          ) : (
@@ -162,56 +179,120 @@ function Thumb({ item }: Readonly<{ item: ProductColumn }>) {
    )
 }
 
-export function ProductsTable({ data }: Readonly<ProductsTableProps>) {
-   if (data.length === 0) {
+function EmptyState({ hasActiveFilters }: Readonly<{ hasActiveFilters: boolean }>) {
+   if (!hasActiveFilters) {
       return (
-         <div className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-            {commonT('noResults')}
+         <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card px-6 py-14 text-center">
+            <span className="grid h-14 w-14 place-items-center rounded-2xl bg-secondary text-muted-foreground">
+               <PackageOpenIcon className="h-7 w-7" aria-hidden="true" />
+            </span>
+            <p className="text-base font-semibold tracking-tight">
+               {productsT('productsFreshTitle')}
+            </p>
+            <p className="max-w-md text-sm leading-6 text-muted-foreground">
+               {productsT('productsFreshDescription')}
+            </p>
+            <Link href="/admin/products/new" className="mt-1">
+               <Button size="sm">
+                  <PlusIcon className="me-1.5 h-4 w-4" aria-hidden="true" />
+                  {productsT('productsFreshCta')}
+               </Button>
+            </Link>
          </div>
       )
    }
 
    return (
+      <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card px-6 py-14 text-center">
+         <span className="grid h-14 w-14 place-items-center rounded-2xl bg-secondary text-muted-foreground">
+            <SearchXIcon className="h-7 w-7" aria-hidden="true" />
+         </span>
+         <p className="text-base font-semibold tracking-tight">
+            {productsT('productsEmptyTitle')}
+         </p>
+         <p className="max-w-md text-sm leading-6 text-muted-foreground">
+            {productsT('productsEmptyDescription')}
+         </p>
+         <Link href="/admin/products" className="mt-1">
+            <Button size="sm" variant="outline">
+               <XIcon className="me-1.5 h-4 w-4" aria-hidden="true" />
+               {productsT('productsEmptyClear')}
+            </Button>
+         </Link>
+      </div>
+   )
+}
+
+export function ProductsTable({
+   data,
+   hasActiveFilters = false,
+}: Readonly<ProductsTableProps>) {
+   if (data.length === 0) {
+      return <EmptyState hasActiveFilters={hasActiveFilters} />
+   }
+
+   return (
       <>
          {/* Desktop / tablet table */}
-         <div className="hidden overflow-x-auto rounded-xl border border-border md:block">
+         <div className="hidden overflow-hidden rounded-xl border border-border bg-card md:block">
             <table className="w-full min-w-192 text-sm">
-               <thead className="bg-secondary/60 text-xs text-muted-foreground">
+               <thead className="bg-secondary/50">
                   <tr>
-                     <th scope="col" className="px-3 py-2 text-start font-medium">
+                     <th
+                        scope="col"
+                        className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
+                     >
                         {productsT('colProduct')}
                      </th>
-                     <th scope="col" className="px-3 py-2 text-start font-medium">
+                     <th
+                        scope="col"
+                        className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
+                     >
                         {productsT('colPrice')}
                      </th>
-                     <th scope="col" className="px-3 py-2 text-start font-medium">
+                     <th
+                        scope="col"
+                        className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
+                     >
                         {productsT('colCategory')}
                      </th>
-                     <th scope="col" className="px-3 py-2 text-start font-medium">
+                     <th
+                        scope="col"
+                        className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
+                     >
                         {productsT('colStock')}
                      </th>
-                     <th scope="col" className="px-3 py-2 text-start font-medium">
+                     <th
+                        scope="col"
+                        className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
+                     >
                         {productsT('colSales')}
                      </th>
-                     <th scope="col" className="px-3 py-2 text-start font-medium">
+                     <th
+                        scope="col"
+                        className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
+                     >
                         {productsT('colStatus')}
                      </th>
-                     <th scope="col" className="px-3 py-2 text-start font-medium">
+                     <th
+                        scope="col"
+                        className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
+                     >
                         {productsT('colActions')}
                      </th>
                   </tr>
                </thead>
                <tbody className="divide-y divide-border">
                   {data.map((item) => (
-                     <tr key={item.id} className="align-middle">
+                     <tr key={item.id} className="align-middle transition-colors hover:bg-muted/40">
                         <td className="px-3 py-2">
-                           <div className="flex min-w-0 items-center gap-2">
+                           <div className="flex min-w-0 items-center gap-2.5">
                               <Thumb item={item} />
                               <div className="min-w-0">
                                  <div className="max-w-56 truncate font-medium" title={item.title}>
                                     {item.title}
                                  </div>
-                                 <div className="text-2xs tabular-nums text-muted-foreground">
+                                 <div className="text-3xs tabular-nums text-muted-foreground/80">
                                     {item.id}
                                  </div>
                               </div>
@@ -221,7 +302,7 @@ export function ProductsTable({ data }: Readonly<ProductsTableProps>) {
                            <PriceCell item={item} />
                         </td>
                         <td className="px-3 py-2">
-                           <div className="max-w-36 truncate" title={item.category}>
+                           <div className="max-w-36 truncate font-medium" title={item.category}>
                               {item.category}
                            </div>
                            <div
@@ -234,7 +315,7 @@ export function ProductsTable({ data }: Readonly<ProductsTableProps>) {
                         <td className="px-3 py-2">
                            <StockCell stock={item.stock} />
                         </td>
-                        <td className="px-3 py-2 tabular-nums">
+                        <td className="px-3 py-2 tabular-nums text-muted-foreground">
                            {formatter.format(item.sales)}
                         </td>
                         <td className="px-3 py-2">
@@ -254,27 +335,25 @@ export function ProductsTable({ data }: Readonly<ProductsTableProps>) {
             {data.map((item) => (
                <li
                   key={item.id}
-                  className="rounded-xl border border-border bg-card p-3 shadow-sm"
+                  className="flex items-start gap-3 rounded-xl border border-border bg-card p-3"
                >
-                  <div className="flex items-start gap-3">
-                     <Thumb item={item} />
-                     <div className="min-w-0 flex-1">
-                        <div className="line-clamp-2 text-sm font-medium" title={item.title}>
-                           {item.title}
-                        </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-2">
-                           <AvailabilityCell value={item.isAvailable} />
-                           <StockCell stock={item.stock} />
+                  <Thumb item={item} />
+                  <div className="min-w-0 flex-1">
+                     <div className="line-clamp-2 text-sm font-medium" title={item.title}>
+                        {item.title}
+                     </div>
+                     <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                        <AvailabilityCell value={item.isAvailable} />
+                        <StockCell stock={item.stock} />
+                     </div>
+                     <div className="mt-2 flex flex-wrap items-end justify-between gap-2 border-t border-border/70 pt-2">
+                        <PriceCell item={item} />
+                        <div className="text-2xs text-muted-foreground">
+                           {item.category} · {item.brand}
                         </div>
                      </div>
-                     <RowActions id={item.id} />
                   </div>
-                  <div className="mt-2 flex flex-wrap items-end justify-between gap-2 border-t border-border pt-2">
-                     <PriceCell item={item} />
-                     <div className="text-2xs text-muted-foreground">
-                        {item.category} · {item.brand}
-                     </div>
-                  </div>
+                  <RowActions id={item.id} />
                </li>
             ))}
          </ul>

@@ -43,7 +43,7 @@ export const AdminMobileNav = () => {
             <nav
                id="admin-mobile-nav"
                aria-label={t('sectionsAria')}
-               className="absolute inset-x-0 top-16 z-40 border-b bg-background shadow-lg"
+               className="absolute inset-x-0 top-14 z-40 border-b border-border bg-background shadow-lg"
             >
                <div className="grid grid-cols-2 gap-2 p-3 min-[400px]:grid-cols-3 sm:grid-cols-4">
                   {routes.map(({ href, label, icon: Icon, active }) => (

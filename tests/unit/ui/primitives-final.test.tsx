@@ -106,7 +106,7 @@ describe('admin main nav active state', () => {
 
       /* pathname is /admin/productos, so no route matches exactly. */
       expect(screen.getByRole('link', { name: 'محصولات' }).className).toContain(
-         'font-light'
+         'font-normal'
       )
    })
 })

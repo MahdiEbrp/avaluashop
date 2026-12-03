@@ -9,11 +9,18 @@ import {
    SelectTrigger,
    SelectValue,
 } from '@/components/admin/ui/select'
+import { cn } from '@/lib/utils'
 import messages from '@/message/fa.json'
-import { SearchIcon, XIcon } from 'lucide-react'
+import {
+   CheckIcon,
+   ChevronDownIcon,
+   ListFilterIcon,
+   SearchIcon,
+   XIcon,
+} from 'lucide-react'
 import { createTranslator } from 'next-intl'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 
 const productsT = createTranslator({
    locale: 'fa',
@@ -33,14 +40,31 @@ interface ProductsFiltersProps {
    brands: ProductFilterOption[]
 }
 
+/** Label-over-control field — the label is part of the hit target. */
+function Field({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
+   return (
+      <label className="block">
+         <span className="mb-1.5 block text-2xs leading-4 font-medium text-muted-foreground">
+            {label}
+         </span>
+         {children}
+      </label>
+   )
+}
+
 /**
  * URL-driven filter bar: every choice lives in the query string so the
- * server component page can filter with Prisma directly.
+ * server component page can filter with Prisma directly. Primary filters
+ * stay on one row; discount moved into the «فیلتر پیشرفته» disclosure.
  */
 export function ProductsFilters({ categories, brands }: Readonly<ProductsFiltersProps>) {
    const router = useRouter()
    const searchParams = useSearchParams()
    const [query, setQuery] = useState(searchParams.get('q') ?? '')
+   /* Keep the advanced row open when its filter is already active in the URL. */
+   const [advancedOpen, setAdvancedOpen] = useState(
+      () => searchParams.get('discount') === '1'
+   )
 
    const category = searchParams.get('category') ?? ALL
    const brand = searchParams.get('brand') ?? ALL
@@ -74,9 +98,20 @@ export function ProductsFilters({ categories, brands }: Readonly<ProductsFilters
    return (
       <form
          onSubmit={onSubmit}
-         className="grid gap-2 rounded-xl border border-border bg-card p-3 shadow-sm md:grid-cols-12 md:items-center"
+         className="rounded-xl border border-border bg-card p-3.5"
       >
-         <div className="relative md:col-span-4">
+         {/* Card title */}
+         <div className="mb-3 flex items-center gap-2">
+            <span className="grid h-7 w-7 place-items-center rounded-md bg-secondary text-secondary-foreground">
+               <ListFilterIcon className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <h3 className="text-sm font-semibold tracking-tight">
+               {productsT('filtersTitle')}
+            </h3>
+         </div>
+
+         {/* Full-width search */}
+         <div className="relative">
             <SearchIcon
                className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
                aria-hidden="true"
@@ -88,112 +123,168 @@ export function ProductsFilters({ categories, brands }: Readonly<ProductsFilters
                }}
                placeholder={productsT('filterSearchPlaceholder')}
                aria-label={productsT('filterSearchLabel')}
-               className="ps-9"
+               className="h-10 ps-9"
             />
          </div>
 
-         <Select
-            value={category}
-            onValueChange={(value) => {
-               push({ category: value === ALL ? undefined : value })
-            }}
-         >
-            <SelectTrigger className="md:col-span-2" aria-label={productsT('filterCategory')}>
-               <SelectValue placeholder={productsT('filterCategory')} />
-            </SelectTrigger>
-            <SelectContent>
-               <SelectItem value={ALL}>{productsT('filterAll')}</SelectItem>
-               {categories.map((option) => (
-                  <SelectItem key={option.id} value={option.id}>
-                     {option.title}
-                  </SelectItem>
-               ))}
-            </SelectContent>
-         </Select>
+         {/* Primary filters — one aligned row on desktop */}
+         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            <Field label={productsT('filterCategory')}>
+               <Select
+                  value={category}
+                  onValueChange={(value) => {
+                     push({ category: value === ALL ? undefined : value })
+                  }}
+               >
+                  <SelectTrigger
+                     className="w-full"
+                     aria-label={productsT('filterCategory')}
+                  >
+                     <SelectValue placeholder={productsT('filterCategory')} />
+                  </SelectTrigger>
+                  <SelectContent>
+                     <SelectItem value={ALL}>{productsT('filterAll')}</SelectItem>
+                     {categories.map((option) => (
+                        <SelectItem key={option.id} value={option.id}>
+                           {option.title}
+                        </SelectItem>
+                     ))}
+                  </SelectContent>
+               </Select>
+            </Field>
 
-         <Select
-            value={brand}
-            onValueChange={(value) => {
-               push({ brand: value === ALL ? undefined : value })
-            }}
-         >
-            <SelectTrigger className="md:col-span-2" aria-label={productsT('filterBrand')}>
-               <SelectValue placeholder={productsT('filterBrand')} />
-            </SelectTrigger>
-            <SelectContent>
-               <SelectItem value={ALL}>{productsT('filterAll')}</SelectItem>
-               {brands.map((option) => (
-                  <SelectItem key={option.id} value={option.id}>
-                     {option.title}
-                  </SelectItem>
-               ))}
-            </SelectContent>
-         </Select>
+            <Field label={productsT('filterBrand')}>
+               <Select
+                  value={brand}
+                  onValueChange={(value) => {
+                     push({ brand: value === ALL ? undefined : value })
+                  }}
+               >
+                  <SelectTrigger
+                     className="w-full"
+                     aria-label={productsT('filterBrand')}
+                  >
+                     <SelectValue placeholder={productsT('filterBrand')} />
+                  </SelectTrigger>
+                  <SelectContent>
+                     <SelectItem value={ALL}>{productsT('filterAll')}</SelectItem>
+                     {brands.map((option) => (
+                        <SelectItem key={option.id} value={option.id}>
+                           {option.title}
+                        </SelectItem>
+                     ))}
+                  </SelectContent>
+               </Select>
+            </Field>
 
-         <Select
-            value={availability}
-            onValueChange={(value) => {
-               push({ availability: value === ALL ? undefined : value })
-            }}
-         >
-            <SelectTrigger className="md:col-span-2" aria-label={productsT('filterAvailability')}>
-               <SelectValue placeholder={productsT('filterAvailability')} />
-            </SelectTrigger>
-            <SelectContent>
-               <SelectItem value={ALL}>{productsT('filterAll')}</SelectItem>
-               <SelectItem value="available">{productsT('filterAvailable')}</SelectItem>
-               <SelectItem value="unavailable">{productsT('filterUnavailable')}</SelectItem>
-            </SelectContent>
-         </Select>
+            <Field label={productsT('filterAvailability')}>
+               <Select
+                  value={availability}
+                  onValueChange={(value) => {
+                     push({ availability: value === ALL ? undefined : value })
+                  }}
+               >
+                  <SelectTrigger
+                     className="w-full"
+                     aria-label={productsT('filterAvailability')}
+                  >
+                     <SelectValue placeholder={productsT('filterAvailability')} />
+                  </SelectTrigger>
+                  <SelectContent>
+                     <SelectItem value={ALL}>{productsT('filterAll')}</SelectItem>
+                     <SelectItem value="available">{productsT('filterAvailable')}</SelectItem>
+                     <SelectItem value="unavailable">{productsT('filterUnavailable')}</SelectItem>
+                  </SelectContent>
+               </Select>
+            </Field>
 
-         <Select
-            value={discount}
-            onValueChange={(value) => {
-               push({ discount: value === 'discounted' ? '1' : undefined })
-            }}
-         >
-            <SelectTrigger className="md:col-span-2" aria-label={productsT('filterDiscount')}>
-               <SelectValue placeholder={productsT('filterDiscount')} />
-            </SelectTrigger>
-            <SelectContent>
-               <SelectItem value={ALL}>{productsT('filterAll')}</SelectItem>
-               <SelectItem value="discounted">{productsT('filterDiscounted')}</SelectItem>
-            </SelectContent>
-         </Select>
+            <Field label={productsT('filterStock')}>
+               <Select
+                  value={stock}
+                  onValueChange={(value) => {
+                     push({ stock: value === ALL ? undefined : value })
+                  }}
+               >
+                  <SelectTrigger
+                     className="w-full"
+                     aria-label={productsT('filterStock')}
+                  >
+                     <SelectValue placeholder={productsT('filterStock')} />
+                  </SelectTrigger>
+                  <SelectContent>
+                     <SelectItem value={ALL}>{productsT('filterAll')}</SelectItem>
+                     <SelectItem value="low">{productsT('filterStockLow')}</SelectItem>
+                     <SelectItem value="out">{productsT('filterStockOut')}</SelectItem>
+                  </SelectContent>
+               </Select>
+            </Field>
+         </div>
 
-         <Select
-            value={stock}
-            onValueChange={(value) => {
-               push({ stock: value === ALL ? undefined : value })
-            }}
+         {/* Advanced filters — collapsible, keeps the discount select out of the way */}
+         <div
+            id="products-advanced-filters"
+            hidden={!advancedOpen}
+            className="mt-3 grid grid-cols-2 gap-2 border-t border-dashed border-border pt-3 sm:grid-cols-4"
          >
-            <SelectTrigger className="md:col-span-2" aria-label={productsT('filterStock')}>
-               <SelectValue placeholder={productsT('filterStock')} />
-            </SelectTrigger>
-            <SelectContent>
-               <SelectItem value={ALL}>{productsT('filterAll')}</SelectItem>
-               <SelectItem value="low">{productsT('filterStockLow')}</SelectItem>
-               <SelectItem value="out">{productsT('filterStockOut')}</SelectItem>
-            </SelectContent>
-         </Select>
+            <Field label={productsT('filterDiscount')}>
+               <Select
+                  value={discount}
+                  onValueChange={(value) => {
+                     push({ discount: value === 'discounted' ? '1' : undefined })
+                  }}
+               >
+                  <SelectTrigger
+                     className="w-full"
+                     aria-label={productsT('filterDiscount')}
+                  >
+                     <SelectValue placeholder={productsT('filterDiscount')} />
+                  </SelectTrigger>
+                  <SelectContent>
+                     <SelectItem value={ALL}>{productsT('filterAll')}</SelectItem>
+                     <SelectItem value="discounted">{productsT('filterDiscounted')}</SelectItem>
+                  </SelectContent>
+               </Select>
+            </Field>
+         </div>
 
-         <div className="flex items-center gap-2 md:col-span-12 md:justify-end">
-            <Button type="submit" size="sm">
-               <SearchIcon className="me-1 h-4 w-4" aria-hidden="true" />
-               {productsT('filterApply')}
-            </Button>
-            <Button
+         {/* Footer: advanced toggle + actions */}
+         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3">
+            <button
                type="button"
-               size="sm"
-               variant="ghost"
+               aria-expanded={advancedOpen}
+               aria-controls="products-advanced-filters"
                onClick={() => {
-                  setQuery('')
-                  router.push('/admin/products')
+                  setAdvancedOpen((open) => !open)
                }}
+               className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-2xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
-               <XIcon className="me-1 h-4 w-4" aria-hidden="true" />
-               {productsT('filterClear')}
-            </Button>
+               <ChevronDownIcon
+                  className={cn(
+                     'h-4 w-4 transition-transform duration-200',
+                     advancedOpen && 'rotate-180'
+                  )}
+                  aria-hidden="true"
+               />
+               {productsT('filterAdvanced')}
+            </button>
+            <div className="flex items-center gap-2">
+               <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                     setQuery('')
+                     router.push('/admin/products')
+                  }}
+               >
+                  <XIcon className="me-1 h-4 w-4" aria-hidden="true" />
+                  {productsT('filterClear')}
+               </Button>
+               <Button type="submit" size="sm">
+                  <CheckIcon className="me-1 h-4 w-4" aria-hidden="true" />
+                  {productsT('filterApply')}
+               </Button>
+            </div>
          </div>
       </form>
    )

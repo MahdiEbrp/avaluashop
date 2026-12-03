@@ -186,6 +186,27 @@ describe('admin table status cells', () => {
       expect(screen.getAllByRole('row').length).toBeGreaterThan(1)
    })
 
+   it('renders the fresh-store empty state when there is no data and no filter', () => {
+      render(<ProductsTable data={[]} />)
+
+      expect(screen.getByText('هنوز محصولی ثبت نشده')).toBeInTheDocument()
+      expect(
+         screen.getByRole('link', { name: /افزودن اولین محصول/ })
+      ).toHaveAttribute('href', '/admin/products/new')
+   })
+
+   it('renders the filtered empty state when filters are active', () => {
+      render(<ProductsTable data={[]} hasActiveFilters />)
+
+      expect(screen.getByText('محصولی پیدا نشد')).toBeInTheDocument()
+      expect(
+         screen.getByText(/با تغییر فیلترها یا جستجوی عبارت دیگری/)
+      ).toBeInTheDocument()
+      expect(
+         screen.getByRole('link', { name: /پاک‌کردن فیلترها/ })
+      ).toHaveAttribute('href', '/admin/products')
+   })
+
    it('renders available and unavailable product marks', () => {
       const base = {
          id: 'p1',
