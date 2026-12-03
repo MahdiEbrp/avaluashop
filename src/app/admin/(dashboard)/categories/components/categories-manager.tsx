@@ -3,6 +3,7 @@
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
 import { Button } from '@/components/admin/ui/button'
+import type { CategorySort } from '@/lib/admin/categories'
 import type { CategoryNode } from '@/lib/category-tree'
 import messages from '@/message/fa.json'
 import { PlusIcon } from 'lucide-react'
@@ -11,6 +12,7 @@ import { useRouter } from 'next/navigation'
 import { useCallback, useState } from 'react'
 
 import { AddCategoryDialog } from './add-category-dialog'
+import { CategoryFilters } from './filters'
 import { QuickEditDialog, type QuickEditTarget } from './quick-edit-dialog'
 import { CategoryTree, type CategoryTreeItem } from './tree'
 
@@ -22,13 +24,22 @@ const categoriesT = createTranslator({
 const nf = new Intl.NumberFormat('fa-IR')
 
 interface CategoriesManagerProps {
+   /** Tree after the URL filters pruned it — what the user sees. */
    tree: CategoryNode[]
+   /** Unfiltered flat list — the stats stay global on purpose. */
    flat: CategoryTreeItem[]
+   /** Number of nodes still visible after filtering — the header count. */
+   visibleCount: number
+   sort: CategorySort
+   hasActiveFilters: boolean
 }
 
 export function CategoriesManager({
    tree,
    flat,
+   visibleCount,
+   sort,
+   hasActiveFilters,
 }: Readonly<CategoriesManagerProps>) {
    const router = useRouter()
    const [quickEdit, setQuickEdit] = useState<QuickEditTarget | null>(null)
@@ -58,9 +69,9 @@ export function CategoriesManager({
    const rootCount = flat.filter((item) => item.parentId === null).length
 
    return (
-      <div className="my-6 space-y-4">
+      <div className="space-y-4 py-5 sm:py-6">
          <AdminPageHeader
-            title={categoriesT('pageTitle', { count: nf.format(flat.length) })}
+            title={categoriesT('pageTitle', { count: nf.format(visibleCount) })}
             description={categoriesT('pageDescription')}
             actions={
                <Button
@@ -99,8 +110,12 @@ export function CategoriesManager({
             ]}
          />
 
+         <CategoryFilters />
+
          <CategoryTree
             tree={tree}
+            sort={sort}
+            hasActiveFilters={hasActiveFilters}
             onQuickEdit={(node) => {
                setQuickEdit({
                   id: node.id,

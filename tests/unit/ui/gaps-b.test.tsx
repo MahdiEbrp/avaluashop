@@ -101,7 +101,7 @@ describe('empty admin collections still render their headings', () => {
          'payments',
          () => prismaMock.payment.findMany,
          'پرداخت‌ها (۰)',
-         'موردی یافت نشد.',
+         'هنوز پرداختی ثبت نشده',
          PaymentsPage,
       ],
    ])('%s', async (_name, getDelegate, heading, emptyText, Page) => {

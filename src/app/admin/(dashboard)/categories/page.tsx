@@ -1,11 +1,24 @@
 import prisma from '@/lib/prisma'
+import {
+   countCategoryNodes,
+   filterCategoryTree,
+   hasActiveCategoryFilters,
+   parseCategoriesQuery,
+   type CategoriesSearchParams,
+} from '@/lib/admin/categories'
 import { buildCategoryTree, type FlatCategory } from '@/lib/category-tree'
 
 import { CategoriesManager } from './components/categories-manager'
 
 export const dynamic = 'force-dynamic'
 
-export default async function CategoriesPage() {
+export default async function CategoriesPage({
+   searchParams,
+}: Readonly<{
+   searchParams?: Promise<CategoriesSearchParams>
+}> = {}) {
+   const params = (await searchParams) ?? {}
+   const query = parseCategoriesQuery(params)
    const categories = await prisma.category.findMany({
       select: {
          id: true,
@@ -31,6 +44,16 @@ export default async function CategoriesPage() {
       productCount: category._count.products,
    }))
    const tree = buildCategoryTree(flat)
+   const visibleTree = filterCategoryTree(tree, query)
+   const visibleCount = countCategoryNodes(visibleTree)
 
-   return <CategoriesManager tree={tree} flat={flat} />
+   return (
+      <CategoriesManager
+         tree={visibleTree}
+         flat={flat}
+         visibleCount={visibleCount}
+         sort={query.sort}
+         hasActiveFilters={hasActiveCategoryFilters(query)}
+      />
+   )
 }

@@ -3,7 +3,7 @@ import { UserForm } from '@/app/(store)/(routes)/profile/edit/components/user-fo
 import { CategoryForm } from '@/app/admin/(dashboard)/categories/[categoryId]/components/category-form'
 import AdminError from '@/app/admin/(dashboard)/error'
 import { OrderTable } from '@/app/admin/(dashboard)/orders/components/table'
-import { columns as paymentColumns } from '@/app/admin/(dashboard)/payments/components/columns'
+import { PaymentTable } from '@/app/admin/(dashboard)/payments/components/table'
 import { ProductsTable } from '@/app/admin/(dashboard)/products/components/table'
 import { LogoutButton } from '@/components/admin/logout-button'
 import { MainNav } from '@/components/admin/main-nav'
@@ -263,34 +263,19 @@ describe('admin table status cells', () => {
       expect(screen.getAllByText('؟').length).toBeGreaterThan(0)
    })
 
-   it('renders successful and failed payment marks', () => {
-      const Cell = paymentColumns.find(
-         (column) =>
-            (column as { accessorKey?: string }).accessorKey === 'isSuccessful'
-      ) as never
-
+   it('renders the payment rows and their status badges', () => {
       render(
-         <table>
-            <thead>
-               <tr>
-                  <th>Status</th>
-               </tr>
-            </thead>
-            <tbody>
-               <tr>
-                  <td>
-                     {
-                        (Cell as { cell: (p: unknown) => unknown }).cell({
-                           cell: { getValue: () => false },
-                        }) as never
-                     }
-                  </td>
-               </tr>
-            </tbody>
-         </table>
+         <PaymentTable
+            data={[
+               { id: 'pay1', number: 'پرداخت #۱', date: '۱۴ اسفند ۱۴۰۴', payable: '۱۲۰ تومان', status: 'Paid' },
+               { id: 'pay2', number: 'پرداخت #۲', date: '۱۵ اسفند ۱۴۰۴', payable: '۵۰ تومان', status: 'Failed' },
+            ]}
+         />
       )
 
-      expect(screen.getByRole('table')).toBeInTheDocument()
+      expect(screen.getAllByRole('row').length).toBeGreaterThan(1)
+      expect(screen.getAllByText('موفق').length).toBeGreaterThan(0)
+      expect(screen.getAllByText('ناموفق').length).toBeGreaterThan(0)
    })
 })
 

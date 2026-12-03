@@ -3,7 +3,7 @@
 import { Button } from '@/components/admin/ui/button'
 import { Badge } from '@/components/admin/ui/badge'
 import { Checkbox } from '@/components/admin/ui/checkbox'
-import { Input } from '@/components/admin/ui/input'
+import type { CategorySort } from '@/lib/admin/categories'
 import type { CategoryNode } from '@/lib/category-tree'
 import messages from '@/message/fa.json'
 import {
@@ -13,12 +13,12 @@ import {
    EditIcon,
    PencilIcon,
    PlusIcon,
-   SearchIcon,
    Trash,
+   XIcon,
 } from 'lucide-react'
 import { createTranslator } from 'next-intl'
 import Link from 'next/link'
-import { useMemo, useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { toast } from 'react-hot-toast'
 
 const categoriesT = createTranslator({
@@ -56,6 +56,7 @@ interface TreeRowProps extends RowHandlers {
    depth: number
    expanded: Set<string>
    toggle: (id: string) => void
+   showReorder: boolean
 }
 
 function TreeRow({
@@ -68,6 +69,7 @@ function TreeRow({
    onToggleActive,
    onQuickEdit,
    onAddChild,
+   showReorder,
 }: Readonly<TreeRowProps>) {
    const hasChildren = node.children.length > 0
    const isExpanded = expanded.has(node.id)
@@ -123,30 +125,34 @@ function TreeRow({
                ) : null}
             </div>
             <div className="flex items-center gap-1">
-               <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  title={categoriesT('moveUp')}
-                  aria-label={categoriesT('moveUp')}
-                  onClick={() => {
-                     onReorder(node, -1)
-                  }}
-               >
-                  <ChevronUpIcon className="h-4 w-4" />
-               </Button>
-               <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  title={categoriesT('moveDown')}
-                  aria-label={categoriesT('moveDown')}
-                  onClick={() => {
-                     onReorder(node, 1)
-                  }}
-               >
-                  <ChevronDownIcon className="h-4 w-4" />
-               </Button>
+               {showReorder ? (
+                  <>
+                     <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        title={categoriesT('moveUp')}
+                        aria-label={categoriesT('moveUp')}
+                        onClick={() => {
+                           onReorder(node, -1)
+                        }}
+                     >
+                        <ChevronUpIcon className="h-4 w-4" />
+                     </Button>
+                     <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        title={categoriesT('moveDown')}
+                        aria-label={categoriesT('moveDown')}
+                        onClick={() => {
+                           onReorder(node, 1)
+                        }}
+                     >
+                        <ChevronDownIcon className="h-4 w-4" />
+                     </Button>
+                  </>
+               ) : null}
                <Button
                   type="button"
                   variant="ghost"
@@ -210,6 +216,7 @@ function TreeRow({
                      onToggleActive={onToggleActive}
                      onQuickEdit={onQuickEdit}
                      onAddChild={onAddChild}
+                     showReorder={showReorder}
                   />
                ))}
             </ul>
@@ -218,28 +225,13 @@ function TreeRow({
    )
 }
 
-function filterTree(nodes: CategoryNode[], query: string): CategoryNode[] {
-   if (!query) return nodes
-   const lowered = query.toLocaleLowerCase('fa')
-   const walk = (node: CategoryNode): CategoryNode | null => {
-      const children = node.children
-         .map((child) => walk(child))
-         .filter((child): child is CategoryNode => child !== null)
-      if (
-         node.title.toLocaleLowerCase('fa').includes(lowered) ||
-         children.length > 0
-      ) {
-         return { ...node, children }
-      }
-      return null
-   }
-   return nodes
-      .map((node) => walk(node))
-      .filter((node): node is CategoryNode => node !== null)
-}
 
 export interface CategoryTreeProps {
    tree: CategoryNode[]
+   /** «default» (sortOrder) enables the reorder buttons. */
+   sort?: CategorySort
+   /** True while any URL filter is active — expands matches and swaps the empty state. */
+   hasActiveFilters?: boolean
    onQuickEdit: (node: CategoryNode) => void
    onAddChild: (parentId: string) => void
    onDeleted: () => void
@@ -248,18 +240,20 @@ export interface CategoryTreeProps {
 
 export function CategoryTree({
    tree,
+   sort = 'default',
+   hasActiveFilters = false,
    onQuickEdit,
    onAddChild,
    onDeleted,
    onChanged,
 }: Readonly<CategoryTreeProps>) {
-   const [query, setQuery] = useState('')
+   const showReorder = sort === 'default'
    const [expanded, setExpanded] = useState<Set<string>>(
       () => new Set(tree.map((node) => node.id))
    )
 
-   const visible = useMemo(() => filterTree(tree, query.trim()), [tree, query])
-   const isFiltering = query.trim().length > 0
+   const visible = tree
+   const isFiltering = hasActiveFilters
 
    const toggle = (id: string) => {
       setExpanded((previous) => {
@@ -347,24 +341,9 @@ export function CategoryTree({
       if (ok) onDeleted()
    }
 
-   return (
-      <div className="space-y-2">
-         <div className="relative max-w-sm">
-            <SearchIcon
-               className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-               aria-hidden="true"
-            />
-            <Input
-               value={query}
-               onChange={(event) => {
-                  setQuery(event.target.value)
-               }}
-               placeholder={categoriesT('treeSearchPlaceholder')}
-               aria-label={categoriesT('treeSearchPlaceholder')}
-               className="ps-9"
-            />
-         </div>
-         {visible.length > 0 ? (
+   let body: ReactNode
+   if (visible.length > 0) {
+      body = (
             <ul className="divide-y divide-border rounded-xl border border-border">
                {visible.map((node) => (
                   <TreeRow
@@ -386,14 +365,36 @@ export function CategoryTree({
                      onAddChild={(item) => {
                         onAddChild(item.id)
                      }}
+                     showReorder={showReorder}
                   />
                ))}
             </ul>
-         ) : (
+      )
+   } else if (hasActiveFilters) {
+      body = (
+            <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card px-6 py-14 text-center">
+               <p className="text-base font-semibold tracking-tight">
+                  {categoriesT('treeEmptyFiltered')}
+               </p>
+               <Link href="/admin/categories" className="mt-1">
+                  <Button size="sm" variant="outline">
+                     <XIcon className="me-1.5 h-4 w-4" aria-hidden="true" />
+                     {categoriesT('filterClear')}
+                  </Button>
+               </Link>
+            </div>
+      )
+   } else {
+      body = (
             <p className="rounded-xl border border-border py-8 text-center text-sm text-muted-foreground">
                {categoriesT('treeEmpty')}
             </p>
-         )}
+      )
+   }
+
+   return (
+      <div className="space-y-2">
+         {body}
          <p className="text-2xs text-muted-foreground">{categoriesT('treeHint')}</p>
       </div>
    )
