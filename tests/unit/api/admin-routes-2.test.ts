@@ -100,7 +100,7 @@ describe('admin products', () => {
 
    it('POST validates and creates a product with its required relations', async () => {
       prismaMock.brand.findUnique.mockResolvedValue({ id: 'br1' })
-      prismaMock.category.findUnique.mockResolvedValue({ id: 'c1' })
+      prismaMock.category.findMany.mockResolvedValue([{ id: 'c1' }])
       prismaMock.product.create.mockResolvedValue({ id: 'p1' })
 
       const response = await productsPOST(json(validProduct, ADMIN))
@@ -113,7 +113,7 @@ describe('admin products', () => {
                images: ['/runner.png'],
                stock: 5,
                brand: { connect: { id: 'br1' } },
-               categories: { connect: { id: 'c1' } },
+               categories: { connect: [{ id: 'c1' }] },
             }),
             include: { categories: true, brand: true },
          })
@@ -127,14 +127,14 @@ describe('admin products', () => {
       expect(productsPOSTResult2.status).toBe(400)
 
       prismaMock.brand.findUnique.mockResolvedValue(null)
-      prismaMock.category.findUnique.mockResolvedValue({ id: 'c1' })
+      prismaMock.category.findMany.mockResolvedValue([{ id: 'c1' }])
       const productsPOSTResult3 = await productsPOST(json(validProduct, ADMIN))
       expect(productsPOSTResult3.status).toBe(400)
    })
 
    it('POST creates a product without description and answers 500 on a database failure', async () => {
       prismaMock.brand.findUnique.mockResolvedValue({ id: 'br1' })
-      prismaMock.category.findUnique.mockResolvedValue({ id: 'c1' })
+      prismaMock.category.findMany.mockResolvedValue([{ id: 'c1' }])
       prismaMock.product.create.mockResolvedValueOnce({ id: 'p2' })
       const withoutDesc = { ...validProduct, description: undefined }
       const productsPOSTResult4 = await productsPOST(json(withoutDesc, ADMIN))
@@ -279,7 +279,7 @@ describe('admin products', () => {
       expect(productPATCHResult6.status).toBe(400)
 
       prismaMock.brand.findUnique.mockResolvedValueOnce({ id: 'br1' })
-      prismaMock.category.findUnique.mockResolvedValueOnce(null)
+      prismaMock.category.findMany.mockResolvedValueOnce([])
       const productPATCHResult7 = await productPATCH(
          json({ brandId: 'br1', categoryId: 'missing' }, ADMIN),
          call({ productId: 'p1' })
@@ -287,7 +287,7 @@ describe('admin products', () => {
       expect(productPATCHResult7.status).toBe(400)
 
       prismaMock.brand.findUnique.mockResolvedValueOnce({ id: 'br1' })
-      prismaMock.category.findUnique.mockResolvedValueOnce({ id: 'c1' })
+      prismaMock.category.findMany.mockResolvedValueOnce([{ id: 'c1' }])
       prismaMock.product.update.mockResolvedValueOnce({ id: 'p1' })
       const res = await productPATCH(
          json({ brandId: 'br1', categoryId: 'c1', stock: 0 }, ADMIN),

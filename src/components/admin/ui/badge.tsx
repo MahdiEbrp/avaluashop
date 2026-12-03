@@ -14,6 +14,12 @@ const badgeVariants = cva(
             destructive:
                'bg-destructive hover:bg-destructive/80 border-transparent text-destructive-foreground',
             outline: 'text-foreground',
+            success:
+               'border-transparent bg-success text-success-foreground hover:bg-success/90',
+            warning:
+               'border-transparent bg-warning-soft text-warning-foreground hover:bg-warning-soft/90',
+            danger:
+               'border-transparent bg-digikala-soft text-crimson hover:bg-digikala-soft/90',
          },
       },
       defaultVariants: {
@@ -25,11 +31,18 @@ const badgeVariants = cva(
 export interface BadgeProps
    extends
       React.HTMLAttributes<HTMLDivElement>,
-      VariantProps<typeof badgeVariants> {}
+      Omit<VariantProps<typeof badgeVariants>, 'variant'> {
+   /** Accepted for backwards compatibility; alias of `variant`. */
+   tone?: 'success' | 'warning' | 'danger' | 'default' | 'secondary' | 'outline'
+   variant?: NonNullable<VariantProps<typeof badgeVariants>['variant']>
+}
 
-function Badge({ className, variant, ...props }: Readonly<BadgeProps>) {
+function Badge({ className, variant, tone, ...props }: Readonly<BadgeProps>) {
    return (
-      <div className={cn(badgeVariants({ variant }), className)} {...props} />
+      <div
+         className={cn(badgeVariants({ variant: tone ?? variant }), className)}
+         {...props}
+      />
    )
 }
 

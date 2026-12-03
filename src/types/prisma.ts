@@ -64,3 +64,9 @@ export type OrderWithIncludes = Prisma.OrderGetPayload<{
       refund: true
    }
 }>
+
+export type BannerWithIncludes = Prisma.BannerGetPayload<{
+   include: {
+      categories: true
+   }
+}>

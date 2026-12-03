@@ -1,0 +1,113 @@
+import BannerPage from '@/app/admin/(dashboard)/banners/[bannerId]/page'
+import NewBannerPage from '@/app/admin/(dashboard)/banners/new/page'
+import BrandPage from '@/app/admin/(dashboard)/brands/[brandId]/page'
+import NewBrandPage from '@/app/admin/(dashboard)/brands/new/page'
+import CategoryPage from '@/app/admin/(dashboard)/categories/[categoryId]/page'
+import ProductPage from '@/app/admin/(dashboard)/products/[productId]/page'
+import NewProductPage from '@/app/admin/(dashboard)/products/new/page'
+import { render, screen } from '@testing-library/react'
+
+import { prismaMock } from '../support/db'
+import { notFound } from '../support/navigation'
+
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
+vi.mock('next/cache', () => import('../support/cache'))
+
+vi.mock('next/navigation', async (importOriginal) => {
+   const actual = await importOriginal<typeof import('next/navigation')>()
+   const navigation = await import('../support/navigation')
+
+   return {
+      ...actual,
+      ...navigation,
+   }
+})
+
+beforeEach(() => {
+   vi.spyOn(console, 'error').mockImplementation(() => {
+      /* noop */
+   })
+})
+
+describe('admin detail pages answer a missing row with a 404', () => {
+   it('banners/[bannerId]', async () => {
+      prismaMock.banner.findUnique.mockResolvedValue(null)
+      prismaMock.category.findMany.mockResolvedValue([])
+      notFound.mockClear()
+
+      await expect(
+         BannerPage({ params: Promise.resolve({ bannerId: 'gone' }) })
+      ).rejects.toThrow('NEXT_NOT_FOUND')
+
+      expect(notFound).toHaveBeenCalled()
+   })
+
+   it('brands/[brandId]', async () => {
+      prismaMock.brand.findUnique.mockResolvedValue(null)
+      notFound.mockClear()
+
+      await expect(
+         BrandPage({ params: Promise.resolve({ brandId: 'gone' }) })
+      ).rejects.toThrow('NEXT_NOT_FOUND')
+
+      expect(notFound).toHaveBeenCalled()
+   })
+
+   it('categories/[categoryId]', async () => {
+      prismaMock.category.findUnique.mockResolvedValue(null)
+      prismaMock.category.findMany.mockResolvedValue([])
+      notFound.mockClear()
+
+      await expect(
+         CategoryPage({ params: Promise.resolve({ categoryId: 'gone' }) })
+      ).rejects.toThrow('NEXT_NOT_FOUND')
+
+      expect(notFound).toHaveBeenCalled()
+   })
+
+   it('products/[productId]', async () => {
+      prismaMock.product.findUnique.mockResolvedValue(null)
+      prismaMock.category.findMany.mockResolvedValue([])
+      prismaMock.brand.findMany.mockResolvedValue([])
+      notFound.mockClear()
+
+      await expect(
+         ProductPage({ params: Promise.resolve({ productId: 'gone' }) })
+      ).rejects.toThrow('NEXT_NOT_FOUND')
+
+      expect(notFound).toHaveBeenCalled()
+   })
+})
+
+describe('admin create pages', () => {
+   it('banners/new renders the create form', async () => {
+      prismaMock.category.findMany.mockResolvedValue([
+         { id: 'c1', title: 'Shoes', parentId: null },
+      ])
+
+      render(await NewBannerPage())
+
+      expect(
+         screen.getByRole('heading', { name: 'ایجاد بنر' })
+      ).toBeInTheDocument()
+   })
+
+   it('brands/new renders the create form', () => {
+      render(<NewBrandPage />)
+
+      expect(
+         screen.getByRole('heading', { name: 'ایجاد برند' })
+      ).toBeInTheDocument()
+   })
+
+   it('products/new renders the wizard', async () => {
+      prismaMock.category.findMany.mockResolvedValue([])
+      prismaMock.brand.findMany.mockResolvedValue([])
+
+      render(await NewProductPage())
+
+      expect(screen.getByText('ایجاد محصول')).toBeInTheDocument()
+   })
+})

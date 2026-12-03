@@ -2,13 +2,14 @@
 /**
  * Applies the SQL files given on the command line to the database at
  * DATABASE_URL. Run by `vercel-build` (scripts/vercel-build.sh) so Neon
- * receives the additive `Product.isFastDelivery` column on the next
- * production deploy — no manual step in the Neon console required.
+ * receives the additive schema changes on the next production deploy — no
+ * manual step in the Neon console required.
  *
- * Every statement here is idempotent (`IF NOT EXISTS`), so running this on
- * each build is a cheap no-op once the column exists.
+ * Every statement here must be idempotent (`IF NOT EXISTS` / drop-then-add),
+ * so running this on each build is a cheap no-op once applied. Note the
+ * splitter below runs on `;`, so dollar-quoted blocks are not supported.
  *
- * Usage: node scripts/apply-sql.mjs prisma/sql/2026-12-02-add-is-fast-delivery.sql
+ * Usage: node scripts/apply-sql.mjs prisma/sql/2026-12-02-add-is-fast-delivery.sql prisma/sql/2026-12-03-admin-panel-redesign.sql
  */
 import { readFile } from 'node:fs/promises'
 import { Client } from 'pg'

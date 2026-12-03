@@ -85,7 +85,13 @@ const banner = {
    id: 'b1',
    label: 'Summer',
    image: '/s.png',
+   mobileImage: null,
+   linkUrl: null,
+   isActive: true,
+   sortOrder: 0,
+   categories: [{ id: 'c1', title: 'Shoes', parentId: null, description: 'd', image: null, isActive: true, sortOrder: 0, createdAt: new Date('2024-01-01'), updatedAt: new Date('2024-01-01') }],
    createdAt: new Date('2024-01-02'),
+   updatedAt: new Date('2024-01-02'),
 }
 const brand = {
    id: 'br1',
@@ -98,6 +104,10 @@ const category = {
    title: 'Shoes',
    products: [{}],
    description: 'b1',
+   image: null,
+   parentId: null,
+   sortOrder: 0,
+   isActive: true,
    _count: { products: 1 },
 }
 const product = {
@@ -110,6 +120,9 @@ const product = {
    images: ['/r.png'],
    isAvailable: true,
    isFeatured: true,
+   isFastDelivery: false,
+   isPhysical: true,
+   keywords: ['running'],
    categories: [{ id: 'c1', title: 'Shoes' }],
    brand: { id: 'br1', title: 'Acme' },
    orders: [{}],
@@ -170,6 +183,7 @@ beforeEach(() => {
 describe('admin list pages', () => {
    it('banners list', async () => {
       prismaMock.banner.findMany.mockResolvedValue([banner])
+      prismaMock.category.findMany.mockResolvedValue([category])
 
       render(await BannersPage())
 
@@ -195,15 +209,18 @@ describe('admin list pages', () => {
    })
 
    it('products list', async () => {
+      prismaMock.product.count.mockResolvedValue(2)
       prismaMock.product.findMany.mockResolvedValue([
          product,
          { ...product, id: 'p2', title: 'Uncategorized', categories: [] },
       ])
+      prismaMock.category.findMany.mockResolvedValue([category])
+      prismaMock.brand.findMany.mockResolvedValue([brand])
 
       render(await ProductsPage())
 
       expect(screen.getByText('محصولات (۲)')).toBeInTheDocument()
-      expect(screen.getByText('Runner')).toBeInTheDocument()
+      expect(screen.getAllByText('Runner').length).toBeGreaterThan(0)
    })
 
    it('orders list', async () => {
@@ -338,6 +355,7 @@ describe('admin loading placeholders', () => {
 describe('admin detail pages', () => {
    it('banner detail', async () => {
       prismaMock.banner.findUnique.mockResolvedValue(banner)
+      prismaMock.category.findMany.mockResolvedValue([category])
 
       render(await BannerPage({ params: Promise.resolve({ bannerId: 'b1' }) }))
 
@@ -354,7 +372,7 @@ describe('admin detail pages', () => {
 
    it('category detail', async () => {
       prismaMock.category.findUnique.mockResolvedValue(category)
-      prismaMock.banner.findMany.mockResolvedValue([banner])
+      prismaMock.category.findMany.mockResolvedValue([category])
 
       render(
          await CategoryPage({
@@ -419,14 +437,17 @@ describe('admin detail pages', () => {
       expect(screen.getByText('اندازه نامناسب بود')).toBeInTheDocument()
    })
 
-   it('order detail tolerates a missing order row', async () => {
+   it('order detail answers a missing order row with a 404', async () => {
+      /* Matches the user detail page: a stale admin link must not render an
+         empty shell that looks like a real (empty) order. */
       prismaMock.order.findUnique.mockResolvedValue(null)
+      notFound.mockClear()
 
-      render(await OrderPage({ params: Promise.resolve({ orderId: 'gone' }) }))
+      await expect(
+         OrderPage({ params: Promise.resolve({ orderId: 'gone' }) })
+      ).rejects.toThrow()
 
-      /* The shell still renders, with empty customer fields, instead of
-         throwing a 500 on an id that no longer exists. */
-      expect(screen.getByText('جزئیات سفارش')).toBeInTheDocument()
+      expect(notFound).toHaveBeenCalled()
    })
 
    it('user detail', async () => {

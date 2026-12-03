@@ -10,6 +10,11 @@ const bannerPatch = z
    .object({
       label: z.string().min(1).max(120),
       image: mediaUrlSchema,
+      mobileImage: mediaUrlSchema.nullable(),
+      linkUrl: z.string().trim().max(300).nullable(),
+      isActive: z.boolean(),
+      sortOrder: z.number().int().min(0).max(100_000),
+      categoryIds: z.array(z.string().min(1)).max(50),
    })
    .partial()
    .refine((value) => Object.keys(value).length > 0, {
@@ -28,7 +33,10 @@ export async function GET(req: Request, { params }: RouteContext) {
    const { bannerId } = await params
 
    try {
-      const banner = await prisma.banner.findUnique({ where: { id: bannerId } })
+      const banner = await prisma.banner.findUnique({
+         where: { id: bannerId },
+         include: { categories: true },
+      })
 
       if (!banner) return getErrorResponse(404, 'BANNER NOT FOUND')
 
@@ -45,7 +53,7 @@ export async function PATCH(req: Request, { params }: RouteContext) {
    const { bannerId } = await params
 
    try {
-      const data = bannerPatch.parse(await req.json())
+      const { categoryIds, ...data } = bannerPatch.parse(await req.json())
 
       const existing = await prisma.banner.findUnique({
          where: { id: bannerId },
@@ -54,9 +62,25 @@ export async function PATCH(req: Request, { params }: RouteContext) {
 
       if (!existing) return getErrorResponse(404, 'BANNER NOT FOUND')
 
+      if (categoryIds && categoryIds.length > 0) {
+         const found = await prisma.category.findMany({
+            where: { id: { in: categoryIds } },
+            select: { id: true },
+         })
+         if (found.length !== new Set(categoryIds).size) {
+            return getErrorResponse(400, 'CATEGORY_NOT_FOUND')
+         }
+      }
+
       const banner = await prisma.banner.update({
          where: { id: bannerId },
-         data,
+         data: {
+            ...data,
+            ...(categoryIds
+               ? { categories: { set: categoryIds.map((id) => ({ id })) } }
+               : {}),
+         },
+         include: { categories: true },
       })
 
       revalidatePath('/')

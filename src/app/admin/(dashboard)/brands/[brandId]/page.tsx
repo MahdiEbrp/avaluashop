@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma'
+import { notFound } from 'next/navigation'
 
 import { BrandForm } from './components/brand-form'
 
@@ -16,6 +17,8 @@ const BrandPage = async ({
          id: brandId,
       },
    })
+
+   if (!brand) notFound()
 
    return (
       <div className="flex-col">

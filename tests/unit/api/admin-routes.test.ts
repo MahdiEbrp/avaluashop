@@ -53,7 +53,8 @@ describe('admin banners', () => {
 
       await expect(response.json()).resolves.toEqual([{ id: 'b1' }])
       expect(prismaMock.banner.findMany).toHaveBeenCalledWith({
-         orderBy: { createdAt: 'desc' },
+         include: { categories: true },
+         orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
       })
    })
 
@@ -74,6 +75,7 @@ describe('admin banners', () => {
       expect(response.status).toBe(200)
       expect(prismaMock.banner.create).toHaveBeenCalledWith({
          data: { label: 'Sale', image: '/sale.png' },
+         include: { categories: true },
       })
       expect(revalidatePath).toHaveBeenCalledWith('/')
    })
@@ -159,6 +161,7 @@ describe('admin banners', () => {
       expect(prismaMock.banner.update).toHaveBeenCalledWith({
          where: { id: 'b1' },
          data: { label: 'New' },
+         include: { categories: true },
       })
       expect(revalidatePath).toHaveBeenCalledWith('/')
    })
@@ -451,7 +454,14 @@ describe('admin categories', () => {
 
       expect(response.status).toBe(201)
       expect(prismaMock.category.create).toHaveBeenCalledWith({
-         data: { title: 'Shoes', description: 'd' },
+         data: {
+            title: 'Shoes',
+            description: 'd',
+            image: null,
+            parentId: null,
+            isActive: true,
+            sortOrder: 0,
+         },
       })
    })
 

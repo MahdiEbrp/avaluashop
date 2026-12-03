@@ -1,4 +1,4 @@
-import { BannerForm } from '@/app/admin/(dashboard)/banners/[bannerId]/components/banner-form'
+import { BannerForm } from '@/app/admin/(dashboard)/banners/components/banner-form'
 import { BrandForm } from '@/app/admin/(dashboard)/brands/[brandId]/components/brand-form'
 import { CategoryForm } from '@/app/admin/(dashboard)/categories/[categoryId]/components/category-form'
 import { OrderForm as AdminOrderForm } from '@/app/admin/(dashboard)/orders/[orderId]/components/order-form'

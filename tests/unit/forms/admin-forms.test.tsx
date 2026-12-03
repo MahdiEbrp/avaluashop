@@ -1,4 +1,4 @@
-import { BannerForm } from '@/app/admin/(dashboard)/banners/[bannerId]/components/banner-form'
+import { BannerForm } from '@/app/admin/(dashboard)/banners/components/banner-form'
 import { BrandForm } from '@/app/admin/(dashboard)/brands/[brandId]/components/brand-form'
 import { CategoryForm } from '@/app/admin/(dashboard)/categories/[categoryId]/components/category-form'
 import { ProductForm } from '@/app/admin/(dashboard)/products/[productId]/components/product-form'
@@ -7,7 +7,7 @@ import StoreImageUpload from '@/components/native/image-upload'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-import { widgetState } from '../../stubs/next-cloudinary'
+import { widgetState, widgetStateSuccessAll } from '../../stubs/next-cloudinary'
 import { last, present } from '../support/assert'
 
 vi.mock('next/navigation', async (importOriginal) => {
@@ -42,6 +42,7 @@ const fetchSpy = (ok = true) =>
 beforeEach(() => {
    widgetState.opens = 0
    widgetState.onSuccess = undefined
+   widgetState.successes = []
 })
 
 describe('admin BannerForm', () => {
@@ -56,11 +57,11 @@ describe('admin BannerForm', () => {
          screen.getByRole('heading', { name: 'ایجاد بنر' })
       ).toBeInTheDocument()
 
-      await user().type(screen.getByPlaceholderText('عنوان بنر'), 'Sale')
+      await user().type(screen.getByPlaceholderText('مثلاً حراج زمستانه'), 'Sale')
 
       /* The image field is driven by the (stubbed) upload widget. */
       act(() => {
-         widgetState.onSuccess?.({
+         widgetStateSuccessAll({
             info: {
                secure_url:
                   'https://res.cloudinary.com/demo/image/upload/v1/x.png',
@@ -140,7 +141,7 @@ describe('admin BannerForm', () => {
       vi.unstubAllGlobals()
    })
 
-   it('reports a failed delete with the banner hint', async () => {
+   it('reports a failed delete', async () => {
       vi.stubGlobal(
          'fetch',
          vi.fn(() => {
@@ -175,7 +176,7 @@ describe('admin BannerForm', () => {
 
       await waitFor(() => {
          expect(toast.error).toHaveBeenCalledWith(
-            'ابتدا مطمئن شوید تمام دسته‌بندی‌های متصل به این بنر را حذف کرده‌اید.'
+            'حذف بنر انجام نشد. دوباره تلاش کنید.'
          )
       })
       vi.unstubAllGlobals()
@@ -422,6 +423,247 @@ describe('admin CategoryForm', () => {
       vi.unstubAllGlobals()
    })
 
+   it('hides the edited subtree in the parent select of a nested node', async () => {
+      const tree = [
+         {
+            id: 'r0',
+            parentId: null,
+            sortOrder: 0,
+            title: 'ریشهٔ بازدید',
+            depth: 0,
+            productCount: 0,
+            isActive: true,
+            children: [
+               {
+                  id: 'd1',
+                  parentId: 'r0',
+                  sortOrder: 0,
+                  title: 'شاخهٔ خالی',
+                  depth: 1,
+                  productCount: 0,
+                  isActive: true,
+                  children: [],
+               },
+            ],
+         },
+         {
+            id: 'r1',
+            parentId: null,
+            sortOrder: 1,
+            title: 'ریشه',
+            depth: 0,
+            productCount: 0,
+            isActive: true,
+            children: [
+               {
+                  id: 'c1',
+                  parentId: 'r1',
+                  sortOrder: 0,
+                  title: 'والد',
+                  depth: 1,
+                  productCount: 0,
+                  isActive: true,
+                  children: [
+                     {
+                        id: 'gc1',
+                        parentId: 'c1',
+                        sortOrder: 0,
+                        title: 'فرزند',
+                        depth: 2,
+                        productCount: 0,
+                        isActive: true,
+                        children: [],
+                     },
+                  ],
+               },
+               {
+                  id: 'c2',
+                  parentId: 'r1',
+                  sortOrder: 1,
+                  title: 'برادر',
+                  depth: 1,
+                  productCount: 0,
+                  isActive: true,
+                  children: [],
+               },
+            ],
+         },
+      ] as never[]
+
+      render(
+         <CategoryForm
+            initialData={
+               {
+                  id: 'c1',
+                  title: 'والد',
+                  description: 'd',
+                  parentId: 'r1',
+                  sortOrder: 0,
+                  isActive: true,
+               } as never
+            }
+            tree={tree as never}
+         />
+      )
+
+      /* c1 and its child are hidden; the unrelated subtree stays offered. */
+      await user().click(
+         screen.getByRole('combobox', { name: 'دستهٔ والد' })
+      )
+      const options = await screen.findAllByRole('option')
+
+      expect(options.map((option) => option.textContent)).toEqual([
+         'بدون والد (دستهٔ اصلی)',
+         'ریشهٔ بازدید',
+         '— شاخهٔ خالی',
+         'ریشه',
+         '— برادر',
+      ])
+      vi.unstubAllGlobals()
+   })
+
+   it('moves the category to the root by picking the root option', async () => {
+      const fetchMock = fetchSpy()
+      vi.stubGlobal('fetch', fetchMock)
+      const tree = [
+         {
+            id: 'r1',
+            parentId: null,
+            sortOrder: 0,
+            title: 'ریشه',
+            depth: 0,
+            productCount: 0,
+            isActive: true,
+            children: [
+               {
+                  id: 'c1',
+                  parentId: 'r1',
+                  sortOrder: 0,
+                  title: 'فرزند',
+                  depth: 1,
+                  productCount: 0,
+                  isActive: true,
+                  children: [],
+               },
+            ],
+         },
+      ] as never[]
+
+      render(
+         <CategoryForm
+            initialData={
+               {
+                  id: 'c1',
+                  title: 'فرزند',
+                  description: 'd',
+                  parentId: 'r1',
+                  sortOrder: 0,
+                  isActive: true,
+               } as never
+            }
+            tree={tree as never}
+         />
+      )
+
+      await user().click(
+         screen.getByRole('combobox', { name: 'دستهٔ والد' })
+      )
+      await user().click(
+         await screen.findByRole('option', { name: 'بدون والد (دستهٔ اصلی)' })
+      )
+      await user().click(
+         screen.getByRole('combobox', { name: 'دستهٔ والد' })
+      )
+      await user().click(
+         await screen.findByRole('option', { name: 'ریشه' })
+      )
+      await user().click(
+         screen.getByRole('combobox', { name: 'دستهٔ والد' })
+      )
+      await user().click(
+         await screen.findByRole('option', { name: 'بدون والد (دستهٔ اصلی)' })
+      )
+      await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+
+      await waitFor(() => {
+         expect(fetchMock).toHaveBeenCalled()
+      })
+      expect(
+         JSON.parse(present(fetchMock.mock.calls[0][1]).body as string)
+            .parentId
+      ).toBeNull()
+      vi.unstubAllGlobals()
+   })
+
+   it('shows the cycle toast when the API reports CATEGORY_CYCLE', async () => {
+      const fetchMock = vi.fn(() =>
+         Promise.resolve(Response.json({ message: 'CATEGORY_CYCLE' }, { status: 400 }))
+      )
+      vi.stubGlobal('fetch', fetchMock)
+      const { toast } = await import('react-hot-toast')
+
+      render(
+         <CategoryForm
+            initialData={
+               {
+                  id: 'c1',
+                  title: 'Shoes',
+                  description: 'b1',
+                  parentId: null,
+                  sortOrder: 0,
+                  isActive: true,
+               } as never
+            }
+         />
+      )
+
+      await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+
+      await waitFor(() => {
+         expect(toast.error).toHaveBeenCalledWith(
+            'یک دسته‌بندی نمی‌تواند فرزندِ زیر‌دستهٔ خودش شود.'
+         )
+      })
+      vi.unstubAllGlobals()
+   })
+
+   it('reports a non-JSON error response generically', async () => {
+      const fetchMock = vi.fn(() =>
+         Promise.resolve(
+            new Response('<html>oops</html>', {
+               status: 500,
+               headers: { 'Content-Type': 'text/html' },
+            })
+         )
+      )
+      vi.stubGlobal('fetch', fetchMock)
+      const { toast } = await import('react-hot-toast')
+
+      render(
+         <CategoryForm
+            initialData={
+               {
+                  id: 'c1',
+                  title: 'Shoes',
+                  description: 'b1',
+                  parentId: null,
+                  sortOrder: 0,
+                  isActive: true,
+               } as never
+            }
+         />
+      )
+
+      await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+
+      await waitFor(() => {
+         expect(toast.error).toHaveBeenCalledWith(
+            'خطایی رخ داد. دوباره تلاش کنید.'
+         )
+      })
+      vi.unstubAllGlobals()
+   })
+
    it('deletes a category', async () => {
       const fetchMock = fetchSpy()
       vi.stubGlobal('fetch', fetchMock)
@@ -477,17 +719,24 @@ describe('admin ProductForm', () => {
          screen.getByRole('heading', { name: 'ایجاد محصول' })
       ).toBeInTheDocument()
 
-      /* Images are optional; create the product with its required brand/category. */
+      /* Wizard: basic → media → pricing → categories → review. */
       await user().clear(screen.getByPlaceholderText('عنوان محصول'))
       await user().type(screen.getByPlaceholderText('عنوان محصول'), 'Runner')
-      await user().clear(screen.getByPlaceholderText('۲۵۰۰۰۰'))
-      await user().type(screen.getByPlaceholderText('۲۵۰۰۰۰'), '20')
       await user().click(screen.getAllByRole('combobox')[0])
-      await user().click(last(screen.getAllByText('Shoes')))
-      await user().click(screen.getAllByRole('combobox')[1])
       await user().click(last(screen.getAllByText('Acme')))
 
-      await user().click(screen.getByRole('button', { name: 'ایجاد محصول' }))
+      await user().click(screen.getByRole('button', { name: 'مرحله بعد' }))
+      await user().click(screen.getByRole('button', { name: 'مرحله بعد' }))
+      await user().clear(screen.getByPlaceholderText('۲۵۰۰۰۰'))
+      await user().type(screen.getByPlaceholderText('۲۵۰۰۰۰'), '20')
+
+      await user().click(screen.getByRole('button', { name: 'مرحله بعد' }))
+      await user().click(screen.getByRole('checkbox', { name: 'Shoes' }))
+
+      await user().click(screen.getByRole('button', { name: 'مرحله بعد' }))
+      await user().click(
+         screen.getByRole('button', { name: 'ذخیره و انتشار' })
+      )
 
       await waitFor(() => {
          expect(fetchMock).toHaveBeenCalled()
@@ -549,6 +798,10 @@ describe('admin ProductForm', () => {
 
       expect(screen.getByText('ویرایش محصول')).toBeInTheDocument()
 
+      /* Walk the wizard to the review step; the save button lives there. */
+      for (let index = 0; index < 4; index += 1) {
+         await user().click(screen.getByRole('button', { name: 'مرحله بعد' }))
+      }
       await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
 
       await waitFor(() => {
@@ -596,9 +849,12 @@ describe('admin ProductForm', () => {
          />
       )
 
-      await user().click(screen.getAllByRole('combobox')[0])
-      const findAllByTextResult = await screen.findAllByText('Shoes')
-      await user().click(last(findAllByTextResult))
+      for (let index = 0; index < 3; index += 1) {
+         await user().click(screen.getByRole('button', { name: 'مرحله بعد' }))
+      }
+      /* The organisation step requires one category before review unlocks. */
+      await user().click(screen.getByRole('checkbox', { name: 'Shoes' }))
+      await user().click(screen.getByRole('button', { name: 'مرحله بعد' }))
       await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
       await waitFor(() => {
          expect(toast.error).toHaveBeenCalledWith(

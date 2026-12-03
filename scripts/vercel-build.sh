@@ -6,5 +6,5 @@
 # `npm run build` (plain `next build`) unchanged.
 set -euo pipefail
 
-node scripts/apply-sql.mjs prisma/sql/2026-12-02-add-is-fast-delivery.sql
+node scripts/apply-sql.mjs prisma/sql/2026-12-02-add-is-fast-delivery.sql prisma/sql/2026-12-03-admin-panel-redesign.sql
 exec npx next build

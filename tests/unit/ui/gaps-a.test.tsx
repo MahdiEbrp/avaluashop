@@ -246,6 +246,9 @@ describe('product form image field', () => {
          />
       )
 
+      /* Jump straight to the media step with the step pill. */
+      await user().click(screen.getByRole('button', { name: 'تصاویر' }))
+
       act(() => {
          widgetState.onSuccess?.({
             info: {
@@ -255,7 +258,7 @@ describe('product form image field', () => {
          })
       })
 
-      const remove = await screen.findByRole('button', { name: '' })
+      const remove = await screen.findByRole('button', { name: 'حذف تصویر' })
       fireEvent.click(remove)
 
       expect(
@@ -263,7 +266,7 @@ describe('product form image field', () => {
       ).toBeInTheDocument()
    })
 
-   it('toggles the featured and available switches', async () => {
+   it('toggles the featured and fast-delivery switches', async () => {
       render(
          <ProductForm
             categories={categories as never}
@@ -272,11 +275,16 @@ describe('product form image field', () => {
          />
       )
 
-      const switches = screen.getAllByRole('checkbox')
-      await user().click(switches[0])
-      await user().click(switches[1])
+      /* Pricing step holds the merchandising checkboxes. */
+      await user().click(screen.getByRole('button', { name: 'قیمت و موجودی' }))
 
-      expect(switches[0]).toHaveAttribute('data-state', 'checked')
+      const featured = screen.getByRole('checkbox', { name: 'محصول ویژه' })
+      const fastDelivery = screen.getByRole('checkbox', { name: 'ارسال سریع' })
+      await user().click(featured)
+      await user().click(fastDelivery)
+
+      expect(featured).toHaveAttribute('data-state', 'checked')
+      expect(fastDelivery).toHaveAttribute('data-state', 'checked')
    })
 })
 

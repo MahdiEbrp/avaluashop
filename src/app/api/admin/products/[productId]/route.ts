@@ -21,9 +21,12 @@ const productPatchSchema = z
       discount: z.number().int().min(0).max(MAX_TOMAN).optional(),
       stock: z.number().int().min(0).max(1_000_000).optional(),
       categoryId: z.string().min(1).optional(),
+      categoryIds: z.array(z.string().min(1)).min(1).max(20).optional(),
       brandId: z.string().min(1).optional(),
       isFeatured: z.boolean().optional(),
       isAvailable: z.boolean().optional(),
+      isFastDelivery: z.boolean().optional(),
+      isPhysical: z.boolean().optional(),
    })
    .refine((value) => Object.keys(value).length > 0, {
       message: 'At least one field is required',
@@ -48,12 +51,14 @@ async function verifyRelationsExist(input: ProductPatchInput) {
          )
       }
    }
-   if (input.categoryId) {
-      const category = await prisma.category.findUnique({
-         where: { id: input.categoryId },
+   const categoryIds = input.categoryIds ??
+      (input.categoryId ? [input.categoryId] : [])
+   if (categoryIds.length > 0) {
+      const categories = await prisma.category.findMany({
+         where: { id: { in: categoryIds } },
          select: { id: true },
       })
-      if (!category) {
+      if (categories.length !== categoryIds.length) {
          return NextResponse.json(
             { message: 'CATEGORY_NOT_FOUND' },
             { status: 400 }
@@ -64,11 +69,15 @@ async function verifyRelationsExist(input: ProductPatchInput) {
 }
 
 function buildProductUpdateData(input: ProductPatchInput, stock: number) {
-   const { categoryId, brandId, ...fields } = input
+   const { categoryId, categoryIds, brandId, ...fields } = input
+   const resolvedCategoryIds = categoryIds ??
+      (categoryId ? [categoryId] : [])
    return {
       ...fields,
       ...(brandId ? { brand: { connect: { id: brandId } } } : {}),
-      ...(categoryId ? { categories: { set: [{ id: categoryId }] } } : {}),
+      ...(resolvedCategoryIds.length > 0
+         ? { categories: { set: resolvedCategoryIds.map((id) => ({ id })) } }
+         : {}),
       ...(input.stock !== undefined && stock === 0
          ? { isAvailable: false }
          : {}),

@@ -190,10 +190,13 @@ describe('admin table status cells', () => {
       const base = {
          id: 'p1',
          title: 'Shoe',
-         price: 100,
-         discount: 0,
+         priceValue: 100,
+         discountValue: 0,
          category: 'Shoes',
          brand: 'Acme',
+         sales: 3,
+         stock: 10,
+         image: null,
       }
 
       render(
@@ -208,6 +211,35 @@ describe('admin table status cells', () => {
       )
 
       expect(screen.getAllByRole('row').length).toBeGreaterThan(1)
+   })
+
+   it('renders the out-of-stock badge and the placeholder glyph', () => {
+      const base = {
+         id: 'p1',
+         title: 'Shoe',
+         priceValue: 100,
+         discountValue: 0,
+         category: 'Shoes',
+         brand: 'Acme',
+         sales: 3,
+         stock: 0,
+         image: null,
+         isAvailable: true,
+      }
+
+      render(
+         <ProductsTable
+            data={
+               [
+                  { ...base },
+                  { ...base, id: 'p2', title: ' '.repeat(3) },
+               ] as never
+            }
+         />
+      )
+
+      expect(screen.getAllByText('ناموجود').length).toBeGreaterThan(0)
+      expect(screen.getAllByText('؟').length).toBeGreaterThan(0)
    })
 
    it('renders successful and failed payment marks', () => {

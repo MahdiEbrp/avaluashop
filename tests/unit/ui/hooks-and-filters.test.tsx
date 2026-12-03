@@ -7,6 +7,7 @@ import { DataTable as AdminDataTable } from '@/components/admin/ui/data-table'
 import StoreImageUpload from '@/components/native/image-upload'
 import { DataTable } from '@/components/ui/data-table'
 import { useIsClient } from '@/hooks/use-is-client'
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
 import { publishLocalCart, useLocalCart } from '@/hooks/use-local-cart'
 import { useAuthenticated } from '@/hooks/useAuthentication'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -215,7 +216,7 @@ describe('data tables', () => {
       )
    })
 
-   it('the admin table renders rows without the search box', () => {
+   it('the admin table renders rows with the search box', () => {
       render(
          <AdminDataTable
             columns={columns as never}
@@ -224,8 +225,24 @@ describe('data tables', () => {
          />
       )
 
-      expect(screen.queryByPlaceholderText('جستجو...')).not.toBeInTheDocument()
+      expect(screen.getByPlaceholderText('جستجو...')).toBeInTheDocument()
       expect(screen.getByText('alpha')).toBeInTheDocument()
+   })
+
+   it('the admin table filters rows while typing', () => {
+      render(
+         <AdminDataTable
+            columns={columns as never}
+            data={[{ name: 'alpha' }, { name: 'beta' }]}
+            searchKey="name"
+         />
+      )
+
+      fireEvent.change(screen.getByPlaceholderText('جستجو...'), {
+         target: { value: 'alp' },
+      })
+
+      expect(screen.getByPlaceholderText('جستجو...')).toHaveValue('alp')
    })
 
    it('the admin table paginates forward and back', async () => {
@@ -414,5 +431,33 @@ describe('storefront image upload remove', () => {
       })
 
       expect(onChange).not.toHaveBeenCalled()
+   })
+})
+
+describe('useUnsavedChangesGuard', () => {
+   function DirtyForm({ isDirty }: Readonly<{ isDirty: boolean }>) {
+      useUnsavedChangesGuard(isDirty)
+
+      return <p>form</p>
+   }
+
+   it('prevents the window unload while the form is dirty', () => {
+      const { unmount } = render(<DirtyForm isDirty />)
+      const event = new Event('beforeunload', { cancelable: true })
+
+      globalThis.dispatchEvent(event)
+
+      expect(event.defaultPrevented).toBe(true)
+      unmount()
+   })
+
+   it('does not prevent the unload when the form is clean', () => {
+      const { unmount } = render(<DirtyForm isDirty={false} />)
+      const event = new Event('beforeunload', { cancelable: true })
+
+      globalThis.dispatchEvent(event)
+
+      expect(event.defaultPrevented).toBe(false)
+      unmount()
    })
 })
