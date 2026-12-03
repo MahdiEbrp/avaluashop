@@ -13,6 +13,7 @@
   "common": {
     "toman": "{amount} تومان",
     "close": "بستن",
+    "filtersActiveCount": "{count} فیلتر فعال",
     "cancel": "انصراف",
     "confirmContinue": "تأیید و ادامه",
     "previous": "قبلی",

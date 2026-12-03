@@ -20,6 +20,16 @@ vi.mock('next/navigation', async (importOriginal) => {
 
 const user = () => userEvent.setup({ pointerEventsCheck: 0 })
 
+const filtersTrigger = () =>
+   screen.getByRole('button', { name: 'فیلتر سفارش‌ها' })
+
+/** Opens the collapsed filter card unless a filter is already active in the URL. */
+async function openFilters() {
+   if (filtersTrigger().getAttribute('aria-expanded') === 'false') {
+      await user().click(filtersTrigger())
+   }
+}
+
 beforeEach(() => {
    for (const key of new Set(searchParams.keys())) searchParams.delete(key)
    routerMock.push.mockClear()
@@ -28,18 +38,24 @@ beforeEach(() => {
 describe('admin order filters', () => {
    it('pushes the payment filter into the query string', async () => {
       render(<OrderFilters />)
+      await openFilters()
 
       await user().click(screen.getByRole('combobox', { name: 'وضعیت پرداخت' }))
-      await user().click(await screen.findByRole('option', { name: 'پرداخت‌شده' }))
+      await user().click(
+         await screen.findByRole('option', { name: 'پرداخت‌شده' })
+      )
 
       expect(routerMock.push).toHaveBeenCalledWith('/admin/orders?isPaid=true')
    })
 
    it('pushes the chosen sort into the query string', async () => {
       render(<OrderFilters />)
+      await openFilters()
 
       await user().click(screen.getByRole('combobox', { name: 'مرتب‌سازی' }))
-      await user().click(await screen.findByRole('option', { name: 'بیشترین مبلغ' }))
+      await user().click(
+         await screen.findByRole('option', { name: 'بیشترین مبلغ' })
+      )
 
       expect(routerMock.push).toHaveBeenCalledWith(
          '/admin/orders?sort=highest_payable'
@@ -49,15 +65,19 @@ describe('admin order filters', () => {
    it('drops the sort param when the default ordering is picked', async () => {
       searchParams.set('sort', 'lowest_payable')
       render(<OrderFilters />)
+      await openFilters()
 
       await user().click(screen.getByRole('combobox', { name: 'مرتب‌سازی' }))
-      await user().click(await screen.findByRole('option', { name: 'جدیدترین سفارش' }))
+      await user().click(
+         await screen.findByRole('option', { name: 'جدیدترین سفارش' })
+      )
 
       expect(routerMock.push).toHaveBeenCalledWith('/admin/orders')
    })
 
    it('applies name / order number / date range / amounts on submit', async () => {
       render(<OrderFilters />)
+      await openFilters()
 
       await user().type(screen.getByLabelText('نام کاربر'), 'علی')
       await user().type(screen.getByLabelText('شماره سفارش'), '۴۲')
@@ -84,6 +104,7 @@ describe('admin order filters', () => {
       searchParams.set('from', '2026-11-22')
       searchParams.set('to', '2026-11-26')
       render(<OrderFilters />)
+      await openFilters()
 
       expect(screen.getByLabelText('نام کاربر')).toHaveValue('علی')
       expect(screen.getByLabelText('شماره سفارش')).toHaveValue('42')
@@ -98,9 +119,10 @@ describe('admin order filters', () => {
       )
    })
 
-   it('shows a partial jalali label when the URL carries only one date bound', () => {
+   it('shows a partial jalali label when the URL carries only one date bound', async () => {
       searchParams.set('from', '2026-11-22')
       const { unmount } = render(<OrderFilters />)
+      await openFilters()
       expect(
          screen.getByRole('button', { name: 'بازه تاریخ' })
       ).toHaveTextContent('از ۱ آذر ۱۴۰۵')
@@ -109,6 +131,7 @@ describe('admin order filters', () => {
       for (const key of new Set(searchParams.keys())) searchParams.delete(key)
       searchParams.set('to', '2026-11-26')
       render(<OrderFilters />)
+      await openFilters()
       expect(
          screen.getByRole('button', { name: 'بازه تاریخ' })
       ).toHaveTextContent('تا ۵ آذر ۱۴۰۵')
@@ -117,6 +140,7 @@ describe('admin order filters', () => {
    it('clears an active payment filter when «همه» is picked', async () => {
       searchParams.set('isPaid', 'false')
       render(<OrderFilters />)
+      await openFilters()
 
       await user().click(screen.getByRole('combobox', { name: 'وضعیت پرداخت' }))
       await user().click(await screen.findByRole('option', { name: 'همه' }))
@@ -128,9 +152,12 @@ describe('admin order filters', () => {
       searchParams.set('isPaid', 'true')
       searchParams.set('sort', 'lowest_payable')
       render(<OrderFilters />)
+      await openFilters()
 
       await user().click(screen.getByRole('combobox', { name: 'مرتب‌سازی' }))
-      await user().click(await screen.findByRole('option', { name: 'بیشترین مبلغ' }))
+      await user().click(
+         await screen.findByRole('option', { name: 'بیشترین مبلغ' })
+      )
 
       expect(routerMock.push).toHaveBeenCalledWith(
          '/admin/orders?isPaid=true&sort=highest_payable'
@@ -142,13 +169,16 @@ describe('admin order filters', () => {
       searchParams.set('isPaid', 'banana')
       searchParams.set('sort', 'banana')
       render(<OrderFilters />)
+      await openFilters()
 
       expect(
          screen.getByRole('combobox', { name: 'وضعیت پرداخت' })
       ).toHaveTextContent('همه')
 
       await user().click(screen.getByRole('combobox', { name: 'مرتب‌سازی' }))
-      await user().click(await screen.findByRole('option', { name: 'کمترین مبلغ' }))
+      await user().click(
+         await screen.findByRole('option', { name: 'کمترین مبلغ' })
+      )
 
       expect(routerMock.push).toHaveBeenCalledWith(
          '/admin/orders?userId=u1&sort=lowest_payable'
@@ -166,21 +196,23 @@ describe('admin order filters', () => {
       searchParams.set('minPayable', '100')
       searchParams.set('maxPayable', '900')
       render(<OrderFilters />)
+      await openFilters()
 
       await user().click(screen.getByRole('button', { name: /پاک‌سازی/ }))
 
       expect(routerMock.push).toHaveBeenCalledWith('/admin/orders?userId=u1')
       expect(screen.getByLabelText('نام کاربر')).toHaveValue('')
       expect(screen.getByLabelText('شماره سفارش')).toHaveValue('')
-      expect(screen.getByRole('button', { name: 'بازه تاریخ' })).toHaveTextContent(
-         'انتخاب بازه…'
-      )
+      expect(
+         screen.getByRole('button', { name: 'بازه تاریخ' })
+      ).toHaveTextContent('انتخاب بازه…')
       expect(screen.getByLabelText('حداقل مبلغ')).toHaveValue(null)
    })
 
    it('clears to a bare /admin/orders when there is no userId to keep', async () => {
       searchParams.set('isPaid', 'false')
       render(<OrderFilters />)
+      await openFilters()
 
       await user().click(screen.getByRole('button', { name: /پاک‌سازی/ }))
 
@@ -189,9 +221,80 @@ describe('admin order filters', () => {
 
    it('submits a bare /admin/orders when every field is empty', async () => {
       render(<OrderFilters />)
+      await openFilters()
 
       await user().click(screen.getByRole('button', { name: /اعمال فیلترها/ }))
 
       expect(routerMock.push).toHaveBeenCalledWith('/admin/orders')
+   })
+
+   it('starts collapsed and reveals the fields only after opening', async () => {
+      render(<OrderFilters />)
+
+      expect(filtersTrigger()).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+      expect(
+         screen.queryByRole('button', { name: /اعمال فیلترها/ })
+      ).not.toBeInTheDocument()
+
+      await user().click(filtersTrigger())
+
+      expect(filtersTrigger()).toHaveAttribute('aria-expanded', 'true')
+      expect(
+         screen.getByRole('textbox', { name: 'نام کاربر' })
+      ).toBeInTheDocument()
+
+      await user().click(filtersTrigger())
+
+      expect(filtersTrigger()).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+   })
+
+   it('auto-opens with a count chip while filters are active in the URL', () => {
+      searchParams.set('isPaid', 'true')
+      searchParams.set('sort', 'lowest_payable')
+      render(<OrderFilters />)
+
+      expect(filtersTrigger()).toHaveAttribute('aria-expanded', 'true')
+      expect(screen.getByText('۲ فیلتر فعال')).toBeInTheDocument()
+      expect(
+         screen.getByRole('textbox', { name: 'نام کاربر' })
+      ).toBeInTheDocument()
+   })
+
+   it('does not treat a userId deep link as an active filter', () => {
+      searchParams.set('userId', 'u1')
+      render(<OrderFilters />)
+
+      expect(filtersTrigger()).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.queryByText(/فیلتر فعال/)).not.toBeInTheDocument()
+   })
+
+   it('lets the user collapse the card even while filters stay active', async () => {
+      searchParams.set('isPaid', 'true')
+      render(<OrderFilters />)
+
+      expect(filtersTrigger()).toHaveAttribute('aria-expanded', 'true')
+      await user().click(filtersTrigger())
+
+      expect(filtersTrigger()).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+      /* The chip keeps signaling that a filter is still active. */
+      expect(screen.getByText('۱ فیلتر فعال')).toBeInTheDocument()
+   })
+
+   it('re-opens automatically when the active state flips to active', async () => {
+      const { rerender } = render(<OrderFilters />)
+
+      /* Manually open the empty card; the manual choice must not survive
+         the transition to "filters are active". */
+      await user().click(filtersTrigger())
+      expect(filtersTrigger()).toHaveAttribute('aria-expanded', 'true')
+
+      searchParams.set('isPaid', 'true')
+      rerender(<OrderFilters />)
+
+      expect(filtersTrigger()).toHaveAttribute('aria-expanded', 'true')
+      expect(screen.getByText('۱ فیلتر فعال')).toBeInTheDocument()
    })
 })
