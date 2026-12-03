@@ -1,7 +1,15 @@
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
-import type { Prisma } from '@/generated/prisma/client'
 import prisma from '@/lib/prisma'
+import {
+   ORDERS_PAGE_SIZE,
+   buildOrderWhere,
+   buildOrdersPageUrl,
+   getOrderBy,
+   hasActiveOrderFilters,
+   parseOrdersQuery,
+   type OrdersSearchParams,
+} from '@/lib/admin/orders'
 import {
    CheckCircle2Icon,
    ShoppingCartIcon,
@@ -18,116 +26,18 @@ import { OrderTable } from './components/table'
 
 export const dynamic = 'force-dynamic'
 
-const PAGE_SIZE = 12
-
-interface SearchParams {
-   userId?: string
-   sort?: string
-   isPaid?: string
-   brand?: string
-   category?: string
-   page?: string
-   minPayable?: string
-   maxPayable?: string
-}
-
-function getOrderBy(sort?: string): Prisma.OrderOrderByWithRelationInput {
-   if (sort === 'highest_payable') return { payable: 'desc' }
-   if (sort === 'lowest_payable') return { payable: 'asc' }
-   return { createdAt: 'desc' }
-}
-
-function buildPageUrl(params: SearchParams, page: number) {
-   const query = new URLSearchParams()
-   for (const [key, value] of Object.entries({
-      ...params,
-      page: String(page),
-   })) {
-      if (value) query.set(key, value)
-   }
-   return `/admin/orders?${query.toString()}`
-}
-
-function buildPayableFilter(
-   params: SearchParams
-): Prisma.FloatFilter | undefined {
-   const minPayable = params.minPayable ? Number(params.minPayable) : undefined
-   const maxPayable = params.maxPayable ? Number(params.maxPayable) : undefined
-   const hasMin = minPayable !== undefined && Number.isFinite(minPayable)
-   const hasMax = maxPayable !== undefined && Number.isFinite(maxPayable)
-   if (!hasMin && !hasMax) return undefined
-   return {
-      ...(hasMin ? { gte: minPayable } : {}),
-      ...(hasMax ? { lte: maxPayable } : {}),
-   }
-}
-
-function buildOrderWhere(params: SearchParams): Prisma.OrderWhereInput {
-   const where: Prisma.OrderWhereInput = {}
-   if (params.userId) where.userId = params.userId
-   if (params.isPaid === 'true' || params.isPaid === 'false') {
-      where.isPaid = params.isPaid === 'true'
-   }
-   const payable = buildPayableFilter(params)
-   if (payable) where.payable = payable
-
-   if (params.brand || params.category) {
-      where.orderItems = {
-         some: {
-            product: {
-               ...(params.brand
-                  ? {
-                       brand: {
-                          title: {
-                             contains: params.brand,
-                             mode: 'insensitive',
-                          },
-                       },
-                    }
-                  : {}),
-               ...(params.category
-                  ? {
-                       categories: {
-                          some: {
-                             title: {
-                                contains: params.category,
-                                mode: 'insensitive',
-                             },
-                          },
-                       },
-                    }
-                  : {}),
-            },
-         },
-      }
-   }
-   return where
-}
-
-const hasActiveFilters = (params: SearchParams): boolean =>
-   Boolean(
-      params.userId ||
-         params.isPaid === 'true' ||
-         params.isPaid === 'false' ||
-         params.brand ||
-         params.category ||
-         (params.minPayable && Number.isFinite(Number(params.minPayable))) ||
-         (params.maxPayable && Number.isFinite(Number(params.maxPayable)))
-   )
-
 export default async function OrdersPage({
    searchParams,
 }: Readonly<{
-   searchParams?: Promise<SearchParams>
+   searchParams?: Promise<OrdersSearchParams>
 }> = {}) {
    const params = (await searchParams) ?? {}
+   const query = parseOrdersQuery(params)
    const [t, commonT] = await Promise.all([
       getTranslations('adminOrders'),
       getTranslations('common'),
    ])
-   const requestedPage = Number.parseInt(params.page ?? '1', 10)
-   const page = Number.isFinite(requestedPage) ? Math.max(1, requestedPage) : 1
-   const where = buildOrderWhere(params)
+   const where = buildOrderWhere(query)
 
    const [
       totalOrders,
@@ -154,13 +64,13 @@ export default async function OrdersPage({
             payable: true,
             isPaid: true,
          },
-         skip: (page - 1) * PAGE_SIZE,
-         take: PAGE_SIZE,
-         orderBy: getOrderBy(params.sort),
+         skip: (query.page - 1) * ORDERS_PAGE_SIZE,
+         take: ORDERS_PAGE_SIZE,
+         orderBy: getOrderBy(query.sort),
       }),
    ])
 
-   const totalPages = Math.max(1, Math.ceil(filteredCount / PAGE_SIZE))
+   const totalPages = Math.max(1, Math.ceil(filteredCount / ORDERS_PAGE_SIZE))
    const nf = new Intl.NumberFormat('fa-IR')
    /* Unit doubles default aggregate() to null — treat it as "no revenue yet". */
    const paidRevenue = revenueAggregate?._sum?.payable ?? 0
@@ -218,20 +128,23 @@ export default async function OrdersPage({
 
          <OrderFilters />
 
-         <OrderTable data={formattedOrders} hasActiveFilters={hasActiveFilters(params)} />
+         <OrderTable
+            data={formattedOrders}
+            hasActiveFilters={hasActiveOrderFilters(query)}
+         />
 
          <div className="flex items-center justify-between text-sm">
             <span className="text-muted-foreground">
                {t('pageOf', {
-                  page: nf.format(page),
+                  page: nf.format(query.page),
                   totalPages: nf.format(totalPages),
                })}
             </span>
             <div className="flex gap-2">
-               {page > 1 ? (
+               {query.page > 1 ? (
                   <Link
                      className="rounded-lg border border-border px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                     href={buildPageUrl(params, page - 1)}
+                     href={buildOrdersPageUrl(params, query.page - 1)}
                   >
                      {commonT('previous')}
                   </Link>
@@ -243,10 +156,10 @@ export default async function OrdersPage({
                      {commonT('previous')}
                   </span>
                )}
-               {page < totalPages ? (
+               {query.page < totalPages ? (
                   <Link
                      className="rounded-lg border border-border px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                     href={buildPageUrl(params, page + 1)}
+                     href={buildOrdersPageUrl(params, query.page + 1)}
                   >
                      {commonT('next')}
                   </Link>

@@ -9,11 +9,10 @@ import {
    SelectTrigger,
    SelectValue,
 } from '@/components/admin/ui/select'
-import { cn } from '@/lib/utils'
+import { toLatinDigits } from '@/lib/digits'
 import messages from '@/message/fa.json'
 import {
    CheckIcon,
-   ChevronDownIcon,
    ListFilterIcon,
    XIcon,
 } from 'lucide-react'
@@ -36,6 +35,13 @@ const normalizeSort = (raw: string | null): string =>
 const normalizePaid = (raw: string | null): string =>
    raw && PAID_FILTERS.has(raw) ? raw : ALL
 
+/** Persian/Arabic keyboard digits → ASCII; empty stays empty. */
+const digits = (value: string): string | undefined => {
+   const normalized = toLatinDigits(value).trim()
+
+   return normalized || undefined
+}
+
 /** Label-over-control field — the label is part of the hit target. */
 function Field({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
    return (
@@ -51,7 +57,8 @@ function Field({ label, children }: Readonly<{ label: string; children: ReactNod
 /**
  * URL-driven filter bar: every choice lives in the query string so the
  * server component page can filter with Prisma directly. Payment/sort push
- * immediately; amount range and brand/category apply on submit.
+ * immediately; text/date/amount fields apply on submit. The JSON twin of
+ * this contract is `/api/admin/orders`.
  */
 export function OrderFilters() {
    const router = useRouter()
@@ -59,13 +66,12 @@ export function OrderFilters() {
    /* Deep links like /admin/orders?userId=… keep working through every push. */
    const userId = searchParams.get('userId') ?? undefined
 
+   const [query, setQuery] = useState(searchParams.get('q') ?? '')
+   const [number, setNumber] = useState(searchParams.get('number') ?? '')
+   const [from, setFrom] = useState(searchParams.get('from') ?? '')
+   const [to, setTo] = useState(searchParams.get('to') ?? '')
    const [minPayable, setMinPayable] = useState(searchParams.get('minPayable') ?? '')
    const [maxPayable, setMaxPayable] = useState(searchParams.get('maxPayable') ?? '')
-   const [brand, setBrand] = useState(searchParams.get('brand') ?? '')
-   const [category, setCategory] = useState(searchParams.get('category') ?? '')
-   const [advancedOpen, setAdvancedOpen] = useState(
-      () => Boolean(searchParams.get('brand')) || Boolean(searchParams.get('category'))
-   )
 
    const payment = normalizePaid(searchParams.get('isPaid'))
    const sort = normalizeSort(searchParams.get('sort'))
@@ -74,12 +80,14 @@ export function OrderFilters() {
       const params = new URLSearchParams()
       const merged: Record<string, string | undefined> = {
          userId,
+         q: query.trim() || undefined,
+         number: digits(number),
+         from: from || undefined,
+         to: to || undefined,
          isPaid: payment === ALL ? undefined : payment,
          sort: sort === 'newest' ? undefined : sort,
-         minPayable: minPayable.trim() || undefined,
-         maxPayable: maxPayable.trim() || undefined,
-         brand: brand.trim() || undefined,
-         category: category.trim() || undefined,
+         minPayable: digits(minPayable),
+         maxPayable: digits(maxPayable),
          ...next,
       }
       for (const [key, value] of Object.entries(merged)) {
@@ -109,8 +117,34 @@ export function OrderFilters() {
             </h3>
          </div>
 
-         {/* Primary filters — one aligned row on desktop */}
-         <div className="grid grid-cols-2 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+         <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+            <Field label={ordersT('filterUserName')}>
+               <Input
+                  value={query}
+                  onChange={(event) => {
+                     setQuery(event.target.value)
+                  }}
+                  placeholder={ordersT('filterUserNamePlaceholder')}
+                  aria-label={ordersT('filterUserName')}
+                  autoComplete="off"
+                  className="h-10"
+               />
+            </Field>
+
+            <Field label={ordersT('filterOrderNumber')}>
+               <Input
+                  value={number}
+                  onChange={(event) => {
+                     setNumber(event.target.value)
+                  }}
+                  placeholder={ordersT('filterOrderNumberPlaceholder')}
+                  aria-label={ordersT('filterOrderNumber')}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  className="h-10"
+               />
+            </Field>
+
             <Field label={ordersT('filterPayment')}>
                <Select
                   value={payment}
@@ -153,6 +187,30 @@ export function OrderFilters() {
                </Select>
             </Field>
 
+            <Field label={ordersT('filterDateFrom')}>
+               <Input
+                  type="date"
+                  value={from}
+                  onChange={(event) => {
+                     setFrom(event.target.value)
+                  }}
+                  aria-label={ordersT('filterDateFrom')}
+                  className="h-10"
+               />
+            </Field>
+
+            <Field label={ordersT('filterDateTo')}>
+               <Input
+                  type="date"
+                  value={to}
+                  onChange={(event) => {
+                     setTo(event.target.value)
+                  }}
+                  aria-label={ordersT('filterDateTo')}
+                  className="h-10"
+               />
+            </Field>
+
             <Field label={ordersT('filterAmountMin')}>
                <Input
                   type="number"
@@ -184,77 +242,31 @@ export function OrderFilters() {
             </Field>
          </div>
 
-         {/* Advanced filters — collapsible */}
-         <div
-            id="orders-advanced-filters"
-            hidden={!advancedOpen}
-            className="mt-3 grid grid-cols-2 gap-2 border-t border-dashed border-border pt-3 sm:grid-cols-4"
-         >
-            <Field label={ordersT('filterBrand')}>
-               <Input
-                  value={brand}
-                  onChange={(event) => {
-                     setBrand(event.target.value)
-                  }}
-                  placeholder={ordersT('filterBrandPlaceholder')}
-                  aria-label={ordersT('filterBrand')}
-                  className="h-10"
-               />
-            </Field>
-            <Field label={ordersT('filterCategory')}>
-               <Input
-                  value={category}
-                  onChange={(event) => {
-                     setCategory(event.target.value)
-                  }}
-                  placeholder={ordersT('filterCategoryPlaceholder')}
-                  aria-label={ordersT('filterCategory')}
-                  className="h-10"
-               />
-            </Field>
-         </div>
-
-         {/* Footer: advanced toggle + actions */}
-         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3">
-            <button
+         {/* Footer: actions */}
+         <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-border/70 pt-3">
+            <Button
                type="button"
-               aria-expanded={advancedOpen}
-               aria-controls="orders-advanced-filters"
+               size="sm"
+               variant="ghost"
                onClick={() => {
-                  setAdvancedOpen((open) => !open)
+                  setQuery('')
+                  setNumber('')
+                  setFrom('')
+                  setTo('')
+                  setMinPayable('')
+                  setMaxPayable('')
+                  router.push(
+                     userId ? `/admin/orders?userId=${userId}` : '/admin/orders'
+                  )
                }}
-               className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-2xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
-               <ChevronDownIcon
-                  className={cn(
-                     'h-4 w-4 transition-transform duration-200',
-                     advancedOpen && 'rotate-180'
-                  )}
-                  aria-hidden="true"
-               />
-               {ordersT('filterAdvanced')}
-            </button>
-            <div className="flex items-center gap-2">
-               <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                     setMinPayable('')
-                     setMaxPayable('')
-                     setBrand('')
-                     setCategory('')
-                     router.push(userId ? `/admin/orders?userId=${userId}` : '/admin/orders')
-                  }}
-               >
-                  <XIcon className="me-1 h-4 w-4" aria-hidden="true" />
-                  {ordersT('filterClear')}
-               </Button>
-               <Button type="submit" size="sm">
-                  <CheckIcon className="me-1 h-4 w-4" aria-hidden="true" />
-                  {ordersT('filterApply')}
-               </Button>
-            </div>
+               <XIcon className="me-1 h-4 w-4" aria-hidden="true" />
+               {ordersT('filterClear')}
+            </Button>
+            <Button type="submit" size="sm">
+               <CheckIcon className="me-1 h-4 w-4" aria-hidden="true" />
+               {ordersT('filterApply')}
+            </Button>
          </div>
       </form>
    )
