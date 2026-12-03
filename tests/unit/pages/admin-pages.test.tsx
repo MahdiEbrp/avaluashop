@@ -230,7 +230,8 @@ describe('admin list pages', () => {
       render(await OrdersPage({ searchParams: Promise.resolve({}) }))
 
       expect(screen.getByText('سفارش‌ها (۱)')).toBeInTheDocument()
-      expect(screen.getByText('سفارش #۴۲')).toBeInTheDocument()
+      /* Both the desktop table and the mobile card list render the number. */
+      expect(screen.getAllByText('سفارش #۴۲').length).toBeGreaterThan(0)
    })
 
    it('orders list honours every filter', async () => {
@@ -285,6 +286,21 @@ describe('admin list pages', () => {
       expect(args.skip).toBe(0)
       expect(args.orderBy).toEqual({ createdAt: 'desc' })
       expect(screen.getByRole('link', { name: 'بعدی' })).toBeInTheDocument()
+   })
+
+   it('orders list ignores unparseable payable bounds', async () => {
+      prismaMock.order.findMany.mockResolvedValue([])
+
+      render(
+         await OrdersPage({
+            searchParams: Promise.resolve({
+               minPayable: 'abc',
+               maxPayable: 'xyz',
+            }),
+         })
+      )
+
+      expect(prismaMock.order.findMany.mock.calls[0][0].where).toEqual({})
    })
 
    it('orders list sorts by cheapest on demand', async () => {

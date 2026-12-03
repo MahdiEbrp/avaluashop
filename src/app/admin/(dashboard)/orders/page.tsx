@@ -1,12 +1,18 @@
-import { Heading } from '@/components/admin/ui/heading'
-import { Separator } from '@/components/admin/ui/separator'
+import { AdminPageHeader } from '@/components/admin/shared/page-header'
+import { AdminStats } from '@/components/admin/shared/stats'
 import type { Prisma } from '@/generated/prisma/client'
 import prisma from '@/lib/prisma'
+import {
+   CheckCircle2Icon,
+   ShoppingCartIcon,
+   TriangleAlertIcon,
+   WalletIcon,
+} from 'lucide-react'
 import { format } from 'date-fns-jalali'
 import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 
-import { SortBy } from './components/options'
+import { OrderFilters } from './components/filters'
 import type { OrderColumn } from './components/table'
 import { OrderTable } from './components/table'
 
@@ -98,6 +104,17 @@ function buildOrderWhere(params: SearchParams): Prisma.OrderWhereInput {
    return where
 }
 
+const hasActiveFilters = (params: SearchParams): boolean =>
+   Boolean(
+      params.userId ||
+         params.isPaid === 'true' ||
+         params.isPaid === 'false' ||
+         params.brand ||
+         params.category ||
+         (params.minPayable && Number.isFinite(Number(params.minPayable))) ||
+         (params.maxPayable && Number.isFinite(Number(params.maxPayable)))
+   )
+
 export default async function OrdersPage({
    searchParams,
 }: Readonly<{
@@ -112,7 +129,21 @@ export default async function OrdersPage({
    const page = Number.isFinite(requestedPage) ? Math.max(1, requestedPage) : 1
    const where = buildOrderWhere(params)
 
-   const [totalOrders, orders] = await Promise.all([
+   const [
+      totalOrders,
+      totalPaid,
+      totalPending,
+      revenueAggregate,
+      filteredCount,
+      orders,
+   ] = await Promise.all([
+      prisma.order.count(),
+      prisma.order.count({ where: { isPaid: true } }),
+      prisma.order.count({ where: { isPaid: false } }),
+      prisma.order.aggregate({
+         _sum: { payable: true },
+         where: { isPaid: true },
+      }),
       prisma.order.count({ where }),
       prisma.order.findMany({
          where,
@@ -129,8 +160,10 @@ export default async function OrdersPage({
       }),
    ])
 
-   const totalPages = Math.max(1, Math.ceil(totalOrders / PAGE_SIZE))
+   const totalPages = Math.max(1, Math.ceil(filteredCount / PAGE_SIZE))
    const nf = new Intl.NumberFormat('fa-IR')
+   /* Unit doubles default aggregate() to null — treat it as "no revenue yet". */
+   const paidRevenue = revenueAggregate?._sum?.payable ?? 0
    const formattedOrders: OrderColumn[] = orders.map((order) => {
       const formattedDate = format(order.createdAt, 'P')
       return {
@@ -146,18 +179,49 @@ export default async function OrdersPage({
    })
 
    return (
-      <div className="my-6 block space-y-4">
-         <Heading
-            title={t('pageTitle', { count: nf.format(totalOrders) })}
+      <div className="space-y-4 py-5 sm:py-6">
+         <AdminPageHeader
+            title={t('pageTitle', { count: nf.format(filteredCount) })}
             description={t('pageDescription')}
          />
-         <Separator />
-         <div className="grid grid-cols-1 gap-2 md:grid-cols-4">
-            <SortBy initialData={params.sort ?? 'highest_payable'} />
-         </div>
-         <OrderTable data={formattedOrders} />
+
+         <AdminStats
+            items={[
+               {
+                  id: 'total',
+                  label: t('statsTotal'),
+                  value: nf.format(totalOrders),
+                  icon: ShoppingCartIcon,
+               },
+               {
+                  id: 'paid',
+                  label: t('statsPaid'),
+                  value: nf.format(totalPaid),
+                  tone: 'success',
+                  icon: CheckCircle2Icon,
+               },
+               {
+                  id: 'pending',
+                  label: t('statsPending'),
+                  value: nf.format(totalPending),
+                  tone: 'warning',
+                  icon: TriangleAlertIcon,
+               },
+               {
+                  id: 'revenue',
+                  label: t('statsRevenue'),
+                  value: nf.format(Math.round(paidRevenue)),
+                  icon: WalletIcon,
+               },
+            ]}
+         />
+
+         <OrderFilters />
+
+         <OrderTable data={formattedOrders} hasActiveFilters={hasActiveFilters(params)} />
+
          <div className="flex items-center justify-between text-sm">
-            <span>
+            <span className="text-muted-foreground">
                {t('pageOf', {
                   page: nf.format(page),
                   totalPages: nf.format(totalPages),
@@ -166,7 +230,7 @@ export default async function OrdersPage({
             <div className="flex gap-2">
                {page > 1 ? (
                   <Link
-                     className="rounded-md border px-3 py-2"
+                     className="rounded-lg border border-border px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                      href={buildPageUrl(params, page - 1)}
                   >
                      {commonT('previous')}
@@ -174,14 +238,14 @@ export default async function OrdersPage({
                ) : (
                   <span
                      aria-disabled="true"
-                     className="rounded-md border px-3 py-2 text-muted-foreground"
+                     className="rounded-lg border border-border px-3 py-2 text-muted-foreground/60"
                   >
                      {commonT('previous')}
                   </span>
                )}
                {page < totalPages ? (
                   <Link
-                     className="rounded-md border px-3 py-2"
+                     className="rounded-lg border border-border px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                      href={buildPageUrl(params, page + 1)}
                   >
                      {commonT('next')}
@@ -189,7 +253,7 @@ export default async function OrdersPage({
                ) : (
                   <span
                      aria-disabled="true"
-                     className="rounded-md border px-3 py-2 text-muted-foreground"
+                     className="rounded-lg border border-border px-3 py-2 text-muted-foreground/60"
                   >
                      {commonT('next')}
                   </span>
