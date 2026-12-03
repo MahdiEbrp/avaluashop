@@ -85,7 +85,7 @@ describe('empty admin collections still render their headings', () => {
          'categories',
          () => prismaMock.category.findMany,
          'دسته‌بندی‌ها (۰)',
-         'دسته‌بندی‌ای با این مشخصات یافت نشد.',
+         'هنوز دسته‌بندی‌ای ثبت نشده',
          CategoriesPage,
       ],
       [

@@ -6,7 +6,13 @@ import { Button } from '@/components/admin/ui/button'
 import type { CategorySort } from '@/lib/admin/categories'
 import type { CategoryNode } from '@/lib/category-tree'
 import messages from '@/message/fa.json'
-import { PlusIcon } from 'lucide-react'
+import {
+   CircleSlashIcon,
+   FolderRootIcon,
+   FolderTreeIcon,
+   PackageIcon,
+   PlusIcon,
+} from 'lucide-react'
 import { createTranslator } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { useCallback, useState } from 'react'
@@ -14,7 +20,7 @@ import { useCallback, useState } from 'react'
 import { AddCategoryDialog } from './add-category-dialog'
 import { CategoryFilters } from './filters'
 import { QuickEditDialog, type QuickEditTarget } from './quick-edit-dialog'
-import { CategoryTree, type CategoryTreeItem } from './tree'
+import { CategoryTable, type CategoryTreeItem } from './table'
 
 const categoriesT = createTranslator({
    locale: 'fa',
@@ -24,7 +30,7 @@ const categoriesT = createTranslator({
 const nf = new Intl.NumberFormat('fa-IR')
 
 interface CategoriesManagerProps {
-   /** Tree after the URL filters pruned it — what the user sees. */
+   /** Page-sliced, already-pruned tree — what the user sees. */
    tree: CategoryNode[]
    /** Unfiltered flat list — the stats stay global on purpose. */
    flat: CategoryTreeItem[]
@@ -69,7 +75,7 @@ export function CategoriesManager({
    const rootCount = flat.filter((item) => item.parentId === null).length
 
    return (
-      <div className="space-y-4 py-5 sm:py-6">
+      <>
          <AdminPageHeader
             title={categoriesT('pageTitle', { count: nf.format(visibleCount) })}
             description={categoriesT('pageDescription')}
@@ -90,29 +96,37 @@ export function CategoriesManager({
 
          <AdminStats
             items={[
-               { id: 'total', label: categoriesT('statsTotal'), value: nf.format(flat.length) },
+               {
+                  id: 'total',
+                  label: categoriesT('statsTotal'),
+                  value: nf.format(flat.length),
+                  icon: FolderTreeIcon,
+               },
                {
                   id: 'roots',
                   label: categoriesT('statsRoots'),
                   value: nf.format(rootCount),
+                  icon: FolderRootIcon,
                },
                {
                   id: 'products',
                   label: categoriesT('statsProducts'),
                   value: nf.format(totalProducts),
+                  icon: PackageIcon,
                },
                {
                   id: 'inactive',
                   label: categoriesT('statsInactive'),
                   value: nf.format(inactive),
                   tone: inactive > 0 ? 'warning' : 'default',
+                  icon: CircleSlashIcon,
                },
             ]}
          />
 
          <CategoryFilters />
 
-         <CategoryTree
+         <CategoryTable
             tree={tree}
             sort={sort}
             hasActiveFilters={hasActiveFilters}
@@ -148,6 +162,6 @@ export function CategoriesManager({
             onOpenChange={setAddOpen}
             onSaved={refresh}
          />
-      </div>
+      </>
    )
 }

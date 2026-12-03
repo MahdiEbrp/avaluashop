@@ -208,6 +208,39 @@ describe('admin list pages', () => {
       expect(screen.getByText('دسته‌بندی‌ها (۱)')).toBeInTheDocument()
    })
 
+   it('categories list paginates the roots, keeping subtrees with their root', async () => {
+      const roots = Array.from({ length: 13 }, (_, index) => ({
+         ...category,
+         id: `root-${index + 1}`,
+         title: `ریشه ${index + 1}`,
+         parentId: null,
+         sortOrder: index,
+         _count: { products: 0 },
+      }))
+
+      prismaMock.category.findMany.mockResolvedValue(roots)
+
+      const first = render(
+         await CategoriesPage({ searchParams: Promise.resolve({ page: '1' }) })
+      )
+
+      expect(screen.getByText('دسته‌بندی‌ها (۱۳)')).toBeInTheDocument()
+      expect(screen.getAllByText('ریشه 12').length).toBeGreaterThan(0)
+      expect(screen.queryAllByText('ریشه 13')).toHaveLength(0)
+      expect(screen.getByRole('link', { name: 'بعدی' })).toBeInTheDocument()
+      first.unmount()
+
+      prismaMock.category.findMany.mockClear()
+      render(
+         await CategoriesPage({ searchParams: Promise.resolve({ page: '2' }) })
+      )
+
+      expect(screen.queryAllByText('ریشه 12')).toHaveLength(0)
+      expect(screen.getAllByText('ریشه 13').length).toBeGreaterThan(0)
+      expect(screen.getByRole('link', { name: 'قبلی' })).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'بعدی' })).not.toBeInTheDocument()
+   })
+
    it('categories list prunes the tree by status and reports the visible count', async () => {
       prismaMock.category.findMany.mockResolvedValue([
          { ...category, id: 'r1', title: 'زیورآلات', isActive: true, parentId: null, _count: { products: 2 } },
@@ -225,8 +258,8 @@ describe('admin list pages', () => {
       /* The inactive branches survive (r2 plus c2), keeping r1 as the
          container — three visible nodes total. */
       expect(screen.getByText('دسته‌بندی‌ها (۳)')).toBeInTheDocument()
-      expect(screen.getByText('گوشواره')).toBeInTheDocument()
-      expect(screen.getByText('کیف')).toBeInTheDocument()
+      expect(screen.getAllByText('گوشواره').length).toBeGreaterThan(0)
+      expect(screen.getAllByText('کیف').length).toBeGreaterThan(0)
    })
 
    it('categories list prunes the tree by search query, keeping ancestors', async () => {
@@ -243,8 +276,8 @@ describe('admin list pages', () => {
       )
 
       expect(screen.getByText('دسته‌بندی‌ها (۲)')).toBeInTheDocument()
-      expect(screen.getByText('گردنبند')).toBeInTheDocument()
-      expect(screen.queryByText('کیف')).not.toBeInTheDocument()
+      expect(screen.getAllByText('گردنبند').length).toBeGreaterThan(0)
+      expect(screen.queryAllByText('کیف')).toHaveLength(0)
    })
 
    it('products list', async () => {

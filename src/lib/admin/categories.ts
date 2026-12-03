@@ -10,6 +10,11 @@ import type { CategoryNode } from '@/lib/category-tree'
  *   status    'active' | 'inactive'
  *   products  'with' | 'without' — keeps branches with / without products
  *   sort      'default' (ترتیب نمایش) | 'title' | 'products'
+ *   page      1-based page number (non-numeric / <1 → 1); pages hold
+ *             CATEGORIES_PAGE_SIZE root categories and their subtrees
+ *
+ * Pagination slices the pruned root list, never the rows, so a subtree
+ * always stays on one page.
  *
  * A node survives when it matches every active filter, or when any of its
  * descendants survives — ancestors of a match are kept as containers so the
@@ -17,11 +22,14 @@ import type { CategoryNode } from '@/lib/category-tree'
  * search). Siblings are then sorted when `sort` is set.
  */
 
+export const CATEGORIES_PAGE_SIZE = 12
+
 export interface CategoriesSearchParams {
    q?: string
    status?: string
    products?: string
    sort?: string
+   page?: string
 }
 
 export type CategorySort = 'default' | 'title' | 'products'
@@ -31,6 +39,7 @@ export interface CategoriesQuery {
    isActive?: boolean
    hasProducts?: boolean
    sort: CategorySort
+   page: number
 }
 
 export const DEFAULT_CATEGORY_SORT: CategorySort = 'default'
@@ -65,11 +74,14 @@ export function parseCategoriesQuery(
          ? (params.sort as CategorySort)
          : DEFAULT_CATEGORY_SORT
 
+   const requestedPage = Number.parseInt(params.page ?? '1', 10)
+
    return {
       q: trim(params.q),
       isActive: statusFilter(params.status),
       hasProducts: productsFilter(params.products),
       sort,
+      page: Number.isFinite(requestedPage) && requestedPage >= 1 ? requestedPage : 1,
    }
 }
 
@@ -148,4 +160,17 @@ export function filterCategoryTree(
 /** Number of nodes in a pruned tree — used for the «دسته‌بندی‌ها (N)» header. */
 export function countCategoryNodes(nodes: CategoryNode[]): number {
    return nodes.reduce((count, node) => count + 1 + countCategoryNodes(node.children), 0)
+}
+
+/** Raw-params page URL helper shared by the page footer links. */
+export function buildCategoriesPageUrl(
+   params: CategoriesSearchParams,
+   page: number
+) {
+   const query = new URLSearchParams()
+   for (const [key, value] of Object.entries({ ...params, page: String(page) })) {
+      if (value) query.set(key, value)
+   }
+
+   return `/admin/categories?${query.toString()}`
 }
