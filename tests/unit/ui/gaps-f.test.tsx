@@ -1,5 +1,5 @@
 import { OrderFilters } from '@/app/admin/(dashboard)/orders/components/filters'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { routerMock } from '../support/navigation'
@@ -61,18 +61,19 @@ describe('admin order filters', () => {
 
       await user().type(screen.getByLabelText('نام کاربر'), 'علی')
       await user().type(screen.getByLabelText('شماره سفارش'), '۴۲')
-      fireEvent.change(screen.getByLabelText('از تاریخ'), {
-         target: { value: '2026-11-01' },
-      })
-      fireEvent.change(screen.getByLabelText('تا تاریخ'), {
-         target: { value: '2026-12-01' },
-      })
+
+      /* Jalali calendar: pick 1 آذر and 5 آذر (both safely in the past). */
+      await user().click(screen.getByRole('button', { name: 'بازه تاریخ' }))
+      await user().click(await screen.findByRole('button', { name: '۱' }))
+      await user().click(screen.getByRole('button', { name: '۵' }))
+      await user().click(screen.getByRole('button', { name: 'اعمال' }))
+
       await user().type(screen.getByLabelText('حداقل مبلغ'), '1000')
       await user().type(screen.getByLabelText('حداکثر مبلغ'), '5000')
       await user().click(screen.getByRole('button', { name: /اعمال فیلترها/ }))
 
       expect(routerMock.push).toHaveBeenCalledWith(
-         '/admin/orders?q=%D8%B9%D9%84%DB%8C&number=42&from=2026-11-01&to=2026-12-01&minPayable=1000&maxPayable=5000'
+         '/admin/orders?q=%D8%B9%D9%84%DB%8C&number=42&from=2026-11-22&to=2026-11-26&minPayable=1000&maxPayable=5000'
       )
    })
 
@@ -80,19 +81,37 @@ describe('admin order filters', () => {
       searchParams.set('userId', 'u1')
       searchParams.set('q', 'علی')
       searchParams.set('number', '42')
-      searchParams.set('from', '2026-11-01')
-      searchParams.set('to', '2026-12-01')
+      searchParams.set('from', '2026-11-22')
+      searchParams.set('to', '2026-11-26')
       render(<OrderFilters />)
 
       expect(screen.getByLabelText('نام کاربر')).toHaveValue('علی')
       expect(screen.getByLabelText('شماره سفارش')).toHaveValue('42')
-      expect(screen.getByLabelText('از تاریخ')).toHaveValue('2026-11-01')
+      expect(
+         screen.getByRole('button', { name: 'بازه تاریخ' })
+      ).toHaveTextContent('۱ آذر ۱۴۰۵ – ۵ آذر ۱۴۰۵')
 
       await user().click(screen.getByRole('button', { name: /اعمال فیلترها/ }))
 
       expect(routerMock.push).toHaveBeenCalledWith(
-         '/admin/orders?userId=u1&q=%D8%B9%D9%84%DB%8C&number=42&from=2026-11-01&to=2026-12-01'
+         '/admin/orders?userId=u1&q=%D8%B9%D9%84%DB%8C&number=42&from=2026-11-22&to=2026-11-26'
       )
+   })
+
+   it('shows a partial jalali label when the URL carries only one date bound', () => {
+      searchParams.set('from', '2026-11-22')
+      const { unmount } = render(<OrderFilters />)
+      expect(
+         screen.getByRole('button', { name: 'بازه تاریخ' })
+      ).toHaveTextContent('از ۱ آذر ۱۴۰۵')
+      unmount()
+
+      for (const key of new Set(searchParams.keys())) searchParams.delete(key)
+      searchParams.set('to', '2026-11-26')
+      render(<OrderFilters />)
+      expect(
+         screen.getByRole('button', { name: 'بازه تاریخ' })
+      ).toHaveTextContent('تا ۵ آذر ۱۴۰۵')
    })
 
    it('clears an active payment filter when «همه» is picked', async () => {
@@ -142,8 +161,8 @@ describe('admin order filters', () => {
       searchParams.set('sort', 'highest_payable')
       searchParams.set('q', 'علی')
       searchParams.set('number', '42')
-      searchParams.set('from', '2026-11-01')
-      searchParams.set('to', '2026-12-01')
+      searchParams.set('from', '2026-11-22')
+      searchParams.set('to', '2026-11-26')
       searchParams.set('minPayable', '100')
       searchParams.set('maxPayable', '900')
       render(<OrderFilters />)
@@ -153,7 +172,9 @@ describe('admin order filters', () => {
       expect(routerMock.push).toHaveBeenCalledWith('/admin/orders?userId=u1')
       expect(screen.getByLabelText('نام کاربر')).toHaveValue('')
       expect(screen.getByLabelText('شماره سفارش')).toHaveValue('')
-      expect(screen.getByLabelText('از تاریخ')).toHaveValue('')
+      expect(screen.getByRole('button', { name: 'بازه تاریخ' })).toHaveTextContent(
+         'انتخاب بازه…'
+      )
       expect(screen.getByLabelText('حداقل مبلغ')).toHaveValue(null)
    })
 
