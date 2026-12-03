@@ -299,7 +299,7 @@ describe('ExportCsvButton', () => {
          strips it per the encoding spec). */
       const bytes = new Uint8Array(await blobs[0].arrayBuffer())
 
-      expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf])
+      expect([...bytes.subarray(0, 3)]).toEqual([0xEF, 0xBB, 0xBF])
       expect(blobs[0].type).toBe('text/csv;charset=utf-8')
 
       const text = await blobs[0].text()
