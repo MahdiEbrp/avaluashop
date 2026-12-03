@@ -34,6 +34,12 @@ interface JalaliRangeCalendarProps {
    toIso?: string
    /** Emits Gregorian ISO bounds; the URL contract stays calendar-agnostic. */
    onApply: (fromIso: string, toIso: string) => void
+   /**
+    * Allow picking days after today (default false — the orders filter is a
+    * look-back range). Discount campaigns schedule validity into the future,
+    * so they opt in.
+    */
+   allowFutureDays?: boolean
 }
 
 /**
@@ -44,6 +50,7 @@ export const JalaliRangeCalendar = ({
    fromIso,
    toIso,
    onApply,
+   allowFutureDays = false,
 }: Readonly<JalaliRangeCalendarProps>) => {
    const t = useTranslations('adminDashboard.range')
    const initialFrom = parseIsoDate(fromIso)
@@ -58,7 +65,7 @@ export const JalaliRangeCalendar = ({
    const monthEnd = endOfMonth(viewMonth)
    const days = eachDayOfInterval({ start: monthStart, end: monthEnd })
    const leadingBlanks = (getDay(monthStart) + 1) % 7
-   const atCurrentMonth = isSameMonth(monthStart, new Date())
+   const atCurrentMonth = !allowFutureDays && isSameMonth(monthStart, new Date())
    const canApply = Boolean(from && to)
 
    const pickDay = (day: Date) => {
@@ -115,7 +122,7 @@ export const JalaliRangeCalendar = ({
             {days.map((day) => {
                const selected =
                   (from && isSameDay(day, from)) || (to && isSameDay(day, to))
-               const isFuture = day > new Date()
+               const isFuture = !allowFutureDays && day > new Date()
                return (
                   <button
                      key={day.toISOString()}

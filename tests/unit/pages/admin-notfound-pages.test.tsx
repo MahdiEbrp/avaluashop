@@ -3,6 +3,7 @@ import NewBannerPage from '@/app/admin/(dashboard)/banners/new/page'
 import BrandPage from '@/app/admin/(dashboard)/brands/[brandId]/page'
 import NewBrandPage from '@/app/admin/(dashboard)/brands/new/page'
 import CategoryPage from '@/app/admin/(dashboard)/categories/[categoryId]/page'
+import NewCodePage from '@/app/admin/(dashboard)/codes/new/page'
 import ProductPage from '@/app/admin/(dashboard)/products/[productId]/page'
 import NewProductPage from '@/app/admin/(dashboard)/products/new/page'
 import { render, screen } from '@testing-library/react'
@@ -99,6 +100,14 @@ describe('admin create pages', () => {
 
       expect(
          screen.getByRole('heading', { name: 'ایجاد برند' })
+      ).toBeInTheDocument()
+   })
+
+   it('codes/new renders the create form', () => {
+      render(<NewCodePage />)
+
+      expect(
+         screen.getByRole('heading', { name: 'افزودن کد تخفیف' })
       ).toBeInTheDocument()
    })
 

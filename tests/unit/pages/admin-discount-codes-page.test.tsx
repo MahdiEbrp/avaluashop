@@ -1,321 +1,169 @@
 import DiscountCodesPage from '@/app/admin/(dashboard)/codes/page'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 
-import { present } from '../support/assert'
+import { prismaMock } from '../support/db'
 
-const sampleCodes = [
-   {
-      id: 'c1',
-      code: 'WINTER20',
-      description: 'تخفیف زمستان',
-      percent: 20,
-      stock: 15,
-      maxDiscountAmount: 500_000,
-      startDate: '2026-11-01T00:00:00.000Z',
-      endDate: '2026-12-01T00:00:00.000Z',
-      createdAt: '2026-11-01T00:00:00.000Z',
-   },
-   {
-      id: 'c2',
-      code: 'USED10',
-      description: null,
-      percent: 10,
-      stock: 5,
-      maxDiscountAmount: 200_000,
-      startDate: '2026-11-01T00:00:00.000Z',
-      endDate: '2026-12-01T00:00:00.000Z',
-      createdAt: '2026-11-01T00:00:00.000Z',
-      _count: { order: 2 },
-   },
-]
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
 
-afterEach(() => {
-   vi.unstubAllGlobals()
+vi.mock('next/navigation', async (importOriginal) => {
+   const actual = await importOriginal<typeof import('next/navigation')>()
+   const navigation = await import('../support/navigation')
+
+   return {
+      ...actual,
+      ...navigation,
+      usePathname: () => '/admin/codes',
+   }
+})
+
+const NOW = Date.now()
+const day = 24 * 60 * 60 * 1000
+const past = (days: number) => new Date(NOW - days * day)
+const future = (days: number) => new Date(NOW + days * day)
+
+const makeCode = (id: string, overrides: Record<string, unknown> = {}) => ({
+   id,
+   code: `CODE${id.toUpperCase()}`,
+   description: null,
+   percent: 10,
+   stock: 5,
+   maxDiscountAmount: 100_000,
+   minOrderAmount: 0,
+   maxUsesPerUser: 1,
+   startDate: past(2),
+   endDate: future(10),
+   createdAt: past(2),
+   _count: { order: 0 },
+   ...overrides,
+})
+
+const active = makeCode('a1', { code: 'WINTER20', percent: 20, stock: 15 })
+const used = makeCode('c2', { code: 'USED10', percent: 10, _count: { order: 2 } })
+const expired = makeCode('c3', {
+   code: 'OLD30',
+   percent: 30,
+   startDate: past(60),
+   endDate: past(1),
+})
+const upcoming = makeCode('c4', {
+   code: 'SOON5',
+   percent: 5,
+   startDate: future(3),
+   endDate: future(30),
 })
 
 describe('admin discount codes page', () => {
-   it('renders the empty state and handles initial load errors', async () => {
-      vi.stubGlobal(
-         'fetch',
-         vi
-            .fn()
-            .mockResolvedValueOnce(Response.json([], { status: 200 }))
-            .mockResolvedValueOnce(new Response('{}', { status: 500 }))
-            .mockRejectedValueOnce('network down')
+   it('shows the fresh empty state when no codes exist', async () => {
+      prismaMock.discountCode.findMany.mockResolvedValue([])
+      prismaMock.discountCode.count.mockResolvedValue(0)
+
+      render(await DiscountCodesPage())
+
+      expect(screen.getByText('کدهای تخفیف (۰)')).toBeInTheDocument()
+      expect(screen.getByText('هنوز کد تخفیفی ثبت نشده')).toBeInTheDocument()
+   })
+
+   it('renders the rows with status pills and keeps the counter in the header', async () => {
+      prismaMock.discountCode.findMany.mockResolvedValue([
+         active,
+         used,
+         expired,
+         upcoming,
+      ])
+      prismaMock.discountCode.count.mockResolvedValue(4)
+
+      render(await DiscountCodesPage())
+
+      expect(screen.getByText('کدهای تخفیف (۴)')).toBeInTheDocument()
+      expect(screen.getAllByText('WINTER20').length).toBeGreaterThan(0)
+      expect(screen.getAllByText('USED10').length).toBeGreaterThan(0)
+      expect(screen.getAllByText('فعال').length).toBeGreaterThanOrEqual(3)
+      expect(screen.getAllByText('منقضی‌شده').length).toBeGreaterThanOrEqual(2)
+      expect(screen.getAllByText('در انتظار شروع').length).toBeGreaterThanOrEqual(2)
+   })
+
+   it('paginates with the orders-style footer', async () => {
+      const many = Array.from({ length: 12 }, (_, index) =>
+         makeCode(`p${index + 1}`, { code: `PAGE${String(index + 1).padStart(2, '0')}` })
       )
 
-      const { unmount } = render(<DiscountCodesPage />)
-      expect(screen.getByText('در حال دریافت...')).toBeInTheDocument()
-      await waitFor(() =>
-         expect(
-            screen.getByText('هنوز کد تخفیفی ثبت نشده است.')
-         ).toBeInTheDocument()
-      )
-      unmount()
+      prismaMock.discountCode.findMany.mockResolvedValue(many)
+      prismaMock.discountCode.count.mockResolvedValue(13)
 
-      const { unmount: unmount2 } = render(<DiscountCodesPage />)
-      await waitFor(() =>
-         expect(screen.getByRole('status')).toHaveTextContent(
-            'دریافت کدهای تخفیف ناموفق بود.'
-         )
-      )
-      unmount2()
+      render(await DiscountCodesPage({ searchParams: Promise.resolve({}) }))
 
-      render(<DiscountCodesPage />)
-      await waitFor(() =>
-         expect(screen.getByRole('status')).toHaveTextContent(
-            'خطای دریافت اطلاعات'
-         )
+      expect(screen.getByText('کدهای تخفیف (۱۳)')).toBeInTheDocument()
+      expect(screen.getByText('صفحه ۱ از ۲')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'بعدی' })).toHaveAttribute(
+         'href',
+         '/admin/codes?page=2'
       )
    })
 
-   it('creates a discount code and handles duplicate, invalid, generic, and non-Error create failures', async () => {
-      const fetchMock = vi
-         .fn()
-         .mockResolvedValueOnce(Response.json([], { status: 200 }))
-         .mockResolvedValueOnce(Response.json({ id: 'c1' }, { status: 201 }))
-         .mockResolvedValueOnce(Response.json(sampleCodes, { status: 200 }))
-         .mockResolvedValueOnce(
-            Response.json(
-               { message: 'DISCOUNT_CODE_ALREADY_EXISTS' },
-               { status: 409 }
-            )
-         )
-         .mockResolvedValueOnce(Response.json({}, { status: 500 }))
-         .mockRejectedValueOnce('offline')
-      vi.stubGlobal('fetch', fetchMock)
+   it('links back to the previous page on page 2', async () => {
+      prismaMock.discountCode.findMany.mockResolvedValue([active])
+      prismaMock.discountCode.count.mockResolvedValue(13)
 
-      render(<DiscountCodesPage />)
-      await waitFor(() =>
-         expect(
-            screen.getByText('هنوز کد تخفیفی ثبت نشده است.')
-         ).toBeInTheDocument()
+      render(
+         await DiscountCodesPage({
+            searchParams: Promise.resolve({ page: '2' }),
+         })
       )
 
-      fireEvent.change(screen.getByPlaceholderText('مثلاً WINTER20'), {
-         target: { value: 'spring30' },
-      })
-      fireEvent.change(screen.getByLabelText('درصد تخفیف'), {
-         target: { value: '30' },
-      })
-      fireEvent.change(screen.getByLabelText('تعداد قابل استفاده'), {
-         target: { value: '25' },
-      })
-      fireEvent.change(screen.getByLabelText('حداکثر مبلغ تخفیف (تومان)'), {
-         target: { value: '300000' },
-      })
-      /* The new floor and per-customer cap travel with the payload. */
-      fireEvent.change(screen.getByLabelText('حداقل مبلغ سفارش (تومان)'), {
-         target: { value: '150000' },
-      })
-      fireEvent.change(
-         screen.getByLabelText('سقف استفاده هر کاربر (۰ = بی‌نهایت)'),
-         {
-            target: { value: '2' },
-         }
+      expect(screen.getByText('صفحه ۲ از ۲')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'قبلی' })).toHaveAttribute(
+         'href',
+         '/admin/codes?page=1'
       )
-      fireEvent.change(screen.getByLabelText('تاریخ شروع'), {
-         target: { value: '2026-11-01' },
-      })
-      fireEvent.change(screen.getByLabelText('تاریخ پایان'), {
-         target: { value: '2026-12-01' },
-      })
-      fireEvent.change(
-         screen.getByPlaceholderText('توضیح کوتاه برای تیم فروش'),
-         { target: { value: 'بهاره' } }
-      )
-
-      fireEvent.submit(
-         present(
-            screen.getByRole('button', { name: 'ثبت کد تخفیف' }).closest('form')
-         )
-      )
-
-      await waitFor(() =>
-         expect(screen.getByText('WINTER20')).toBeInTheDocument()
-      )
-
-      const requestInit = fetchMock.mock.calls[1][1] as RequestInit
-      const createdBody = JSON.parse(requestInit.body as string) as Record<
-         string,
-         unknown
-      >
-      expect(createdBody).toMatchObject({
-         minOrderAmount: 150_000,
-         maxUsesPerUser: 2,
-      })
-
-      // Duplicate error
-      fireEvent.change(screen.getByPlaceholderText('مثلاً WINTER20'), {
-         target: { value: 'WINTER20' },
-      })
-      fireEvent.submit(
-         present(
-            screen.getByRole('button', { name: 'ثبت کد تخفیف' }).closest('form')
-         )
-      )
-      await waitFor(() =>
-         expect(screen.getByRole('status')).toHaveTextContent(
-            'این کد تخفیف قبلاً ثبت شده است.'
-         )
-      )
-
-      // Generic !response.ok without message
-      fireEvent.submit(
-         present(
-            screen.getByRole('button', { name: 'ثبت کد تخفیف' }).closest('form')
-         )
-      )
-      await waitFor(() =>
-         expect(screen.getByRole('status')).toHaveTextContent(
-            'ثبت کد تخفیف انجام نشد.'
-         )
-      )
-
-      // Non-Error rejection
-      fireEvent.submit(
-         present(
-            screen.getByRole('button', { name: 'ثبت کد تخفیف' }).closest('form')
-         )
-      )
-      await waitFor(() =>
-         expect(screen.getByRole('status')).toHaveTextContent(
-            'ثبت کد تخفیف ناموفق بود.'
-         )
-      )
-
-      // Create succeeds, then reload fails (!response.ok in loadCodes)
-      fetchMock
-         .mockResolvedValueOnce(Response.json({ id: 'c3' }, { status: 201 }))
-         .mockResolvedValueOnce(new Response('{}', { status: 500 }))
-         .mockResolvedValueOnce(Response.json({ id: 'c4' }, { status: 201 }))
-         .mockRejectedValueOnce('reload down')
-
-      fireEvent.submit(
-         present(
-            screen.getByRole('button', { name: 'ثبت کد تخفیف' }).closest('form')
-         )
-      )
-      await waitFor(() =>
-         expect(screen.getByRole('status')).toHaveTextContent(
-            'دریافت کدهای تخفیف ناموفق بود.'
-         )
-      )
-
-      fireEvent.submit(
-         present(
-            screen.getByRole('button', { name: 'ثبت کد تخفیف' }).closest('form')
-         )
-      )
-      await waitFor(() =>
-         expect(screen.getByRole('status')).toHaveTextContent(
-            'خطای دریافت اطلاعات'
-         )
-      )
+      expect(
+         screen.queryByRole('link', { name: 'بعدی' })
+      ).not.toBeInTheDocument()
    })
 
-   it('updates and deletes discount codes including failure branches', async () => {
-      const fetchMock = vi
-         .fn()
-         .mockResolvedValueOnce(Response.json(sampleCodes, { status: 200 }))
-         // 1. updateCode success -> reload
-         .mockResolvedValueOnce(new Response('{}', { status: 200 }))
-         .mockResolvedValueOnce(Response.json(sampleCodes, { status: 200 }))
-         // 2. updateCode !response.ok
-         .mockResolvedValueOnce(new Response('{}', { status: 500 }))
-         // 3. updateCode non-Error rejection
-         .mockRejectedValueOnce('save down')
-         // 4. deleteCode success -> reload
-         .mockResolvedValueOnce(
-            Response.json({ deleted: true }, { status: 200 })
-         )
-         .mockResolvedValueOnce(Response.json(sampleCodes, { status: 200 }))
-         // 5. deleteCode DISCOUNT_CODE_IN_USE
-         .mockResolvedValueOnce(
-            Response.json(
-               { message: 'DISCOUNT_CODE_IN_USE' },
-               {
-                  status: 409,
-               }
-            )
-         )
-         // 6. deleteCode generic !response.ok
-         .mockResolvedValueOnce(new Response('{}', { status: 500 }))
-         // 7. deleteCode non-Error rejection
-         .mockRejectedValueOnce('delete down')
+   it('passes the URL filters to prisma (q + status + sort)', async () => {
+      prismaMock.discountCode.findMany.mockResolvedValue([active])
+      prismaMock.discountCode.count.mockResolvedValue(1)
 
-      vi.stubGlobal('fetch', fetchMock)
-      const confirmMock = vi
-         .fn()
-         .mockReturnValueOnce(false)
-         .mockReturnValue(true)
-      vi.stubGlobal('confirm', confirmMock)
-
-      render(<DiscountCodesPage />)
-      await waitFor(() =>
-         expect(screen.getByText('WINTER20')).toBeInTheDocument()
+      render(
+         await DiscountCodesPage({
+            searchParams: Promise.resolve({
+               q: 'winter',
+               status: 'active',
+               sort: 'percent_desc',
+            }),
+         })
       )
 
-      fireEvent.change(screen.getByLabelText('درصد WINTER20'), {
-         target: { value: '25' },
-      })
-      fireEvent.change(screen.getByLabelText('موجودی WINTER20'), {
-         target: { value: '12' },
-      })
+      const args = prismaMock.discountCode.findMany.mock.calls[0][0] as {
+         where: { OR?: unknown[] }
+         orderBy: unknown
+      }
 
-      const saveButtons = screen.getAllByRole('button', { name: 'ذخیره' })
-      fireEvent.click(saveButtons[0])
-      await waitFor(() =>
-         expect(screen.getByRole('status')).toHaveTextContent(
-            'تغییرات ذخیره شد.'
-         )
+      expect(args.where.OR).toEqual([
+         { code: { contains: 'winter', mode: 'insensitive' } },
+         { description: { contains: 'winter', mode: 'insensitive' } },
+      ])
+      expect(args.orderBy).toEqual([
+         { percent: 'desc' },
+         { createdAt: 'desc' },
+      ])
+   })
+
+   it('offers a filter reset when nothing matches', async () => {
+      prismaMock.discountCode.findMany.mockResolvedValue([])
+      prismaMock.discountCode.count.mockResolvedValue(0)
+
+      render(
+         await DiscountCodesPage({
+            searchParams: Promise.resolve({ q: 'zzz' }),
+         })
       )
 
-      fireEvent.click(saveButtons[0])
-      await waitFor(() =>
-         expect(screen.getByRole('status')).toHaveTextContent(
-            'ذخیره تغییرات انجام نشد.'
-         )
-      )
-
-      fireEvent.click(saveButtons[0])
-      await waitFor(() =>
-         expect(screen.getByRole('status')).toHaveTextContent('خطا در ذخیره')
-      )
-
-      const deleteButtons = screen.getAllByRole('button', { name: 'حذف' })
-      // Cancel confirm
-      fireEvent.click(deleteButtons[0])
-      expect(confirmMock).toHaveBeenCalledTimes(1)
-
-      // Confirm -> success
-      fireEvent.click(deleteButtons[0])
-      await waitFor(() =>
-         expect(screen.getByRole('status')).toHaveTextContent(
-            'کد تخفیف حذف شد.'
-         )
-      )
-
-      // Confirm -> DISCOUNT_CODE_IN_USE
-      fireEvent.click(deleteButtons[0])
-      await waitFor(() =>
-         expect(screen.getByRole('status')).toHaveTextContent(
-            'این کد در سفارش ثبت شده و برای حفظ سوابق قابل حذف نیست.'
-         )
-      )
-
-      // Confirm -> generic !response.ok
-      fireEvent.click(deleteButtons[0])
-      await waitFor(() =>
-         expect(screen.getByRole('status')).toHaveTextContent(
-            'حذف کد تخفیف انجام نشد.'
-         )
-      )
-
-      // Confirm -> non-Error rejection
-      fireEvent.click(deleteButtons[0])
-      await waitFor(() =>
-         expect(screen.getByRole('status')).toHaveTextContent('خطا در حذف')
-      )
+      expect(screen.getByText('کدی پیدا نشد')).toBeInTheDocument()
+      expect(
+         screen.getByRole('link', { name: /پاک‌کردن فیلترها/ })
+      ).toHaveAttribute('href', '/admin/codes')
    })
 })
