@@ -6,13 +6,16 @@
  * manual step in the Neon console required.
  *
  * Every statement here must be idempotent (`IF NOT EXISTS` / drop-then-add),
- * so running this on each build is a cheap no-op once applied. Note the
- * splitter below runs on `;`, so dollar-quoted blocks are not supported.
+ * so running this on each build is a cheap no-op once applied. Statement
+ * splitting lives in `scripts/split-sql.mjs`: it runs on `;` but keeps
+ * dollar-quoted blocks (`DO $$ ... $$`) intact, so PL/pgSQL blocks may carry
+ * internal semicolons (the catalog migration uses them for `CREATE TYPE`).
  *
- * Usage: node scripts/apply-sql.mjs prisma/sql/2026-12-02-add-is-fast-delivery.sql prisma/sql/2026-12-03-admin-panel-redesign.sql
+ * Usage: node scripts/apply-sql.mjs prisma/sql/2026-12-02-add-is-fast-delivery.sql prisma/sql/2026-12-03-admin-panel-redesign.sql prisma/sql/2026-12-04-catalog-attributes-variants.sql
  */
 import { readFile } from 'node:fs/promises'
 import { Client } from 'pg'
+import { splitStatements } from './split-sql.mjs'
 
 const files = process.argv.slice(2)
 if (files.length === 0) {
@@ -33,10 +36,7 @@ const ssl = /sslmode=/i.test(url) ? undefined : { rejectUnauthorized: false }
 
 for (const file of files) {
    const sql = await readFile(file, 'utf8')
-   const statements = sql
-      .split(';')
-      .map((statement) => statement.trim())
-      .filter((statement) => statement.length > 0)
+   const statements = splitStatements(sql)
 
    const client = new Client({ connectionString: url, ssl })
    try {
