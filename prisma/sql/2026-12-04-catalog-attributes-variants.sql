@@ -5,7 +5,7 @@
 -- on Vercel. Safe to run repeatedly: CREATE TABLE IF NOT EXISTS, ADD COLUMN
 -- IF NOT EXISTS and drop-then-add constraints make this a no-op once
 -- applied. Hand-written from the `prisma/schema.prisma` diff
--- (c964124..bdc7d26); the schema file remains the single source of truth.
+-- (c964124..bdc7d26) — the schema file remains the single source of truth.
 
 -- 1. Enum types. CREATE TYPE has no IF NOT EXISTS, so each lives in a DO
 -- block that swallows the duplicate_object error (SQLSTATE 42710). The
@@ -145,7 +145,7 @@ CREATE TABLE IF NOT EXISTS "VariantOptionValue" (
 CREATE INDEX IF NOT EXISTS "VariantOptionValue_optionValueId_idx" ON "VariantOptionValue"("optionValueId");
 
 -- 5. CartItem: surrogate `id` plus the variant link. Neither column existed
--- before; existing rows are backfilled (gen_random_uuid is built into
+-- before, existing rows are backfilled (gen_random_uuid is built into
 -- PostgreSQL 13+) before NOT NULL and the primary key are enforced, and the
 -- line identity grows to (cartId, productId, variantId). NULL variantIds
 -- stay distinct per PostgreSQL default semantics — duplicate default-variant

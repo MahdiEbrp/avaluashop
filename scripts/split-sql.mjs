@@ -5,12 +5,12 @@
  * PL/pgSQL `DO` blocks (they need internal semicolons, e.g. the idempotent
  * `CREATE TYPE` guards in the catalog migration). This splitter keeps
  * dollar-quoted blocks (`$$ ... $$` or `$tag$ ... $tag$`) intact so those
- * blocks survive as single statements; everywhere else the behaviour is
- * unchanged: split on `;`. Known limitations, same as before: semicolons
- * inside `--` comments are not protected (no shipped migration contains
- * one), and a `$$` sequence inside a single-quoted string literal would be
- * mistaken for a dollar-quote delimiter (no shipped migration contains
- * one either).
+ * blocks survive as single statements, and strips `--` line comments
+ * outside dollar quotes so comment text (semicolons included) never leaks
+ * into a statement. Everywhere else the behaviour is unchanged: split on
+ * `;`. Known limitation: a `$$` sequence inside a single-quoted string
+ * literal outside dollar quotes would be mistaken for a dollar-quote
+ * delimiter (no shipped migration contains one).
  */
 
 // Matches the dollar-quote tag starting at position `i`, if any. Tags follow
@@ -45,6 +45,14 @@ export function splitStatements(sql) {
             current += ch
             i += 1
          }
+         continue
+      }
+      if (ch === '-' && sql[i + 1] === '-') {
+         // `--` line comment: drop it up to the end of the line. Comments
+         // never open dollar quotes and never contain statement endings,
+         // so nothing of them belongs in the emitted statement.
+         const newline = sql.indexOf('\n', i)
+         i = newline === -1 ? sql.length : newline
          continue
       }
       const tag = ch === '$' ? dollarTagAt(sql, i) : null
