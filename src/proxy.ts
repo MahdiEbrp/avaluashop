@@ -46,6 +46,7 @@ const PUBLIC_PREFIXES = ['/api/auth', '/api/admin/auth', '/api/internal']
 const PUBLIC_PATHS = new Set([
    '/api/health',
    '/admin/login',
+   '/admin/login/reset-password',
    '/api/payments/tabapay/callback',
    '/install',
    '/api/install/status',
