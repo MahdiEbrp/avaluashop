@@ -1,0 +1,271 @@
+import {
+   MAX_VARIANTS_PER_PRODUCT,
+   buildCombinations,
+   countCombinations,
+   exceedsVariantCap,
+   planVariantSync,
+   resolveEffectiveSale,
+   resolveVariantSale,
+   variantTitleOf,
+   type DesiredVariantForPlan,
+   type ExistingVariantForPlan,
+} from '@/lib/variants'
+
+describe('lib/variants — combinations', () => {
+   it('returns no combinations without options', () => {
+      expect(buildCombinations([])).toEqual([])
+      expect(countCombinations([])).toBe(1)
+      expect(exceedsVariantCap([])).toBe(false)
+   })
+
+   it('builds the cartesian product with labels and signatures', () => {
+      const combinations = buildCombinations([
+         {
+            title: 'رنگ',
+            values: [{ value: 'مشکی' }, { value: 'سفید' }],
+         },
+         {
+            title: 'حافظه',
+            values: [{ value: '۲۵۶GB' }, { value: '۵۱۲GB' }],
+         },
+      ])
+
+      expect(combinations).toHaveLength(4)
+      expect(combinations[0]).toEqual({
+         valueIndexes: [0, 0],
+         label: 'مشکی / ۲۵۶GB',
+         signature: '0,0',
+      })
+      expect(combinations[3]).toEqual({
+         valueIndexes: [1, 1],
+         label: 'سفید / ۵۱۲GB',
+         signature: '1,1',
+      })
+      /* Every signature is unique — duplicates are detectable client-side. */
+      expect(new Set(combinations.map((c) => c.signature)).size).toBe(4)
+   })
+
+   it('keeps a single option axis as single-value combinations', () => {
+      const combinations = buildCombinations([
+         { title: 'سایز', values: [{ value: 'L' }, { value: 'XL' }] },
+      ])
+
+      expect(combinations.map((c) => c.label)).toEqual(['L', 'XL'])
+   })
+
+   it('counts combinations without materialising them', () => {
+      const big = Array.from({ length: 50 }, (_, i) => ({ value: `v${i}` }))
+      const options = [
+         { title: 'a', values: big },
+         { title: 'b', values: big },
+         { title: 'c', values: big },
+      ]
+
+      /* 50^3 = 125 000 > cap: the count clamps instead of allocating. */
+      expect(countCombinations(options)).toBe(MAX_VARIANTS_PER_PRODUCT + 1)
+      expect(exceedsVariantCap(options)).toBe(true)
+      expect(countCombinations([{ title: 'a', values: big }])).toBe(50)
+      expect(exceedsVariantCap([{ title: 'a', values: big }])).toBe(false)
+   })
+})
+
+describe('lib/variants — effective sale', () => {
+   const base = { price: 1000, discount: 100, stock: 7, isAvailable: true }
+
+   it('falls back to product-level values without variants', () => {
+      const sale = resolveEffectiveSale(base, [])
+
+      expect(sale).toMatchObject({
+         price: 1000,
+         discount: 100,
+         finalPrice: 900,
+         stock: 7,
+         isAvailable: true,
+         hasVariants: false,
+      })
+      expect(resolveEffectiveSale(base, null).hasVariants).toBe(false)
+   })
+
+   it('shows the cheapest variant and sums available stock', () => {
+      const sale = resolveEffectiveSale(base, [
+         { price: null, discount: null, stock: 3, isAvailable: true },
+         { price: 2000, discount: 500, stock: 2, isAvailable: true },
+         { price: 900, discount: 0, stock: 5, isAvailable: false },
+      ])
+
+      /* Cheapest final price: 2000-500=1500 vs 1000-100=900 vs 900-0=900
+         (unavailable) → 900 from the first variant. */
+      expect(sale.price).toBe(1000)
+      expect(sale.discount).toBe(100)
+      expect(sale.hasVariants).toBe(true)
+      /* Only AVAILABLE variants count towards stock. */
+      expect(sale.stock).toBe(5)
+   })
+
+   it('is unavailable when the product is off sale or no variant is', () => {
+      expect(
+         resolveEffectiveSale(
+            { ...base, isAvailable: false },
+            [{ price: null, discount: null, stock: 3, isAvailable: true }]
+         ).isAvailable
+      ).toBe(false)
+      expect(
+         resolveEffectiveSale(base, [
+            { price: null, discount: null, stock: 3, isAvailable: false },
+         ]).isAvailable
+      ).toBe(false)
+   })
+
+   it('clamps a variant discount to its own effective price', () => {
+      const sale = resolveVariantSale(base, {
+         price: 300,
+         discount: 900,
+         stock: 1,
+         isAvailable: true,
+      })
+
+      expect(sale.price).toBe(300)
+      expect(sale.discount).toBe(300)
+      expect(sale.finalPrice).toBe(0)
+      expect(sale.hasVariants).toBe(true)
+      expect(sale.stock).toBe(1)
+   })
+
+   it('ignores negative or fractional stock', () => {
+      const sale = resolveVariantSale(base, {
+         price: null,
+         discount: null,
+         stock: -4,
+         isAvailable: true,
+      })
+
+      expect(sale.stock).toBe(0)
+   })
+})
+
+const existing = (
+   over: Partial<ExistingVariantForPlan> & { id: string }
+): ExistingVariantForPlan => ({
+   valueKeys: [],
+   sku: null,
+   price: null,
+   discount: null,
+   stock: 0,
+   image: null,
+   isAvailable: true,
+   orderRefCount: 0,
+   ...over,
+})
+const desired = (
+   over: Partial<DesiredVariantForPlan> & { valueKeys: string[] }
+): DesiredVariantForPlan => ({
+   id: null,
+   sku: null,
+   price: null,
+   discount: null,
+   stock: 0,
+   image: null,
+   isAvailable: true,
+   ...over,
+})
+
+describe('lib/variants — plan sync', () => {
+
+   it('creates new variants and deletes unreferenced leftovers', () => {
+      const plan = planVariantSync(
+         [desired({ valueKeys: ['b'] })],
+         [existing({ id: 'v-old', valueKeys: ['a'] })],
+         1
+      )
+
+      expect(plan.errors).toEqual([])
+      expect(plan.creates).toHaveLength(1)
+      expect(plan.deletes).toEqual(['v-old'])
+      expect(plan.husks).toEqual([])
+   })
+
+   it('updates an existing variant in place when the combination is kept', () => {
+      const plan = planVariantSync(
+         [
+            desired({
+               id: 'v1',
+               valueKeys: ['a', 'b'],
+               stock: 9,
+            }),
+         ],
+         [existing({ id: 'v1', valueKeys: ['b', 'a'], stock: 2 })],
+         2
+      )
+
+      expect(plan.errors).toEqual([])
+      expect(plan.creates).toEqual([])
+      expect(plan.deletes).toEqual([])
+      expect(plan.updates).toHaveLength(1)
+      expect(plan.updates[0].id).toBe('v1')
+      expect(plan.updates[0].variant.stock).toBe(9)
+   })
+
+   it('rejects duplicate combinations and wrong shapes', () => {
+      const duplicate = planVariantSync(
+         [
+            desired({ valueKeys: ['a', 'b'] }),
+            desired({ valueKeys: ['b', 'a'] }),
+         ],
+         [],
+         2
+      )
+      expect(duplicate.errors).toContain('DUPLICATE_COMBINATION')
+
+      const shape = planVariantSync([desired({ valueKeys: ['a'] })], [], 2)
+      expect(shape.errors).toContain('SHAPE')
+
+      const overCap = planVariantSync(
+         Array.from({ length: MAX_VARIANTS_PER_PRODUCT + 1 }, (_, i) =>
+            desired({ valueKeys: [`k${i}`] })
+         ),
+         [],
+         1
+      )
+      expect(overCap.errors).toEqual(['LIMIT_EXCEEDED'])
+   })
+
+   it('never deletes or re-combines a variant referenced by orders', () => {
+      const plan = planVariantSync(
+         [desired({ id: 'v1', valueKeys: ['x'] })],
+         [existing({ id: 'v1', valueKeys: ['y'], orderRefCount: 2 })],
+         1
+      )
+
+      /* Combination change on a historical variant is refused… */
+      expect(plan.errors).toContain('COMBINATION_LOCKED')
+      expect(plan.updates).toEqual([])
+
+      /* …and an unreferenced-by-this-plan historical variant becomes a husk
+         instead of a delete. */
+      const husk = planVariantSync([], [existing({ id: 'v9', orderRefCount: 1 })], 1)
+      expect(husk.deletes).toEqual([])
+      expect(husk.husks).toEqual(['v9'])
+   })
+
+   it('allows a combination change when no order references the variant', () => {
+      const plan = planVariantSync(
+         [desired({ id: 'v1', valueKeys: ['new'] })],
+         [existing({ id: 'v1', valueKeys: ['old'], orderRefCount: 0 })],
+         1
+      )
+
+      expect(plan.errors).toEqual([])
+      expect(plan.updates[0].variant.valueKeys).toEqual(['new'])
+   })
+})
+
+describe('lib/variants — titles', () => {
+   it('joins option values into a display title', () => {
+      expect(
+         variantTitleOf([{ value: 'مشکی' }, { value: '۲۵۶GB' }])
+      ).toBe('مشکی / ۲۵۶GB')
+      expect(variantTitleOf(null)).toBeNull()
+      expect(variantTitleOf([])).toBeNull()
+      expect(variantTitleOf([{ value: '' }])).toBeNull()
+   })
+})

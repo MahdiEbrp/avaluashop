@@ -1,3 +1,4 @@
+import { productCatalogInclude } from '@/app/api/admin/products/route'
 import prisma from '@/lib/prisma'
 import { notFound } from 'next/navigation'
 
@@ -16,10 +17,9 @@ export default async function ProductPage({
       where: {
          id: productId,
       },
-      include: {
-         categories: true,
-         brand: true,
-      },
+      /* Full catalog payload (options, variants, attribute values, status) —
+         the wizard's specs & variants step hydrates from it. */
+      include: productCatalogInclude,
    })
 
    if (!product) notFound()

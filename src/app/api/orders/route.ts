@@ -33,13 +33,41 @@ interface Coupon {
 
 interface CartLine {
    productId: string
+   /** Set when the line sells a specific variant (variant products only). */
+   variantId: string | null
+   /** Display snapshot of the variant («مشکی / ۲۵۶GB»), for order history. */
+   variantTitle: string | null
    count: number
+   /** Effective sale values: variant overrides resolved against the product. */
    product: {
       price: number
       discount: number
       isAvailable: boolean
       stock: number
    }
+}
+
+/** Raw cart row as Prisma returns it (product + optional variant). */
+interface RawCartRow {
+   productId: string
+   variantId: string | null
+   count: number
+   product: {
+      price: number
+      discount: number
+      isAvailable: boolean
+      stock: number
+      _count: { variants: number }
+   }
+   variant: {
+      id: string
+      productId: string
+      price: number | null
+      discount: number | null
+      stock: number
+      isAvailable: boolean
+      optionValues: { optionValue: { value: string } }[]
+   } | null
 }
 
 interface ResolvedShippingMethod {
@@ -189,6 +217,59 @@ function isUnavailableCartLine(item: CartLine) {
    )
 }
 
+/**
+ * Resolve a raw cart row into the checkout line shape: the variant's
+ * price/discount override the product's, the variant's stock IS the stock,
+ * and availability requires both sides to be on sale. Lines of variant
+ * products without a variant (or with a forged/mismatched one) are dropped —
+ * they cannot be sold. This is the single place where "variant vs product"
+ * pricing is decided for orders; everything downstream reads the resolved
+ * `product.price/discount/stock`.
+ */
+function normalizeCartRow(row: RawCartRow): CartLine | null {
+   const hasVariants = row.product._count.variants > 0
+   const variant = row.variant
+
+   /* A variant product sells only through its own sellable variants: lines
+      without one (or with a forged/mismatched variant) are dropped. A
+      variant-less product ignores any leftover variant row — the
+      product-level values still sell. */
+   if (hasVariants) {
+      /* Optional chaining doubles as the null check: a missing variant can
+         never equal the product id. */
+      if (variant?.productId !== row.productId) return null
+      if (!variant.isAvailable) return null
+   }
+   const sellable = hasVariants ? variant : null
+
+   const price = sellable?.price ?? row.product.price
+   const rawDiscount = sellable?.discount ?? row.product.discount
+   const discount = Math.min(Math.max(0, rawDiscount), price)
+   const stock = sellable ? sellable.stock : row.product.stock
+
+   return {
+      productId: row.productId,
+      variantId: sellable?.id ?? null,
+      variantTitle: variantTitleOf(variant),
+      count: row.count,
+      product: {
+         price,
+         discount,
+         isAvailable: row.product.isAvailable,
+         stock,
+      },
+   }
+}
+
+function variantTitleOf(variant: RawCartRow['variant']): string | null {
+   if (!variant || variant.optionValues.length === 0) return null
+   const title = variant.optionValues
+      .map((link) => link.optionValue.value)
+      .filter((value) => value.length > 0)
+      .join(' / ')
+   return title || null
+}
+
 /* Coupon redemption counts as a stock decrement, so it is reserved inside the
    same transaction as the inventory it prices. */
 async function reserveCoupon(
@@ -257,6 +338,22 @@ async function reserveCoupon(
 
 async function reserveInventory(tx: Tx, items: CartLine[]) {
    for (const item of items) {
+      if (item.variantId) {
+         /* Variant products: the VARIANT stock is the single source of truth.
+            The conditional decrement (stock >= count) is what makes two
+            concurrent checkouts serialise on the same combination. */
+         const updated = await tx.productVariant.updateMany({
+            where: {
+               id: item.variantId,
+               productId: item.productId,
+               isAvailable: true,
+               stock: { gte: item.count },
+            },
+            data: { stock: { decrement: item.count } },
+         })
+         if (updated.count !== 1) throw new Error('INSUFFICIENT_STOCK')
+         continue
+      }
       const updated = await tx.product.updateMany({
          where: {
             id: item.productId,
@@ -402,6 +499,10 @@ async function createOrderInTransaction(tx: Tx, input: OrderInput) {
                price: item.product.price,
                discount: item.product.discount,
                productId: item.productId,
+               /* Deliberately no FK on variantId: history snapshots survive
+                  even when a variant is deleted later. */
+               variantId: item.variantId,
+               variantTitle: item.variantTitle,
             })),
          },
       },
@@ -437,12 +538,40 @@ async function loadCheckoutRequest(
 
    const cart = await prisma.cart.findUnique({
       where: { userId },
-      include: { items: { include: { product: true } } },
+      include: {
+         items: {
+            include: {
+               product: { select: { price: true, discount: true, isAvailable: true, stock: true, _count: { select: { variants: true } } } },
+               variant: {
+                  include: {
+                     optionValues: {
+                        include: { optionValue: { select: { value: true } } },
+                     },
+                  },
+               },
+            },
+         },
+      },
    })
    if (!cart?.items?.length) {
       return new NextResponse('Your cart is empty', { status: 400 })
    }
-   if (cart.items.some((item: CartLine) => isUnavailableCartLine(item))) {
+
+   /* Variant rows that cannot be sold (forged variant, deleted variant, a
+      variant product added without picking a variant) are dropped here; if
+      that empties the sellable set the cart is treated as empty/changed. */
+   const items: CartLine[] = []
+   for (const row of cart.items) {
+      const line = normalizeCartRow(row)
+      if (line) items.push(line)
+   }
+   if (items.length === 0) {
+      return new NextResponse(
+         'One or more products are unavailable or have insufficient stock',
+         { status: 409 }
+      )
+   }
+   if (items.some((item) => isUnavailableCartLine(item))) {
       return new NextResponse(
          'One or more products are unavailable or have insufficient stock',
          {
@@ -460,7 +589,7 @@ async function loadCheckoutRequest(
          typeof body.shippingMethodId === 'string'
             ? body.shippingMethodId
             : null,
-      items: cart.items,
+      items,
    }
 }
 

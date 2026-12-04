@@ -12,6 +12,7 @@ import {
    PATCH as productPATCH,
 } from '@/app/api/admin/products/[productId]/route'
 import {
+   productCatalogInclude,
    GET as productsGET,
    POST as productsPOST,
 } from '@/app/api/admin/products/route'
@@ -112,10 +113,11 @@ describe('admin products', () => {
                title: 'Runner',
                images: ['/runner.png'],
                stock: 5,
+               status: 'PUBLISHED',
                brand: { connect: { id: 'br1' } },
                categories: { connect: [{ id: 'c1' }] },
             }),
-            include: { categories: true, brand: true },
+            include: productCatalogInclude,
          })
       )
    })
@@ -995,5 +997,382 @@ describe('admin users', () => {
 
       const userDELResult3 = await userDEL(get(ADMIN), call({ userId: 'u1' }))
       expect(userDELResult3.status).toBe(500)
+   })
+})
+
+   const stubRelations = () => {
+      prismaMock.brand.findUnique.mockResolvedValue({ id: 'br1' })
+      prismaMock.category.findMany.mockResolvedValue([{ id: 'c1' }])
+      prismaMock.product.create.mockResolvedValue({ id: 'p1' })
+      prismaMock.productOption.create.mockResolvedValue({ id: 'opt1' })
+   }
+
+describe('admin products — catalog sync', () => {
+   const validProduct = {
+      title: 'Runner',
+      description: 'Lightweight',
+      images: ['/runner.png'],
+      price: 100,
+      discount: 10,
+      stock: 5,
+      categoryId: 'c1',
+      brandId: 'br1',
+      isFeatured: true,
+      isAvailable: true,
+   }
+
+   const colorOptionRow = {
+      id: 'opt1',
+      title: 'رنگ',
+      sortOrder: 0,
+      values: [{ id: 'val1', value: 'مشکی', colorCode: null, sortOrder: 0 }],
+   }
+
+   it('GET honours the status filter and rejects unknown statuses', async () => {
+      prismaMock.product.findMany.mockResolvedValue([])
+
+      const published = await productsGET(
+         get(ADMIN, 'http://localhost/api/admin/products?status=PUBLISHED')
+      )
+      expect(published.status).toBe(200)
+      expect(prismaMock.product.findMany).toHaveBeenLastCalledWith(
+         expect.objectContaining({
+            where: expect.objectContaining({ status: 'PUBLISHED' }),
+         })
+      )
+
+      /* An empty status means "no filter", not "parse error". */
+      const blank = await productsGET(
+         get(ADMIN, 'http://localhost/api/admin/products?status=')
+      )
+      expect(blank.status).toBe(200)
+      expect(prismaMock.product.findMany).toHaveBeenLastCalledWith(
+         expect.objectContaining({ where: expect.not.objectContaining({ status: expect.anything() }) })
+      )
+
+      const bogus = await productsGET(
+         get(ADMIN, 'http://localhost/api/admin/products?status=NOPE')
+      )
+      expect(bogus.status).toBe(500)
+   })
+
+   it('POST syncs attribute values, options and variants in one transaction', async () => {
+      stubRelations()
+      prismaMock.attributeDefinition.findMany.mockResolvedValue([
+         { id: 'def1', type: 'TEXT', options: [] },
+      ])
+      prismaMock.productOption.findMany
+         .mockResolvedValueOnce([])
+         .mockResolvedValueOnce([colorOptionRow])
+
+      const response = await productsPOST(
+         json(
+            {
+               ...validProduct,
+               status: 'DRAFT',
+               attributeValues: [{ definitionId: 'def1', text: 'آلومینیوم' }],
+               options: [{ title: 'رنگ', values: [{ value: 'مشکی' }] }],
+               variants: [{ values: ['مشکی'], sku: 'S1', stock: 2 }],
+            },
+            ADMIN
+         )
+      )
+
+      expect(response.status).toBe(201)
+      expect(prismaMock.productAttributeValue.createMany).toHaveBeenCalledWith(
+         expect.objectContaining({
+            data: [expect.objectContaining({ productId: 'p1', valueText: 'آلومینیوم' })],
+         })
+      )
+      expect(prismaMock.productVariant.create).toHaveBeenCalledWith(
+         expect.objectContaining({
+            data: expect.objectContaining({
+               productId: 'p1',
+               sku: 'S1',
+               optionValues: { create: [{ optionValueId: 'val1' }] },
+            }),
+         })
+      )
+   })
+
+   it('POST creates option axes without variants', async () => {
+      stubRelations()
+      prismaMock.productOption.findMany
+         .mockResolvedValueOnce([])
+         .mockResolvedValueOnce([colorOptionRow])
+
+      const response = await productsPOST(
+         json(
+            {
+               ...validProduct,
+               status: 'DRAFT',
+               options: [{ title: 'رنگ', values: [{ value: 'مشکی' }] }],
+            },
+            ADMIN
+         )
+      )
+
+      expect(response.status).toBe(201)
+      expect(prismaMock.productOption.create).toHaveBeenCalled()
+      expect(prismaMock.productVariant.create).not.toHaveBeenCalled()
+   })
+
+   it('POST rejects variants without option axes', async () => {
+      stubRelations()
+      prismaMock.productOption.findMany.mockResolvedValue([])
+
+      const response = await productsPOST(
+         json(
+            {
+               ...validProduct,
+               status: 'DRAFT',
+               variants: [{ values: ['مشکی'] }],
+            },
+            ADMIN
+         )
+      )
+
+      /* Variants need at least one axis to align their values with. */
+      expect(response.status).toBe(400)
+      expect(await response.json()).toEqual({ message: 'VARIANT_SHAPE' })
+   })
+
+   it('POST answers 422 when a PUBLISHED product misses required attributes', async () => {
+      stubRelations()
+      prismaMock.categoryAttribute.findMany.mockResolvedValue([
+         {
+            isRequired: false,
+            attribute: { id: 'a1', name: 'رنگ', isRequired: true, isActive: true },
+         },
+      ])
+      prismaMock.productAttributeValue.groupBy.mockResolvedValue([])
+
+      const response = await productsPOST(json(validProduct, ADMIN))
+
+      expect(response.status).toBe(422)
+      expect(await response.json()).toEqual({
+         message: 'REQUIRED_ATTRIBUTES_MISSING',
+         missing: ['رنگ'],
+      })
+   })
+
+   it('POST maps sync errors: unknown variant values are 400, duplicate SKUs 409', async () => {
+      stubRelations()
+      prismaMock.productOption.findMany
+         .mockResolvedValueOnce([])
+         .mockResolvedValueOnce([colorOptionRow])
+      const unknownValue = await productsPOST(
+         json(
+            {
+               ...validProduct,
+               status: 'DRAFT',
+               options: [{ title: 'رنگ', values: [{ value: 'مشکی' }] }],
+               variants: [{ values: ['قرمز'] }],
+            },
+            ADMIN
+         )
+      )
+      expect(unknownValue.status).toBe(400)
+      expect(await unknownValue.json()).toEqual({
+         message: 'VARIANT_VALUE_NOT_FOUND',
+      })
+
+      const duplicateSku = await productsPOST(
+         json(
+            {
+               ...validProduct,
+               status: 'DRAFT',
+               options: [{ title: 'رنگ', values: [{ value: 'مشکی' }] }],
+               variants: [
+                  { values: ['مشکی'], sku: 'same' },
+                  { values: ['مشکی'], sku: 'same' },
+               ],
+            },
+            ADMIN
+         )
+      )
+      expect(duplicateSku.status).toBe(409)
+      expect(await duplicateSku.json()).toEqual({ message: 'DUPLICATE_SKU' })
+   })
+
+   it('POST 409s on unique-key races and 500s on other failures', async () => {
+      stubRelations()
+      prismaMock.product.create.mockRejectedValue({ code: 'P2002' })
+      const race = await productsPOST(json(validProduct, ADMIN))
+      expect(race.status).toBe(409)
+      expect(await race.json()).toEqual({ message: 'DUPLICATE_SKU' })
+
+      stubRelations()
+      prismaMock.product.create.mockRejectedValue({ code: 'P2003' })
+      const other = await productsPOST(json(validProduct, ADMIN))
+      expect(other.status).toBe(500)
+   })
+
+   it('PATCH syncs attribute values without touching the status gate', async () => {
+      prismaMock.product.findUnique.mockResolvedValue({
+         id: 'p1',
+         price: 100,
+         discount: 10,
+         stock: 5,
+         status: 'DRAFT',
+      })
+      prismaMock.attributeDefinition.findMany.mockResolvedValue([
+         { id: 'def1', type: 'TEXT', options: [] },
+      ])
+      prismaMock.product.update.mockResolvedValue({ id: 'p1' })
+
+      const response = await productPATCH(
+         json(
+            { attributeValues: [{ definitionId: 'def1', text: 'آلومینیوم' }] },
+            ADMIN
+         ),
+         call({ productId: 'p1' })
+      )
+
+      expect(response.status).toBe(200)
+      expect(prismaMock.productAttributeValue.deleteMany).toHaveBeenCalledWith({
+         where: { productId: 'p1' },
+      })
+      expect(prismaMock.productAttributeValue.createMany).toHaveBeenCalled()
+   })
+
+   it('PATCH creates option axes without variants', async () => {
+      prismaMock.product.findUnique.mockResolvedValue({
+         id: 'p1',
+         price: 100,
+         discount: 10,
+         stock: 5,
+         status: 'DRAFT',
+      })
+      prismaMock.productOption.findMany
+         .mockResolvedValueOnce([])
+         .mockResolvedValueOnce([colorOptionRow])
+      prismaMock.productOption.create.mockResolvedValue({ id: 'opt1' })
+      prismaMock.product.update.mockResolvedValue({ id: 'p1' })
+
+      const response = await productPATCH(
+         json(
+            { options: [{ title: 'رنگ', values: [{ value: 'مشکی' }] }] },
+            ADMIN
+         ),
+         call({ productId: 'p1' })
+      )
+
+      expect(response.status).toBe(200)
+      expect(prismaMock.productOption.create).toHaveBeenCalled()
+      expect(prismaMock.productVariant.create).not.toHaveBeenCalled()
+   })
+
+   it('PATCH maps sync errors: shape mismatches 400, duplicate SKUs 409', async () => {
+      prismaMock.product.findUnique.mockResolvedValue({
+         id: 'p1',
+         price: 100,
+         discount: 10,
+         stock: 5,
+         status: 'DRAFT',
+      })
+
+      const shape = await productPATCH(
+         json({ variants: [{ values: ['مشکی'] }] }, ADMIN),
+         call({ productId: 'p1' })
+      )
+      expect(shape.status).toBe(400)
+      expect(await shape.json()).toEqual({ message: 'VARIANT_SHAPE' })
+
+      const duplicateSku = await productPATCH(
+         json(
+            {
+               variants: [
+                  { values: ['مشکی'], sku: 'same' },
+                  { values: ['سفید'], sku: 'same' },
+               ],
+            },
+            ADMIN
+         ),
+         call({ productId: 'p1' })
+      )
+      expect(duplicateSku.status).toBe(409)
+      expect(await duplicateSku.json()).toEqual({ message: 'DUPLICATE_SKU' })
+   })
+
+   it('PATCH answers 422 when publishing without required attributes', async () => {
+      prismaMock.product.findUnique
+         .mockResolvedValueOnce({
+            id: 'p1',
+            price: 100,
+            discount: 10,
+            stock: 5,
+            status: 'DRAFT',
+         })
+         .mockResolvedValueOnce({ categories: [{ id: 'c1' }] })
+      prismaMock.categoryAttribute.findMany.mockResolvedValue([
+         {
+            isRequired: false,
+            attribute: { id: 'a1', name: 'رنگ', isRequired: true, isActive: true },
+         },
+      ])
+      prismaMock.productAttributeValue.groupBy.mockResolvedValue([])
+
+      const response = await productPATCH(
+         json({ status: 'PUBLISHED' }, ADMIN),
+         call({ productId: 'p1' })
+      )
+
+      expect(response.status).toBe(422)
+      expect(await response.json()).toEqual({
+         message: 'REQUIRED_ATTRIBUTES_MISSING',
+         missing: ['رنگ'],
+      })
+   })
+
+   it('PATCH tolerates a vanished product row when checking required attributes', async () => {
+      prismaMock.product.findUnique
+         .mockResolvedValueOnce({
+            id: 'p1',
+            price: 100,
+            discount: 10,
+            stock: 5,
+            status: 'DRAFT',
+         })
+         /* The gate's category lookup finds nothing (concurrent delete):
+            the fallback empty list keeps the gate from crashing. */
+         .mockResolvedValueOnce(null)
+      prismaMock.categoryAttribute.findMany.mockResolvedValue([])
+      prismaMock.product.update.mockResolvedValue({ id: 'p1' })
+
+      const response = await productPATCH(
+         json({ status: 'PUBLISHED' }, ADMIN),
+         call({ productId: 'p1' })
+      )
+
+      expect(response.status).toBe(200)
+   })
+
+   it('PATCH prefers the submitted category when checking required attributes', async () => {
+      prismaMock.product.findUnique
+         .mockResolvedValueOnce({
+            id: 'p1',
+            price: 100,
+            discount: 10,
+            stock: 5,
+            status: 'DRAFT',
+         })
+         .mockResolvedValueOnce({ id: 'p1' })
+      prismaMock.category.findMany.mockResolvedValue([{ id: 'c9' }])
+      prismaMock.categoryAttribute.findMany.mockResolvedValue([])
+      prismaMock.product.update.mockResolvedValue({ id: 'p1' })
+
+      const response = await productPATCH(
+         json({ status: 'PUBLISHED', categoryId: 'c9' }, ADMIN),
+         call({ productId: 'p1' })
+      )
+
+      expect(response.status).toBe(200)
+      /* Submitted categories win over the stored ones for the gate check. */
+      expect(prismaMock.categoryAttribute.findMany).toHaveBeenCalledWith(
+         expect.objectContaining({
+            where: { categoryId: { in: ['c9'] } },
+         })
+      )
    })
 })

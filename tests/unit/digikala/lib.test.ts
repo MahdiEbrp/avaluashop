@@ -233,6 +233,46 @@ describe('buildMiniCart', () => {
    it('defaults the href argument', () => {
       expect(buildMiniCart([]).cartHref).toBe('/cart')
    })
+
+   it('renders variant lines with their title, image and inherited pricing', () => {
+      const data = buildMiniCart([
+         makeMiniCartItem({
+            variantId: 'v1',
+            variant: {
+               id: 'v1',
+               title: 'مشکی / 256GB',
+               price: null,
+               discount: null,
+               image: '/v1.png',
+            },
+         }),
+      ])
+
+      expect(data.lines[0]).toMatchObject({
+         productId: 'p1',
+         variantId: 'v1',
+         title: 'Shoe — مشکی / 256GB',
+         image: '/v1.png',
+         unitPrice: 100,
+         unitDiscount: 10,
+      })
+   })
+
+   it('falls back to zero when a corrupt line has no usable price', () => {
+      const data = buildMiniCart([
+         makeMiniCartItem({
+            product: { id: 'p1', title: 'Shoe', price: null, discount: null, images: [] },
+            variant: { id: 'v1', title: null, price: null, discount: null, image: null },
+         }),
+      ])
+
+      expect(data.lines[0]).toMatchObject({
+         unitPrice: 0,
+         unitDiscount: 0,
+         lineTotal: 0,
+         title: 'Shoe',
+      })
+   })
 })
 
 describe('buildCartTotals', () => {

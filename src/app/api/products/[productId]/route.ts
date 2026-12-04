@@ -12,13 +12,16 @@ export async function GET(
          return new NextResponse('Product id is required', { status: 400 })
       }
 
-      const product = await prisma.product.findUniqueOrThrow({
-         where: { id: productId },
+      const product = await prisma.product.findFirst({
+         where: { id: productId, status: 'PUBLISHED' },
          include: {
             categories: true,
             brand: true,
          },
       })
+      if (!product) {
+         return new NextResponse('Product not found', { status: 404 })
+      }
 
       return NextResponse.json(product)
    } catch (error) {

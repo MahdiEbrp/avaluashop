@@ -33,7 +33,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       getTranslations('productDetail'),
    ])
    const product = await prisma.product.findFirst({
-      where: { id: productId },
+      where: { id: productId, status: 'PUBLISHED' },
       select: {
          title: true,
          description: true,
@@ -90,8 +90,29 @@ export default async function Product({
    ])
 
    const product = await prisma.product.findFirst({
-      where: { id: productId },
-      include: { brand: true, categories: true },
+      where: { id: productId, status: 'PUBLISHED' },
+      include: {
+         brand: true,
+         categories: true,
+         /* Variant axes + variants + attribute values: the PDP renders the
+            spec table and (next phase) the option pickers from these. */
+         options: {
+            orderBy: { sortOrder: 'asc' },
+            include: { values: { orderBy: { sortOrder: 'asc' } } },
+         },
+         variants: {
+            orderBy: { sortOrder: 'asc' },
+            include: {
+               optionValues: {
+                  include: { optionValue: { include: { option: true } } },
+               },
+            },
+         },
+         attributeValues: {
+            orderBy: { id: 'asc' },
+            include: { definition: true, option: true },
+         },
+      },
    })
 
    if (!product) notFound()

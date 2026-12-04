@@ -1,6 +1,12 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
+/* The ESLint config lists shadcn lint allowlist patterns such as `pb-[env(*)]`
+   as plain strings. Tailwind's automatic source detection scans the file,
+   "generates" those pseudo-utilities and emits invalid CSS (env(*) does not
+   exist), which fails the whole stylesheet. Exclude the config from scanning. */
+@source not '../../eslint.config.mjs';
+
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {

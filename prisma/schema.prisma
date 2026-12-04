@@ -58,13 +58,22 @@ model Cart {
 }
 
 model CartItem {
+  id      String @id @default(cuid())
   cart      Cart    @relation(fields: [cartId], references: [userId])
   cartId    String
   product   Product @relation(fields: [productId], references: [id])
   productId String
+  /// Null for products sold without variants ("virtual default variant").
+  /// Set when the shopper picked a specific buyable combination.
+  variant   ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  variantId String?
   count     Int
 
-  @@unique([cartId, productId], name: "UniqueCartItem")
+  /// Line identity is (cartId, productId, variantId). PostgreSQL treats NULLs
+  /// as distinct, so this index alone cannot stop duplicate default-variant
+  /// lines; the cart API merges lines in application code and this constraint
+  /// is the second guard for variant lines.
+  @@unique([cartId, productId, variantId], name: "UniqueCartItem")
 }
 
 model Owner {
@@ -152,6 +161,33 @@ model Brand {
   products Product[]
 }
 
+/// Publication state of a product, independent of shop visibility.
+///
+/// `DRAFT` means "not finished yet" (admin saved a draft); `PUBLISHED` means
+/// the product is live subject to `isAvailable`; `ARCHIVED` is reserved for
+/// retired products that must stay queryable for history. The storefront only
+/// ever lists `PUBLISHED` products.
+enum ProductStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+/// How a product attribute's value is stored and validated.
+///
+/// The type decides which column of `ProductAttributeValue` carries the data
+/// (`valueText`, `valueNumber`, `valueBoolean`, `valueDate` or the
+/// `optionId` relation to a predefined `AttributeOption`).
+enum AttributeType {
+  TEXT
+  NUMBER
+  BOOLEAN
+  SINGLE_SELECT
+  MULTI_SELECT
+  COLOR
+  DATE
+}
+
 model Product {
   id          String   @id @default(cuid())
   title       String
@@ -161,9 +197,17 @@ model Product {
   metadata    Json?
 
   /// Monetary columns are exact integer Toman (`IRT`). See `src/lib/money.ts`.
+  ///
+  /// When the product has `ProductVariant` rows, the variants are the single
+  /// source of truth for sale price and stock (`src/lib/variants.ts`); the
+  /// product-level columns then only act as the fallback base for variants
+  /// that do not override them. Products without variants keep selling on
+  /// these columns — a "virtual default variant".
   price    Int @default(100)
   discount Int @default(0)
   stock    Int @default(0)
+
+  status ProductStatus @default(PUBLISHED)
 
   isPhysical     Boolean @default(true)
   isAvailable    Boolean @default(false)
@@ -182,12 +226,184 @@ model Product {
 
   categories Category[]
 
+  attributeValues ProductAttributeValue[]
+  options         ProductOption[]
+  variants        ProductVariant[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([brandId])
   /// Storefront listing filters on both flags together.
   @@index([isAvailable, isFeatured])
+  /// Storefront queries only ever see PUBLISHED products.
+  @@index([status, isAvailable])
+}
+
+/// A catalog-wide product specification (جنس, وزن, پردازنده, …), defined once
+/// and reused by every product. Never store the attribute name as free text
+/// on a product — link through this definition.
+model AttributeDefinition {
+  id    String @id @default(cuid())
+  name  String
+  /// Stable machine key (e.g. `storage_capacity`); unique, never renamed
+  /// silently, so saved values and storefront filters keep working.
+  key   String  @unique
+  type  AttributeType
+  /// Display unit for `NUMBER` attributes (گیگابایت, کیلوگرم, …).
+  unit  String?
+  /// Shown as a storefront listing filter for products in its categories.
+  isFilterable Boolean @default(false)
+  /// Must have a value before the product can be PUBLISHED.
+  isRequired Boolean  @default(false)
+  isActive    Boolean @default(true)
+  /// Spec rows render on the product page (PDP «مشخصات» table).
+  showOnProductPage Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  options    AttributeOption[]
+  categories CategoryAttribute[]
+  values     ProductAttributeValue[]
+
+  @@index([isActive])
+}
+
+/// A permitted value of a SINGLE_SELECT / MULTI_SELECT / COLOR attribute
+/// (e.g. «مشکی» of «رنگ»). Products reference options instead of free text.
+model AttributeOption {
+  id           String  @id @default(cuid())
+  definitionId String
+  label        String
+  value        String
+  /// Hex color for COLOR attributes (#rrggbb); null otherwise.
+  colorCode    String?
+  sortOrder    Int     @default(0)
+
+  definition AttributeDefinition       @relation(fields: [definitionId], references: [id], onDelete: Cascade)
+  values     ProductAttributeValue[]
+
+  @@unique([definitionId, value])
+  @@index([definitionId, sortOrder])
+}
+
+/// Links an attribute definition to a category: products in that category see
+/// (and may be required to fill) this attribute. `isRequired` here overrides
+/// the definition-level flag for this category only.
+model CategoryAttribute {
+  categoryId  String
+  attributeId String
+  sortOrder   Int     @default(0)
+  isRequired  Boolean @default(false)
+
+  category  Category            @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  attribute AttributeDefinition @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+
+  @@id([categoryId, attributeId])
+  @@index([attributeId])
+}
+
+/// One specification value of one product.
+///
+/// Exactly one of the typed columns carries the value, matching
+/// `AttributeDefinition.type`: TEXT → `valueText`, NUMBER → `valueNumber`,
+/// BOOLEAN → `valueBoolean`, DATE → `valueDate`, SINGLE_SELECT/COLOR/MULTI_SELECT
+/// → `optionId`. MULTI_SELECT stores one row per selected option. The admin
+/// product save replaces the whole set for a product in one transaction; a
+/// category change never deletes rows on its own.
+model ProductAttributeValue {
+  id           String  @id @default(cuid())
+  productId    String
+  definitionId String
+  valueText    String?
+  valueNumber  Float?
+  valueBoolean Boolean?
+  valueDate    DateTime?
+  optionId     String?
+
+  product    Product              @relation(fields: [productId], references: [id], onDelete: Cascade)
+  definition AttributeDefinition  @relation(fields: [definitionId], references: [id], onDelete: Cascade)
+  option     AttributeOption?     @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([productId])
+  @@index([definitionId, optionId])
+}
+
+/// A buyable variant axis of one product (رنگ, سایز, حافظه). Distinct from
+/// `AttributeDefinition`: options build SKUs, attributes describe the product.
+model ProductOption {
+  id        String @id @default(cuid())
+  productId String
+  title     String
+  sortOrder Int    @default(0)
+
+  product Product             @relation(fields: [productId], references: [id], onDelete: Cascade)
+  values  ProductOptionValue[]
+
+  @@index([productId, sortOrder])
+}
+
+/// One value of a `ProductOption` (مشکی of رنگ, ۴۰ of سایز).
+model ProductOptionValue {
+  id        String  @id @default(cuid())
+  optionId  String
+  value     String
+  colorCode String?
+  sortOrder Int     @default(0)
+
+  option        ProductOption         @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  variantValues VariantOptionValue[]
+
+  @@unique([optionId, value])
+  @@index([optionId, sortOrder])
+}
+
+/// One buyable combination of option values (مشکی / ۲۵۶GB) with its own
+/// stock, SKU and — optionally — its own price and image.
+///
+/// `price`/`discount` null means "inherit the product-level value". When a
+/// product has variants, `stock` here (not `Product.stock`) is the only stock
+/// source for sales; `resolveEffectiveSale` in `src/lib/variants.ts` is the
+/// single place that decides this.
+model ProductVariant {
+  id          String   @id @default(cuid())
+  productId   String
+  sku         String?  @unique
+  price       Int?
+  discount    Int?
+  stock       Int      @default(0)
+  image       String?
+  isAvailable Boolean  @default(true)
+  sortOrder   Int      @default(0)
+
+  product      Product              @relation(fields: [productId], references: [id], onDelete: Cascade)
+  optionValues VariantOptionValue[]
+
+  cartItems CartItem[]
+  /// Order lines keep a plain `variantId` string snapshot instead of this FK
+  /// so deleting a variant can never corrupt order history.
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([productId, sortOrder])
+}
+
+/// The option values a variant consists of — exactly one per product option.
+/// The composite PK makes duplicate links impossible; the "no two variants
+/// share a combination" rule is enforced in `syncProductVariants`.
+model VariantOptionValue {
+  variantId     String
+  optionValueId String
+
+  variant     ProductVariant      @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  optionValue ProductOptionValue  @relation(fields: [optionValueId], references: [id], onDelete: Cascade)
+
+  @@id([variantId, optionValueId])
+  @@index([optionValueId])
 }
 
 model Category {
@@ -203,8 +419,9 @@ model Category {
   sortOrder Int     @default(0)
   isActive  Boolean @default(true)
 
-  products Product[]
-  banners  Banner[]
+  products          Product[]
+  banners           Banner[]
+  categoryAttributes CategoryAttribute[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -282,6 +499,7 @@ model Order {
 }
 
 model OrderItem {
+  id      String @id @default(cuid())
   order     Order   @relation(fields: [orderId], references: [id])
   orderId   String
   product   Product @relation(fields: [productId], references: [id])
@@ -290,8 +508,13 @@ model OrderItem {
   /// Captured at checkout time, so a later price edit cannot rewrite history.
   price     Int
   discount  Int
+  /// Variant snapshot. Deliberately NOT a foreign key: deleting a variant or
+  /// an option value later must never rewrite or break historical orders.
+  /// `variantId` is null (and `variantTitle` empty) for variant-less lines.
+  variantId    String?
+  variantTitle String?
 
-  @@unique([orderId, productId], name: "UniqueOrderItem")
+  @@unique([orderId, productId, variantId], name: "UniqueOrderItem")
 }
 
 enum OrderStatusEnum {

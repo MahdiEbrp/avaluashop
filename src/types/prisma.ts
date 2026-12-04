@@ -11,6 +11,14 @@ export type ProductWithIncludes = Prisma.ProductGetPayload<{
    include: {
       brand: true
       categories: true
+      variants: {
+         select: {
+            price: true
+            discount: true
+            stock: true
+            isAvailable: true
+         }
+      }
    }
 }>
 

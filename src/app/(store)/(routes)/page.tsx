@@ -2,7 +2,10 @@ import prisma from '@/lib/prisma'
 import { getRatingSummaries } from '@/lib/ratings'
 import { getSoldCounts } from '@/lib/sales'
 import { soldPercent } from '@/lib/price'
-import { toProductSummary } from '@/lib/product-mapper'
+import {
+   toProductSummary,
+   VARIANT_CARD_INCLUDE,
+} from '@/lib/product-mapper'
 import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 
@@ -61,19 +64,21 @@ export default async function Index() {
       posts,
    ] = await Promise.all([
       prisma.product.findMany({
-         where: { isAvailable: true },
-         include: { brand: true, categories: true },
+         where: { status: 'PUBLISHED', isAvailable: true },
+         include: { brand: true, categories: true, ...VARIANT_CARD_INCLUDE },
          orderBy: [{ isFeatured: 'desc' }, { createdAt: 'desc' }],
          take: 10,
       }),
       prisma.product.findMany({
-         where: { isAvailable: true, discount: { gt: 0 } },
-         include: { brand: true, categories: true },
+         where: { status: 'PUBLISHED', isAvailable: true, discount: { gt: 0 } },
+         include: { brand: true, categories: true, ...VARIANT_CARD_INCLUDE },
          orderBy: { discount: 'desc' },
          take: 12,
       }),
       prisma.category.findMany({
-         where: { products: { some: { isAvailable: true } } },
+         where: {
+            products: { some: { status: 'PUBLISHED', isAvailable: true } },
+         },
          select: {
             id: true,
             title: true,
@@ -93,7 +98,7 @@ export default async function Index() {
          take: 5,
       }),
       prisma.brand.findMany({
-         where: { products: { some: { isAvailable: true } } },
+         where: { products: { some: { status: 'PUBLISHED', isAvailable: true } } },
          select: { id: true, title: true, logo: true },
          orderBy: { title: 'asc' },
          take: 12,

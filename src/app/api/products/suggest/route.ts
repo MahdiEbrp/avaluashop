@@ -26,7 +26,7 @@ export async function GET(req: Request) {
       ])
 
       const products = await prisma.product.findMany({
-         where: { isAvailable: true, OR: or },
+         where: { status: 'PUBLISHED', isAvailable: true, OR: or },
          select: {
             id: true,
             title: true,

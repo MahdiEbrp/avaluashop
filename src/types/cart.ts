@@ -7,6 +7,8 @@
 /** One line in the cart as the header/mini-cart render it. */
 export interface MiniCartLine {
    productId: string
+   /** Set for variant lines (e.g. «مشکی / ۲۵۶GB»); null otherwise. */
+   variantId: string | null
    title: string
    image: string | null
    /** Integer Toman, shelf price before discount. */

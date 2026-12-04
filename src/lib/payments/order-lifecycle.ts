@@ -26,6 +26,16 @@ export function releasePendingOrder(orderId: string, paymentId?: string) {
          }
 
          for (const item of order.orderItems) {
+            if (item.variantId) {
+               /* Variant lines restore VARIANT stock (its source of truth).
+                  `updateMany`, not `update`: the variant may have been deleted
+                  since the order — history must not fail the release. */
+               await tx.productVariant.updateMany({
+                  where: { id: item.variantId },
+                  data: { stock: { increment: item.count } },
+               })
+               continue
+            }
             await tx.product.update({
                where: { id: item.productId },
                data: { stock: { increment: item.count } },
@@ -73,33 +83,25 @@ export function completePendingOrder(orderId: string, paymentId: string) {
          })
          if (order) {
             for (const item of order.orderItems) {
-               const cartLine = await tx.cartItem.findUnique({
+               /* `findFirst`, not the compound-unique `findUnique`: the cart
+                  key now includes a nullable `variantId` and Prisma rejects
+                  `null` in unique `where` clauses. `variantId: null` in a
+                  filter maps to `IS NULL`, which is exactly the line key. */
+               const cartLine = await tx.cartItem.findFirst({
                   where: {
-                     UniqueCartItem: {
-                        cartId: order.userId,
-                        productId: item.productId,
-                     },
+                     cartId: order.userId,
+                     productId: item.productId,
+                     variantId: item.variantId ?? null,
                   },
+                  select: { id: true, count: true },
                })
                if (!cartLine) continue
                await (cartLine.count > item.count
                   ? tx.cartItem.update({
-                       where: {
-                          UniqueCartItem: {
-                             cartId: order.userId,
-                             productId: item.productId,
-                          },
-                       },
+                       where: { id: cartLine.id },
                        data: { count: { decrement: item.count } },
                     })
-                  : tx.cartItem.delete({
-                       where: {
-                          UniqueCartItem: {
-                             cartId: order.userId,
-                             productId: item.productId,
-                          },
-                       },
-                    }))
+                  : tx.cartItem.delete({ where: { id: cartLine.id } }))
             }
          }
 
