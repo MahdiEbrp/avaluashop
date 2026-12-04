@@ -1,6 +1,13 @@
 import { ProductCard } from '@/components/product/product-card'
 import { getRatingSummaries } from '@/lib/ratings'
 import {
+   buildAttributeFacetClauses,
+   FILTERABLE_FACET_TYPES,
+   groupAttributeFacets,
+   listingQuery,
+   parseAttributeFilters,
+} from '@/lib/product-filters'
+import {
    toProductSummary,
    VARIANT_CARD_INCLUDE,
 } from '@/lib/product-mapper'
@@ -17,12 +24,16 @@ import {
    CategoriesCombobox,
    SortBy,
 } from './components/options'
+import { AttributeFacets } from './components/attribute-facets'
 
 export const dynamic = 'force-dynamic'
 
 const PAGE_SIZE = 12
 
 type ProductsSearchParams = Record<string, string | string[] | undefined>
+
+/** Listing filters kept across pagination; attribute keys hold value lists. */
+type ProductsFilters = Record<string, string | string[] | undefined>
 
 function toPage(raw: unknown): number {
    const parsed = typeof raw === 'string' ? Number.parseInt(raw, 10) : 1
@@ -36,11 +47,15 @@ function toFilterValue(raw: unknown): string | undefined {
       : undefined
 }
 
-function pageHref(page: number, filters: Record<string, string | undefined>) {
+function pageHref(page: number, filters: ProductsFilters) {
    const params = new URLSearchParams()
 
    for (const [key, value] of Object.entries(filters)) {
-      if (value) params.set(key, value)
+      if (Array.isArray(value)) {
+         for (const entry of value) params.append(key, entry)
+      } else if (value) {
+         params.set(key, value)
+      }
    }
 
    params.set('page', String(page))
@@ -105,7 +120,7 @@ function ProductsPagination({
 }: Readonly<{
    page: number
    totalPages: number
-   filters: Record<string, string | undefined>
+   filters: ProductsFilters
 }>) {
    const t = useTranslations('products')
    const commonT = useTranslations('common')
@@ -171,6 +186,7 @@ export default async function Products({
       ? normalizeSearchInput(rawQuery).slice(0, 80)
       : undefined
    const requestedPage = toPage(params.page)
+   const activeAttributes = parseAttributeFilters(params)
 
    let orderBy:
       | { price: 'asc' | 'desc' }
@@ -180,15 +196,66 @@ export default async function Products({
    ]
    if (sort === 'most_expensive') orderBy = { price: 'desc' }
    else if (sort === 'least_expensive') orderBy = { price: 'asc' }
-   const where = buildProductsWhere(isAvailable, category, query)
+   const baseWhere = buildProductsWhere(isAvailable, category, query)
 
-   const [categories, totalProducts] = await Promise.all([
+   /* Facets come from everything matching the NON-attribute filters (search,
+      category, availability), so a chip list never narrows itself; only the
+      selected `attr.<key>` values constrain the result set. When a category is
+      selected, just the attributes linked to it are offered. */
+   const [categories, facetDefinitions] = await Promise.all([
       prisma.category.findMany({
          select: { id: true, title: true },
          orderBy: { title: 'asc' },
       }),
-      prisma.product.count({ where }),
+      prisma.attributeDefinition.findMany({
+         where: {
+            isFilterable: true,
+            isActive: true,
+            type: { in: [...FILTERABLE_FACET_TYPES] },
+            ...(category
+               ? { categories: { some: { category: { title: category } } } }
+               : {}),
+         },
+         select: { id: true },
+      }),
    ])
+   const facetRows =
+      facetDefinitions.length > 0
+         ? await prisma.productAttributeValue.findMany({
+              where: {
+                 product: baseWhere,
+                 definition: {
+                    id: { in: facetDefinitions.map((d) => d.id) },
+                 },
+              },
+              select: {
+                 productId: true,
+                 valueBoolean: true,
+                 definition: {
+                    select: { id: true, key: true, name: true, type: true },
+                 },
+                 option: {
+                    select: {
+                       id: true,
+                       value: true,
+                       label: true,
+                       colorCode: true,
+                    },
+                 },
+              },
+           })
+         : []
+   const facets = groupAttributeFacets(facetRows, activeAttributes)
+   const attributeClauses = buildAttributeFacetClauses(
+      activeAttributes,
+      facets
+   )
+   const where =
+      attributeClauses.length > 0
+         ? { ...baseWhere, AND: attributeClauses }
+         : baseWhere
+
+   const totalProducts = await prisma.product.count({ where })
 
    const totalPages = Math.max(1, Math.ceil(totalProducts / PAGE_SIZE))
    const page =
@@ -206,12 +273,34 @@ export default async function Products({
       toProductSummary(product, ratings.get(product.id))
    )
 
-   const filters = {
+   /* Attribute selections as a flat record (`attr.<key>` → values) so
+      pagination links and the search form's hidden inputs preserve them. */
+   const attributeParams: ProductsFilters = Object.fromEntries(
+      Object.entries(activeAttributes).map(([key, values]) => [
+         `attr.${key}`,
+         values,
+      ])
+   )
+   const filters: ProductsFilters = {
       q: query,
       sort,
       category,
       isAvailable,
+      ...attributeParams,
    }
+   const baseQuery = listingQuery({
+      q: query,
+      sort,
+      category,
+      isAvailable,
+   })
+   const facetQuery = listingQuery({
+      q: query,
+      sort,
+      category,
+      isAvailable,
+      attributes: activeAttributes,
+   })
 
    return (
       <div dir="rtl">
@@ -246,6 +335,16 @@ export default async function Products({
             {isAvailable ? (
                <input type="hidden" name="isAvailable" value={isAvailable} />
             ) : null}
+            {Object.entries(activeAttributes).flatMap(([key, values]) =>
+               values.map((value) => (
+                  <input
+                     key={`${key}:${value}`}
+                     type="hidden"
+                     name={`attr.${key}`}
+                     value={value}
+                  />
+               ))
+            )}
             <button
                type="submit"
                className="min-h-11 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
@@ -254,7 +353,12 @@ export default async function Products({
             </button>
             {query ? (
                <Link
-                  href={pageHref(1, { sort, category, isAvailable })}
+                  href={pageHref(1, {
+                     sort,
+                     category,
+                     isAvailable,
+                     ...attributeParams,
+                  })}
                   className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border px-4 text-sm text-muted-foreground hover:bg-muted"
                >
                   {t('clearSearch')}
@@ -269,6 +373,17 @@ export default async function Products({
             />
             <AvailableToggle initialData={isAvailable} />
          </div>
+         <AttributeFacets
+            facets={facets}
+            query={facetQuery}
+            baseQuery={baseQuery}
+            labels={{
+               title: t('facetTitle'),
+               clear: t('clearFacets'),
+               yes: t('facetYes'),
+               no: t('facetNo'),
+            }}
+         />
          <div className="mb-4 flex items-center justify-between gap-3 text-sm text-muted-foreground">
             <p>
                {t('foundCount', {
@@ -288,7 +403,9 @@ export default async function Products({
          ) : (
             <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center">
                <p className="font-semibold">
-                  {query ? t('noQueryResults') : t('noCategoryProducts')}
+                  {query || Object.keys(activeAttributes).length > 0
+                     ? t('noQueryResults')
+                     : t('noCategoryProducts')}
                </p>
                <p className="mt-2 text-sm text-muted-foreground">
                   {t('emptyHint')}
