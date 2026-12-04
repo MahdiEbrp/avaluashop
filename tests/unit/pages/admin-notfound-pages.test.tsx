@@ -6,6 +6,8 @@ import CategoryPage from '@/app/admin/(dashboard)/categories/[categoryId]/page'
 import NewCodePage from '@/app/admin/(dashboard)/codes/new/page'
 import ProductPage from '@/app/admin/(dashboard)/products/[productId]/page'
 import NewProductPage from '@/app/admin/(dashboard)/products/new/page'
+import EditShippingPage from '@/app/admin/(dashboard)/shipping/[methodId]/page'
+import NewShippingPage from '@/app/admin/(dashboard)/shipping/new/page'
 import { render, screen } from '@testing-library/react'
 
 import { prismaMock } from '../support/db'
@@ -68,6 +70,44 @@ describe('admin detail pages answer a missing row with a 404', () => {
       expect(notFound).toHaveBeenCalled()
    })
 
+   it('shipping/[methodId] rejects missing and carrier-calculated methods', async () => {
+      prismaMock.shippingMethod.findUnique
+         .mockResolvedValueOnce(null)
+         .mockResolvedValueOnce({ type: 'CarrierCalculated' })
+      await expect(
+         EditShippingPage({ params: Promise.resolve({ methodId: 'gone' }) })
+      ).rejects.toThrow('NEXT_NOT_FOUND')
+      await expect(
+         EditShippingPage({ params: Promise.resolve({ methodId: 'carrier' }) })
+      ).rejects.toThrow('NEXT_NOT_FOUND')
+   })
+
+   it('shipping/[methodId] renders the editable method', async () => {
+      prismaMock.shippingMethod.findUnique.mockResolvedValue({
+         id: 'sm1',
+         code: 'post',
+         title: 'پست',
+         description: null,
+         type: 'FlatRate',
+         amount: 10,
+         freeAbove: null,
+         sortOrder: 0,
+         allowedCities: [],
+      })
+      render(
+         await EditShippingPage({
+            params: Promise.resolve({ methodId: 'sm1' }),
+         })
+      )
+      expect(prismaMock.shippingMethod.findUnique).toHaveBeenCalledWith(
+         expect.objectContaining({ where: { id: 'sm1' } })
+      )
+      expect(
+         screen.getByRole('heading', { name: 'ویرایش روش ارسال' })
+      ).toBeInTheDocument()
+      expect(screen.getByLabelText('عنوان نمایشی')).toHaveValue('پست')
+   })
+
    it('products/[productId]', async () => {
       prismaMock.product.findUnique.mockResolvedValue(null)
       prismaMock.category.findMany.mockResolvedValue([])
@@ -101,6 +141,17 @@ describe('admin create pages', () => {
       expect(
          screen.getByRole('heading', { name: 'ایجاد برند' })
       ).toBeInTheDocument()
+   })
+
+   it('shipping/new renders the create form', () => {
+      render(<NewShippingPage />)
+      expect(
+         screen.getByRole('heading', { name: 'افزودن روش ارسال' })
+      ).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'انصراف' })).toHaveAttribute(
+         'href',
+         '/admin/shipping'
+      )
    })
 
    it('codes/new renders the create form', () => {
