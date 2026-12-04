@@ -35,8 +35,14 @@ vi.mock('react-hot-toast', () => ({
 const user = () => userEvent.setup({ pointerEventsCheck: 0 })
 
 const fetchSpy = (ok = true) =>
-   vi.fn((_url: string, _init?: RequestInit) =>
-      Promise.resolve(new Response('{}', { status: ok ? 200 : 500 }))
+   vi.fn((url: string, _init?: RequestInit) =>
+      Promise.resolve(
+         /* The wizard's specs step loads attribute definitions — that
+            endpoint answers with an array, every other form with {}. */
+         url.includes('/api/admin/attributes')
+            ? Response.json([])
+            : new Response('{}', { status: ok ? 200 : 500 })
+      )
    )
 
 beforeEach(() => {
@@ -124,11 +130,11 @@ describe('admin BannerForm', () => {
       )
       await user().click(destructive)
 
-      await waitFor(() =>
+      await waitFor(() => {
          expect(
             screen.getByRole('button', { name: 'تأیید و ادامه' })
          ).toBeInTheDocument()
-      )
+      })
       await user().click(screen.getByRole('button', { name: 'تأیید و ادامه' }))
 
       await waitFor(() => {
@@ -167,11 +173,11 @@ describe('admin BannerForm', () => {
             .find((button) => button.className.includes('destructive'))
       )
       await user().click(destructive)
-      await waitFor(() =>
+      await waitFor(() => {
          expect(
             screen.getByRole('button', { name: 'تأیید و ادامه' })
          ).toBeInTheDocument()
-      )
+      })
       await user().click(screen.getByRole('button', { name: 'تأیید و ادامه' }))
 
       await waitFor(() => {
@@ -298,11 +304,11 @@ describe('admin BrandForm', () => {
             .find((button) => button.className.includes('destructive'))
       )
       await user().click(destructive)
-      await waitFor(() =>
+      await waitFor(() => {
          expect(
             screen.getByRole('button', { name: 'تأیید و ادامه' })
          ).toBeInTheDocument()
-      )
+      })
       await user().click(screen.getByRole('button', { name: 'تأیید و ادامه' }))
 
       await waitFor(() => {
@@ -682,11 +688,11 @@ describe('admin CategoryForm', () => {
             .find((button) => button.className.includes('destructive'))
       )
       await user().click(destructive)
-      await waitFor(() =>
+      await waitFor(() => {
          expect(
             screen.getByRole('button', { name: 'تأیید و ادامه' })
          ).toBeInTheDocument()
-      )
+      })
       await user().click(screen.getByRole('button', { name: 'تأیید و ادامه' }))
 
       await waitFor(() => {
@@ -719,7 +725,7 @@ describe('admin ProductForm', () => {
          screen.getByRole('heading', { name: 'ایجاد محصول' })
       ).toBeInTheDocument()
 
-      /* Wizard: basic → media → pricing → categories → review. */
+      /* Wizard: basic → media → pricing → organization → specs → review. */
       await user().clear(screen.getByPlaceholderText('عنوان محصول'))
       await user().type(screen.getByPlaceholderText('عنوان محصول'), 'Runner')
       await user().click(screen.getAllByRole('combobox')[0])
@@ -734,6 +740,8 @@ describe('admin ProductForm', () => {
       await user().click(screen.getByRole('checkbox', { name: 'Shoes' }))
 
       await user().click(screen.getByRole('button', { name: 'مرحله بعد' }))
+      /* organization → specs: the definitions fetch fires here. */
+      await user().click(screen.getByRole('button', { name: 'مرحله بعد' }))
       await user().click(
          screen.getByRole('button', { name: 'ذخیره و انتشار' })
       )
@@ -741,7 +749,8 @@ describe('admin ProductForm', () => {
       await waitFor(() => {
          expect(fetchMock).toHaveBeenCalled()
       })
-      expect(fetchMock.mock.calls[0][0]).toBe('/api/admin/products')
+      /* Call #0 is the specs step's definitions fetch; the save is last. */
+      expect(last(fetchMock.mock.calls)[0]).toBe('/api/admin/products')
       vi.unstubAllGlobals()
    })
 
@@ -799,7 +808,7 @@ describe('admin ProductForm', () => {
       expect(screen.getByText('ویرایش محصول')).toBeInTheDocument()
 
       /* Walk the wizard to the review step; the save button lives there. */
-      for (let index = 0; index < 4; index += 1) {
+      for (let index = 0; index < 5; index += 1) {
          await user().click(screen.getByRole('button', { name: 'مرحله بعد' }))
       }
       await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
@@ -819,8 +828,22 @@ describe('admin ProductForm', () => {
          'fetch',
          vi
             .fn()
+            /* 1 — brand quick-create */
+            .mockResolvedValueOnce(
+               Response.json({ id: 'br2', title: 'Nova', created: true })
+            )
+            /* 2 — the category quick-create network failure */
+            .mockRejectedValueOnce(new Error('offline'))
+            /* 2b — the category quick-create success */
+            .mockResolvedValueOnce(
+               Response.json({ id: 'c3', title: 'Hats', created: true })
+            )
+            /* 3, 4 — the save POST and the definitions GET fail */
             .mockResolvedValueOnce(new Response('{}', { status: 500 }))
             .mockResolvedValueOnce(new Response('{}', { status: 500 }))
+            /* 5 — the first delete attempt fails */
+            .mockResolvedValueOnce(new Response('{}', { status: 500 }))
+            /* 6 — the archived delete */
             .mockResolvedValueOnce(
                Response.json({ archived: true }, { status: 200 })
             )
@@ -849,11 +872,45 @@ describe('admin ProductForm', () => {
          />
       )
 
+      /* Quick-creating a brand calls onBrandCreated → router.refresh. */
+      await user().click(screen.getByRole('button', { name: /برند جدید/ }))
+      await user().type(await screen.findByLabelText('عنوان'), 'Nova')
+      await user().click(screen.getByRole('button', { name: 'ایجاد' }))
+      await waitFor(() => {
+         expect(toast.success).toHaveBeenCalledWith(
+            'برند ایجاد شد و انتخاب شد.'
+         )
+      })
+
       for (let index = 0; index < 3; index += 1) {
          await user().click(screen.getByRole('button', { name: 'مرحله بعد' }))
       }
       /* The organisation step requires one category before review unlocks. */
       await user().click(screen.getByRole('checkbox', { name: 'Shoes' }))
+      /* A network failure in the category quick-create dialog toasts too. */
+      await user().click(
+         screen.getByRole('button', { name: /دسته‌بندی جدید/ })
+      )
+      await user().type(await screen.findByLabelText('عنوان'), 'Hats')
+      await user().click(screen.getByRole('button', { name: 'ایجاد' }))
+      await waitFor(() => { expect(toast.error).toHaveBeenCalled() })
+      /* The dialog stays open with the rejected value. */
+      await user().click(screen.getByRole('button', { name: 'انصراف' }))
+      /* A successful category quick-create runs onCategoryCreated →
+         router.refresh and checks the new id. */
+      await user().click(
+         screen.getByRole('button', { name: /دسته‌بندی جدید/ })
+      )
+      await user().type(await screen.findByLabelText('عنوان'), 'Hats')
+      await user().click(screen.getByRole('button', { name: 'ایجاد' }))
+      await waitFor(() => {
+         expect(toast.success).toHaveBeenCalledWith(
+            'دسته‌بندی ایجاد شد و انتخاب شد.'
+         )
+      })
+      /* organization → specs (the definitions fetch eats the first 500) */
+      await user().click(screen.getByRole('button', { name: 'مرحله بعد' }))
+      /* specs → review */
       await user().click(screen.getByRole('button', { name: 'مرحله بعد' }))
       await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
       await waitFor(() => {
@@ -867,12 +924,15 @@ describe('admin ProductForm', () => {
             .getAllByRole('button')
             .find((button) => button.className.includes('destructive'))
       )
+      /* A rejected delete stays on the page with the generic error. */
       await user().click(destructive)
       await user().click(
          await screen.findByRole('button', { name: 'تأیید و ادامه' })
       )
       await waitFor(() => {
-         expect(toast.error).toHaveBeenCalled()
+         expect(toast.error).toHaveBeenCalledWith(
+            'خطایی رخ داد. دوباره تلاش کنید.'
+         )
       })
 
       await user().click(destructive)
@@ -920,11 +980,11 @@ describe('admin ProductForm', () => {
             .find((button) => button.className.includes('destructive'))
       )
       await user().click(destructive)
-      await waitFor(() =>
+      await waitFor(() => {
          expect(
             screen.getByRole('button', { name: 'تأیید و ادامه' })
          ).toBeInTheDocument()
-      )
+      })
       await user().click(screen.getByRole('button', { name: 'تأیید و ادامه' }))
 
       await waitFor(() => {

@@ -1,5 +1,7 @@
 'use client'
 
+import { QuickCreateModal } from '@/components/admin/modals/quick-create-modal'
+import { Button } from '@/components/admin/ui/button'
 import { Checkbox } from '@/components/admin/ui/checkbox'
 import {
    FormControl,
@@ -11,6 +13,8 @@ import {
 } from '@/components/admin/ui/form'
 import type { Category } from '@/generated/prisma/client'
 import { useTranslations } from 'next-intl'
+import { useState } from 'react'
+import { toast } from 'react-hot-toast'
 import type { UseFormReturn } from 'react-hook-form'
 
 import type { ProductFormValues } from '../wizard-schema'
@@ -19,16 +23,72 @@ interface StepOrganizationProps {
    form: UseFormReturn<ProductFormValues>
    categories: Category[]
    disabled: boolean
+   /** Lets the page refresh the category list after a quick-create. */
+   onCategoryCreated?: () => void
 }
 
 export function StepOrganization({
    form,
    categories,
    disabled,
+   onCategoryCreated,
 }: Readonly<StepOrganizationProps>) {
    const t = useTranslations('adminProducts')
+   const commonT = useTranslations('common')
+   const [quickOpen, setQuickOpen] = useState(false)
+
+   const createCategory = async (title: string): Promise<boolean> => {
+      try {
+         const response = await fetch('/api/admin/categories/quick-create', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title }),
+            cache: 'no-store',
+         })
+         if (!response.ok) {
+            toast.error(commonT('genericError'))
+            return false
+         }
+         const category = (await response.json()) as { id: string }
+         const current = form.getValues('categoryIds')
+         form.setValue(
+            'categoryIds',
+            [...new Set([...current, category.id])],
+            { shouldDirty: true }
+         )
+         toast.success(t('categoryCreatedToast'))
+         onCategoryCreated?.()
+         return true
+      } catch {
+         toast.error(commonT('genericError'))
+         return false
+      }
+   }
 
    return (
+      <div className="space-y-3">
+      <div className="flex justify-end">
+         <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={disabled}
+            onClick={() => {
+               setQuickOpen(true)
+            }}
+         >
+            {t('quickCreateCategory')}
+         </Button>
+      </div>
+      <QuickCreateModal
+         title={t('quickCreateCategory')}
+         description={t('quickCreateCategoryDesc')}
+         isOpen={quickOpen}
+         onClose={() => {
+            setQuickOpen(false)
+         }}
+         onSubmit={createCategory}
+      />
       <FormField
          control={form.control}
          name="categoryIds"
@@ -68,5 +128,6 @@ export function StepOrganization({
             </FormItem>
          )}
       />
+      </div>
    )
 }

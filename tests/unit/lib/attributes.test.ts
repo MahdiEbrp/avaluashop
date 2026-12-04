@@ -5,6 +5,7 @@ import {
    formatAttributeValue,
    isAttributeType,
    isOptionBasedAttribute,
+   missingRequiredAttributeNames,
    normalizeAttributeKey,
    normalizeAttributeValue,
    type AttributeDefinitionForValidation,
@@ -368,5 +369,111 @@ describe('lib/attributes — spec groups', () => {
 
    it('returns no groups for an empty catalog', () => {
       expect(buildSpecGroups([])).toEqual([])
+   })
+})
+
+const requiredDefinition = (
+   overrides: Partial<{
+      id: string
+      name: string
+      isRequired: boolean
+      isActive: boolean
+      categories: { categoryId: string; isRequired: boolean }[]
+   }> = {}
+) => ({
+   id: overrides.id ?? 'd1',
+   name: overrides.name ?? 'وزن',
+   isRequired: overrides.isRequired ?? false,
+   isActive: overrides.isActive ?? true,
+   categories: overrides.categories ?? [
+      { categoryId: 'c1', isRequired: false },
+   ],
+})
+
+describe('lib/attributes — missingRequiredAttributeNames', () => {
+   it('announces nothing when no definition is required', () => {
+      const names = missingRequiredAttributeNames(
+         [requiredDefinition()],
+         ['c1'],
+         new Set()
+      )
+
+      expect(names).toEqual([])
+   })
+
+   it('lists required definitions missing a value', () => {
+      const names = missingRequiredAttributeNames(
+         [
+            requiredDefinition({ id: 'd1', name: 'وزن' }),
+            requiredDefinition({
+               id: 'd2',
+               name: 'رنگ',
+               isRequired: true,
+               categories: [{ categoryId: 'c1', isRequired: false }],
+            }),
+         ],
+         ['c1'],
+         new Set(['d1'])
+      )
+
+      expect(names).toEqual(['رنگ'])
+   })
+
+   it('treats a required category link as required', () => {
+      const names = missingRequiredAttributeNames(
+         [
+            requiredDefinition({
+               categories: [
+                  { categoryId: 'c1', isRequired: false },
+                  { categoryId: 'c2', isRequired: true },
+               ],
+            }),
+         ],
+         ['c2'],
+         new Set()
+      )
+
+      expect(names).toEqual(['وزن'])
+   })
+
+   it('ignores definitions not linked to a selected category', () => {
+      const names = missingRequiredAttributeNames(
+         [requiredDefinition({ isRequired: true, categories: [] })],
+         ['c1'],
+         new Set()
+      )
+
+      expect(names).toEqual([])
+   })
+
+   it('ignores inactive definitions and filled ids', () => {
+      const names = missingRequiredAttributeNames(
+         [
+            requiredDefinition({ isActive: false, isRequired: true }),
+            requiredDefinition({ id: 'd2', name: 'گارانتی', isRequired: true }),
+         ],
+         ['c1'],
+         new Set(['d1', 'd2'])
+      )
+
+      expect(names).toEqual([])
+   })
+
+   it('announces a doubly-linked definition only once', () => {
+      const names = missingRequiredAttributeNames(
+         [
+            requiredDefinition({
+               isRequired: true,
+               categories: [
+                  { categoryId: 'c1', isRequired: true },
+                  { categoryId: 'c2', isRequired: false },
+               ],
+            }),
+         ],
+         ['c1', 'c2'],
+         new Set()
+      )
+
+      expect(names).toEqual(['وزن'])
    })
 })

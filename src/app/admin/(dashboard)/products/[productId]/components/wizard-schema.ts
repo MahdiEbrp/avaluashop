@@ -1,11 +1,17 @@
 import { MAX_TOMAN } from '@/lib/money'
 import * as z from 'zod'
 
+/* Draft shapes for the specs & variants step. They mirror the types in
+   `@/lib/product-wizard` / `@/lib/variants`; the zod schemas below are the
+   react-hook-form source of truth, so `z.infer` must stay assignable to
+   those draft types. */
+
 export const wizardSteps = [
    'basic',
    'media',
    'pricing',
    'organization',
+   'specs',
    'review',
 ] as const
 export type WizardStep = (typeof wizardSteps)[number]
@@ -25,6 +31,48 @@ export const formSchema = z
       isFeatured: z.boolean().default(false).optional(),
       isFastDelivery: z.boolean().default(false).optional(),
       isPhysical: z.boolean().default(true).optional(),
+      /* Specs & variants — all optional: a product without attributes or
+         variants is perfectly valid, the step just has nothing to show. */
+      attributes: z
+         .array(
+            z.object({
+               definitionId: z.string().min(1),
+               text: z.string().max(2000).optional(),
+               number: z.number().optional(),
+               boolean: z.boolean().optional(),
+               date: z.string().max(40).optional(),
+               optionIds: z.array(z.string().min(1)).optional(),
+            })
+         )
+         .optional(),
+      options: z
+         .array(
+            z.object({
+               id: z.string().optional(),
+               title: z.string(),
+               values: z.array(
+                  z.object({
+                     id: z.string().optional(),
+                     value: z.string(),
+                     colorCode: z.string().optional(),
+                  })
+               ),
+            })
+         )
+         .optional(),
+      variants: z
+         .array(
+            z.object({
+               id: z.string().nullish(),
+               values: z.array(z.string()),
+               sku: z.string().nullish(),
+               price: z.number().nullish(),
+               discount: z.number().nullish(),
+               stock: z.number().optional(),
+               isAvailable: z.boolean().optional(),
+            })
+         )
+         .optional(),
    })
    .refine((value) => value.discount <= value.price, {
       message: 'discountExceedsPrice',
@@ -39,6 +87,9 @@ export const stepFields: Record<Exclude<WizardStep, 'review'>, (keyof ProductFor
    media: ['images'],
    pricing: ['price', 'discount', 'stock'],
    organization: ['categoryIds'],
+   /* Every specs field is optional, so this never blocks navigation — it
+      exists so a malformed draft (never produced by the UI) would jump here. */
+   specs: ['attributes', 'options', 'variants'],
 }
 
 export function splitKeywords(raw?: string): string[] {

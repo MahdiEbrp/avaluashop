@@ -445,3 +445,85 @@ export function variantTitleOf(
       .join(' / ')
    return title || null
 }
+/* ------------------------------------------------------------------ *
+ * Wizard variant rows — rebuilding the table from the option axes
+ * ------------------------------------------------------------------ */
+
+/** One row of the wizard's variant table (matches the API variant input). */
+export interface VariantRowDraft {
+   id?: string | null
+   /** One value string per option axis, in axis order. */
+   values: string[]
+   sku?: string | null
+   price?: number | null
+   discount?: number | null
+   stock?: number
+   isAvailable?: boolean
+}
+
+/**
+ * Rebuild the wizard's variant rows from the current option axes.
+ *
+ * Rows keep their identity by combination signature: a row that already
+ * existed for the same combination keeps its id and every override the admin
+ * typed (price/discount/stock/sku/availability); brand-new combinations fall
+ * back to `defaultStock` and stay available. Combinations that disappeared
+ * (an axis value was removed) are dropped — their overrides cannot survive a
+ * combination that no longer exists.
+ */
+function cellValueStrings(
+   options: readonly Pick<VariantOptionDraft, 'values'>[],
+   cell: VariantCombination
+): string[] {
+   return cell.valueIndexes.map(
+      (valueIndex, axis) => options[axis].values[valueIndex].value
+   )
+}
+
+export function rebuildVariantRows(
+   options: readonly Pick<VariantOptionDraft, 'title' | 'values'>[],
+   previous: readonly VariantRowDraft[],
+   defaultStock = 0
+): VariantRowDraft[] {
+   /* Keyed by the value strings, not the index signature: renaming a value
+      resets its row (the old string no longer exists) while reordering axes
+      keeps every override whose combination still matches. */
+   const byValues = new Map(previous.map((row) => [row.values.join('|'), row]))
+
+   return buildCombinations(options).map((cell) => {
+      const values = cellValueStrings(options, cell)
+      const existing = byValues.get(values.join('|'))
+      return existing
+         ? { ...existing, values }
+         : { values, stock: defaultStock, isAvailable: true }
+   })
+}
+
+/**
+ * Refresh row VALUES without touching overrides, for structure-preserving
+ * edits (renaming an axis or a value keeps every cell in the same order).
+ *
+ * Positional alignment is only sound when the previous rows were aligned to
+ * a structure reachable through single-operation edits — the wizard guarantees
+ * that by only ever adding/removing one value or axis at a time. When the
+ * rows are missing or misaligned it falls back to the signature rebuild.
+ */
+export function refreshVariantRowValues(
+   options: readonly Pick<VariantOptionDraft, 'title' | 'values'>[],
+   previous: readonly VariantRowDraft[]
+): VariantRowDraft[] {
+   const cells = buildCombinations(options)
+   const aligned =
+      previous.length > 0 &&
+      previous.length === cells.length &&
+      previous.every(
+         (row) => row.values.length === cells[0].valueIndexes.length
+      )
+
+   if (!aligned) return rebuildVariantRows(options, previous)
+
+   return previous.map((row, index) => ({
+      ...row,
+      values: cellValueStrings(options, cells[index]),
+   }))
+}

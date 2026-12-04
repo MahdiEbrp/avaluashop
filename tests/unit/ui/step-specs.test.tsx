@@ -1,0 +1,890 @@
+import { StepSpecs } from '@/app/admin/(dashboard)/products/[productId]/components/steps/step-specs'
+import type {
+   ProductFormValues,
+} from '@/app/admin/(dashboard)/products/[productId]/components/wizard-schema'
+import { Form } from '@/components/admin/ui/form'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useForm, type UseFormReturn } from 'react-hook-form'
+
+vi.mock('react-hot-toast', () => ({
+   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
+}))
+
+const user = () => userEvent.setup({ pointerEventsCheck: 0 })
+
+function Harness({
+   defaults,
+   probes = [],
+   disabled = false,
+}: Readonly<{
+   defaults?: Partial<ProductFormValues>
+   probes?: (keyof ProductFormValues)[]
+   disabled?: boolean
+}>) {
+   const form = useForm<ProductFormValues>({
+      defaultValues: {
+         title: '',
+         description: '',
+         keywords: '',
+         images: [],
+         price: 0,
+         discount: 0,
+         stock: 0,
+         categoryIds: [],
+         brandId: '',
+         isFeatured: false,
+         isFastDelivery: false,
+         isPhysical: true,
+         ...defaults,
+      } as ProductFormValues,
+   })
+
+   return (
+      <Form {...form}>
+         <StepSpecs form={form} disabled={disabled} />
+         {probes.map((name) => (
+            <Probe key={name} form={form} name={name} />
+         ))}
+      </Form>
+   )
+}
+
+const Probe = ({
+   form,
+   name,
+}: Readonly<{
+   form: UseFormReturn<ProductFormValues>
+   name: keyof ProductFormValues
+}>) => <output data-testid={name}>{JSON.stringify(form.watch(name))}</output>
+
+const probeOf = (testId: string): Record<string, unknown>[] =>
+   JSON.parse(screen.getByTestId(testId).textContent ?? 'null')
+
+const definition = (overrides: Record<string, unknown> = {}) => ({
+   id: 'def1',
+   name: 'وزن',
+   type: 'TEXT',
+   unit: null,
+   isFilterable: false,
+   isRequired: false,
+   isActive: true,
+   showOnProductPage: true,
+   options: [],
+   categories: [{ categoryId: 'c1', isRequired: false }],
+   ...overrides,
+})
+
+const option = (
+   id: string,
+   label: string,
+   colorCode: string | null = null
+) => ({ id, label, value: label, colorCode, sortOrder: 0 })
+
+const stubAttributes = (
+   definitions: unknown[],
+   options: { ok?: boolean } = {}
+) => {
+   const fetch = vi.fn(() =>
+      Promise.resolve(
+         options.ok === false
+            ? new Response('{}', { status: 500 })
+            : Response.json(definitions)
+      )
+   )
+   vi.stubGlobal('fetch', fetch)
+   return fetch
+}
+
+const allTypes = () =>
+   stubAttributes([
+      definition({ id: 'd-text', name: 'متن', type: 'TEXT' }),
+      definition({
+         id: 'd-num',
+         name: 'وزن',
+         type: 'NUMBER',
+         unit: 'گرم',
+      }),
+      definition({ id: 'd-bool', name: 'گارانتی', type: 'BOOLEAN' }),
+      definition({ id: 'd-date', name: 'تاریخ', type: 'DATE' }),
+      definition({
+         id: 'd-single',
+         name: 'رنگ',
+         type: 'SINGLE_SELECT',
+         options: [option('o1', 'مشکی'), option('o2', 'سفید')],
+      }),
+      definition({
+         id: 'd-color',
+         name: 'رنگ‌بندی',
+         type: 'COLOR',
+         options: [option('o3', 'قرمز', '#ff0000')],
+      }),
+      definition({
+         id: 'd-multi',
+         name: 'ویژگی',
+         type: 'MULTI_SELECT',
+         options: [option('o4', 'بلوتوث'), option('o5', 'FM')],
+      }),
+   ])
+
+afterEach(() => {
+   vi.unstubAllGlobals()
+})
+
+describe('StepSpecs — attribute loading', () => {
+   it('asks for a category before anything else', () => {
+      const fetch = stubAttributes([])
+
+      render(<Harness />)
+
+      expect(
+         screen.getByText(/برای مشاهدهٔ مشخصات، ابتدا/)
+      ).toBeInTheDocument()
+      expect(
+         screen.getByRole('button', { name: /مشخصهٔ جدید/ })
+      ).toBeDisabled()
+      expect(fetch).not.toHaveBeenCalled()
+   })
+
+   it('shows the loading state, then the definitions', async () => {
+      const fetch = stubAttributes([definition({ name: 'جنس بدنه' })])
+
+      render(<Harness defaults={{ categoryIds: ['c1'] }} />)
+
+      expect(screen.getByText('در حال بارگذاری مشخصات…')).toBeInTheDocument()
+      expect(await screen.findByText('جنس بدنه')).toBeInTheDocument()
+      expect(fetch).toHaveBeenCalledWith(
+         '/api/admin/attributes?categoryIds=c1',
+         { cache: 'no-store' }
+      )
+   })
+
+   it('shows the empty state when the categories have no definitions', async () => {
+      stubAttributes([])
+
+      render(<Harness defaults={{ categoryIds: ['c1'] }} />)
+
+      expect(
+         await screen.findByText(/مشخصی تعریف نشده است/)
+      ).toBeInTheDocument()
+   })
+
+   it('recovers from a failed load through the retry button', async () => {
+      const fetch = vi
+         .fn()
+         .mockResolvedValueOnce(new Response('{}', { status: 500 }))
+         .mockResolvedValueOnce(Response.json([definition()]))
+      vi.stubGlobal('fetch', fetch)
+
+      render(<Harness defaults={{ categoryIds: ['c1'] }} />)
+
+      expect(
+         await screen.findByText('بارگذاری مشخصات ناموفق بود.')
+      ).toBeInTheDocument()
+
+      await user().click(screen.getByRole('button', { name: 'تلاش دوباره' }))
+
+      expect(await screen.findByText('وزن')).toBeInTheDocument()
+      expect(fetch).toHaveBeenCalledTimes(2)
+   })
+
+   it('discards in-flight results when the step unmounts', async () => {
+      let resolveFetch: ((response: Response) => void) | undefined
+      let rejectFetch: ((error: Error) => void) | undefined
+      let pending: Promise<Response> | undefined
+      let call = 0
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => {
+            call += 1
+            if (call > 2) return Promise.resolve(Response.json([definition()]))
+            pending = new Promise<Response>((resolve, reject) => {
+               if (call === 1) resolveFetch = resolve
+               else rejectFetch = reject
+            })
+            return pending
+         })
+      )
+
+      /* Resolve AFTER the unmount — the success arm must discard it. */
+      const first = render(<Harness defaults={{ categoryIds: ['c1'] }} />)
+      expect(screen.getByText('در حال بارگذاری مشخصات…')).toBeInTheDocument()
+      first.unmount()
+      await act(async () => {
+         resolveFetch?.(Response.json([definition()]))
+         await pending
+      })
+
+      /* Reject AFTER the unmount — the failure arm discards it too. */
+      const second = render(<Harness defaults={{ categoryIds: ['c1'] }} />)
+      expect(screen.getByText('در حال بارگذاری مشخصات…')).toBeInTheDocument()
+      second.unmount()
+      await act(async () => {
+         rejectFetch?.(new Error('offline'))
+         /* The component's own .catch swallows the rejection. */
+         await Promise.resolve()
+      })
+
+      /* A fresh mount still loads normally. */
+      render(<Harness defaults={{ categoryIds: ['c1'] }} />)
+      expect(await screen.findByText('وزن')).toBeInTheDocument()
+      expect(call).toBe(3)
+   })
+
+   it('joins several categories into one query', async () => {
+      const fetch = stubAttributes([])
+
+      render(<Harness defaults={{ categoryIds: ['c1', 'c2'] }} />)
+
+      await screen.findByText(/مشخصی تعریف نشده است/)
+      expect(fetch).toHaveBeenCalledWith(
+         '/api/admin/attributes?categoryIds=c1%2Cc2',
+         { cache: 'no-store' }
+      )
+   })
+})
+
+describe('StepSpecs — attribute value editing', () => {
+   const renderAll = () =>
+      render(
+         <Harness
+            defaults={{ categoryIds: ['c1'] }}
+            probes={['attributes']}
+         />
+      )
+
+   it('writes a text draft', async () => {
+      allTypes()
+      renderAll()
+      await screen.findByText('متن')
+
+      await user().type(screen.getByLabelText('متن'), 'ABS')
+      expect(probeOf('attributes')).toEqual([
+         { definitionId: 'd-text', text: 'ABS' },
+      ])
+
+      /* A second draft exists; patching it maps the first one through. */
+      await user().type(screen.getByLabelText('وزن'), '120')
+      expect(probeOf('attributes')).toHaveLength(2)
+
+      /* Patching the first draft again replaces it in place. */
+      await user().type(screen.getByLabelText('متن'), '!')
+      expect(probeOf('attributes')[0]).toEqual({
+         definitionId: 'd-text',
+         text: 'ABS!',
+      })
+   })
+
+   it('writes a number draft and shows the unit', async () => {
+      allTypes()
+      renderAll()
+      await screen.findByText('وزن')
+      expect(screen.getByText('گرم')).toBeInTheDocument()
+
+      await user().type(screen.getByLabelText('وزن'), '120')
+
+      expect(probeOf('attributes')).toEqual([
+         { definitionId: 'd-num', number: 120 },
+      ])
+   })
+
+   it('toggles a boolean draft both ways', async () => {
+      allTypes()
+      renderAll()
+      await screen.findByText('گارانتی')
+
+      await user().click(screen.getByRole('button', { name: 'بله' }))
+      expect(probeOf('attributes')).toEqual([
+         { definitionId: 'd-bool', boolean: true },
+      ])
+
+      await user().click(screen.getByRole('button', { name: 'خیر' }))
+      expect(probeOf('attributes')).toEqual([
+         { definitionId: 'd-bool', boolean: false },
+      ])
+   })
+
+   it('writes a date draft', async () => {
+      allTypes()
+      renderAll()
+      await screen.findByText('تاریخ')
+
+      fireEvent.change(screen.getByLabelText('تاریخ'), {
+         target: { value: '2026-01-02' },
+      })
+
+      expect(probeOf('attributes')).toEqual([
+         { definitionId: 'd-date', date: '2026-01-02' },
+      ])
+   })
+
+   it('replaces the single select choice', async () => {
+      allTypes()
+      renderAll()
+      await screen.findByText('رنگ')
+
+      await user().click(screen.getByRole('button', { name: 'مشکی' }))
+      expect(probeOf('attributes')).toEqual([
+         { definitionId: 'd-single', optionIds: ['o1'] },
+      ])
+
+      await user().click(screen.getByRole('button', { name: 'سفید' }))
+      expect(probeOf('attributes')).toEqual([
+         { definitionId: 'd-single', optionIds: ['o2'] },
+      ])
+   })
+
+   it('selects a color chip with its swatch', async () => {
+      allTypes()
+      renderAll()
+      await screen.findByText('رنگ‌بندی')
+
+      const chip = screen.getByRole('button', { name: 'قرمز' })
+      expect(chip.querySelector('span[style*="--swatch"]')).not.toBeNull()
+
+      await user().click(chip)
+      expect(probeOf('attributes')).toEqual([
+         { definitionId: 'd-color', optionIds: ['o3'] },
+      ])
+   })
+
+   it('toggles multi select chips on and off', async () => {
+      allTypes()
+      renderAll()
+      await screen.findByText('ویژگی')
+
+      await user().click(screen.getByRole('button', { name: 'بلوتوث' }))
+      await user().click(screen.getByRole('button', { name: 'FM' }))
+      expect(probeOf('attributes')).toEqual([
+         { definitionId: 'd-multi', optionIds: ['o4', 'o5'] },
+      ])
+
+      await user().click(screen.getByRole('button', { name: 'بلوتوث' }))
+      expect(probeOf('attributes')).toEqual([
+         { definitionId: 'd-multi', optionIds: ['o5'] },
+      ])
+   })
+
+   it('drops the draft when the last value is cleared', async () => {
+      allTypes()
+      renderAll()
+      await screen.findByText('متن')
+
+      const input = screen.getByLabelText('متن')
+      await user().type(input, 'ABS')
+      await user().clear(input)
+
+      expect(probeOf('attributes')).toEqual([])
+   })
+
+   it('keeps zero and false as real values', async () => {
+      stubAttributes([
+         definition({ id: 'd-num', name: 'وزن', type: 'NUMBER' }),
+         definition({ id: 'd-bool', name: 'گارانتی', type: 'BOOLEAN' }),
+      ])
+      render(<Harness defaults={{ categoryIds: ['c1'] }} probes={['attributes']} />)
+      await screen.findByText('وزن')
+
+      await user().type(screen.getByLabelText('وزن'), '0')
+      await user().click(screen.getByRole('button', { name: 'خیر' }))
+
+      expect(probeOf('attributes')).toEqual([
+         { definitionId: 'd-num', number: 0 },
+         { definitionId: 'd-bool', boolean: false },
+      ])
+   })
+})
+
+describe('StepSpecs — required gate', () => {
+   it('flags a required definition until it is filled', async () => {
+      stubAttributes([definition({ isRequired: true })])
+
+      render(
+         <Harness
+            defaults={{ categoryIds: ['c1'] }}
+            probes={['attributes']}
+         />
+      )
+
+      expect(await screen.findByText('اجباری')).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toHaveTextContent(
+         'مشخصات اجباری ناقص: وزن'
+      )
+
+      await user().type(screen.getByLabelText('وزن'), '120')
+
+      await waitFor(() => {
+         expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      })
+   })
+
+   it('treats a required category link as required', async () => {
+      stubAttributes([
+         definition({
+            isRequired: false,
+            categories: [
+               { categoryId: 'c1', isRequired: true },
+               { categoryId: 'c2', isRequired: false },
+            ],
+         }),
+      ])
+
+      render(<Harness defaults={{ categoryIds: ['c1'] }} />)
+
+      expect(await screen.findByText('اجباری')).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toHaveTextContent(
+         'مشخصات اجباری ناقص: وزن'
+      )
+   })
+
+   it('stays quiet for an optional definition', async () => {
+      stubAttributes([definition()])
+
+      render(<Harness defaults={{ categoryIds: ['c1'] }} />)
+
+      await screen.findByText('وزن')
+      expect(screen.queryByText('اجباری')).not.toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+   })
+})
+
+describe('StepSpecs — quick-create attribute dialog', () => {
+   it('creates a NUMBER attribute with a unit and reloads the list', async () => {
+      const { toast } = await import('react-hot-toast')
+      const fetch = vi
+         .fn()
+         .mockResolvedValueOnce(Response.json([]))
+         .mockResolvedValueOnce(
+            Response.json({ id: 'd-new' }, { status: 201 })
+         )
+         .mockResolvedValueOnce(
+            Response.json([
+               definition({ id: 'd-new', name: 'وزن', type: 'NUMBER' }),
+            ])
+         )
+      vi.stubGlobal('fetch', fetch)
+
+      render(<Harness defaults={{ categoryIds: ['c1'] }} />)
+      await screen.findByText(/مشخصی تعریف نشده است/)
+
+      await user().click(
+         screen.getByRole('button', { name: /مشخصهٔ جدید/ })
+      )
+      await user().type(screen.getByLabelText('نام مشخصه'), 'وزن')
+      await user().click(screen.getByRole('combobox'))
+      await user().click(
+         await screen.findByRole('option', { name: 'عددی' })
+      )
+      expect(screen.getByLabelText('واحد')).toBeInTheDocument()
+      await user().type(screen.getByLabelText('واحد'), 'گرم')
+      await user().click(
+         screen.getByRole('checkbox', { name: 'قابل فیلتر' })
+      )
+      await user().click(
+         screen.getByRole('checkbox', { name: 'اجباری' })
+      )
+      await user().click(screen.getByRole('button', { name: 'ایجاد' }))
+
+      await waitFor(() => {
+         expect(toast.success).toHaveBeenCalledWith('مشخصه ایجاد شد.')
+      })
+      const postCall = fetch.mock.calls.find(
+         ([, init]) => (init as RequestInit | undefined)?.method === 'POST'
+      )
+      expect(JSON.parse(String(postCall?.[1]?.body))).toMatchObject({
+         name: 'وزن',
+         type: 'NUMBER',
+         unit: 'گرم',
+         isFilterable: true,
+         isRequired: true,
+         categoryIds: ['c1'],
+      })
+      expect(await screen.findByLabelText('وزن')).toBeInTheDocument()
+   })
+
+   it('sends options for an option-based type', async () => {
+      const { toast } = await import('react-hot-toast')
+      const fetch = vi
+         .fn()
+         .mockResolvedValueOnce(Response.json([]))
+         .mockResolvedValueOnce(
+            Response.json({ id: 'd-new' }, { status: 201 })
+         )
+         .mockResolvedValueOnce(Response.json([]))
+      vi.stubGlobal('fetch', fetch)
+
+      render(<Harness defaults={{ categoryIds: ['c1'] }} />)
+      await screen.findByText(/مشخصی تعریف نشده است/)
+
+      await user().click(
+         screen.getByRole('button', { name: /مشخصهٔ جدید/ })
+      )
+      await user().type(screen.getByLabelText('نام مشخصه'), 'رنگ')
+      await user().click(screen.getByRole('combobox'))
+      await user().click(
+         await screen.findByRole('option', { name: 'انتخاب تکی' })
+      )
+      expect(screen.getByLabelText('برچسب گزینه')).toBeInTheDocument()
+      await user().type(screen.getByLabelText('برچسب گزینه'), 'مشکی')
+      await user().click(
+         screen.getByRole('button', { name: 'افزودن گزینه' })
+      )
+      expect(screen.getAllByLabelText('برچسب گزینه')).toHaveLength(2)
+      /* Typing into the second input leaves the first one untouched. */
+      await user().type(
+         screen.getAllByLabelText('برچسب گزینه')[1],
+         'سفید'
+      )
+      await user().click(
+         screen.getAllByRole('button', { name: 'حذف گزینه' })[1]
+      )
+      expect(screen.getAllByLabelText('برچسب گزینه')).toHaveLength(1)
+      await user().click(screen.getByRole('button', { name: 'ایجاد' }))
+
+      await waitFor(() => {
+         expect(toast.success).toHaveBeenCalledWith('مشخصه ایجاد شد.')
+      })
+      const postCall = fetch.mock.calls.find(
+         ([, init]) => (init as RequestInit | undefined)?.method === 'POST'
+      )
+      const body = JSON.parse(String(postCall?.[1]?.body))
+      expect(body.options).toEqual([{ label: 'مشکی', value: 'مشکی' }])
+      expect(body.unit).toBeUndefined()
+   })
+
+   it('keeps the dialog open when the API rejects', async () => {
+      const { toast } = await import('react-hot-toast')
+      const fetch = vi
+         .fn()
+         .mockResolvedValueOnce(Response.json([]))
+         .mockResolvedValueOnce(
+            Response.json({ message: 'ATTRIBUTE_KEY_EXISTS' }, { status: 409 })
+         )
+      vi.stubGlobal('fetch', fetch)
+
+      render(<Harness defaults={{ categoryIds: ['c1'] }} />)
+      await screen.findByText(/مشخصی تعریف نشده است/)
+
+      await user().click(
+         screen.getByRole('button', { name: /مشخصهٔ جدید/ })
+      )
+      await user().type(screen.getByLabelText('نام مشخصه'), 'وزن')
+      await user().click(screen.getByRole('button', { name: 'ایجاد' }))
+
+      await waitFor(() => {
+         expect(toast.error).toHaveBeenCalledWith(
+            'خطایی رخ داد. دوباره تلاش کنید.'
+         )
+      })
+      expect(screen.getByLabelText('نام مشخصه')).toHaveValue('وزن')
+   })
+
+   it('toasts on a network failure and resets the pending state', async () => {
+      const { toast } = await import('react-hot-toast')
+      const fetch = vi
+         .fn()
+         .mockResolvedValueOnce(Response.json([]))
+         .mockRejectedValueOnce(new Error('offline'))
+      vi.stubGlobal('fetch', fetch)
+
+      render(<Harness defaults={{ categoryIds: ['c1'] }} />)
+      await screen.findByText(/مشخصی تعریف نشده است/)
+
+      await user().click(
+         screen.getByRole('button', { name: /مشخصهٔ جدید/ })
+      )
+      await user().type(screen.getByLabelText('نام مشخصه'), 'وزن')
+      await user().click(screen.getByRole('button', { name: 'ایجاد' }))
+
+      await waitFor(() => { expect(toast.error).toHaveBeenCalled() })
+      /* The dialog is still open and the create button works again. */
+      expect(screen.getByRole('button', { name: 'ایجاد' })).toBeEnabled()
+   })
+
+   it('disables create for a short or blank name', async () => {
+      stubAttributes([])
+
+      render(<Harness defaults={{ categoryIds: ['c1'] }} />)
+      await screen.findByText(/مشخصی تعریف نشده است/)
+
+      await user().click(
+         screen.getByRole('button', { name: /مشخصهٔ جدید/ })
+      )
+      const create = screen.getByRole('button', { name: 'ایجاد' })
+      expect(create).toBeDisabled()
+
+      await user().type(screen.getByLabelText('نام مشخصه'), 'و')
+      expect(create).toBeDisabled()
+
+      await user().type(screen.getByLabelText('نام مشخصه'), 'ژ')
+      expect(create).toBeEnabled()
+   })
+
+   it('cancels and resets the dialog', async () => {
+      stubAttributes([])
+
+      render(<Harness defaults={{ categoryIds: ['c1'] }} />)
+      await screen.findByText(/مشخصی تعریف نشده است/)
+
+      await user().click(
+         screen.getByRole('button', { name: /مشخصهٔ جدید/ })
+      )
+      await user().type(screen.getByLabelText('نام مشخصه'), 'وزن')
+      await user().click(screen.getByRole('button', { name: 'انصراف' }))
+
+      await user().click(
+         screen.getByRole('button', { name: /مشخصهٔ جدید/ })
+      )
+      expect(screen.getByLabelText('نام مشخصه')).toHaveValue('')
+   })
+})
+
+describe('StepSpecs — variant axes and matrix', () => {
+   const renderMatrix = (
+      defaults: Partial<ProductFormValues> = {},
+      disabled = false
+   ) =>
+      render(
+         <Harness
+            defaults={{ categoryIds: ['c1'], ...defaults }}
+            probes={['options', 'variants']}
+            disabled={disabled}
+         />
+      )
+
+   it('starts with the empty-axis state', async () => {
+      stubAttributes([])
+      renderMatrix()
+
+      expect(
+         await screen.findByText('هنوز محوری ساخته نشده است.')
+      ).toBeInTheDocument()
+   })
+
+   it('builds the matrix, edits rows and keeps overrides on rename', async () => {
+      stubAttributes([])
+      renderMatrix()
+      await screen.findByText('هنوز محوری ساخته نشده است.')
+
+      await user().click(
+         screen.getByRole('button', { name: /افزودن محور تنوع/ })
+      )
+      /* A fresh axis starts with one empty value → the placeholder row. */
+      expect(screen.getByText('—')).toBeInTheDocument()
+
+      await user().type(screen.getByLabelText('عنوان محور، مثل رنگ'), 'رنگ')
+      await user().type(
+         screen.getByLabelText('مقدار، مثل مشکی'),
+         'مشکی'
+      )
+      expect(probeOf('variants')).toEqual([
+         { values: ['مشکی'], stock: 0, isAvailable: true },
+      ])
+
+      await user().click(
+         screen.getAllByRole('button', { name: 'افزودن مقدار' })[0]
+      )
+      const valueInputs = screen.getAllByLabelText('مقدار، مثل مشکی')
+      await user().type(valueInputs[1], 'سفید')
+      expect(probeOf('variants')).toHaveLength(2)
+
+      /* Every row control writes through patchVariant. */
+      await user().type(
+         screen.getAllByLabelText('کد محصول')[0],
+         'SKU-1'
+      )
+      await user().type(screen.getAllByLabelText('قیمت')[0], '15000')
+      await user().type(screen.getAllByLabelText('تخفیف')[0], '1000')
+      await user().type(
+         screen.getAllByLabelText('موجودی انبار')[0],
+         '5'
+      )
+      await user().click(
+         screen.getAllByRole('checkbox', { name: 'قابل خرید' })[0]
+      )
+      expect(probeOf('variants')[0]).toEqual({
+         values: ['مشکی'],
+         stock: 5,
+         isAvailable: false,
+         sku: 'SKU-1',
+         price: 15_000,
+         discount: 1000,
+      })
+
+      /* Renaming the second value keeps the first row's overrides. */
+      await user().clear(valueInputs[1])
+      await user().type(valueInputs[1], 'نقره‌ای')
+      expect(probeOf('variants')[0].stock).toBe(5)
+      expect(probeOf('variants')[1].values).toEqual(['نقره‌ای'])
+
+      /* A cleared number input means "no value", not zero. */
+      await user().clear(screen.getAllByLabelText('موجودی انبار')[0])
+      expect(probeOf('variants')[0].stock).toBeUndefined()
+   })
+
+   it('edits one axis while another exists', async () => {
+      stubAttributes([])
+      renderMatrix()
+      await screen.findByText('هنوز محوری ساخته نشده است.')
+
+      /* First axis: رنگ / مشکی */
+      await user().click(
+         screen.getByRole('button', { name: /افزودن محور تنوع/ })
+      )
+      const titleInputs = screen.getAllByLabelText('عنوان محور، مثل رنگ')
+      await user().type(titleInputs[0], 'رنگ')
+      await user().type(
+         screen.getByLabelText('مقدار، مثل مشکی'),
+         'مشکی'
+      )
+
+      /* Second axis: سایز / 40 */
+      await user().click(
+         screen.getByRole('button', { name: /افزودن محور تنوع/ })
+      )
+      await user().type(
+         screen.getAllByLabelText('عنوان محور، مثل رنگ')[1],
+         'سایز'
+      )
+      await user().type(
+         screen.getAllByLabelText('مقدار، مثل مشکی')[1],
+         '40'
+      )
+      expect(probeOf('variants')).toEqual([
+         { values: ['مشکی', '40'], stock: 0, isAvailable: true },
+      ])
+
+      /* Renaming the FIRST axis leaves the second one untouched. */
+      await user().clear(screen.getAllByLabelText('عنوان محور، مثل رنگ')[0])
+      await user().type(
+         screen.getAllByLabelText('عنوان محور، مثل رنگ')[0],
+         'رنگ'
+      )
+      expect(
+         screen.getAllByLabelText('عنوان محور، مثل رنگ')[1]
+      ).toHaveValue('سایز')
+
+      /* Editing the SECOND axis's value leaves the first one untouched. */
+      await user().type(
+         screen.getAllByLabelText('مقدار، مثل مشکی')[1],
+         '42'
+      )
+      expect(probeOf('variants')[0].values).toEqual(['مشکی', '4042'])
+
+      /* Adding a value to the first axis grows only its combinations. */
+      await user().click(
+         screen.getAllByRole('button', { name: 'افزودن مقدار' })[0]
+      )
+      await user().type(
+         screen.getAllByLabelText('مقدار، مثل مشکی')[2],
+         'سفید'
+      )
+      expect(probeOf('variants')).toHaveLength(2)
+
+      /* Removing the single value of the SECOND axis edits that axis in
+         place — the first axis is never rebuilt. */
+      await user().click(
+         screen.getAllByRole('button', { name: 'حذف مقدار' })[1]
+      )
+      expect(probeOf('variants')).toEqual([
+         { values: ['مشکی', '4042سفید'], stock: 0, isAvailable: true },
+      ])
+      await user().click(
+         screen.getAllByRole('button', { name: 'حذف مقدار' })[1]
+      )
+      expect(probeOf('options')).toEqual([
+         { title: 'رنگ', values: [{ value: 'مشکی' }] },
+         { title: 'سایز', values: [] },
+      ])
+
+      /* Removing the second axis keeps the first one. */
+      const removeAxisButtons = screen.getAllByRole('button', {
+         name: 'حذف محور',
+      })
+      await user().click(removeAxisButtons[1])
+      expect(probeOf('options')).toHaveLength(1)
+      expect(probeOf('variants')).toEqual([
+         { values: ['مشکی'], stock: 0, isAvailable: true },
+      ])
+   })
+
+   it('removes a value, an axis and shows the empty states', async () => {
+      stubAttributes([])
+      renderMatrix()
+      await screen.findByText('هنوز محوری ساخته نشده است.')
+
+      await user().click(
+         screen.getByRole('button', { name: /افزودن محور تنوع/ })
+      )
+      await user().type(screen.getByLabelText('عنوان محور، مثل رنگ'), 'رنگ')
+      await user().type(
+         screen.getByLabelText('مقدار، مثل مشکی'),
+         'مشکی'
+      )
+      await user().click(
+         screen.getAllByRole('button', { name: 'افزودن مقدار' })[0]
+      )
+      await user().type(
+         screen.getAllByLabelText('مقدار، مثل مشکی')[1],
+         'سفید'
+      )
+      expect(probeOf('variants')).toHaveLength(2)
+
+      /* Remove one value → one row left. */
+      await user().click(
+         screen.getAllByRole('button', { name: 'حذف مقدار' })[0]
+      )
+      expect(probeOf('variants')).toHaveLength(1)
+
+      /* Remove the last value → no combinations at all. */
+      await user().click(
+         screen.getByRole('button', { name: 'حذف مقدار' })
+      )
+      expect(
+         screen.getByText('برای ساخت ترکیب، به هر محور حداقل یک مقدار بدهید.')
+      ).toBeInTheDocument()
+
+      /* Remove the axis → back to the empty state. */
+      await user().click(screen.getByRole('button', { name: 'حذف محور' }))
+      expect(
+         screen.getByText('هنوز محوری ساخته نشده است.')
+      ).toBeInTheDocument()
+      expect(probeOf('options')).toEqual([])
+      expect(probeOf('variants')).toEqual([])
+   })
+
+   it('warns when the combinations exceed the cap', async () => {
+      stubAttributes([])
+      renderMatrix({
+         options: [
+            {
+               title: 'رنگ',
+               values: Array.from({ length: 201 }, (_, index) => ({
+                  value: `v${String(index)}`,
+               })),
+            },
+         ],
+      })
+
+      expect(
+         await screen.findByRole('alert')
+      ).toHaveTextContent('تعداد ترکیب‌ها از حد مجاز بیشتر است')
+   })
+
+   it('disables every control when loading', () => {
+      stubAttributes([])
+      renderMatrix(
+         { options: [{ title: 'رنگ', values: [{ value: 'مشکی' }] }] },
+         true
+      )
+
+      expect(
+         screen.getByRole('button', { name: /مشخصهٔ جدید/ })
+      ).toBeDisabled()
+      expect(screen.getByLabelText('عنوان محور، مثل رنگ')).toBeDisabled()
+      expect(screen.getByLabelText('مقدار، مثل مشکی')).toBeDisabled()
+      expect(
+         screen.getByRole('button', { name: /افزودن محور تنوع/ })
+      ).toBeDisabled()
+   })
+})

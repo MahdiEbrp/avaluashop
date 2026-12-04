@@ -1,5 +1,7 @@
 'use client'
 
+import { QuickCreateModal } from '@/components/admin/modals/quick-create-modal'
+import { Button } from '@/components/admin/ui/button'
 import {
    FormControl,
    FormDescription,
@@ -18,6 +20,8 @@ import {
 } from '@/components/admin/ui/select'
 import type { Brand } from '@/generated/prisma/client'
 import { useTranslations } from 'next-intl'
+import { useState } from 'react'
+import { toast } from 'react-hot-toast'
 import type { UseFormReturn } from 'react-hook-form'
 
 import type { ProductFormValues } from '../wizard-schema'
@@ -26,10 +30,42 @@ interface StepBasicProps {
    form: UseFormReturn<ProductFormValues>
    brands: Brand[]
    disabled: boolean
+   /** Lets the page refresh the brand list after a quick-create. */
+   onBrandCreated?: () => void
 }
 
-export function StepBasic({ form, brands, disabled }: Readonly<StepBasicProps>) {
+export function StepBasic({
+   form,
+   brands,
+   disabled,
+   onBrandCreated,
+}: Readonly<StepBasicProps>) {
    const t = useTranslations('adminProducts')
+   const commonT = useTranslations('common')
+   const [quickOpen, setQuickOpen] = useState(false)
+
+   const createBrand = async (title: string): Promise<boolean> => {
+      try {
+         const response = await fetch('/api/admin/brands/quick-create', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title }),
+            cache: 'no-store',
+         })
+         if (!response.ok) {
+            toast.error(commonT('genericError'))
+            return false
+         }
+         const brand = (await response.json()) as { id: string }
+         form.setValue('brandId', brand.id, { shouldDirty: true })
+         toast.success(t('brandCreatedToast'))
+         onBrandCreated?.()
+         return true
+      } catch {
+         toast.error(commonT('genericError'))
+         return false
+      }
+   }
 
    return (
       <div className="grid gap-6 md:grid-cols-2">
@@ -74,9 +110,30 @@ export function StepBasic({ form, brands, disabled }: Readonly<StepBasicProps>) 
                         ))}
                      </SelectContent>
                   </Select>
+                  <Button
+                     type="button"
+                     variant="ghost"
+                     size="sm"
+                     className="justify-self-start"
+                     disabled={disabled}
+                     onClick={() => {
+                        setQuickOpen(true)
+                     }}
+                  >
+                     {t('quickCreateBrand')}
+                  </Button>
                   <FormMessage />
                </FormItem>
             )}
+         />
+         <QuickCreateModal
+            title={t('quickCreateBrand')}
+            description={t('quickCreateBrandDesc')}
+            isOpen={quickOpen}
+            onClose={() => {
+               setQuickOpen(false)
+            }}
+            onSubmit={createBrand}
          />
          <FormField
             control={form.control}

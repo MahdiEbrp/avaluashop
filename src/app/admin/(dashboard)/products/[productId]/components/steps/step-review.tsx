@@ -57,6 +57,8 @@ export function StepReview({
    const selectedCategories = categories.filter((category) =>
       values.categoryIds.includes(category.id)
    )
+   const attributeCount = (values.attributes ?? []).length
+   const variantCount = (values.variants ?? []).length
 
    return (
       <div className="space-y-4">
@@ -150,6 +152,23 @@ export function StepReview({
             <p>
                {selectedCategories.length > 0
                   ? selectedCategories.map((category) => category.title).join('، ')
+                  : t('reviewNotSet')}
+            </p>
+         </Section>
+
+         <Section
+            title={t('reviewSectionSpecs')}
+            onEdit={() => {
+               onEditStep('specs')
+            }}
+            editLabel={t('reviewEdit')}
+         >
+            <p>
+               {attributeCount > 0 || variantCount > 0
+                  ? t('reviewSpecsSummary', {
+                       attributes: attributeCount,
+                       variants: variantCount,
+                    })
                   : t('reviewNotSet')}
             </p>
          </Section>

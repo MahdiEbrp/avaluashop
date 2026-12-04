@@ -5,6 +5,8 @@ import {
    exceedsVariantCap,
    isVariantValueAvailable,
    planVariantSync,
+   rebuildVariantRows,
+   refreshVariantRowValues,
    resolveEffectiveSale,
    resolveVariantSale,
    selectVariantForSelection,
@@ -354,5 +356,122 @@ describe('lib/variants — storefront selection', () => {
       expect(
          isVariantValueAvailable(variants, { size: '40' }, 'color', 'red')
       ).toBe(true)
+   })
+})
+
+describe('lib/variants — wizard matrix rows', () => {
+   const colorAxis = {
+      title: 'رنگ',
+      values: [{ value: 'مشکی' }, { value: 'سفید' }],
+   }
+   const sizeAxis = {
+      title: 'سایز',
+      values: [{ value: '40' }, { value: '42' }],
+   }
+
+   it('builds default rows for a fresh matrix', () => {
+      const rows = rebuildVariantRows([colorAxis, sizeAxis], [])
+
+      expect(rows).toHaveLength(4)
+      expect(rows[0]).toEqual({
+         values: ['مشکی', '40'],
+         stock: 0,
+         isAvailable: true,
+      })
+      expect(rows[3].values).toEqual(['سفید', '42'])
+   })
+
+   it('honours the default stock argument', () => {
+      const rows = rebuildVariantRows([colorAxis], [], 7)
+
+      expect(rows[0].stock).toBe(7)
+   })
+
+   it('keeps overrides for rows whose values still exist', () => {
+      const previous = [
+         { id: 'v1', values: ['مشکی', '40'], stock: 5, price: 900 },
+         { id: 'v2', values: ['مشکی', '42'], stock: 2 },
+         { id: 'v3', values: ['سفید', '40'], stock: 1 },
+         { id: 'v4', values: ['سفید', '42'], stock: 8 },
+      ]
+
+      const rows = rebuildVariantRows([colorAxis, sizeAxis], previous)
+
+      /* Every combination survived — ids and overrides travel with them. */
+      expect(rows).toEqual(previous)
+   })
+
+   it('drops rows of removed combinations and defaults the new ones', () => {
+      const previous = [
+         { id: 'v1', values: ['مشکی', '40'], stock: 5 },
+         { id: 'v2', values: ['سفید', '42'], stock: 8 },
+      ]
+      const shrunk = { title: 'سایز', values: [{ value: '40' }] }
+
+      const rows = rebuildVariantRows([colorAxis, shrunk], previous)
+
+      expect(rows).toEqual([
+         { id: 'v1', values: ['مشکی', '40'], stock: 5 },
+         { values: ['سفید', '40'], stock: 0, isAvailable: true },
+      ])
+   })
+
+   it('returns no rows without axes', () => {
+      expect(rebuildVariantRows([], [{ values: ['مشکی'] }])).toEqual([])
+   })
+
+   it('refreshes values in place for structure-preserving edits', () => {
+      const previous = [
+         { id: 'v1', values: ['مشکی', '40'], stock: 5, sku: 'S1' },
+         { id: 'v2', values: ['سفید', '40'], stock: 2 },
+      ]
+      const renamed = {
+         title: 'رنگ',
+         values: [{ value: ' Noir ' }, { value: 'سفید' }],
+      }
+
+      const rows = refreshVariantRowValues(
+         [renamed, { title: 'سایز', values: [{ value: '40' }] }],
+         previous
+      )
+
+      /* Overrides kept, value strings refreshed positionally. */
+      expect(rows).toEqual([
+         { id: 'v1', values: [' Noir ', '40'], stock: 5, sku: 'S1' },
+         { id: 'v2', values: ['سفید', '40'], stock: 2 },
+      ])
+   })
+
+   it('falls back to the signature rebuild when rows are misaligned', () => {
+      const previous = [
+         { id: 'v1', values: ['مشکی'], stock: 5 },
+         { id: 'v2', values: ['سفید'], stock: 2 },
+      ]
+
+      /* Two axes now, but the rows only know one value — positional refresh
+         is unsound, so the signature path decides: no old value string
+         matches a two-value combination, every row restarts from defaults. */
+      const rows = refreshVariantRowValues([colorAxis, sizeAxis], previous)
+
+      expect(rows).toHaveLength(4)
+      expect(rows[0]).toEqual({
+         values: ['مشکی', '40'],
+         stock: 0,
+         isAvailable: true,
+      })
+      expect(rows[3]).toEqual({
+         values: ['سفید', '42'],
+         stock: 0,
+         isAvailable: true,
+      })
+   })
+
+   it('falls back to the signature rebuild for empty previous rows', () => {
+      const rows = refreshVariantRowValues([colorAxis], [])
+
+      expect(rows).toEqual([
+         { values: ['مشکی'], stock: 0, isAvailable: true },
+         { values: ['سفید'], stock: 0, isAvailable: true },
+      ])
    })
 })

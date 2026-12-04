@@ -147,7 +147,7 @@ describe('ProductForm wizard mechanics', () => {
       renderEdit()
       await goToReview()
 
-      const labels = ['ویرایش', 'ویرایش', 'ویرایش', 'ویرایش']
+      const labels = ['ویرایش', 'ویرایش', 'ویرایش', 'ویرایش', 'ویرایش']
       const buttons = screen.getAllByRole('button', { name: 'ویرایش' })
 
       expect(buttons).toHaveLength(labels.length)
@@ -166,6 +166,12 @@ describe('ProductForm wizard mechanics', () => {
       await goToReview()
       await user().click(screen.getAllByRole('button', { name: 'ویرایش' })[3])
       expect(screen.getByText('Shoes')).toBeInTheDocument()
+
+      await goToReview()
+      await user().click(screen.getAllByRole('button', { name: 'ویرایش' })[4])
+      expect(
+         screen.getByRole('button', { name: /مشخصهٔ جدید/ })
+      ).toBeInTheDocument()
    })
 
    it('publishes an existing product from the review step', async () => {
@@ -207,6 +213,7 @@ describe('ProductForm wizard mechanics', () => {
          expect(fetch).toHaveBeenCalled()
       })
       expect(bodyOf(fetch.mock.calls[0][1]).isAvailable).toBe(false)
+      expect(bodyOf(fetch.mock.calls[0][1]).status).toBe('DRAFT')
       expect(toast.success).toHaveBeenCalledWith('پیش‌نویس ذخیره شد.')
    })
 
@@ -245,7 +252,11 @@ describe('ProductForm wizard mechanics', () => {
    })
 
    it('creates a product with deduped keywords through the whole wizard', async () => {
-      const fetch = fetchMock([okResponse])
+      const fetch = fetchMock([
+         /* the specs step loads the category definitions on mount */
+         () => Promise.resolve(Response.json([])),
+         okResponse,
+      ])
 
       renderCreate()
 
@@ -273,6 +284,15 @@ describe('ProductForm wizard mechanics', () => {
       )
       await user().click(screen.getByRole('checkbox', { name: 'Shoes' }))
 
+      /* organization → specs: the step mounts and loads definitions. */
+      await user().click(
+         screen.getByRole('button', { name: 'مرحله بعد' })
+      )
+      expect(
+         await screen.findByRole('button', { name: /مشخصهٔ جدید/ })
+      ).toBeInTheDocument()
+
+      /* specs → review */
       await user().click(
          screen.getByRole('button', { name: 'مرحله بعد' })
       )
@@ -283,12 +303,179 @@ describe('ProductForm wizard mechanics', () => {
       )
 
       await waitFor(() => {
-         expect(fetch).toHaveBeenCalled()
+         expect(fetch).toHaveBeenCalledTimes(2)
       })
-      const body = bodyOf(fetch.mock.calls[0][1])
+      const body = bodyOf(fetch.mock.calls[1][1])
 
       expect(body.keywords).toEqual(['کفش', 'ورزش'])
       expect(body.isAvailable).toBe(true)
+      expect(body.status).toBe('PUBLISHED')
+      expect(body.attributeValues).toEqual([])
+      expect(body.options).toEqual([])
+      expect(body.variants).toEqual([])
+   })
+})
+
+describe('ProductForm required-attributes gate', () => {
+   it('blocks publish on 422, names the specs and jumps to the specs step', async () => {
+      const { toast } = await import('react-hot-toast')
+      const fetch = fetchMock([
+         () =>
+            Promise.resolve(
+               Response.json(
+                  {
+                     message: 'REQUIRED_ATTRIBUTES_MISSING',
+                     missing: ['وزن'],
+                  },
+                  { status: 422 }
+               )
+            ),
+         /* landing on the specs step fires the definitions fetch */
+         () => Promise.resolve(Response.json([])),
+      ])
+
+      renderEdit()
+      await goToReview()
+      await user().click(
+         screen.getByRole('button', { name: 'ذخیره تغییرات' })
+      )
+
+      await waitFor(() => {
+         expect(toast.error).toHaveBeenCalledWith(
+            'امکان انتشار وجود ندارد؛ مشخصات اجباری ناقص است: وزن'
+         )
+      })
+      expect(
+         await screen.findByRole('button', { name: /مشخصهٔ جدید/ })
+      ).toBeInTheDocument()
+      expect(routerMock.push).not.toHaveBeenCalled()
+      expect(fetch).toHaveBeenCalledTimes(2)
+   })
+
+   it('falls back to the generic error on a 422 without details', async () => {
+      const { toast } = await import('react-hot-toast')
+      const fetch = fetchMock([
+         () =>
+            Promise.resolve(
+               new Response('not json', { status: 422 })
+            ),
+      ])
+
+      renderEdit()
+      await goToReview()
+      await user().click(
+         screen.getByRole('button', { name: 'ذخیره تغییرات' })
+      )
+
+      await waitFor(() => {
+         expect(toast.error).toHaveBeenCalledWith(
+            'خطایی رخ داد. دوباره تلاش کنید.'
+         )
+      })
+      expect(routerMock.push).not.toHaveBeenCalled()
+      expect(fetch).toHaveBeenCalledTimes(1)
+   })
+})
+
+describe('ProductForm specs hydration', () => {
+   const catalog = {
+      ...existing,
+      status: 'PUBLISHED',
+      options: [
+         {
+            id: 'ax1',
+            title: 'رنگ',
+            values: [
+               {
+                  id: 'v1',
+                  value: 'مشکی',
+                  colorCode: null,
+                  sortOrder: 0,
+               },
+            ],
+         },
+      ],
+      variants: [
+         {
+            id: 'var1',
+            sku: 'SKU-1',
+            price: 25_000,
+            discount: 0,
+            stock: 4,
+            isAvailable: true,
+            optionValues: [
+               {
+                  optionValue: {
+                     id: 'v1',
+                     value: 'مشکی',
+                     option: { id: 'ax1' },
+                  },
+               },
+            ],
+         },
+      ],
+      attributeValues: [
+         {
+            definitionId: 'd1',
+            valueText: 'ABS',
+            valueNumber: null,
+            valueBoolean: null,
+            valueDate: null,
+            option: null,
+         },
+      ],
+   } as never
+
+   it('prefills axes, matrix rows and attribute drafts', async () => {
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() =>
+            Promise.resolve(
+               Response.json([
+                  {
+                     id: 'd1',
+                     name: 'جنس',
+                     type: 'TEXT',
+                     unit: null,
+                     isFilterable: false,
+                     isRequired: false,
+                     isActive: true,
+                     showOnProductPage: true,
+                     options: [],
+                     categories: [
+                        { categoryId: 'c1', isRequired: false },
+                     ],
+                  },
+               ])
+            )
+         )
+      )
+
+      render(
+         <ProductForm
+            categories={categories}
+            brands={brands}
+            initialData={catalog}
+         />
+      )
+
+      await user().click(
+         screen.getByRole('button', { name: 'مشخصات و تنوع' })
+      )
+
+      expect(await screen.findByLabelText('جنس')).toHaveValue('ABS')
+      expect(
+         screen.getByLabelText('عنوان محور، مثل رنگ')
+      ).toHaveValue('رنگ')
+      expect(
+         screen.getByLabelText('مقدار، مثل مشکی')
+      ).toHaveValue('مشکی')
+      expect(screen.getByLabelText('کد محصول')).toHaveValue('SKU-1')
+      expect(screen.getByLabelText('قیمت')).toHaveValue(25_000)
+      expect(
+         screen.getByLabelText('موجودی انبار')
+      ).toHaveValue(4)
+      expect(screen.getByRole('table')).toBeInTheDocument()
    })
 })
 

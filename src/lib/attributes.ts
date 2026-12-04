@@ -402,3 +402,44 @@ export function buildSpecGroups(
 
    return groups
 }
+/* ------------------------------------------------------------------ *
+ * Wizard required-attribute gate — client mirror of the server check
+ * ------------------------------------------------------------------ */
+
+/** A wizard-fetched definition shaped for the required gate. */
+export interface DefinitionRequirementRow {
+   id: string
+   name: string
+   isRequired: boolean
+   isActive: boolean
+   categories: readonly { categoryId: string; isRequired: boolean }[]
+}
+
+/**
+ * Names of definitions that are required — via the definition flag OR a link
+ * to any of the selected categories — but have no filled value yet. Mirrors
+ * `findMissingRequiredAttributes` on the server (same `link || definition`
+ * rule) so the wizard can block a publish before the round trip. Deduplicated:
+ * a definition linked to two selected categories is announced once.
+ */
+export function missingRequiredAttributeNames(
+   definitions: readonly DefinitionRequirementRow[],
+   categoryIds: readonly string[],
+   filledDefinitionIds: ReadonlySet<string>
+): string[] {
+   const links: RequiredAttributeLink[] = []
+   for (const definition of definitions) {
+      const selected = definition.categories.filter((link) =>
+         categoryIds.includes(link.categoryId)
+      )
+      if (selected.length === 0) continue
+      links.push({
+         attributeId: definition.id,
+         name: definition.name,
+         isRequired:
+            definition.isRequired || selected.some((link) => link.isRequired),
+         isActive: definition.isActive,
+      })
+   }
+   return [...new Set(findMissingRequiredAttributes(links, filledDefinitionIds))]
+}
