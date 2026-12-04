@@ -5,7 +5,6 @@ import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
 import { Button } from '@/components/admin/ui/button'
 import { useSyncedState } from '@/hooks/use-synced-state'
-import { editableMethodType, parseAllowedCities } from '@/lib/shipping'
 import messages from '@/message/fa.json'
 import {
    CheckCircle2Icon,
@@ -15,6 +14,7 @@ import {
    XCircleIcon,
 } from 'lucide-react'
 import { createTranslator, useTranslations } from 'next-intl'
+import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useCallback, useEffect, useState } from 'react'
 
@@ -30,21 +30,6 @@ interface Method {
    sortOrder: number
    allowedCities: string[]
    _count?: { orders: number }
-}
-
-interface Draft {
-   code: string
-   title: string
-   description: string
-   type: 'FlatRate' | 'Free' | 'FreeAbove'
-   amount: string
-   freeAbove: string
-   sortOrder: string
-   allowedCities: string
-}
-
-interface SubmitEvent {
-   preventDefault: () => void
 }
 
 const shippingStaticT = createTranslator({
@@ -72,24 +57,6 @@ const MESSAGES: Record<string, string> = {
 
 const messageFor = (code: string, fallback: string) =>
    MESSAGES[code] ?? fallback
-
-function submitLabel(saving: boolean, editingId: string) {
-   if (saving) return shippingStaticT('saving')
-   return editingId
-      ? commonStaticT('saveChanges')
-      : shippingStaticT('addMethod')
-}
-
-const emptyDraft: Draft = {
-   code: '',
-   title: '',
-   description: '',
-   type: 'FlatRate',
-   amount: '0',
-   freeAbove: '',
-   sortOrder: '0',
-   allowedCities: '',
-}
 
 const inputClass =
    'w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:border-primary'
@@ -138,10 +105,7 @@ function ShippingContent() {
          ['FlatRate', 'Free', 'FreeAbove', 'CarrierCalculated'].includes(type)
       )
    const [methods, setMethods] = useState<Method[]>([])
-   const [draft, setDraft] = useState<Draft>(emptyDraft)
-   const [editingId, setEditingId] = useState('')
    const [loading, setLoading] = useState(true)
-   const [saving, setSaving] = useState(false)
    const [message, setMessage] = useState('')
    const [error, setError] = useState(false)
 
@@ -204,73 +168,6 @@ function ShippingContent() {
       void load()
    }, [load])
 
-   function resetForm() {
-      setDraft(emptyDraft)
-      setEditingId('')
-   }
-
-   async function save(event: SubmitEvent) {
-      event.preventDefault()
-      setSaving(true)
-      setMessage('')
-      setError(false)
-
-      const payload = {
-         code: draft.code.trim().toLowerCase(),
-         title: draft.title.trim(),
-         description: draft.description.trim() || null,
-         type: draft.type,
-         amount: Number(draft.amount || 0),
-         freeAbove: draft.type === 'FreeAbove' ? Number(draft.freeAbove) : null,
-         sortOrder: Number(draft.sortOrder || 0),
-         ...(editingId ? {} : { isActive: true }),
-         allowedCities: parseAllowedCities(draft.allowedCities),
-      }
-
-      try {
-         const response = await fetch(
-            editingId
-               ? `/api/admin/shipping-methods/${editingId}`
-               : '/api/admin/shipping-methods',
-            {
-               method: editingId ? 'PATCH' : 'POST',
-               headers: { 'content-type': 'application/json' },
-               body: JSON.stringify(payload),
-            }
-         )
-         const result = await response.json()
-         if (!response.ok)
-            throw new Error(result.message || 'SHIPPING_METHOD_SAVE_FAILED')
-         setMessage(t('savedSuccess'))
-         resetForm()
-         await load()
-      } catch (error_) {
-         setMessage(
-            messageFor(
-               error_ instanceof Error ? error_.message : '',
-               t('errSaveFailed')
-            )
-         )
-         setError(true)
-      } finally {
-         setSaving(false)
-      }
-   }
-
-   function edit(method: Method) {
-      setEditingId(method.id)
-      setDraft({
-         code: method.code,
-         title: method.title,
-         description: method.description ?? '',
-         type: editableMethodType(method.type),
-         amount: String(method.amount),
-         freeAbove: method.freeAbove == null ? '' : String(method.freeAbove),
-         sortOrder: String(method.sortOrder),
-         allowedCities: method.allowedCities.join(', '),
-      })
-   }
-
    async function toggle(method: Method) {
       try {
          const response = await fetch(
@@ -312,10 +209,10 @@ function ShippingContent() {
             description={t('subtitle')}
             actions={
                <Button asChild>
-                  <a href="#shipping-form">
+                  <Link href="/admin/shipping/new">
                      <PlusIcon className="me-2 h-4 w-4" aria-hidden="true" />
                      {t('addMethod')}
-                  </a>
+                  </Link>
                </Button>
             }
          />
@@ -372,150 +269,6 @@ function ShippingContent() {
                {message}
             </p>
          )}
-
-         <section
-            id="shipping-form"
-            className="scroll-mt-6 rounded-xl border border-border bg-card p-5"
-         >
-            <h2 className="mb-4 text-lg font-semibold">
-               {editingId ? t('editMethod') : t('addMethod')}
-            </h2>
-            <form
-               onSubmit={(event) => {
-                  void save(event)
-               }}
-               className="grid gap-4 sm:grid-cols-2"
-            >
-               <label className="space-y-1 text-sm">
-                  <span>{t('codeLabel')}</span>
-                  <input
-                     className={inputClass}
-                     required
-                     pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
-                     value={draft.code}
-                     onChange={(event) => {
-                        setDraft({ ...draft, code: event.target.value })
-                     }}
-                  />
-               </label>
-               <label className="space-y-1 text-sm">
-                  <span>{t('displayTitleLabel')}</span>
-                  <input
-                     className={inputClass}
-                     required
-                     minLength={2}
-                     maxLength={100}
-                     value={draft.title}
-                     onChange={(event) => {
-                        setDraft({ ...draft, title: event.target.value })
-                     }}
-                  />
-               </label>
-               <label className="space-y-1 text-sm">
-                  <span>{t('typeLabel')}</span>
-                  <select
-                     className={inputClass}
-                     value={draft.type}
-                     onChange={(event) => {
-                        setDraft({
-                           ...draft,
-                           type: event.target.value as Draft['type'],
-                        })
-                     }}
-                  >
-                     <option value="FlatRate">{t('typeFlatRate')}</option>
-                     <option value="Free">{t('typeFree')}</option>
-                     <option value="FreeAbove">{t('typeFreeAbove')}</option>
-                  </select>
-               </label>
-               <label className="space-y-1 text-sm">
-                  <span>{t('amountLabel')}</span>
-                  <input
-                     className={inputClass}
-                     type="number"
-                     min="0"
-                     step="1"
-                     value={draft.amount}
-                     disabled={draft.type === 'Free'}
-                     onChange={(event) => {
-                        setDraft({ ...draft, amount: event.target.value })
-                     }}
-                  />
-               </label>
-               {draft.type === 'FreeAbove' && (
-                  <label className="space-y-1 text-sm">
-                     <span>{t('freeAboveLabel')}</span>
-                     <input
-                        className={inputClass}
-                        type="number"
-                        min="0"
-                        step="1"
-                        required
-                        value={draft.freeAbove}
-                        onChange={(event) => {
-                           setDraft({ ...draft, freeAbove: event.target.value })
-                        }}
-                     />
-                  </label>
-               )}
-               <label className="space-y-1 text-sm">
-                  <span>{t('sortOrderLabel')}</span>
-                  <input
-                     className={inputClass}
-                     type="number"
-                     min="0"
-                     step="1"
-                     value={draft.sortOrder}
-                     onChange={(event) => {
-                        setDraft({ ...draft, sortOrder: event.target.value })
-                     }}
-                  />
-               </label>
-               <label className="space-y-1 text-sm sm:col-span-2">
-                  <span>{t('allowedCitiesLabel')}</span>
-                  <input
-                     className={inputClass}
-                     value={draft.allowedCities}
-                     onChange={(event) => {
-                        setDraft({
-                           ...draft,
-                           allowedCities: event.target.value,
-                        })
-                     }}
-                     placeholder={t('allowedCitiesPlaceholder')}
-                  />
-               </label>
-               <label className="space-y-1 text-sm sm:col-span-2">
-                  <span>{t('descriptionLabel')}</span>
-                  <input
-                     className={inputClass}
-                     value={draft.description}
-                     onChange={(event) => {
-                        setDraft({ ...draft, description: event.target.value })
-                     }}
-                     maxLength={500}
-                  />
-               </label>
-               <div className="flex gap-2 sm:col-span-2">
-                  <button
-                     type="submit"
-                     disabled={saving}
-                     className="rounded-lg bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
-                  >
-                     {submitLabel(saving, editingId)}
-                  </button>
-                  {editingId && (
-                     <button
-                        type="button"
-                        onClick={resetForm}
-                        className="rounded-lg border px-5 py-2 text-sm"
-                     >
-                        {commonT('cancel')}
-                     </button>
-                  )}
-               </div>
-            </form>
-         </section>
 
          <FiltersCard title={t('filtersTitle')} activeCount={activeCount}>
             <form
@@ -650,16 +403,22 @@ function ShippingContent() {
                               })}
                            </p>
                            <div className="flex flex-wrap gap-2">
-                              <button
-                                 type="button"
-                                 onClick={() => {
-                                    edit(method)
-                                 }}
-                                 disabled={method.type === 'CarrierCalculated'}
-                                 className="rounded-lg border px-3 py-2 text-xs disabled:opacity-40"
-                              >
-                                 {t('edit')}
-                              </button>
+                              {method.type === 'CarrierCalculated' ? (
+                                 <button
+                                    type="button"
+                                    disabled
+                                    className="rounded-lg border px-3 py-2 text-xs opacity-40"
+                                 >
+                                    {t('edit')}
+                                 </button>
+                              ) : (
+                                 <Link
+                                    href={`/admin/shipping/${method.id}`}
+                                    className="rounded-lg border px-3 py-2 text-xs"
+                                 >
+                                    {t('edit')}
+                                 </Link>
+                              )}
                               <button
                                  type="button"
                                  onClick={() => {
@@ -718,10 +477,6 @@ function ShippingContent() {
                </div>
             </div>
          </section>
-
-         <aside className="rounded-lg border p-4 text-sm leading-7 text-muted-foreground">
-            {t('carrierNotice')}
-         </aside>
       </main>
    )
 }
