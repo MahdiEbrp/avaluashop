@@ -7,6 +7,7 @@ import {
    CreditCard,
    Image,
    Layers,
+   type LucideIcon,
    Package,
    Percent,
    Settings,
@@ -14,19 +15,18 @@ import {
    Tag,
    Truck,
    Users,
-   type LucideIcon,
 } from 'lucide-react'
 
 export const ADMIN_NAV_ROUTES = [
-   { href: '/admin/products', key: 'products', icon: Package },
    { href: '/admin/orders', key: 'orders', icon: ShoppingCart },
+   { href: '/admin/products', key: 'products', icon: Package },
    { href: '/admin/payments', key: 'payments', icon: CreditCard },
    { href: '/admin/categories', key: 'categories', icon: Layers },
    { href: '/admin/brands', key: 'brands', icon: Tag },
+   { href: '/admin/users', key: 'users', icon: Users },
    { href: '/admin/codes', key: 'codes', icon: Percent },
    { href: '/admin/shipping', key: 'shipping', icon: Truck },
    { href: '/admin/banners', key: 'banners', icon: Image },
-   { href: '/admin/users', key: 'users', icon: Users },
    { href: '/admin/settings', key: 'settings', icon: Settings },
 ] as const
 
@@ -47,6 +47,5 @@ export const buildAdminNavRoutes = (
       href,
       label: translate(key),
       icon,
-      active:
-         currentPath === href || currentPath.startsWith(`${href}/`),
+      active: currentPath === href || currentPath.startsWith(`${href}/`),
    }))

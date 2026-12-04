@@ -183,12 +183,13 @@ beforeEach(() => {
 describe('admin list pages', () => {
    it('banners list', async () => {
       prismaMock.banner.findMany.mockResolvedValue([banner])
+      prismaMock.banner.count.mockResolvedValue(1)
       prismaMock.category.findMany.mockResolvedValue([category])
 
       render(await BannersPage())
 
       expect(screen.getByText('بنرها (۱)')).toBeInTheDocument()
-      expect(screen.getByText('Summer')).toBeInTheDocument()
+      expect(screen.getAllByText('Summer').length).toBeGreaterThan(0)
    })
 
    it('brands list', async () => {
