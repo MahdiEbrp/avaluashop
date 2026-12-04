@@ -253,6 +253,7 @@ describe('desktop navigation and cart', () => {
          lines: [
             {
                productId: 'p1',
+               variantId: null,
                title: 'Shoe',
                image: '/shoe.png',
                unitPrice: 100,
@@ -893,6 +894,7 @@ describe('mobile bottom navigation coverage gaps', () => {
 
 const line = (id: string, quantity: number, image: string) => ({
    productId: id,
+   variantId: null,
    title: `Line ${id}`,
    image,
    unitPrice: 100,

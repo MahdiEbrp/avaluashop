@@ -5,6 +5,7 @@ import {
    findLocalCartIndexById,
    getCountInCart,
    getLocalCart,
+   shapeCartForClient,
    writeLocalCart,
 } from '@/lib/cart'
 
@@ -106,5 +107,78 @@ describe('lib/cart', () => {
 
          expect(cart.items[0].count).toBe(1)
       })
+   })
+})
+
+describe('lib/cart — shapeCartForClient', () => {
+   it('passes an absent cart through untouched', () => {
+      expect(shapeCartForClient(null)).toBeNull()
+   })
+
+   it('returns a cart without items as-is', () => {
+      const cart = { userId: 'u1', items: undefined }
+
+      expect(shapeCartForClient(cart)).toBe(cart)
+   })
+
+   it('keeps an empty items array an empty array', () => {
+      expect(shapeCartForClient({ items: [] })).toEqual({ items: [] })
+   })
+
+   it('derives the variant title and leaves variant-less lines alone', () => {
+      const shaped = shapeCartForClient({
+         items: [
+            {
+               productId: 'p1',
+               count: 1,
+               variant: {
+                  id: 'v1',
+                  price: null,
+                  optionValues: [
+                     { optionValue: { value: 'مشکی' } },
+                     { optionValue: { value: '۲۵۶GB' } },
+                  ],
+               },
+            },
+            { productId: 'p2', count: 2 },
+         ],
+      })
+
+      expect(shaped?.items[0]).toMatchObject({
+         productId: 'p1',
+         variant: { id: 'v1', title: 'مشکی / ۲۵۶GB' },
+      })
+      /* The variant-less line is the very same object, untouched. */
+      expect(shaped?.items[1]).toEqual({ productId: 'p2', count: 2 })
+   })
+
+   it('tolerates missing, empty or blank option values', () => {
+      const shaped = shapeCartForClient({
+         items: [
+            { productId: 'p1', variant: { id: 'v1', optionValues: [] } },
+            { productId: 'p2', variant: { id: 'v2' } },
+            {
+               productId: 'p3',
+               variant: {
+                  id: 'v3',
+                  optionValues: [
+                     { optionValue: { value: '' } },
+                     { optionValue: null },
+                     {},
+                     { optionValue: { value: 'سفید' } },
+                  ],
+               },
+            },
+         ],
+      })
+
+      expect(
+         shaped?.items.map(
+            (item) =>
+               (
+                  item as unknown as { variant?: { title?: string | null } }
+               ).variant?.title
+         )
+      ).toEqual([null, null, 'سفید'])
    })
 })

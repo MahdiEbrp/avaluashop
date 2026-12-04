@@ -450,4 +450,51 @@ describe('PATCH /api/admin/orders/[orderId]/refund', () => {
       )
       expect(failure.status).toBe(500)
    })
+
+   it('returns variant stock (not product stock) when completing a variant refund', async () => {
+      prismaMock.order.findUnique.mockResolvedValue({
+         id: 'o3',
+         number: 44,
+         status: 'RefundProcessing',
+         isPaid: true,
+         userId: 'user-1',
+         discountCodeId: null,
+         orderItems: [
+            { productId: 'p1', variantId: 'v1', count: 2 },
+            { productId: 'p2', variantId: null, count: 1 },
+         ],
+         user: { email: 'ada@example.com' },
+         refund: {
+            id: 'r3',
+            amount: 100,
+            reason: 'بازگشت',
+            previousStatus: 'Delivered',
+         },
+      })
+      prismaMock.order.updateMany.mockResolvedValue({ count: 1 })
+      prismaMock.refund.update.mockResolvedValue({ id: 'r3' })
+
+      const response = await adminRefundPATCH(
+         json({ action: 'complete', manualConfirmation: true, note: 'تسویه' }, ADMIN),
+         call('o3')
+      )
+
+      expect(response.status).toBe(200)
+      /* The variant line restores VARIANT stock via updateMany (a since-deleted
+         variant cannot fail the refund)… */
+      expect(prismaMock.productVariant.updateMany).toHaveBeenCalledWith({
+         where: { id: 'v1' },
+         data: { stock: { increment: 2 } },
+      })
+      /* …while the plain line keeps the product-level restore. */
+      expect(prismaMock.product.update).toHaveBeenCalledWith({
+         where: { id: 'p2' },
+         data: { stock: { increment: 1 } },
+      })
+      expect(prismaMock.product.update).not.toHaveBeenCalledWith(
+         expect.objectContaining({
+            where: expect.objectContaining({ id: 'p1' }),
+         })
+      )
+   })
 })

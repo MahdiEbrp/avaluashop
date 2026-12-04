@@ -7,7 +7,10 @@ export const dynamic = 'force-dynamic'
    directly and was undefined in production, so the whole sitemap advertised
    `undefined/products/…`. */
 export default async function sitemap() {
-   const productRows = await prisma.product.findMany()
+   const productRows = await prisma.product.findMany({
+      where: { status: 'PUBLISHED' },
+      select: { id: true, updatedAt: true },
+   })
    const products = productRows.map(({ id, updatedAt }) => ({
       url: absoluteUrl(`/products/${id}`),
       lastModified: updatedAt,

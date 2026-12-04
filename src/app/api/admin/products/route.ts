@@ -1,7 +1,21 @@
+import type { Prisma } from '@/generated/prisma/client'
 import { CATALOG_TAG } from '@/lib/catalog'
+import {
+   attributeValuesSchema,
+   productOptionsSchema,
+   productStatusSchema,
+   productVariantsSchema,
+} from '@/lib/catalog-schemas'
 import { mediaUrlSchema } from '@/lib/cloudinary'
 import { MAX_TOMAN } from '@/lib/money'
 import prisma from '@/lib/prisma'
+import {
+   CONFLICT_SYNC_CODES,
+   CatalogSyncError,
+   findMissingRequiredAttributes,
+   syncProductAttributeValues,
+   syncProductVariants,
+} from '@/lib/product-catalog-sync'
 import { adminId } from '@/lib/require-admin'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
@@ -25,6 +39,12 @@ const productSchema = z
       isAvailable: z.boolean().default(false),
       isFastDelivery: z.boolean().default(false),
       isPhysical: z.boolean().default(true),
+      /* DRAFT vs PUBLISHED is a real state now, not a proxy for
+         isAvailable: a draft is "unfinished", isAvailable is "visible". */
+      status: productStatusSchema.optional(),
+      attributeValues: attributeValuesSchema.optional(),
+      options: productOptionsSchema.optional(),
+      variants: productVariantsSchema.optional(),
    })
    .refine((value) => Boolean(value.categoryId) || Boolean(value.categoryIds?.length), {
       message: 'At least one category is required',
@@ -35,12 +55,53 @@ const productSchema = z
       path: ['discount'],
    })
 
+export const productCatalogInclude = {
+   categories: true,
+   brand: true,
+   options: {
+      orderBy: { sortOrder: 'asc' as const },
+      include: { values: { orderBy: { sortOrder: 'asc' as const } } },
+   },
+   variants: {
+      orderBy: { sortOrder: 'asc' as const },
+      include: {
+         optionValues: {
+            include: { optionValue: { include: { option: true } } },
+         },
+      },
+   },
+   attributeValues: {
+      include: {
+         definition: true,
+         option: true,
+      },
+   },
+} satisfies Prisma.ProductInclude
+
+/** Thrown inside the create transaction to roll it back with a 422. */
+class RequiredAttributesError extends Error {
+   readonly missing: string[]
+
+   constructor(missing: string[]) {
+      super('REQUIRED_ATTRIBUTES_MISSING')
+      this.name = 'RequiredAttributesError'
+      this.missing = missing
+   }
+}
+
 function unauthorized() {
    return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
 }
 
 function invalidProduct() {
    return NextResponse.json({ message: 'INVALID_PRODUCT' }, { status: 400 })
+}
+
+export function catalogSyncErrorResponse(error: CatalogSyncError) {
+   return NextResponse.json(
+      { message: error.code },
+      { status: CONFLICT_SYNC_CODES.includes(error.code) ? 409 : 400 }
+   )
 }
 
 export async function GET(req: Request) {
@@ -50,12 +111,18 @@ export async function GET(req: Request) {
       const { searchParams } = new URL(req.url)
       const categoryId = searchParams.get('categoryId')
       const featuredParam = searchParams.get('isFeatured')
+      const statusParam = searchParams.get('status')
+      const status =
+         statusParam === null || statusParam === ''
+            ? undefined
+            : productStatusSchema.parse(statusParam)
       const products = await prisma.product.findMany({
          where: {
             ...(categoryId ? { categories: { some: { id: categoryId } } } : {}),
             ...(featuredParam === null
                ? {}
                : { isFeatured: featuredParam === 'true' }),
+            ...(status ? { status } : {}),
          },
          include: { categories: true, brand: true },
          orderBy: { createdAt: 'desc' },
@@ -80,8 +147,10 @@ export async function POST(req: Request) {
       const input = productSchema.parse(await req.json())
       /* The schema refine guarantees at least one of the two shapes below. */
       const categoryIds = [
-         ...(input.categoryIds ?? []),
-         ...(input.categoryId ? [input.categoryId] : []),
+         ...new Set([
+            ...(input.categoryIds ?? []),
+            ...(input.categoryId ? [input.categoryId] : []),
+         ]),
       ]
       const [brand, categories] = await Promise.all([
          prisma.brand.findUnique({
@@ -101,23 +170,55 @@ export async function POST(req: Request) {
          )
       }
 
-      const product = await prisma.product.create({
-         data: {
-            title: input.title,
-            description: input.description ?? null,
-            images: input.images,
-            keywords: input.keywords ?? [],
-            price: input.price,
-            discount: input.discount,
-            stock: input.stock,
-            isFeatured: input.isFeatured,
-            isAvailable: input.isAvailable && input.stock > 0,
-            isFastDelivery: input.isFastDelivery,
-            isPhysical: input.isPhysical,
-            brand: { connect: { id: input.brandId } },
-            categories: { connect: categoryIds.map((id) => ({ id })) },
-         },
-         include: { categories: true, brand: true },
+      const status = input.status ?? 'PUBLISHED'
+      const hasVariants = Boolean(input.variants?.length)
+
+      const product = await prisma.$transaction(async (tx) => {
+         const created = await tx.product.create({
+            data: {
+               title: input.title,
+               description: input.description ?? null,
+               images: input.images,
+               keywords: input.keywords ?? [],
+               price: input.price,
+               discount: input.discount,
+               /* With variants, per-variant stock is the source of truth; the
+                  product column keeps the submitted value for backwards
+                  compatibility but sales read `resolveEffectiveSale`. */
+               stock: input.stock,
+               status,
+               isFeatured: input.isFeatured,
+               isAvailable: input.isAvailable,
+               isFastDelivery: input.isFastDelivery,
+               isPhysical: input.isPhysical,
+               brand: { connect: { id: input.brandId } },
+               categories: { connect: categoryIds.map((id) => ({ id })) },
+            },
+            include: productCatalogInclude,
+         })
+
+         if (input.attributeValues?.length) {
+            await syncProductAttributeValues(
+               tx,
+               created.id,
+               input.attributeValues
+            )
+         }
+         if (hasVariants || input.options?.length) {
+            await syncProductVariants(tx, created.id, {
+               options: input.options ?? [],
+               variants: input.variants ?? [],
+            })
+         }
+         if (status === 'PUBLISHED') {
+            const missing = await findMissingRequiredAttributes(
+               tx,
+               created.id,
+               categoryIds
+            )
+            if (missing.length > 0) throw new RequiredAttributesError(missing)
+         }
+         return created
       })
 
       revalidateTag(CATALOG_TAG, { expire: 0 })
@@ -125,6 +226,21 @@ export async function POST(req: Request) {
    } catch (error) {
       if (error instanceof SyntaxError || error instanceof ZodError)
          return invalidProduct()
+      if (error instanceof RequiredAttributesError) {
+         return NextResponse.json(
+            { message: error.message, missing: error.missing },
+            { status: 422 }
+         )
+      }
+      if (error instanceof CatalogSyncError) return catalogSyncErrorResponse(error)
+      if (
+         typeof error === 'object' &&
+         error !== null &&
+         'code' in error &&
+         error.code === 'P2002'
+      ) {
+         return NextResponse.json({ message: 'DUPLICATE_SKU' }, { status: 409 })
+      }
       console.error('[ADMIN_PRODUCTS_POST]', error)
       return NextResponse.json(
          { message: 'PRODUCT_CREATE_FAILED' },

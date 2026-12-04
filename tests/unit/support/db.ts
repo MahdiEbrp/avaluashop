@@ -21,6 +21,14 @@ export interface PrismaMock {
    cart: TableMock
    cartItem: TableMock
    product: TableMock
+   attributeDefinition: TableMock
+   attributeOption: TableMock
+   categoryAttribute: TableMock
+   productAttributeValue: TableMock
+   productOption: TableMock
+   productOptionValue: TableMock
+   productVariant: TableMock
+   variantOptionValue: TableMock
    order: TableMock
    orderItem: TableMock
    payment: TableMock
@@ -56,6 +64,14 @@ const TABLES = [
    'cart',
    'cartItem',
    'product',
+   'attributeDefinition',
+   'attributeOption',
+   'categoryAttribute',
+   'productAttributeValue',
+   'productOption',
+   'productOptionValue',
+   'productVariant',
+   'variantOptionValue',
    'order',
    'orderItem',
    'payment',
@@ -123,7 +139,8 @@ export function createPrismaMock(): PrismaMock {
 
       for (const method of CRUD) {
          delegate[method] = vi.fn(() => {
-            if (method === 'findMany') return Promise.resolve([])
+            if (method === 'findMany' || method === 'groupBy')
+               return Promise.resolve([])
             if (method.startsWith('find')) return Promise.resolve(null)
             if (method === 'count') return Promise.resolve(0)
             return Promise.resolve(null)
@@ -151,7 +168,8 @@ export function resetPrismaMock() {
 
       for (const method of CRUD) {
          delegate[method].mockImplementation(() => {
-            if (method === 'findMany') return Promise.resolve([])
+            if (method === 'findMany' || method === 'groupBy')
+               return Promise.resolve([])
             if (method.startsWith('find')) return Promise.resolve(null)
             if (method === 'count') return Promise.resolve(0)
             return Promise.resolve(null)

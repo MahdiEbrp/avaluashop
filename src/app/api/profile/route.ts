@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma'
+import { shapeCartForClient } from '@/lib/cart'
 import {
    USER_WRITE_POLICY,
    clientIp,
@@ -30,6 +31,18 @@ export async function GET(req: Request) {
                   items: {
                      include: {
                         product: true,
+                        /* Variant snapshot so cart consumers (state/Cart,
+                           mini cart, cart page) can key lines by
+                           product+variant without a second round trip. */
+                        variant: {
+                           include: {
+                              optionValues: {
+                                 include: {
+                                    optionValue: { select: { value: true } },
+                                 },
+                              },
+                           },
+                        },
                      },
                   },
                },
@@ -64,7 +77,8 @@ export async function GET(req: Request) {
          birthday: user.birthday,
          addresses: user.addresses,
          wishlist: user.wishlist,
-         cart: user.cart,
+         /* Same flat variant snapshot the /api/cart responses ship. */
+         cart: shapeCartForClient(user.cart),
       })
    } catch (error) {
       console.error('[PROFILE_GET]', error)

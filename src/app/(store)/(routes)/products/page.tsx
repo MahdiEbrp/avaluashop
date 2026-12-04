@@ -1,6 +1,9 @@
 import { ProductCard } from '@/components/product/product-card'
 import { getRatingSummaries } from '@/lib/ratings'
-import { toProductSummary } from '@/lib/product-mapper'
+import {
+   toProductSummary,
+   VARIANT_CARD_INCLUDE,
+} from '@/lib/product-mapper'
 import { Heading } from '@/components/native/heading'
 import prisma from '@/lib/prisma'
 import { normalizeSearchInput, searchVariants } from '@/lib/search'
@@ -63,6 +66,9 @@ function buildProductsWhere(
    const variants = query ? searchVariants(query) : []
 
    return {
+      /* Drafts and archived products never appear in the shop, regardless of
+         the isAvailable filter. */
+      status: 'PUBLISHED' as const,
       isAvailable: isAvailable === 'true' ? true : undefined,
       ...(category ? { categories: { some: { title: category } } } : {}),
       ...(variants.length === 0
@@ -192,7 +198,7 @@ export default async function Products({
       orderBy,
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
-      include: { brand: true, categories: true },
+      include: { brand: true, categories: true, ...VARIANT_CARD_INCLUDE },
    })
 
    const ratings = await getRatingSummaries(products.map((product) => product.id))

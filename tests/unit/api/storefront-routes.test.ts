@@ -90,19 +90,28 @@ describe('GET /api/products/[productId]', () => {
    })
 
    it('returns the product with its relations', async () => {
-      prismaMock.product.findUniqueOrThrow.mockResolvedValue({ id: 'p1' })
+      prismaMock.product.findFirst.mockResolvedValue({ id: 'p1' })
 
       const response = await productGET(get(), call({ productId: 'p1' }))
 
       await expect(response.json()).resolves.toEqual({ id: 'p1' })
-      expect(prismaMock.product.findUniqueOrThrow).toHaveBeenCalledWith({
-         where: { id: 'p1' },
+      expect(prismaMock.product.findFirst).toHaveBeenCalledWith({
+         where: { id: 'p1', status: 'PUBLISHED' },
          include: { categories: true, brand: true },
       })
    })
 
-   it('answers 500 for a missing product', async () => {
-      prismaMock.product.findUniqueOrThrow.mockRejectedValue(new Error('P2025'))
+   it('answers 404 for a draft, archived or unknown product', async () => {
+      prismaMock.product.findFirst.mockResolvedValue(null)
+
+      const response = await productGET(get(), call({ productId: 'x' }))
+
+      expect(response.status).toBe(404)
+      await expect(response.text()).resolves.toBe('Product not found')
+   })
+
+   it('answers 500 when the query fails', async () => {
+      prismaMock.product.findFirst.mockRejectedValue(new Error('down'))
 
       const productGETResult = await productGET(get(), call({ productId: 'x' }))
       expect(productGETResult.status).toBe(500)
@@ -144,6 +153,37 @@ describe('/api/cart', () => {
       })
    })
 
+   it('GET folds the variant option values into a display title', async () => {
+      prismaMock.cart.findUnique.mockResolvedValue({
+         userId: 'user-1',
+         items: [
+            {
+               productId: 'p1',
+               count: 1,
+               variant: {
+                  id: 'v1',
+                  price: null,
+                  optionValues: [
+                     { optionValue: { value: 'مشکی' } },
+                     { optionValue: { value: '۲۵۶GB' } },
+                  ],
+               },
+            },
+         ],
+      })
+
+      const response = await cartGET(get(USER))
+      const body = (await response.json()) as {
+         items: { variant?: { id?: string; title?: string } }[]
+      }
+
+      expect(response.status).toBe(200)
+      expect(body.items[0].variant).toMatchObject({
+         id: 'v1',
+         title: 'مشکی / ۲۵۶GB',
+      })
+   })
+
    it('GET answers 500 on a database failure', async () => {
       prismaMock.cart.findUnique.mockRejectedValue(new Error('down'))
 
@@ -176,7 +216,7 @@ describe('/api/cart', () => {
 
       expect(response.status).toBe(200)
       expect(prismaMock.cartItem.deleteMany).toHaveBeenCalledWith({
-         where: { cartId: 'user-1', productId: 'p1' },
+         where: { cartId: 'user-1', productId: 'p1', variantId: null },
       })
       expect(prismaMock.cart.upsert).not.toHaveBeenCalled()
    })
@@ -192,9 +232,11 @@ describe('/api/cart', () => {
       })
    })
 
-   it('POST upserts the line and returns the refreshed cart', async () => {
+   it('POST creates the line and returns the refreshed cart', async () => {
       prismaMock.product.findFirst.mockResolvedValue({ id: 'p1' })
       prismaMock.cart.upsert.mockResolvedValue({})
+      prismaMock.cartItem.findFirst.mockResolvedValue(null)
+      prismaMock.cartItem.create.mockResolvedValue({})
       prismaMock.cart.findUnique.mockResolvedValue({
          userId: 'user-1',
          items: [{ product: { id: 'p1' }, count: 2 }],
@@ -209,19 +251,134 @@ describe('/api/cart', () => {
          where: { userId: 'user-1' },
          create: {
             user: { connect: { id: 'user-1' } },
-            items: { create: { productId: 'p1', count: 2 } },
+            items: { create: { productId: 'p1', count: 2, variantId: null } },
          },
-         update: {
-            items: {
-               upsert: {
-                  where: {
-                     UniqueCartItem: { cartId: 'user-1', productId: 'p1' },
-                  },
-                  update: { count: 2 },
-                  create: { productId: 'p1', count: 2 },
+         update: {},
+      })
+      expect(prismaMock.cartItem.findFirst).toHaveBeenCalledWith({
+         where: { cartId: 'user-1', productId: 'p1', variantId: null },
+         select: { id: true },
+      })
+      expect(prismaMock.cartItem.create).toHaveBeenCalledWith({
+         data: { cartId: 'user-1', productId: 'p1', variantId: null, count: 2 },
+      })
+   })
+
+   it('POST updates the existing line instead of duplicating it', async () => {
+      prismaMock.product.findFirst.mockResolvedValue({ id: 'p1' })
+      prismaMock.cart.upsert.mockResolvedValue({})
+      prismaMock.cartItem.findFirst.mockResolvedValue({ id: 'ci1' })
+      prismaMock.cartItem.update.mockResolvedValue({})
+      prismaMock.cart.findUnique.mockResolvedValue({
+         userId: 'user-1',
+         items: [],
+      })
+
+      const response = await cartPOST(json({ productId: 'p1', count: 3 }, USER))
+
+      expect(response.status).toBe(200)
+      expect(prismaMock.cartItem.update).toHaveBeenCalledWith({
+         where: { id: 'ci1' },
+         data: { count: 3 },
+      })
+      expect(prismaMock.cartItem.create).not.toHaveBeenCalled()
+   })
+
+   it('POST accepts a line for a variant that belongs to the product', async () => {
+      prismaMock.product.findFirst.mockResolvedValue({ id: 'p1' })
+      prismaMock.productVariant.findFirst.mockResolvedValue({ id: 'v1' })
+      prismaMock.cart.upsert.mockResolvedValue({})
+      prismaMock.cartItem.findFirst.mockResolvedValue(null)
+      prismaMock.cartItem.create.mockResolvedValue({})
+      prismaMock.cart.findUnique.mockResolvedValue({
+         userId: 'user-1',
+         items: [],
+      })
+
+      const response = await cartPOST(
+         json({ productId: 'p1', count: 1, variantId: 'v1' }, USER)
+      )
+
+      expect(response.status).toBe(200)
+      expect(prismaMock.productVariant.findFirst).toHaveBeenCalledWith({
+         where: { id: 'v1', productId: 'p1', isAvailable: true },
+         select: { id: true },
+      })
+      expect(prismaMock.cartItem.create).toHaveBeenCalledWith({
+         data: {
+            cartId: 'user-1',
+            productId: 'p1',
+            variantId: 'v1',
+            count: 1,
+         },
+      })
+   })
+
+   it('POST shapes the refreshed cart lines the same way', async () => {
+      prismaMock.product.findFirst.mockResolvedValue({ id: 'p1' })
+      prismaMock.productVariant.findFirst.mockResolvedValue({ id: 'v1' })
+      prismaMock.cart.upsert.mockResolvedValue({})
+      prismaMock.cartItem.findFirst.mockResolvedValue(null)
+      prismaMock.cartItem.create.mockResolvedValue({})
+      prismaMock.cart.findUnique.mockResolvedValue({
+         userId: 'user-1',
+         items: [
+            {
+               productId: 'p1',
+               count: 1,
+               variant: {
+                  id: 'v1',
+                  optionValues: [{ optionValue: { value: 'قرمز' } }],
                },
             },
-         },
+         ],
+      })
+
+      const response = await cartPOST(
+         json({ productId: 'p1', count: 1, variantId: 'v1' }, USER)
+      )
+      const body = (await response.json()) as {
+         items: { variant?: { title?: string } }[]
+      }
+
+      expect(response.status).toBe(200)
+      expect(body.items[0].variant?.title).toBe('قرمز')
+   })
+
+   it('POST answers 404 for a variant of another product', async () => {
+      prismaMock.product.findFirst.mockResolvedValue({ id: 'p1' })
+      prismaMock.productVariant.findFirst.mockResolvedValue(null)
+
+      const response = await cartPOST(
+         json({ productId: 'p1', count: 1, variantId: 'v-forged' }, USER)
+      )
+
+      expect(response.status).toBe(404)
+      await expect(response.json()).resolves.toMatchObject({
+         message: 'VARIANT NOT AVAILABLE',
+      })
+      expect(prismaMock.cartItem.create).not.toHaveBeenCalled()
+   })
+
+   it('POST recovers when a concurrent submit wins the unique-key race', async () => {
+      prismaMock.product.findFirst.mockResolvedValue({ id: 'p1' })
+      prismaMock.cart.upsert.mockResolvedValue({})
+      prismaMock.cartItem.findFirst.mockResolvedValue(null)
+      const p2002 = Object.assign(new Error('unique'), { code: 'P2002' })
+      prismaMock.cartItem.create.mockRejectedValue(p2002)
+      prismaMock.cartItem.findFirst.mockResolvedValueOnce(null).mockResolvedValue({ id: 'ci1' })
+      prismaMock.cartItem.update.mockResolvedValue({})
+      prismaMock.cart.findUnique.mockResolvedValue({
+         userId: 'user-1',
+         items: [],
+      })
+
+      const response = await cartPOST(json({ productId: 'p1', count: 2 }, USER))
+
+      expect(response.status).toBe(200)
+      expect(prismaMock.cartItem.update).toHaveBeenCalledWith({
+         where: { id: 'ci1' },
+         data: { count: 2 },
       })
    })
 
@@ -244,6 +401,48 @@ describe('/api/cart', () => {
          json({ productId: 'p1', count: 1 }, USER)
       )
       expect(cartPOSTResult2.status).toBe(500)
+   })
+
+   it('POST answers 403 for a banned account', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({ isBanned: true })
+
+      const response = await cartPOST(json({ productId: 'p1', count: 1 }, USER))
+
+      expect(response.status).toBe(403)
+      expect(prismaMock.cartItem.create).not.toHaveBeenCalled()
+   })
+
+   it('POST rethrows non-unique write failures instead of masking them', async () => {
+      prismaMock.product.findFirst.mockResolvedValue({ id: 'p1' })
+      prismaMock.cart.upsert.mockResolvedValue({})
+      prismaMock.cartItem.findFirst.mockResolvedValue(null)
+      prismaMock.cartItem.create.mockRejectedValue(new Error('disk full'))
+
+      const response = await cartPOST(json({ productId: 'p1', count: 1 }, USER))
+
+      /* Not a P2002 race → the write error propagates to the 500 handler. */
+      expect(response.status).toBe(500)
+      expect(prismaMock.cartItem.update).not.toHaveBeenCalled()
+   })
+
+   it('POST tolerates a race whose winner row vanished again', async () => {
+      prismaMock.product.findFirst.mockResolvedValue({ id: 'p1' })
+      prismaMock.cart.upsert.mockResolvedValue({})
+      prismaMock.cartItem.findFirst.mockResolvedValue(null)
+      const p2002 = Object.assign(new Error('unique'), { code: 'P2002' })
+      prismaMock.cartItem.create.mockRejectedValue(p2002)
+      /* Recovery re-read finds nothing: the concurrent line was deleted
+         between the failed insert and the re-read. */
+      prismaMock.cartItem.findFirst.mockResolvedValue(null)
+      prismaMock.cart.findUnique.mockResolvedValue({
+         userId: 'user-1',
+         items: [],
+      })
+
+      const response = await cartPOST(json({ productId: 'p1', count: 1 }, USER))
+
+      expect(response.status).toBe(200)
+      expect(prismaMock.cartItem.update).not.toHaveBeenCalled()
    })
 })
 
@@ -296,12 +495,28 @@ describe('POST /api/orders', () => {
          {
             count: 2,
             productId: 'p1',
-            product: { price: 100, discount: 5, stock: 10, isAvailable: true },
+            variantId: null,
+            variant: null,
+            product: {
+               price: 100,
+               discount: 5,
+               stock: 10,
+               isAvailable: true,
+               _count: { variants: 0 },
+            },
          },
          {
             count: 1,
             productId: 'p2',
-            product: { price: 50, discount: 0, stock: 3, isAvailable: true },
+            variantId: null,
+            variant: null,
+            product: {
+               price: 50,
+               discount: 0,
+               stock: 3,
+               isAvailable: true,
+               _count: { variants: 0 },
+            },
          },
       ],
    }
@@ -707,11 +922,14 @@ describe('POST /api/orders', () => {
             {
                count: 99,
                productId: 'p1',
+               variantId: null,
+               variant: null,
                product: {
                   price: 100,
                   discount: 0,
                   stock: 2,
                   isAvailable: true,
+                  _count: { variants: 0 },
                },
             },
          ],
@@ -731,11 +949,14 @@ describe('POST /api/orders', () => {
             {
                count: 1,
                productId: 'p1',
+               variantId: null,
+               variant: null,
                product: {
                   price: 100,
                   discount: 0,
                   stock: 5,
                   isAvailable: false,
+                  _count: { variants: 0 },
                },
             },
          ],

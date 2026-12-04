@@ -129,6 +129,11 @@ const product = {
    brandId: 'br1',
    _count: { orders: 1 },
    createdAt: new Date('2024-01-03'),
+   /* The PDP reads these for the variant picker and the spec table; this
+      fixture sells a plain, attribute-less product. */
+   options: [],
+   variants: [],
+   attributeValues: [],
 }
 const order = {
    id: 'o1',

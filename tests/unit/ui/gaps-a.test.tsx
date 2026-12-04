@@ -84,7 +84,7 @@ describe('authenticated cart mutations', () => {
          expect(fetchMock).toHaveBeenCalledWith(
             '/api/cart',
             expect.objectContaining({
-               body: JSON.stringify({ productId: 'p1', count: 2 }),
+               body: JSON.stringify({ productId: 'p1', count: 2, variantId: null }),
             })
          )
       })
@@ -113,7 +113,7 @@ describe('authenticated cart mutations', () => {
          expect(fetchMock).toHaveBeenCalledWith(
             '/api/cart',
             expect.objectContaining({
-               body: JSON.stringify({ productId: 'p1', count: 1 }),
+               body: JSON.stringify({ productId: 'p1', count: 1, variantId: null }),
             })
          )
       })

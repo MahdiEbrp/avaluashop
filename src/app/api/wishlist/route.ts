@@ -9,7 +9,14 @@ const wishlistSelect = {
    images: true,
    price: true,
    discount: true,
+   stock: true,
    isAvailable: true,
+   isFastDelivery: true,
+   /* Variant subset so the card can show the effective «از» price and the
+      real (summed) stock instead of the legacy product-level columns. */
+   variants: {
+      select: { price: true, discount: true, stock: true, isAvailable: true },
+   },
    brand: { select: { id: true, title: true } },
    categories: { select: { id: true, title: true } },
 } as const
@@ -47,7 +54,14 @@ export async function GET(req: Request) {
    try {
       const user = await prisma.user.findUnique({
          where: { id: userId },
-         select: { wishlist: { select: wishlistSelect } },
+         /* Wishlisted products that went back to DRAFT/ARCHIVED disappear
+            from the list rather than linking to a 404 PDP. */
+         select: {
+            wishlist: {
+               where: { status: 'PUBLISHED' },
+               select: wishlistSelect,
+            },
+         },
       })
 
       if (!user) return new NextResponse('Not found', { status: 404 })
@@ -72,8 +86,10 @@ export async function POST(req: Request) {
       const productId = await readProductId(req)
       if (!productId) return invalidProductId()
 
-      const product = await prisma.product.findUnique({
-         where: { id: productId },
+      /* Only published products can be wishlisted; an unpublished id 404s
+         exactly like an unknown one (no existence leak). */
+      const product = await prisma.product.findFirst({
+         where: { id: productId, status: 'PUBLISHED' },
          select: { id: true },
       })
       if (!product)
@@ -105,8 +121,10 @@ export async function DELETE(req: Request) {
       const productId = await readProductId(req)
       if (!productId) return invalidProductId()
 
-      const product = await prisma.product.findUnique({
-         where: { id: productId },
+      /* Only published products can be wishlisted; an unpublished id 404s
+         exactly like an unknown one (no existence leak). */
+      const product = await prisma.product.findFirst({
+         where: { id: productId, status: 'PUBLISHED' },
          select: { id: true },
       })
       if (!product)

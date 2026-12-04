@@ -21,8 +21,22 @@ describe('parseGuestCart', () => {
             ],
          })
       ).toEqual([
-         { productId: 'p1', count: 2 },
-         { productId: 'p2', count: 1 },
+         { productId: 'p1', variantId: null, count: 2 },
+         { productId: 'p2', variantId: null, count: 1 },
+      ])
+   })
+
+   it('keeps the variantId of variant lines', () => {
+      expect(
+         parseGuestCart({
+            items: [
+               { productId: 'p1', variantId: 'v1', count: 2 },
+               { productId: 'p1', count: 1 },
+            ],
+         })
+      ).toEqual([
+         { productId: 'p1', variantId: 'v1', count: 2 },
+         { productId: 'p1', variantId: null, count: 1 },
       ])
    })
 
@@ -48,16 +62,16 @@ describe('parseGuestCart', () => {
                { productId: 'ok', count: 2 },
             ],
          })
-      ).toEqual([{ productId: 'ok', count: 2 }])
+      ).toEqual([{ productId: 'ok', variantId: null, count: 2 }])
    })
 
    it('coerces numeric strings', () => {
       expect(
          parseGuestCart({ items: [{ productId: 'p1', count: '3' }] })
-      ).toEqual([{ productId: 'p1', count: 3 }])
+      ).toEqual([{ productId: 'p1', variantId: null, count: 3 }])
    })
 
-   it('sums duplicate product ids and clamps them at MAX_COUNT', () => {
+   it('sums duplicate (product, variant) pairs and clamps them at MAX_COUNT', () => {
       expect(
          parseGuestCart({
             items: [
@@ -65,7 +79,7 @@ describe('parseGuestCart', () => {
                { productId: 'p1', count: 3 },
             ],
          })
-      ).toEqual([{ productId: 'p1', count: 5 }])
+      ).toEqual([{ productId: 'p1', variantId: null, count: 5 }])
 
       expect(
          parseGuestCart({
@@ -74,7 +88,21 @@ describe('parseGuestCart', () => {
                { productId: 'p1', count: 60 },
             ],
          })
-      ).toEqual([{ productId: 'p1', count: MAX_COUNT }])
+      ).toEqual([{ productId: 'p1', variantId: null, count: MAX_COUNT }])
+
+      /* The same product with two different variants stays two lines. */
+      expect(
+         parseGuestCart({
+            items: [
+               { productId: 'p1', variantId: 'va', count: 2 },
+               { productId: 'p1', variantId: 'vb', count: 3 },
+               { productId: 'p1', variantId: 'va', count: 1 },
+            ],
+         })
+      ).toEqual([
+         { productId: 'p1', variantId: 'va', count: 3 },
+         { productId: 'p1', variantId: 'vb', count: 3 },
+      ])
    })
 
    it('never returns more than MAX_LINES lines', () => {
@@ -86,7 +114,7 @@ describe('parseGuestCart', () => {
       const parsed = parseGuestCart({ items })
 
       expect(parsed).toHaveLength(MAX_LINES)
-      expect(parsed[0]).toEqual({ productId: 'p0', count: 1 })
+      expect(parsed[0]).toEqual({ productId: 'p0', variantId: null, count: 1 })
    })
 
    it('ignores anything past the scan window (MAX_LINES * 4)', () => {
@@ -113,6 +141,10 @@ describe('parseGuestCart', () => {
 describe('mergeGuestCart', () => {
    beforeEach(() => {
       prismaMock.product.findMany.mockReset()
+      prismaMock.productVariant.findMany.mockReset()
+      prismaMock.cartItem.findMany.mockReset()
+      prismaMock.cartItem.deleteMany.mockReset()
+      prismaMock.cartItem.createMany.mockReset()
       prismaMock.cart.upsert.mockReset()
    })
 
@@ -122,14 +154,18 @@ describe('mergeGuestCart', () => {
       expect(prismaMock.cart.upsert).not.toHaveBeenCalled()
    })
 
-   it('writes only the ids that exist and are buyable, in one statement', async () => {
+   it('writes only the ids that exist and are buyable', async () => {
       prismaMock.product.findMany.mockResolvedValue([{ id: 'p1' }])
+      prismaMock.productVariant.findMany.mockResolvedValue([])
+      prismaMock.cartItem.findMany.mockResolvedValue([])
       prismaMock.cart.upsert.mockResolvedValue({})
+      prismaMock.cartItem.deleteMany.mockResolvedValue({ count: 0 })
+      prismaMock.cartItem.createMany.mockResolvedValue({ count: 1 })
 
       await expect(
          mergeGuestCart('u1', [
-            { productId: 'p1', count: 2 },
-            { productId: 'ghost', count: 1 },
+            { productId: 'p1', variantId: null, count: 2 },
+            { productId: 'ghost', variantId: null, count: 1 },
          ])
       ).resolves.toBe(1)
 
@@ -137,36 +173,113 @@ describe('mergeGuestCart', () => {
          where: { id: { in: ['p1', 'ghost'] }, isAvailable: true },
          select: { id: true },
       })
-      expect(prismaMock.cart.upsert).toHaveBeenCalledTimes(1)
       expect(prismaMock.cart.upsert).toHaveBeenCalledWith({
          where: { userId: 'u1' },
-         create: {
-            user: { connect: { id: 'u1' } },
-            items: { create: [{ productId: 'p1', count: 2 }] },
-         },
-         update: {
-            items: {
-               upsert: [
-                  {
-                     where: {
-                        UniqueCartItem: { cartId: 'u1', productId: 'p1' },
-                     },
-                     update: { count: { increment: 2 } },
-                     create: { productId: 'p1', count: 2 },
-                  },
-               ],
-            },
-         },
+         create: { user: { connect: { id: 'u1' } } },
+         update: {},
+      })
+      expect(prismaMock.cartItem.deleteMany).toHaveBeenCalledWith({
+         where: { cartId: 'u1', productId: { in: ['p1', 'ghost'] } },
+      })
+      expect(prismaMock.cartItem.createMany).toHaveBeenCalledWith({
+         data: [{ cartId: 'u1', productId: 'p1', variantId: null, count: 2 }],
+      })
+   })
+
+   it('adds guest counts onto existing account lines of the same key', async () => {
+      prismaMock.product.findMany.mockResolvedValue([{ id: 'p1' }])
+      prismaMock.productVariant.findMany.mockResolvedValue([])
+      prismaMock.cartItem.findMany.mockResolvedValue([
+         { productId: 'p1', variantId: null, count: 3 },
+      ])
+      prismaMock.cart.upsert.mockResolvedValue({})
+      prismaMock.cartItem.deleteMany.mockResolvedValue({ count: 1 })
+      prismaMock.cartItem.createMany.mockResolvedValue({ count: 1 })
+
+      await expect(
+         mergeGuestCart('u1', [
+            { productId: 'p1', variantId: null, count: 2 },
+         ])
+      ).resolves.toBe(1)
+
+      expect(prismaMock.cartItem.createMany).toHaveBeenCalledWith({
+         data: [{ cartId: 'u1', productId: 'p1', variantId: null, count: 5 }],
+      })
+   })
+
+   it('drops a variant that belongs to another product', async () => {
+      prismaMock.product.findMany.mockResolvedValue([{ id: 'p1' }])
+      prismaMock.productVariant.findMany.mockResolvedValue([
+         { id: 'v1', productId: 'other-product' },
+      ])
+      prismaMock.cartItem.findMany.mockResolvedValue([])
+
+      await expect(
+         mergeGuestCart('u1', [
+            { productId: 'p1', variantId: 'v1', count: 2 },
+         ])
+      ).resolves.toBe(0)
+
+      expect(prismaMock.productVariant.findMany).toHaveBeenCalledWith({
+         where: { id: { in: ['v1'] }, isAvailable: true },
+         select: { id: true, productId: true },
+      })
+      expect(prismaMock.cart.upsert).not.toHaveBeenCalled()
+   })
+
+   it('keeps a variant line whose variant belongs to the same product', async () => {
+      prismaMock.product.findMany.mockResolvedValue([{ id: 'p1' }])
+      prismaMock.productVariant.findMany.mockResolvedValue([
+         { id: 'v1', productId: 'p1' },
+      ])
+      prismaMock.cartItem.findMany.mockResolvedValue([])
+      prismaMock.cart.upsert.mockResolvedValue({})
+      prismaMock.cartItem.deleteMany.mockResolvedValue({ count: 0 })
+      prismaMock.cartItem.createMany.mockResolvedValue({ count: 1 })
+
+      await expect(
+         mergeGuestCart('u1', [
+            { productId: 'p1', variantId: 'v1', count: 2 },
+         ])
+      ).resolves.toBe(1)
+
+      expect(prismaMock.cartItem.createMany).toHaveBeenCalledWith({
+         data: [
+            { cartId: 'u1', productId: 'p1', variantId: 'v1', count: 2 },
+         ],
       })
    })
 
    it('skips the write when nothing in the cart is buyable', async () => {
       prismaMock.product.findMany.mockResolvedValue([])
+      prismaMock.productVariant.findMany.mockResolvedValue([])
+      prismaMock.cartItem.findMany.mockResolvedValue([])
 
       await expect(
-         mergeGuestCart('u1', [{ productId: 'ghost', count: 1 }])
+         mergeGuestCart('u1', [{ productId: 'ghost', variantId: null, count: 1 }])
       ).resolves.toBe(0)
 
       expect(prismaMock.cart.upsert).not.toHaveBeenCalled()
+   })
+
+   it('clamps the merged count at MAX_COUNT', async () => {
+      prismaMock.product.findMany.mockResolvedValue([{ id: 'p1' }])
+      prismaMock.productVariant.findMany.mockResolvedValue([])
+      prismaMock.cartItem.findMany.mockResolvedValue([
+         { productId: 'p1', variantId: null, count: 90 },
+      ])
+      prismaMock.cart.upsert.mockResolvedValue({})
+      prismaMock.cartItem.deleteMany.mockResolvedValue({ count: 1 })
+      prismaMock.cartItem.createMany.mockResolvedValue({ count: 1 })
+
+      await expect(
+         mergeGuestCart('u1', [
+            { productId: 'p1', variantId: null, count: 50 },
+         ])
+      ).resolves.toBe(1)
+
+      expect(prismaMock.cartItem.createMany).toHaveBeenCalledWith({
+         data: [{ cartId: 'u1', productId: 'p1', variantId: null, count: MAX_COUNT }],
+      })
    })
 })

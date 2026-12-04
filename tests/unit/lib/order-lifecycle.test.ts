@@ -15,8 +15,8 @@ const orderWithItems = {
    isPaid: false,
    discountCodeId: null,
    orderItems: [
-      { productId: 'p1', count: 2 },
-      { productId: 'p2', count: 1 },
+      { productId: 'p1', variantId: null, count: 2 },
+      { productId: 'p2', variantId: null, count: 1 },
    ],
 }
 
@@ -27,8 +27,9 @@ beforeEach(() => {
    prismaMock.payment.updateMany.mockResolvedValue({ count: 1 })
    prismaMock.payment.findUnique.mockResolvedValue({ status: 'Processing' })
    prismaMock.product.update.mockResolvedValue({})
+   prismaMock.productVariant.updateMany.mockResolvedValue({ count: 1 })
    prismaMock.discountCode.update.mockResolvedValue({})
-   prismaMock.cartItem.findUnique.mockResolvedValue({ count: 3 })
+   prismaMock.cartItem.findFirst.mockResolvedValue({ id: 'ci1', count: 3 })
    prismaMock.cartItem.update.mockResolvedValue({})
    prismaMock.cartItem.delete.mockResolvedValue({})
 })
@@ -57,6 +58,32 @@ describe('releasePendingOrder', () => {
       expect(prismaMock.product.update).toHaveBeenCalledWith({
          where: { id: 'p2' },
          data: { stock: { increment: 1 } },
+      })
+   })
+
+   it('restores VARIANT stock for variant lines, product stock otherwise', async () => {
+      prismaMock.order.findUnique.mockResolvedValue({
+         ...orderWithItems,
+         orderItems: [
+            { productId: 'p1', variantId: 'v1', count: 2 },
+            { productId: 'p2', variantId: null, count: 1 },
+         ],
+      })
+
+      await expect(releasePendingOrder('o1')).resolves.toBe(true)
+
+      expect(prismaMock.productVariant.updateMany).toHaveBeenCalledWith({
+         where: { id: 'v1' },
+         data: { stock: { increment: 2 } },
+      })
+      expect(prismaMock.product.update).toHaveBeenCalledWith({
+         where: { id: 'p2' },
+         data: { stock: { increment: 1 } },
+      })
+      /* The product-level column is NOT touched for a variant line. */
+      expect(prismaMock.product.update).not.toHaveBeenCalledWith({
+         where: { id: 'p1' },
+         data: { stock: { increment: 2 } },
       })
    })
 
@@ -136,27 +163,49 @@ describe('completePendingOrder', () => {
       })
    })
 
-   it('decrements a cart line that holds more than was bought', async () => {
+   it('decrements the cart line that holds more than was bought', async () => {
       await completePendingOrder('o1', 'pay1')
 
+      expect(prismaMock.cartItem.findFirst).toHaveBeenCalledWith({
+         where: { cartId: 'u1', productId: 'p1', variantId: null },
+         select: { id: true, count: true },
+      })
       expect(prismaMock.cartItem.update).toHaveBeenCalledWith({
-         where: { UniqueCartItem: { cartId: 'u1', productId: 'p1' } },
+         where: { id: 'ci1' },
          data: { count: { decrement: 2 } },
       })
    })
 
+   it('matches the cart line by variant when the order line has one', async () => {
+      prismaMock.order.findUnique.mockResolvedValue({
+         ...orderWithItems,
+         orderItems: [{ productId: 'p1', variantId: 'v1', count: 1 }],
+      })
+      prismaMock.cartItem.findFirst.mockResolvedValue({ id: 'ci1', count: 1 })
+
+      await completePendingOrder('o1', 'pay1')
+
+      expect(prismaMock.cartItem.findFirst).toHaveBeenCalledWith({
+         where: { cartId: 'u1', productId: 'p1', variantId: 'v1' },
+         select: { id: true, count: true },
+      })
+      expect(prismaMock.cartItem.delete).toHaveBeenCalledWith({
+         where: { id: 'ci1' },
+      })
+   })
+
    it('removes a cart line that only held the purchased quantity', async () => {
-      prismaMock.cartItem.findUnique.mockResolvedValue({ count: 2 })
+      prismaMock.cartItem.findFirst.mockResolvedValue({ id: 'ci1', count: 2 })
 
       await completePendingOrder('o1', 'pay1')
 
       expect(prismaMock.cartItem.delete).toHaveBeenCalledWith({
-         where: { UniqueCartItem: { cartId: 'u1', productId: 'p1' } },
+         where: { id: 'ci1' },
       })
    })
 
    it('skips a product that is no longer in the cart', async () => {
-      prismaMock.cartItem.findUnique.mockResolvedValue(null)
+      prismaMock.cartItem.findFirst.mockResolvedValue(null)
 
       await completePendingOrder('o1', 'pay1')
 
@@ -192,7 +241,7 @@ describe('completePendingOrder', () => {
       prismaMock.order.findUnique.mockResolvedValue(null)
 
       await expect(completePendingOrder('o1', 'pay1')).resolves.toBe(true)
-      expect(prismaMock.cartItem.findUnique).not.toHaveBeenCalled()
+      expect(prismaMock.cartItem.findFirst).not.toHaveBeenCalled()
    })
 })
 

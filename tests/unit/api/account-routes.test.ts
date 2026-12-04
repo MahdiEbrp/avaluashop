@@ -90,6 +90,41 @@ describe('GET & PATCH /api/profile', () => {
       })
    })
 
+   it('shapes the cart variant lines with their display title', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({
+         isBanned: false,
+         phone: '0912',
+         email: 'a@b.co',
+         name: 'Ada',
+         birthday: null,
+         addresses: [],
+         wishlist: [],
+         cart: {
+            items: [
+               {
+                  productId: 'p1',
+                  count: 2,
+                  variant: {
+                     id: 'v1',
+                     optionValues: [{ optionValue: { value: 'مشکی' } }],
+                  },
+               },
+            ],
+         },
+      })
+
+      const response = await profileGET(get(USER))
+      const body = (await response.json()) as {
+         cart?: { items: { variant?: { id?: string; title?: string } }[] }
+      }
+
+      expect(response.status).toBe(200)
+      expect(body.cart?.items[0].variant).toMatchObject({
+         id: 'v1',
+         title: 'مشکی',
+      })
+   })
+
    it('answers 403 for a missing, unverified, or banned account', async () => {
       prismaMock.user.findUnique.mockResolvedValueOnce(null)
       const res1 = await profileGET(get(USER))
@@ -538,7 +573,7 @@ describe('/api/wishlist', () => {
 
    it('POST connects the product', async () => {
       prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
-      prismaMock.product.findUnique.mockResolvedValue({ id: 'p1' })
+      prismaMock.product.findFirst.mockResolvedValue({ id: 'p1' })
       prismaMock.user.update.mockResolvedValue({ wishlist: [{ id: 'p1' }] })
 
       const response = await wishlistPOST(json({ productId: 'p1' }, USER))
@@ -554,7 +589,7 @@ describe('/api/wishlist', () => {
 
    it('POST answers 500 on failure', async () => {
       prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
-      prismaMock.product.findUnique.mockResolvedValue({ id: 'p1' })
+      prismaMock.product.findFirst.mockResolvedValue({ id: 'p1' })
       prismaMock.user.update.mockRejectedValue(new Error('down'))
 
       const wishlistPOSTResult2 = await wishlistPOST(
@@ -576,7 +611,7 @@ describe('/api/wishlist', () => {
 
    it('DELETE disconnects the product', async () => {
       prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
-      prismaMock.product.findUnique.mockResolvedValue({ id: 'p1' })
+      prismaMock.product.findFirst.mockResolvedValue({ id: 'p1' })
       prismaMock.user.update.mockResolvedValue({ wishlist: [] })
 
       const response = await wishlistDEL(json({ productId: 'p1' }, USER))
@@ -592,7 +627,7 @@ describe('/api/wishlist', () => {
 
    it('DELETE answers 500 on failure', async () => {
       prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
-      prismaMock.product.findUnique.mockResolvedValue({ id: 'p1' })
+      prismaMock.product.findFirst.mockResolvedValue({ id: 'p1' })
       prismaMock.user.update.mockRejectedValue(new Error('down'))
 
       const wishlistDELResult2 = await wishlistDEL(

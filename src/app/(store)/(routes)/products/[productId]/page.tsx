@@ -12,6 +12,13 @@ import { StickyMobileBuyBar } from '@/components/product/sticky-mobile-buy-bar'
 import { ProductSectionTabs } from '@/components/product/product-section-tabs'
 import { ExpertReviewSection } from '@/components/product/expert-review-section'
 import { TechSpecsTable } from '@/components/product/tech-specs-table'
+import {
+   VariantPurchase,
+   type PdpVariant,
+   type VariantOptionInput,
+} from '@/components/product/variant-purchase'
+import { buildSpecGroups } from '@/lib/attributes'
+import { variantTitleOf } from '@/lib/variants'
 import { UserReviewsSection } from '@/components/product/user-reviews-section'
 import { ProductQASection } from '@/components/product/product-qa-section'
 import { WishlistHeart } from '@/components/product/wishlist-heart'
@@ -33,7 +40,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       getTranslations('productDetail'),
    ])
    const product = await prisma.product.findFirst({
-      where: { id: productId },
+      where: { id: productId, status: 'PUBLISHED' },
       select: {
          title: true,
          description: true,
@@ -90,8 +97,29 @@ export default async function Product({
    ])
 
    const product = await prisma.product.findFirst({
-      where: { id: productId },
-      include: { brand: true, categories: true },
+      where: { id: productId, status: 'PUBLISHED' },
+      include: {
+         brand: true,
+         categories: true,
+         /* Variant axes + variants + attribute values: the PDP renders the
+            spec table and (next phase) the option pickers from these. */
+         options: {
+            orderBy: { sortOrder: 'asc' },
+            include: { values: { orderBy: { sortOrder: 'asc' } } },
+         },
+         variants: {
+            orderBy: { sortOrder: 'asc' },
+            include: {
+               optionValues: {
+                  include: { optionValue: { include: { option: true } } },
+               },
+            },
+         },
+         attributeValues: {
+            orderBy: { id: 'asc' },
+            include: { definition: true, option: true },
+         },
+      },
    })
 
    if (!product) notFound()
@@ -99,6 +127,40 @@ export default async function Product({
    const ratingSummaries = await getRatingSummaries([product.id])
    const rating = ratingSummaries.get(product.id) ?? null
    const primaryCategory = product.categories[0]
+
+   /* Variant products swap the static buy box for the picker-driven purchase
+      unit; the axes and rows below are its serialisable props. */
+   const hasVariants =
+      product.options.length > 0 && product.variants.length > 0
+   const variantOptions: VariantOptionInput[] = product.options.map(
+      (option) => ({
+         id: option.id,
+         label: option.title,
+         values: option.values.map((value) => ({
+            id: value.id,
+            label: value.value,
+            hex: value.colorCode ?? undefined,
+         })),
+      })
+   )
+   const variantRows: PdpVariant[] = product.variants.map((variant) => ({
+      id: variant.id,
+      isAvailable: variant.isAvailable,
+      stock: variant.stock,
+      price: variant.price,
+      discount: variant.discount,
+      image: variant.image,
+      title: variantTitleOf(
+         variant.optionValues.map((line) => line.optionValue)
+      ),
+      values: Object.fromEntries(
+         variant.optionValues.map((line) => [
+            line.optionValue.optionId,
+            line.optionValue.id,
+         ])
+      ),
+   }))
+
    const buyBoxProduct = {
       id: product.id,
       title: product.title,
@@ -110,7 +172,14 @@ export default async function Product({
       isFastDelivery: product.isFastDelivery,
       stock: product.stock,
    }
-   const extraSpecs = metadataSpecs(product.metadata)
+   /* Attribute values are the primary spec source; the legacy free-form
+      `metadata` JSON only fills «سایر مشخصات» while no attributes exist. */
+   const attributeGroups = buildSpecGroups(product.attributeValues, [
+      'بله',
+      'خیر',
+   ])
+   const extraSpecs =
+      attributeGroups.length === 0 ? metadataSpecs(product.metadata) : []
 
    return (
       <div dir="rtl" className="pb-24 pt-14 md:pt-16 lg:pb-0 lg:pt-4">
@@ -222,10 +291,23 @@ export default async function Product({
                />
             </div>
 
-            {/* Buy box */}
-            <div className="lg:col-span-3">
-               <BuyBox product={buyBoxProduct} sellerName={pdpT('sellerName')} />
-            </div>
+            {/* Buy box — variant products render the picker-driven unit */}
+            {hasVariants ? (
+               <VariantPurchase
+                  product={buyBoxProduct}
+                  options={variantOptions}
+                  variants={variantRows}
+                  sellerName={pdpT('sellerName')}
+                  className="lg:col-span-3"
+               />
+            ) : (
+               <div className="lg:col-span-3">
+                  <BuyBox
+                     product={buyBoxProduct}
+                     sellerName={pdpT('sellerName')}
+                  />
+               </div>
+            )}
          </div>
 
          <ProductSectionTabs
@@ -284,6 +366,7 @@ export default async function Product({
                         },
                      ],
                   },
+                  ...attributeGroups,
                   ...(extraSpecs.length > 0
                      ? [{ title: 'سایر مشخصات', rows: extraSpecs }]
                      : []),
@@ -301,7 +384,9 @@ export default async function Product({
             />
          </div>
 
-         <StickyMobileBuyBar product={buyBoxProduct} />
+         {hasVariants ? null : (
+            <StickyMobileBuyBar product={buyBoxProduct} />
+         )}
       </div>
    )
 }

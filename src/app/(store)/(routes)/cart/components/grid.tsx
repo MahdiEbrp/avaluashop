@@ -55,7 +55,12 @@ export const CartGrid = () => {
       <div className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-3" dir="rtl">
          <div className="space-y-3 md:col-span-2">
             {cart.items.map((cartItem) => (
-               <Item cartItem={cartItem} key={cartItem.productId} />
+               <Item
+                  cartItem={cartItem}
+                  /* Two variants of one product are two lines: the React key
+                     must carry the variant, not just the product. */
+                  key={`${cartItem.productId}:${cartItem.variantId ?? ''}`}
+               />
             ))}
          </div>
          <Receipt />

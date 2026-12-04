@@ -3,7 +3,10 @@
 import { Spinner } from '@/components/native/icons'
 import { Button } from '@/components/ui/button'
 import { QuantityStepper } from '@/components/ui/quantity-stepper'
-import { type LocalCartProduct } from '@/lib/cart'
+import {
+   type LocalCartProduct,
+   type LocalCartVariant,
+} from '@/lib/cart'
 import { getPriceBreakdown } from '@/lib/price'
 import { useAddToCart } from '@/hooks/use-add-to-cart'
 import { CartContextProvider } from '@/state/Cart'
@@ -24,6 +27,7 @@ export function BuyBox({
    product,
    sellerName,
    className,
+   variant = null,
 }: Readonly<{
    product: LocalCartProduct & {
       isAvailable: boolean
@@ -33,10 +37,12 @@ export function BuyBox({
    }
    sellerName: string
    className?: string
+   /** Selected variant snapshot; null/omitted for variant-less products. */
+   variant?: LocalCartVariant | null
 }>) {
    return (
       <CartContextProvider>
-         <BuyBoxInner product={product} sellerName={sellerName} className={className} />
+         <BuyBoxInner product={product} sellerName={sellerName} className={className} variant={variant} />
       </CartContextProvider>
    )
 }
@@ -45,6 +51,7 @@ function BuyBoxInner({
    product,
    sellerName,
    className,
+   variant,
 }: Readonly<{
    product: LocalCartProduct & {
       isAvailable: boolean
@@ -54,9 +61,10 @@ function BuyBoxInner({
    }
    sellerName: string
    className?: string
+   variant?: LocalCartVariant | null
 }>) {
    const t = useTranslations('cart')
-   const { count, fetching, changeCount } = useAddToCart(product)
+   const { count, fetching, changeCount } = useAddToCart(product, variant)
 
    const breakdown = getPriceBreakdown(product.price, product.discount)
 

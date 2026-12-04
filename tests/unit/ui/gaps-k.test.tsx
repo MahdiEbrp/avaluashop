@@ -149,7 +149,7 @@ describe('admin product form image list', () => {
          />
       )
 
-      /* Wizard flow: basics → media → pricing → categories → review. */
+      /* Wizard flow: basics → media → pricing → organization → specs → review. */
       await user().type(screen.getByPlaceholderText('عنوان محصول'), 'Shoe')
       await user().click(screen.getAllByRole('combobox')[0])
       const findAllByTextResult2 = await screen.findAllByText('Nike')
@@ -166,6 +166,9 @@ describe('admin product form image list', () => {
       await user().click(screen.getByRole('button', { name: 'مرحله بعد' }))
       await user().click(screen.getByRole('checkbox', { name: 'Shoes' }))
 
+      /* organization → specs (the definitions fetch rejects here and the
+         step survives in its error state) → review. */
+      await user().click(screen.getByRole('button', { name: 'مرحله بعد' }))
       await user().click(screen.getByRole('button', { name: 'مرحله بعد' }))
       await user().click(
          screen.getByRole('button', { name: 'ذخیره و انتشار' })

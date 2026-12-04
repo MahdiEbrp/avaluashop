@@ -4,18 +4,12 @@ import { Separator } from '@/components/native/separator'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { useAuthenticated } from '@/hooks/useAuthentication'
+import { type LocalCartItem } from '@/lib/cart'
+import { buildCartTotals } from '@/lib/mini-cart'
 import { isVariableValid } from '@/lib/utils'
 import { useCartContext } from '@/state/Cart'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
-
-interface ReceiptCartItem {
-   count: number
-   product: {
-      price: number
-      discount: number
-   }
-}
 
 const toman = new Intl.NumberFormat('fa-IR')
 
@@ -24,23 +18,20 @@ export function Receipt() {
    const commonT = useTranslations('common')
    const { authenticated } = useAuthenticated()
    const { loading, cart } = useCartContext()
-   const items: ReceiptCartItem[] =
+   const items: readonly LocalCartItem[] =
       isVariableValid(cart) && isVariableValid(cart.items)
-         ? (cart.items as unknown as ReceiptCartItem[])
+         ? cart.items
          : []
 
    const formatPrice = (value: number) =>
       commonT('toman', { amount: toman.format(Math.round(value)) })
 
-   const subtotal = items.reduce(
-      (total, item) => total + item.count * item.product.price,
-      0
-   )
-   const productDiscount = items.reduce(
-      (total, item) => total + item.count * item.product.discount,
-      0
-   )
-   const payableBeforeShippingAndTax = Math.max(0, subtotal - productDiscount)
+   /* Variant-aware: a variant's price/discount override inherits the product
+      values when null — the same math the mini cart and checkout use. */
+   const totals = buildCartTotals(items)
+   const subtotal = totals.grossTotal
+   const productDiscount = totals.discountTotal
+   const payableBeforeShippingAndTax = totals.payableTotal
    const hasItems = items.length > 0
 
    return (

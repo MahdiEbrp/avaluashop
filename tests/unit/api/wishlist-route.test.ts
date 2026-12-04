@@ -38,10 +38,20 @@ describe('wishlist API', () => {
          where: { id: 'user-1' },
          select: {
             wishlist: {
+               where: { status: 'PUBLISHED' },
                select: expect.objectContaining({
                   id: true,
                   title: true,
                   images: true,
+                  stock: true,
+                  variants: {
+                     select: {
+                        price: true,
+                        discount: true,
+                        stock: true,
+                        isAvailable: true,
+                     },
+                  },
                   brand: { select: { id: true, title: true } },
                }),
             },
@@ -62,7 +72,7 @@ describe('wishlist API', () => {
       )
 
       expect(response.status).toBe(400)
-      expect(prismaMock.product.findUnique).not.toHaveBeenCalled()
+      expect(prismaMock.product.findFirst).not.toHaveBeenCalled()
    })
 
    it('returns 404 on GET when the user does not exist', async () => {
@@ -90,7 +100,7 @@ describe('wishlist API', () => {
       )
       expect(badJson.status).toBe(400)
 
-      prismaMock.product.findUnique.mockResolvedValue(null)
+      prismaMock.product.findFirst.mockResolvedValue(null)
       const missingOnPost = await POST(
          new Request('http://localhost/api/wishlist', {
             method: 'POST',
@@ -117,7 +127,7 @@ describe('wishlist API', () => {
    })
 
    it('returns not found when a product to remove does not exist', async () => {
-      prismaMock.product.findUnique.mockResolvedValue(null)
+      prismaMock.product.findFirst.mockResolvedValue(null)
 
       const response = await DELETE(
          new Request('http://localhost/api/wishlist', {

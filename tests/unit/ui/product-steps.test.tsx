@@ -107,6 +107,48 @@ describe('buildPayload', () => {
       expect(payload.isFastDelivery).toBe(false)
       expect(payload.isPhysical).toBe(false)
    })
+
+   it('maps the specs drafts onto the API payload', () => {
+      const payload = buildPayload(
+         {
+            ...fullValues,
+            attributes: [
+               { definitionId: 'd1', text: 'ABS' },
+               { definitionId: 'd2' },
+            ],
+            options: [{ title: ' رنگ ', values: [{ value: ' مشکی ' }] }],
+            variants: [{ values: ['مشکی'], stock: 4 }],
+         },
+         true
+      )
+
+      expect(payload.status).toBe('PUBLISHED')
+      expect(payload.attributeValues).toEqual([
+         { definitionId: 'd1', text: 'ABS' },
+      ])
+      expect(payload.options).toEqual([
+         {
+            id: null,
+            title: 'رنگ',
+            values: [{ id: null, value: 'مشکی' }],
+         },
+      ])
+      expect(payload.variants).toEqual([
+         {
+            id: null,
+            values: ['مشکی'],
+            sku: null,
+            price: null,
+            discount: null,
+            stock: 4,
+            isAvailable: true,
+         },
+      ])
+   })
+
+   it('marks draft saves as DRAFT', () => {
+      expect(buildPayload(fullValues, false).status).toBe('DRAFT')
+   })
 })
 
 describe('StepBasic', () => {
@@ -267,17 +309,31 @@ describe('StepReview', () => {
 
       const buttons = screen.getAllByRole('button', { name: 'ویرایش' })
 
-      expect(buttons).toHaveLength(4)
+      expect(buttons).toHaveLength(5)
       await user().click(buttons[0])
       await user().click(buttons[1])
       await user().click(buttons[2])
       await user().click(buttons[3])
+      await user().click(buttons[4])
 
       expect(onEditStep.mock.calls.map((call) => call[0])).toEqual([
          'basic',
          'media',
          'pricing',
          'organization',
+         'specs',
       ])
+   })
+
+   it('summarises the specs step', () => {
+      renderReview({
+         ...fullValues,
+         attributes: [{ definitionId: 'd1', text: 'ABS' }],
+         variants: [{ values: ['مشکی'], stock: 1 }],
+      })
+
+      expect(
+         screen.getByText(/مشخصه.*ترکیب تنوع/)
+      ).toBeInTheDocument()
    })
 })

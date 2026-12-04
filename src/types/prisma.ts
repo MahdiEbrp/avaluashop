@@ -11,6 +11,35 @@ export type ProductWithIncludes = Prisma.ProductGetPayload<{
    include: {
       brand: true
       categories: true
+      variants: {
+         select: {
+            price: true
+            discount: true
+            stock: true
+            isAvailable: true
+         }
+      }
+   }
+}>
+
+/* The product wizard's edit page hydrates from `productCatalogInclude`, so
+   its form needs the catalog relations typed as well. Kept separate from
+   `ProductWithIncludes` (the storefront card shape) on purpose: every other
+   consumer queries a narrower payload and must not be forced to carry
+   options/variants/attributeValues. */
+export type ProductWizardData = Prisma.ProductGetPayload<{
+   include: {
+      brand: true
+      categories: true
+      options: { include: { values: true } }
+      variants: {
+         include: {
+            optionValues: {
+               include: { optionValue: { include: { option: true } } }
+            }
+         }
+      }
+      attributeValues: { include: { definition: true; option: true } }
    }
 }>
 

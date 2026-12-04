@@ -1,11 +1,25 @@
 import { CATALOG_TAG } from '@/lib/catalog'
+import {
+   attributeValuesSchema,
+   productOptionsSchema,
+   productStatusSchema,
+   productVariantsSchema,
+} from '@/lib/catalog-schemas'
 import { mediaUrlSchema } from '@/lib/cloudinary'
 import { MAX_TOMAN } from '@/lib/money'
 import prisma from '@/lib/prisma'
+import {
+   CONFLICT_SYNC_CODES,
+   CatalogSyncError,
+   findMissingRequiredAttributes,
+   syncProductAttributeValues,
+   syncProductVariants,
+} from '@/lib/product-catalog-sync'
 import { adminId } from '@/lib/require-admin'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
+import { productCatalogInclude } from '@/app/api/admin/products/route'
 
 interface RouteContext {
    params: Promise<{ productId: string }>
@@ -27,12 +41,30 @@ const productPatchSchema = z
       isAvailable: z.boolean().optional(),
       isFastDelivery: z.boolean().optional(),
       isPhysical: z.boolean().optional(),
+      status: productStatusSchema.optional(),
+      /* The wizard always submits the COMPLETE catalog state, so these are
+         replace-semantics: omit a field to leave it untouched, submit it to
+         sync the whole set (empty array clears). */
+      attributeValues: attributeValuesSchema.optional(),
+      options: productOptionsSchema.optional(),
+      variants: productVariantsSchema.optional(),
    })
    .refine((value) => Object.keys(value).length > 0, {
       message: 'At least one field is required',
    })
 
 type ProductPatchInput = z.infer<typeof productPatchSchema>
+
+/** Thrown inside the patch transaction to roll it back with a 422. */
+class RequiredAttributesError extends Error {
+   readonly missing: string[]
+
+   constructor(missing: string[]) {
+      super('REQUIRED_ATTRIBUTES_MISSING')
+      this.name = 'RequiredAttributesError'
+      this.missing = missing
+   }
+}
 
 function unauthorized() {
    return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
@@ -68,17 +100,34 @@ async function verifyRelationsExist(input: ProductPatchInput) {
    return null
 }
 
-function buildProductUpdateData(input: ProductPatchInput, stock: number) {
-   const { categoryId, categoryIds, brandId, ...fields } = input
+function buildProductUpdateData(
+   input: ProductPatchInput,
+   stock: number,
+   variantCount: number
+) {
+   const {
+      categoryId,
+      categoryIds,
+      brandId,
+      status,
+      attributeValues,
+      options,
+      variants,
+      ...fields
+   } = input
    const resolvedCategoryIds = categoryIds ??
       (categoryId ? [categoryId] : [])
    return {
       ...fields,
+      ...(status === undefined ? {} : { status }),
       ...(brandId ? { brand: { connect: { id: brandId } } } : {}),
       ...(resolvedCategoryIds.length > 0
          ? { categories: { set: resolvedCategoryIds.map((id) => ({ id })) } }
          : {}),
-      ...(input.stock !== undefined && stock === 0
+      /* Legacy guard for variant-less products: stock 0 means unbuyable.
+         With variants, per-variant stock is the single source of truth and
+         the product column must not shadow it. */
+      ...(input.stock !== undefined && stock === 0 && variantCount === 0
          ? { isAvailable: false }
          : {}),
    }
@@ -96,7 +145,7 @@ export async function GET(req: Request, context: RouteContext) {
          )
       const product = await prisma.product.findUnique({
          where: { id: productId },
-         include: { categories: true, brand: true },
+         include: productCatalogInclude,
       })
       if (!product)
          return NextResponse.json(
@@ -129,7 +178,7 @@ export async function PATCH(req: Request, context: RouteContext) {
       const input = productPatchSchema.parse(await req.json())
       const existing = await prisma.product.findUnique({
          where: { id: productId },
-         select: { id: true, price: true, discount: true, stock: true },
+         select: { id: true, price: true, discount: true, stock: true, status: true },
       })
       if (!existing)
          return NextResponse.json(
@@ -150,19 +199,72 @@ export async function PATCH(req: Request, context: RouteContext) {
       const relationError = await verifyRelationsExist(input)
       if (relationError) return relationError
 
-      const product = await prisma.product.update({
-         where: { id: productId },
-         data: buildProductUpdateData(input, stock),
-         include: { categories: true, brand: true },
+      await prisma.$transaction(async (tx) => {
+         if (input.attributeValues !== undefined) {
+            await syncProductAttributeValues(
+               tx,
+               productId,
+               input.attributeValues
+            )
+         }
+         if (input.options !== undefined || input.variants !== undefined) {
+            await syncProductVariants(tx, productId, {
+               options: input.options ?? [],
+               variants: input.variants ?? [],
+            })
+         }
+         const variantCount = await tx.productVariant.count({
+            where: { productId },
+         })
+
+         const updated = await tx.product.update({
+            where: { id: productId },
+            data: buildProductUpdateData(input, stock, variantCount),
+         })
+
+         const status = input.status ?? existing.status
+         if (status === 'PUBLISHED') {
+            const categoryRows = await tx.product.findUnique({
+               where: { id: productId },
+               select: { categories: { select: { id: true } } },
+            })
+            const categoryIds = input.categoryIds ??
+               (input.categoryId
+                  ? [input.categoryId]
+                  : categoryRows?.categories.map((row) => row.id) ?? [])
+            const missing = await findMissingRequiredAttributes(
+               tx,
+               productId,
+               categoryIds
+            )
+            if (missing.length > 0) throw new RequiredAttributesError(missing)
+         }
+         return updated
       })
 
       revalidateTag(CATALOG_TAG, { expire: 0 })
-      return NextResponse.json(product)
+      const fresh = await prisma.product.findUnique({
+         where: { id: productId },
+         include: productCatalogInclude,
+      })
+      return NextResponse.json(fresh)
    } catch (error) {
       if (error instanceof SyntaxError || error instanceof ZodError) {
          return NextResponse.json(
             { message: 'INVALID_PRODUCT' },
             { status: 400 }
+         )
+      }
+      if (error instanceof RequiredAttributesError) {
+         return NextResponse.json(
+            { message: error.message, missing: error.missing },
+            { status: 422 }
+         )
+      }
+      if (error instanceof CatalogSyncError) {
+         return NextResponse.json(
+            { message: error.code },
+            { status: CONFLICT_SYNC_CODES.includes(error.code) ? 409 : 400 }
          )
       }
       console.error('[ADMIN_PRODUCT_PATCH]', error)
@@ -205,8 +307,12 @@ export async function DELETE(req: Request, context: RouteContext) {
       if (orders + cartItems + reviews + wishlists > 0) {
          const product = await prisma.product.update({
             where: { id: productId },
-            data: { isAvailable: false, stock: 0 },
-            select: { id: true, isAvailable: true, stock: true },
+            data: {
+               isAvailable: false,
+               stock: 0,
+               status: 'ARCHIVED',
+            },
+            select: { id: true, isAvailable: true, stock: true, status: true },
          })
          revalidateTag(CATALOG_TAG, { expire: 0 })
          return NextResponse.json({ ...product, archived: true })

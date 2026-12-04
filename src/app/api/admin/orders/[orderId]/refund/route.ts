@@ -38,7 +38,9 @@ export async function PATCH(req: Request, { params }: RouteContext) {
             userId: true,
             discountCodeId: true,
             user: { select: { email: true } },
-            orderItems: { select: { productId: true, count: true } },
+            orderItems: {
+               select: { productId: true, variantId: true, count: true },
+            },
             refund: {
                select: {
                   id: true,
@@ -89,6 +91,15 @@ export async function PATCH(req: Request, { params }: RouteContext) {
             nothing physical, so nothing is returned. */
          if (decision.action === 'complete') {
             for (const item of existing.orderItems) {
+               if (item.variantId) {
+                  /* Variant sales return VARIANT stock; `updateMany` so a
+                     since-deleted variant cannot fail the refund. */
+                  await tx.productVariant.updateMany({
+                     where: { id: item.variantId },
+                     data: { stock: { increment: item.count } },
+                  })
+                  continue
+               }
                await tx.product.update({
                   where: { id: item.productId },
                   data: { stock: { increment: item.count } },

@@ -19,6 +19,7 @@ export const CATALOG_TAG = 'catalog'
 export const getProductsJson = unstable_cache(
    async (): Promise<string> => {
       const products = await prisma.product.findMany({
+         where: { status: 'PUBLISHED' },
          include: { brand: true, categories: true },
          orderBy: { createdAt: 'desc' },
       })

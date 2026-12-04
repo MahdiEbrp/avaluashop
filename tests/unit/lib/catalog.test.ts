@@ -36,6 +36,7 @@ describe('lib/catalog', () => {
       )
       expect(second).toBe(first)
       expect(prismaMock.product.findMany).toHaveBeenCalledWith({
+         where: { status: 'PUBLISHED' },
          include: { brand: true, categories: true },
          orderBy: { createdAt: 'desc' },
       })
