@@ -315,7 +315,11 @@
     "allCategories": "همه دسته‌ها",
     "searchCategoryPlaceholder": "جستجوی دسته‌بندی...",
     "noCategoryFound": "دسته‌ای پیدا نشد.",
-    "availableOnly": "فقط کالاهای موجود"
+    "availableOnly": "فقط کالاهای موجود",
+    "facetTitle": "فیلتر مشخصات",
+    "clearFacets": "حذف فیلترها",
+    "facetYes": "دارد",
+    "facetNo": "ندارد"
   },
   "productDetail": {
     "notFoundTitle": "محصول پیدا نشد",
