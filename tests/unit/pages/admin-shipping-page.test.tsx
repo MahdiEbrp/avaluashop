@@ -9,6 +9,21 @@ import {
 
 import { present } from '../support/assert'
 import { jsonBody, rejectWith } from '../support/http'
+import { routerMock } from '../support/navigation'
+
+let currentSearchParams = new URLSearchParams()
+vi.mock('next/navigation', async () => {
+   const navigation = await import('../support/navigation')
+   return {
+      ...navigation,
+      useRouter: () => routerMock,
+      useSearchParams: () => currentSearchParams,
+   }
+})
+beforeEach(() => {
+   currentSearchParams = new URLSearchParams()
+   routerMock.push.mockClear()
+})
 
 const flat = {
    id: 'sm1',
@@ -97,12 +112,8 @@ describe('admin shipping page', () => {
       expect(screen.getAllByText('۴۵٬۰۰۰ تومان').length).toBeGreaterThan(0)
       expect(screen.getAllByText('رایگان').length).toBeGreaterThan(0)
       expect(screen.getByText(/رایگان از ۵۰۰٬۰۰۰ تومان/)).toBeInTheDocument()
-      expect(
-         screen.getAllByText(/تهران، کرج · 3 سفارش مرتبط/).length
-      ).toBeGreaterThan(0)
-      expect(
-         screen.getAllByText(/همه شهرها · 3 سفارش مرتبط/).length
-      ).toBeGreaterThan(0)
+      expect(screen.getAllByText(/تهران، کرج/).length).toBeGreaterThan(0)
+      expect(screen.getAllByText(/همه شهرها/).length).toBeGreaterThan(0)
       expect(
          screen.getAllByText(/محاسبه توسط شرکت حمل‌ونقل/).length
       ).toBeGreaterThan(0)
@@ -522,7 +533,7 @@ describe('admin shipping page — remaining branches', () => {
 
       expect(screen.getByLabelText('توضیحات (اختیاری)')).toHaveValue('توضیح')
       expect(screen.getByLabelText(/اولویت نمایش/)).toHaveValue(7)
-      expect(screen.getByText(/0 سفارش مرتبط/)).toBeInTheDocument()
+      expect(screen.getAllByText(/0 سفارش مرتبط/).length).toBeGreaterThan(0)
    })
 
    it('keeps carrier-priced methods out of the edit form', async () => {
@@ -541,5 +552,106 @@ describe('admin shipping page — remaining branches', () => {
       expect(editButtons[0]).toBeDisabled()
       expect(screen.getByText(/رایگان از ۰ تومان/)).toBeInTheDocument()
       expect(screen.getByLabelText('کد یکتا (انگلیسی)')).toHaveValue('')
+   })
+})
+
+describe('shipping filters and pagination', () => {
+   it('starts collapsed, submits a search and resets the page', async () => {
+      currentSearchParams = new URLSearchParams('page=2')
+      stubFetch(jsonResponse([flat]))
+      render(<ShippingPage />)
+      await waitFor(() => {
+         expect(screen.getByText('روش‌های ثبت‌شده (1)')).toBeInTheDocument()
+      })
+      const trigger = screen.getByRole('button', {
+         name: 'فیلتر روش‌های ارسال',
+      })
+      expect(trigger).toHaveAttribute('aria-expanded', 'false')
+      fireEvent.click(trigger)
+      fireEvent.click(screen.getByRole('button', { name: 'اعمال فیلتر' }))
+      expect(routerMock.push).toHaveBeenCalledWith('/admin/shipping')
+      fireEvent.change(screen.getByLabelText('جستجوی عنوان یا کد'), {
+         target: { value: ' Post ' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'اعمال فیلتر' }))
+      expect(routerMock.push).toHaveBeenCalledWith('/admin/shipping?q=Post')
+   })
+
+   it('auto-opens active filters and filters by search, status and type', async () => {
+      currentSearchParams = new URLSearchParams(
+         'q=POST&status=active&type=FlatRate'
+      )
+      stubFetch(jsonResponse([flat, free, freeAbove]))
+      render(<ShippingPage />)
+      expect(await screen.findByText('پست پیشتاز')).toBeInTheDocument()
+      expect(
+         screen.queryByText('ارسال رایگان', { selector: 'h3' })
+      ).not.toBeInTheDocument()
+      expect(
+         screen.getByRole('button', { name: 'فیلتر روش‌های ارسال' })
+      ).toHaveAttribute('aria-expanded', 'true')
+      fireEvent.change(screen.getByLabelText('وضعیت'), {
+         target: { value: 'inactive' },
+      })
+      expect(routerMock.push).toHaveBeenCalledWith(
+         '/admin/shipping?q=POST&status=inactive&type=FlatRate'
+      )
+      fireEvent.change(screen.getByLabelText('نوع ارسال'), {
+         target: { value: 'Free' },
+      })
+      expect(routerMock.push).toHaveBeenCalledWith(
+         '/admin/shipping?q=POST&status=active&type=Free'
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'پاک‌کردن فیلترها' }))
+      expect(routerMock.push).toHaveBeenCalledWith('/admin/shipping')
+   })
+
+   it('shows the filtered empty state and ignores invalid filters and page numbers', async () => {
+      currentSearchParams = new URLSearchParams(
+         'q=missing&status=invalid&type=invalid&page=-2'
+      )
+      stubFetch(jsonResponse([flat]))
+      render(<ShippingPage />)
+      expect(
+         await screen.findByText('روش ارسالی با این فیلترها پیدا نشد.')
+      ).toBeInTheDocument()
+      expect(screen.getByText('صفحه ۱ از ۱')).toBeInTheDocument()
+   })
+
+   it('paginates and preserves filters when navigating', async () => {
+      currentSearchParams = new URLSearchParams('status=active')
+      stubFetch(
+         jsonResponse(
+            Array.from({ length: 13 }, (_, i) => ({
+               ...flat,
+               id: String(i),
+               title: `روش ${i}`,
+            }))
+         )
+      )
+      const { unmount } = render(<ShippingPage />)
+      expect(await screen.findByText('روش 0')).toBeInTheDocument()
+      expect(screen.queryByText('روش 12')).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'بعدی' }))
+      expect(routerMock.push).toHaveBeenCalledWith(
+         '/admin/shipping?status=active&page=2'
+      )
+      unmount()
+      currentSearchParams = new URLSearchParams('status=active&page=2')
+      stubFetch(
+         jsonResponse(
+            Array.from({ length: 13 }, (_, i) => ({
+               ...flat,
+               id: String(i),
+               title: `روش ${i}`,
+            }))
+         )
+      )
+      render(<ShippingPage />)
+      expect(await screen.findByText('روش 12')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'قبلی' }))
+      expect(routerMock.push).toHaveBeenCalledWith(
+         '/admin/shipping?status=active&page=1'
+      )
    })
 })

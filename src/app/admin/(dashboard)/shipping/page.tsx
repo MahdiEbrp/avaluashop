@@ -1,9 +1,22 @@
 'use client'
 
+import { FiltersCard } from '@/components/admin/filters-card'
+import { AdminPageHeader } from '@/components/admin/shared/page-header'
+import { AdminStats } from '@/components/admin/shared/stats'
+import { Button } from '@/components/admin/ui/button'
+import { useSyncedState } from '@/hooks/use-synced-state'
 import { editableMethodType, parseAllowedCities } from '@/lib/shipping'
 import messages from '@/message/fa.json'
+import {
+   CheckCircle2Icon,
+   PackageIcon,
+   PlusIcon,
+   TruckIcon,
+   XCircleIcon,
+} from 'lucide-react'
 import { createTranslator, useTranslations } from 'next-intl'
-import { useCallback, useEffect, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { Suspense, useCallback, useEffect, useState } from 'react'
 
 interface Method {
    id: string
@@ -102,8 +115,28 @@ function priceLabel(method: Method) {
 }
 
 export default function ShippingPage() {
+   return (
+      <Suspense>
+         <ShippingContent />
+      </Suspense>
+   )
+}
+
+function ShippingContent() {
    const t = useTranslations('adminShipping')
    const commonT = useTranslations('common')
+   const router = useRouter()
+   const params = useSearchParams()
+   const urlQuery = params.get('q') ?? ''
+   const [query, setQuery] = useSyncedState(urlQuery)
+   const status = params.get('status') ?? ''
+   const type = params.get('type') ?? ''
+   const activeCount =
+      Number(Boolean(urlQuery)) +
+      Number(status === 'active' || status === 'inactive') +
+      Number(
+         ['FlatRate', 'Free', 'FreeAbove', 'CarrierCalculated'].includes(type)
+      )
    const [methods, setMethods] = useState<Method[]>([])
    const [draft, setDraft] = useState<Draft>(emptyDraft)
    const [editingId, setEditingId] = useState('')
@@ -111,6 +144,36 @@ export default function ShippingPage() {
    const [saving, setSaving] = useState(false)
    const [message, setMessage] = useState('')
    const [error, setError] = useState(false)
+
+   const filtered = methods.filter((method) => {
+      const matchesQuery = `${method.title} ${method.code}`
+         .toLocaleLowerCase()
+         .includes(urlQuery.trim().toLocaleLowerCase())
+      const matchesStatus =
+         (status !== 'active' && status !== 'inactive') ||
+         method.isActive === (status === 'active')
+      const matchesType =
+         !['FlatRate', 'Free', 'FreeAbove', 'CarrierCalculated'].includes(
+            type
+         ) || method.type === type
+      return matchesQuery && matchesStatus && matchesType
+   })
+   const rawPage = Number(params.get('page'))
+   const page = Number.isSafeInteger(rawPage) && rawPage > 0 ? rawPage : 1
+   const totalPages = Math.max(1, Math.ceil(filtered.length / 12))
+   const visible = filtered.slice((page - 1) * 12, page * 12)
+   const activeMethods = methods.filter((method) => method.isActive).length
+   const nf = new Intl.NumberFormat('fa-IR')
+
+   function updateUrl(changes: Record<string, string>) {
+      const next = new URLSearchParams(params.toString())
+      for (const [key, value] of Object.entries(changes)) {
+         if (value) next.set(key, value)
+         else next.delete(key)
+      }
+      const search = next.toString()
+      router.push(search ? `/admin/shipping?${search}` : '/admin/shipping')
+   }
 
    const load = useCallback(async () => {
       setLoading(true)
@@ -243,16 +306,53 @@ export default function ShippingPage() {
    }
 
    return (
-      <main className="my-6 space-y-6" dir="rtl">
-         <header>
-            <p className="text-sm text-muted-foreground">
-               {t('storeManagement')}
-            </p>
-            <h1 className="mt-1 text-2xl font-bold">{t('title')}</h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-               {t('subtitle')}
-            </p>
-         </header>
+      <main className="space-y-4 py-5 sm:py-6" dir="rtl">
+         <AdminPageHeader
+            title={t('title')}
+            description={t('subtitle')}
+            actions={
+               <Button asChild>
+                  <a href="#shipping-form">
+                     <PlusIcon className="me-2 h-4 w-4" aria-hidden="true" />
+                     {t('addMethod')}
+                  </a>
+               </Button>
+            }
+         />
+         <AdminStats
+            items={[
+               {
+                  id: 'total',
+                  label: t('statsTotal'),
+                  value: nf.format(methods.length),
+                  icon: TruckIcon,
+               },
+               {
+                  id: 'active',
+                  label: t('statsActive'),
+                  value: nf.format(activeMethods),
+                  tone: 'success',
+                  icon: CheckCircle2Icon,
+               },
+               {
+                  id: 'inactive',
+                  label: t('statsInactive'),
+                  value: nf.format(methods.length - activeMethods),
+                  icon: XCircleIcon,
+               },
+               {
+                  id: 'orders',
+                  label: t('statsOrders'),
+                  value: nf.format(
+                     methods.reduce(
+                        (sum, method) => sum + (method._count?.orders ?? 0),
+                        0
+                     )
+                  ),
+                  icon: PackageIcon,
+               },
+            ]}
+         />
 
          {/* Live carrier pricing is not connected: the operator must know that
              every method here is a hand-entered rate, or they will wait for a
@@ -273,7 +373,10 @@ export default function ShippingPage() {
             </p>
          )}
 
-         <section className="rounded-xl border p-5">
+         <section
+            id="shipping-form"
+            className="scroll-mt-6 rounded-xl border border-border bg-card p-5"
+         >
             <h2 className="mb-4 text-lg font-semibold">
                {editingId ? t('editMethod') : t('addMethod')}
             </h2>
@@ -414,81 +517,206 @@ export default function ShippingPage() {
             </form>
          </section>
 
+         <FiltersCard title={t('filtersTitle')} activeCount={activeCount}>
+            <form
+               className="grid gap-3 sm:grid-cols-3"
+               onSubmit={(event) => {
+                  event.preventDefault()
+                  updateUrl({ q: query.trim(), page: '' })
+               }}
+            >
+               <label className="space-y-1 text-sm">
+                  <span>{t('filterSearch')}</span>
+                  <input
+                     className={inputClass}
+                     value={query}
+                     onChange={(event) => {
+                        setQuery(event.target.value)
+                     }}
+                  />
+               </label>
+               <label className="space-y-1 text-sm">
+                  <span>{t('filterStatus')}</span>
+                  <select
+                     className={inputClass}
+                     value={status}
+                     onChange={(event) => {
+                        updateUrl({ status: event.target.value, page: '' })
+                     }}
+                  >
+                     <option value="">{t('filterAll')}</option>
+                     <option value="active">{t('active')}</option>
+                     <option value="inactive">{t('inactive')}</option>
+                  </select>
+               </label>
+               <label className="space-y-1 text-sm">
+                  <span>{t('filterType')}</span>
+                  <select
+                     className={inputClass}
+                     value={type}
+                     onChange={(event) => {
+                        updateUrl({ type: event.target.value, page: '' })
+                     }}
+                  >
+                     <option value="">{t('filterAllTypes')}</option>
+                     <option value="FlatRate">{t('typeFlatRate')}</option>
+                     <option value="Free">{t('typeFree')}</option>
+                     <option value="FreeAbove">{t('typeFreeAbove')}</option>
+                     <option value="CarrierCalculated">
+                        {t('typeCarrier')}
+                     </option>
+                  </select>
+               </label>
+               <div className="flex gap-2 sm:col-span-3">
+                  <Button type="submit" size="sm">
+                     {t('applyFilters')}
+                  </Button>
+                  <Button
+                     type="button"
+                     size="sm"
+                     variant="outline"
+                     onClick={() => {
+                        setQuery('')
+                        router.push('/admin/shipping')
+                     }}
+                  >
+                     {t('clearFilters')}
+                  </Button>
+               </div>
+            </form>
+         </FiltersCard>
          <section className="space-y-3">
             <h2 className="text-lg font-semibold">
-               {t('registeredHeading', { count: methods.length })}
+               {t('registeredHeading', { count: filtered.length })}
             </h2>
             {loading && (
                <p className="text-sm text-muted-foreground">{t('loading')}</p>
             )}
-            {!loading && methods.length === 0 && (
-               <p className="rounded-lg border p-5 text-sm text-muted-foreground">
-                  {t('empty')}
+            {!loading && filtered.length === 0 && (
+               <p className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
+                  {activeCount ? t('noMatches') : t('empty')}
                </p>
             )}
-            {!loading &&
-               methods.length > 0 &&
-               methods.map((method) => (
-                  <article
-                     key={method.id}
-                     className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4"
+            {!loading && visible.length > 0 && (
+               <div className="overflow-hidden rounded-xl border border-border bg-card">
+                  <div
+                     aria-hidden="true"
+                     className="hidden grid-cols-5 gap-3 bg-secondary/50 px-4 py-3 text-2xs font-semibold text-muted-foreground md:grid"
                   >
-                     <div className="min-w-0 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                           <h3 className="font-semibold">{method.title}</h3>
-                           <span className="rounded-full border px-2 py-0.5 text-xs">
-                              {method.isActive ? t('active') : t('inactive')}
-                           </span>
-                        </div>
-                        <p className="text-xs text-muted-foreground">
-                           {method.code} · {methodLabel(method.type)}
-                        </p>
-                        <p className="text-sm">{priceLabel(method)}</p>
-                        <p className="text-xs text-muted-foreground">
-                           {method.allowedCities.length > 0
-                              ? method.allowedCities.join(
-                                   commonT('listSeparator')
-                                )
-                              : t('allCities')}{' '}
-                           ·{' '}
-                           {t('relatedOrders', {
-                              count: method._count?.orders ?? 0,
-                           })}
-                        </p>
-                     </div>
-                     <div className="flex flex-wrap gap-2">
-                        <button
-                           type="button"
-                           onClick={() => {
-                              edit(method)
-                           }}
-                           disabled={method.type === 'CarrierCalculated'}
-                           className="rounded-lg border px-3 py-2 text-xs disabled:opacity-40"
+                     <span>{t('columnMethod')}</span>
+                     <span>{t('columnPrice')}</span>
+                     <span>{t('columnCities')}</span>
+                     <span>{t('columnOrders')}</span>
+                     <span>{t('columnActions')}</span>
+                  </div>
+                  <div className="divide-y divide-border">
+                     {visible.map((method) => (
+                        <article
+                           key={method.id}
+                           className="grid gap-3 p-4 transition-colors hover:bg-muted/30 md:grid-cols-5 md:items-center"
                         >
-                           {t('edit')}
-                        </button>
-                        <button
-                           type="button"
-                           onClick={() => {
-                              void toggle(method)
-                           }}
-                           className="rounded-lg border px-3 py-2 text-xs"
-                        >
-                           {method.isActive ? t('deactivate') : t('activate')}
-                        </button>
-                        <button
-                           type="button"
-                           onClick={() => {
-                              void disable(method)
-                           }}
-                           disabled={!method.isActive}
-                           className="rounded-lg border px-3 py-2 text-xs disabled:opacity-40"
-                        >
-                           {t('deleteStop')}
-                        </button>
-                     </div>
-                  </article>
-               ))}
+                           <div className="min-w-0 space-y-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                 <h3 className="font-semibold">
+                                    {method.title}
+                                 </h3>
+                                 <span className="rounded-full border px-2 py-0.5 text-xs">
+                                    {method.isActive
+                                       ? t('active')
+                                       : t('inactive')}
+                                 </span>
+                              </div>
+                              <p className="text-xs text-muted-foreground">
+                                 {method.code} · {methodLabel(method.type)}
+                              </p>
+                           </div>
+                           <p className="text-sm">{priceLabel(method)}</p>
+                           <p className="text-xs text-muted-foreground">
+                              {method.allowedCities.length > 0
+                                 ? method.allowedCities.join(
+                                      commonT('listSeparator')
+                                   )
+                                 : t('allCities')}{' '}
+                              <span className="md:hidden">
+                                 ·{' '}
+                                 {t('relatedOrders', {
+                                    count: method._count?.orders ?? 0,
+                                 })}
+                              </span>
+                           </p>
+                           <p className="hidden text-sm text-muted-foreground md:block">
+                              {t('relatedOrders', {
+                                 count: method._count?.orders ?? 0,
+                              })}
+                           </p>
+                           <div className="flex flex-wrap gap-2">
+                              <button
+                                 type="button"
+                                 onClick={() => {
+                                    edit(method)
+                                 }}
+                                 disabled={method.type === 'CarrierCalculated'}
+                                 className="rounded-lg border px-3 py-2 text-xs disabled:opacity-40"
+                              >
+                                 {t('edit')}
+                              </button>
+                              <button
+                                 type="button"
+                                 onClick={() => {
+                                    void toggle(method)
+                                 }}
+                                 className="rounded-lg border px-3 py-2 text-xs"
+                              >
+                                 {method.isActive
+                                    ? t('deactivate')
+                                    : t('activate')}
+                              </button>
+                              <button
+                                 type="button"
+                                 onClick={() => {
+                                    void disable(method)
+                                 }}
+                                 disabled={!method.isActive}
+                                 className="rounded-lg border px-3 py-2 text-xs disabled:opacity-40"
+                              >
+                                 {t('deleteStop')}
+                              </button>
+                           </div>
+                        </article>
+                     ))}
+                  </div>
+               </div>
+            )}
+            <div className="flex items-center justify-between text-sm">
+               <span className="text-muted-foreground">
+                  {t('pageOf', {
+                     page: nf.format(page),
+                     totalPages: nf.format(totalPages),
+                  })}
+               </span>
+               <div className="flex gap-2">
+                  <Button
+                     variant="outline"
+                     size="sm"
+                     disabled={page <= 1}
+                     onClick={() => {
+                        updateUrl({ page: String(page - 1) })
+                     }}
+                  >
+                     {commonT('previous')}
+                  </Button>
+                  <Button
+                     variant="outline"
+                     size="sm"
+                     disabled={page >= totalPages}
+                     onClick={() => {
+                        updateUrl({ page: String(page + 1) })
+                     }}
+                  >
+                     {commonT('next')}
+                  </Button>
+               </div>
+            </div>
          </section>
 
          <aside className="rounded-lg border p-4 text-sm leading-7 text-muted-foreground">
