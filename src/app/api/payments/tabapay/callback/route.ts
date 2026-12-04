@@ -18,10 +18,28 @@ function checkoutRedirect(
    return NextResponse.redirect(redirectUrl, { status: 303 })
 }
 
+async function isSettledPayment(paymentId: string, orderId: string) {
+   try {
+      const current = await prisma.payment.findUnique({
+         where: { id: paymentId },
+         select: { orderId: true, status: true, isSuccessful: true },
+      })
+      return (
+         current?.orderId === orderId &&
+         current.status === 'Paid' &&
+         current.isSuccessful
+      )
+   } catch (readError) {
+      console.error('[TABAPAY_CALLBACK_RECHECK]', readError)
+      return false
+   }
+}
+
 export async function GET(request: Request) {
    const url = new URL(request.url)
    const token = url.searchParams.get('token')
    let pendingOrderId: string | undefined
+   let pendingPaymentId: string | undefined
 
    if (!token || token.length > 128) {
       return checkoutRedirect('failed')
@@ -35,6 +53,7 @@ export async function GET(request: Request) {
 
       if (!payment) return checkoutRedirect('failed')
       pendingOrderId = payment.orderId
+      pendingPaymentId = payment.id
       if (payment.status === 'Paid' && payment.isSuccessful) {
          return checkoutRedirect('success', payment.orderId)
       }
@@ -68,6 +87,15 @@ export async function GET(request: Request) {
 
       return checkoutRedirect('success', payment.orderId)
    } catch (error) {
+      if (
+         error instanceof Error &&
+         error.message === 'PAYMENT_STATE_CONFLICT' &&
+         pendingPaymentId &&
+         pendingOrderId &&
+         (await isSettledPayment(pendingPaymentId, pendingOrderId))
+      ) {
+         return checkoutRedirect('success', pendingOrderId)
+      }
       console.error('[TABAPAY_CALLBACK]', error)
       // Unknown provider outcomes are never treated as payment failure.
       return checkoutRedirect('pending', pendingOrderId)

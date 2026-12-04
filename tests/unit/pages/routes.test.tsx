@@ -22,7 +22,9 @@ import { signJWT } from '@/lib/jwt'
 import { revokeTokenJti } from '@/lib/session-store'
 import { render, screen } from '@testing-library/react'
 
+import { resetCacheMock } from '../support/cache'
 import { prismaMock } from '../support/db'
+import { serialize } from 'next-mdx-remote/serialize'
 import { setCookies, setHeaders } from '../support/headers'
 import { NotFoundError, RedirectError, redirect } from '../support/navigation'
 
@@ -44,11 +46,12 @@ vi.mock('next/navigation', async (importOriginal) => {
 
    return { ...actual, ...navigation }
 })
+vi.mock('next/cache', () => import('../support/cache'))
 vi.mock('next-mdx-remote', () => ({
    MDXRemote: ({ source }: { source: string }) => <article>{source}</article>,
 }))
 vi.mock('next-mdx-remote/serialize', () => ({
-   serialize: (source: string) => Promise.resolve({ source }),
+   serialize: vi.fn((source: string) => Promise.resolve({ source })),
 }))
 
 describe('root layout', () => {
@@ -205,6 +208,43 @@ describe('blog', () => {
       expect(screen.getByRole('heading', { name: 'Post' })).toBeInTheDocument()
       expect(screen.getByText('# body')).toBeInTheDocument()
       expect(screen.getByText('Other')).toBeInTheDocument()
+      expect(prismaMock.blog.findMany).toHaveBeenCalledWith({
+         where: { slug: { not: 'post' } },
+         include: { author: { select: { name: true } } },
+         orderBy: [{ createdAt: 'desc' }, { slug: 'asc' }],
+         take: 3,
+      })
+   })
+
+   it('caches compiled MDX by content while reading posts on each request', async () => {
+      resetCacheMock()
+      vi.mocked(serialize).mockClear()
+      prismaMock.blog.findMany.mockResolvedValue([])
+      prismaMock.blog.findUnique.mockResolvedValue({
+         slug: 'cached',
+         title: 'Cached',
+         content: '# original',
+         author: null,
+      })
+      await BlogPostPage({ params: Promise.resolve({ slug: 'cached' }) })
+      await BlogPostPage({ params: Promise.resolve({ slug: 'cached' }) })
+      expect(serialize).toHaveBeenCalledTimes(1)
+      expect(serialize).toHaveBeenCalledWith('# original', {
+         blockJS: true,
+         blockDangerousJS: true,
+      })
+      prismaMock.blog.findUnique.mockResolvedValue({
+         slug: 'cached',
+         title: 'Cached',
+         content: '# updated',
+         author: null,
+      })
+      await BlogPostPage({ params: Promise.resolve({ slug: 'cached' }) })
+      expect(serialize).toHaveBeenCalledTimes(2)
+      expect(serialize).toHaveBeenLastCalledWith('# updated', {
+         blockJS: true,
+         blockDangerousJS: true,
+      })
    })
 
    it('renders empty content fallback and calls notFound when slug does not exist', async () => {

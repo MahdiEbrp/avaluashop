@@ -1,0 +1,48 @@
+# Adopting Prisma migration history
+
+The repository has not yet adopted Prisma Migrate. Production currently uses the
+existing release runbook and the two idempotent SQL files invoked by
+`scripts/vercel-build.sh`; the owner password-reset SQL is an operator step.
+Do not enable `migrate deploy` or remove those steps until the baseline below
+has been generated, reviewed, tested, and marked on **each** existing database.
+`migrate resolve` records history; it does not apply schema changes.
+
+## Preparation (schema owner, not the application runtime role)
+
+1. Back up each database and test restoration. Confirm that all three historical
+   SQL changes have been applied and that the live schema matches the committed
+   Prisma schema. Investigate and resolve all drift rather than marking a
+   mismatched database as baselined. Preserve any intentional database objects
+   that Prisma does not model (grants, extensions, triggers and custom indexes).
+2. With the Prisma 7 schema engine available, generate and review a baseline:
+
+   ```bash
+   mkdir -p prisma/migrations/0_baseline
+   npx prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script > prisma/migrations/0_baseline/migration.sql
+   ```
+
+   Review the SQL and add any necessary non-Prisma objects. Commit the resulting
+   baseline and migration lock file after testing it on an empty throwaway DB.
+3. Compare each existing database with the schema using a reviewed
+   `prisma migrate diff` invocation appropriate for Prisma 7; do not resolve a
+   baseline over unapplied SQL or unexplained drift. Test on a restored copy.
+4. Only for a matching **existing** database, set `DATABASE_URL` to its direct
+   schema-owner connection and run:
+
+   ```bash
+   npx prisma migrate resolve --applied 0_baseline
+   npx prisma migrate status
+   ```
+
+   For a **new empty** database do not resolve the baseline: apply it with
+   `npx prisma migrate deploy` instead. Verify tables, constraints, grants,
+   installation and application behaviour on both paths.
+5. After every target has been baselined and staging has passed, switch release
+   automation to `prisma migrate deploy` using a schema-owner connection, not
+   the DML-only runtime role. Ensure no old build can run the old SQL concurrently.
+   Record the cutover and rollback procedure, and stop applying the historical
+   SQL separately. Future reviewed migrations must be generated and committed.
+
+The baseline cannot be generated or verified in this environment: the Prisma
+schema-engine download host is inaccessible, and there is no live database
+available for comparison. This document is a plan, not a completed migration.
