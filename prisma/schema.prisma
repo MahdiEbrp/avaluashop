@@ -81,6 +81,9 @@ model Owner {
   /// OTP-only operator, keeps working with no password at all.
   passwordHash      String?   @db.Text
   passwordUpdatedAt DateTime?
+  /// SHA-256 digest of a single-use password reset token.
+  passwordResetHash String?   @unique
+  passwordResetExpiresAt DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

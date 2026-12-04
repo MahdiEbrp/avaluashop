@@ -155,6 +155,7 @@ const order = {
 const user = {
    id: 'u1',
    name: 'Ada',
+   createdAt: new Date('2024-01-01'),
    email: 'a@b.co',
    phone: '0912',
    isBanned: false,
@@ -530,6 +531,9 @@ describe('admin list pages', () => {
 
    it('users list with nullable fields and pagination', async () => {
       prismaMock.user.findMany.mockResolvedValue([
+         ...Array.from({ length: 12 }, (_, i) => ({
+            ...user, id: `u${i + 10}`, name: `نام ${i}`, createdAt: new Date('2025-01-01'),
+         })),
          user,
          { ...user, id: 'u2', name: null, email: null, phone: null },
       ])
@@ -539,8 +543,8 @@ describe('admin list pages', () => {
          await UsersPage({ searchParams: Promise.resolve({ page: '2' }) })
       )
 
-      expect(screen.getByText('مشتریان (۴۵)')).toBeInTheDocument()
-      expect(screen.getByText('Ada')).toBeInTheDocument()
+      expect(screen.getByText('کاربران (۴۵)')).toBeInTheDocument()
+      expect(screen.getAllByText('Ada')[0]).toBeInTheDocument()
       expect(screen.getByRole('link', { name: 'قبلی' })).toBeInTheDocument()
       expect(screen.getByRole('link', { name: 'بعدی' })).toBeInTheDocument()
       unmount()
@@ -550,7 +554,7 @@ describe('admin list pages', () => {
       render(
          await UsersPage({ searchParams: Promise.resolve({ page: 'invalid' }) })
       )
-      expect(screen.getByText('مشتریان (۰)')).toBeInTheDocument()
+      expect(screen.getByText('کاربران (۰)')).toBeInTheDocument()
    })
 
    it('payments list', async () => {

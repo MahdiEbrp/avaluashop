@@ -28,6 +28,7 @@ vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
 )
 vi.mock('next/cache', () => import('../support/cache'))
+vi.mock('next/headers', () => import('../support/headers'))
 vi.mock('react-hot-toast', () => ({
    toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
 }))
@@ -95,7 +96,7 @@ describe('empty admin collections still render their headings', () => {
          'هنوز محصولی ثبت نشده',
          ProductsPage,
       ],
-      ['users', () => prismaMock.user.findMany, 'مشتریان (۰)', 'موردی یافت نشد.', UsersPage],
+      ['users', () => prismaMock.user.findMany, 'کاربران (۰)', 'هنوز حسابی ثبت نشده است.', UsersPage],
       ['orders', () => prismaMock.order.findMany, 'سفارش‌ها (۰)', 'هنوز سفارشی ثبت نشده', OrdersPage],
       [
          'payments',
@@ -434,8 +435,8 @@ describe('admin users table without rows', () => {
 
       render(await UsersPage({ searchParams: Promise.resolve({}) }))
 
-      expect(screen.getByText('مشتریان (۰)')).toBeInTheDocument()
-      expect(screen.getByText('موردی یافت نشد.')).toBeInTheDocument()
+      expect(screen.getByText('کاربران (۰)')).toBeInTheDocument()
+      expect(screen.getByText('هنوز حسابی ثبت نشده است.')).toBeInTheDocument()
    })
 })
 
