@@ -126,7 +126,7 @@ export default async function BannersPage({
             <div className="flex gap-2">
                {query.page > 1 ? (
                   <Link
-                     className="rounded-lg border px-3 py-2"
+                     className="rounded-lg border border-border px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                      href={bannersPageUrl(params, query.page - 1)}
                   >
                      {commonT('previous')}
@@ -134,14 +134,14 @@ export default async function BannersPage({
                ) : (
                   <span
                      aria-disabled="true"
-                     className="rounded-lg border px-3 py-2 text-muted-foreground/60"
+                     className="rounded-lg border border-border px-3 py-2 text-muted-foreground/60"
                   >
                      {commonT('previous')}
                   </span>
                )}
                {query.page < pages ? (
                   <Link
-                     className="rounded-lg border px-3 py-2"
+                     className="rounded-lg border border-border px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                      href={bannersPageUrl(params, query.page + 1)}
                   >
                      {commonT('next')}
@@ -149,7 +149,7 @@ export default async function BannersPage({
                ) : (
                   <span
                      aria-disabled="true"
-                     className="rounded-lg border px-3 py-2 text-muted-foreground/60"
+                     className="rounded-lg border border-border px-3 py-2 text-muted-foreground/60"
                   >
                      {commonT('next')}
                   </span>

@@ -1,6 +1,7 @@
 import { BannerFilters } from '@/app/admin/(dashboard)/banners/components/filters'
 import { BannersTable } from '@/app/admin/(dashboard)/banners/components/table'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { toast } from 'react-hot-toast'
 
 import { routerMock } from '../support/navigation'
@@ -60,26 +61,50 @@ describe('banner filters', () => {
          '/admin/banners?q=%D9%81%D8%B1%D9%88%D8%B4'
       )
    })
-   it('opens for active filters, preserves them and supports clearing', () => {
+   it('opens for active filters, preserves them and supports clearing', async () => {
       search = new URLSearchParams('q=test&status=active&page=3')
       render(<BannerFilters categories={[{ id: 'c1', title: 'کفش' }]} />)
       expect(
          screen.getByRole('button', { name: 'فیلتر بنرها' })
       ).toHaveAttribute('aria-expanded', 'true')
-      fireEvent.change(screen.getByLabelText('دسته‌بندی'), {
-         target: { value: 'c1' },
-      })
+      const user = userEvent.setup({ pointerEventsCheck: 0 })
+      await user.click(screen.getByRole('combobox', { name: 'دسته‌بندی' }))
+      await user.click(await screen.findByRole('option', { name: 'کفش' }))
       expect(routerMock.push).toHaveBeenCalledWith(
          '/admin/banners?q=test&status=active&category=c1'
       )
-      fireEvent.change(screen.getByLabelText('وضعیت'), {
-         target: { value: 'inactive' },
-      })
+      await user.click(screen.getByRole('combobox', { name: 'وضعیت' }))
+      await user.click(await screen.findByRole('option', { name: 'غیرفعال' }))
       expect(routerMock.push).toHaveBeenCalledWith(
          '/admin/banners?q=test&status=inactive'
       )
       fireEvent.click(screen.getByRole('button', { name: 'پاک‌کردن فیلترها' }))
       expect(routerMock.push).toHaveBeenCalledWith('/admin/banners')
+   })
+   it('clears individual selects and normalizes an invalid status', async () => {
+      search = new URLSearchParams('status=inactive&category=c1')
+      render(<BannerFilters categories={[{ id: 'c1', title: 'کفش' }]} />)
+      const user = userEvent.setup({ pointerEventsCheck: 0 })
+      await user.click(screen.getByRole('combobox', { name: 'وضعیت' }))
+      await user.click(
+         await screen.findByRole('option', { name: 'همه وضعیت‌ها' })
+      )
+      expect(routerMock.push).toHaveBeenCalledWith('/admin/banners?category=c1')
+      await user.click(screen.getByRole('combobox', { name: 'دسته‌بندی' }))
+      await user.click(
+         await screen.findByRole('option', { name: 'همه دسته‌بندی‌ها' })
+      )
+      expect(routerMock.push).toHaveBeenCalledWith(
+         '/admin/banners?status=inactive'
+      )
+   })
+   it('shows the default for an invalid status', () => {
+      search = new URLSearchParams('status=invalid')
+      render(<BannerFilters categories={[]} />)
+      fireEvent.click(screen.getByRole('button', { name: 'فیلتر بنرها' }))
+      expect(screen.getByRole('combobox', { name: 'وضعیت' })).toHaveTextContent(
+         'همه وضعیت‌ها'
+      )
    })
 })
 
