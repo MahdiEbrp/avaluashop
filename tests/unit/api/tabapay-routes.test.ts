@@ -453,6 +453,57 @@ describe('GET /api/payments/tabapay/callback', () => {
       expect(releasePendingOrder).not.toHaveBeenCalled()
    })
 
+   it.each([
+      [{ orderId: 'order-1', status: 'Paid', isSuccessful: true }, 'success'],
+      [{ orderId: 'other', status: 'Paid', isSuccessful: true }, 'pending'],
+      [
+         { orderId: 'order-1', status: 'Processing', isSuccessful: false },
+         'pending',
+      ],
+      [{ orderId: 'order-1', status: 'Paid', isSuccessful: false }, 'pending'],
+      [null, 'pending'],
+   ])('rechecks a payment conflict: %j', async (current, result) => {
+      prismaMock.payment.findUnique
+         .mockResolvedValueOnce({
+            id: 'payment-1',
+            orderId: 'order-1',
+            status: 'Processing',
+            isSuccessful: false,
+            payable: 10_000,
+         })
+         .mockResolvedValueOnce(current)
+      vi.mocked(completePendingOrder).mockRejectedValueOnce(
+         new Error('PAYMENT_STATE_CONFLICT')
+      )
+      const response = await tabapayCallbackGET(callback())
+      expect(response.headers.get('location')).toContain(
+         `payment=${result}&orderId=order-1`
+      )
+      expect(prismaMock.payment.findUnique).toHaveBeenLastCalledWith({
+         where: { id: 'payment-1' },
+         select: { orderId: true, status: true, isSuccessful: true },
+      })
+   })
+
+   it('keeps pending if a conflict recheck fails', async () => {
+      prismaMock.payment.findUnique
+         .mockResolvedValueOnce({
+            id: 'payment-1',
+            orderId: 'order-1',
+            status: 'Processing',
+            isSuccessful: false,
+            payable: 10_000,
+         })
+         .mockRejectedValueOnce(new Error('database unavailable'))
+      vi.mocked(completePendingOrder).mockRejectedValueOnce(
+         new Error('PAYMENT_STATE_CONFLICT')
+      )
+      const response = await tabapayCallbackGET(callback())
+      expect(response.headers.get('location')).toContain(
+         'payment=pending&orderId=order-1'
+      )
+   })
+
    it('redirects to a failure page when the token is missing', async () => {
       const response = await tabapayCallbackGET(
          get({}, 'https://avaluashop.vercel.app/api/payments/tabapay/callback')

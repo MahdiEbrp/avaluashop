@@ -141,7 +141,7 @@ describe('MDX components', () => {
       expect(
          screen.getByRole('heading', { name: 'Section' })
       ).toBeInTheDocument()
-      expect(screen.getByAltText('diagram')).toBeInTheDocument()
+      expect(screen.getByAltText('diagram').parentElement).toHaveClass('relative', 'aspect-video')
    })
 
 })

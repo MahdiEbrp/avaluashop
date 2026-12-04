@@ -15,10 +15,10 @@ type CalloutProps = Readonly<{
 
 function MDXImage({ alt, src }: MDXImageProps) {
    return (
-      <div className="my-6 w-full">
+      <div className="relative my-6 aspect-video w-full">
          <Image
             alt={alt}
-            className="mx-auto rounded-lg"
+            className="rounded-lg object-contain"
             src={src}
             fill
             sizes="(min-width: 1000px) 30vw, 50vw"

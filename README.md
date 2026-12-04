@@ -29,10 +29,7 @@ one build, one deployment.
 └── tests/                   e2e + stress suites, plus Vitest unit tests
 ```
 
-Storefront and admin share **one Prisma schema**, one `src/lib/prisma.ts`, one set of auth helpers
-and one proxy. Previously they were two apps with duplicated schemas and auth code, then a monorepo
-with a workspace — now a single package at the repository root: `npm install` once, `npm run dev`
-once, no `-w` flags, no per-workspace `node_modules` to reason about.
+Storefront and admin share one Prisma schema, Prisma client and auth helpers.
 
 ## 🥂 Features
 
@@ -241,8 +238,10 @@ npm run db:push     # apply schema
 npm run db:studio   # browse data
 ```
 
-There is a **single** schema at `prisma/schema.prisma` shared by the storefront and the admin
-panel (previously two identical copies that had to be kept in sync by hand).
+The shared schema is in `prisma/schema.prisma`. Production schema changes require the
+[release runbook](docs/release-runbook.md); `db:push` is for local development and
+must not be run blindly against production. The planned migration-history adoption is
+outlined in [the migration plan](docs/migration-adoption.md).
 
 ## 🛸 Deploying
 
@@ -252,7 +251,7 @@ It is now **one Vercel project**:
 | -------------- | ----------------------- |
 | Root Directory | `.` (repository root)   |
 | Framework      | Next.js (auto-detected) |
-| Build Command  | `next build` (default)  |
+| Build Command  | `npm run vercel-build` (Vercel default for this project) |
 
 Set the environment variables from the table above, then deploy.
 
@@ -262,74 +261,10 @@ vercel
 
 One domain serves everything: `/` is the storefront, `/admin` is the admin panel.
 
-## 🧹 Design-system linting
+## 🧹 Linting
 
-Linting is not just "does it parse". The repo runs [`@shadcn/lint`](https://github.com/shadcn-ui/lint)
-across every `.ts`/`.tsx` file in the repository — storefront **and** admin — and **all six rules are
-errors**. They are not advisory, and they are all currently at zero.
-
-| rule                     | what it enforces                                                            | findings |
-| ------------------------ | --------------------------------------------------------------------------- | -------- |
-| `no-restyle`             | a primitive owns its colour/typography/shape/motion; callers pick a variant | **0**    |
-| `no-raw-colors`          | no `neutral-200`, `red-700`, `zinc-900`… — only theme tokens                | **0**    |
-| `no-arbitrary-values`    | nothing off the spacing/radius/type scale                                   | **0**    |
-| `no-inline-styles`       | no `style={{…}}` for anything a class can express                           | **0**    |
-| `no-unknown-classes`     | every class must be one Tailwind actually emits                             | **0**    |
-| `require-static-classes` | class lists must be static strings, so they can be analysed                 | **0**    |
-
-`no-restyle` allows `layout` and `spacing` (composition at the page level is normal); everything
-else must live in the primitive. `no-arbitrary-values` allows only intrinsically relational
-geometry — viewport units, percentages, `calc()`, `inherit` — everything else must be a token.
-
-**There are no warnings.** `npm run lint` is `eslint . --max-warnings 0`, so a single warning fails
-the build exactly like an error does. The current run is **0 problems across the tree**.
-
-That covers all **729 rules: 601 at `error`, 0 at `warn`, 128 off** (each off-rule for a stated
-reason). Eight plugins are stacked on top of `eslint-config-next`: `typescript-eslint`
-(`strictTypeChecked` + `stylisticTypeChecked`, i.e. full type-aware linting through
-`projectService`), `unicorn`, `sonarjs`, `import-x`, `jsx-a11y` (the `strict` preset),
-`eslint-comments`, `no-secrets` and `security` — the last two promoted to `error` rule by rule.
-`eslint-config-next` ships 24 of its own rules at `warn` and switches off
-`react/jsx-no-target-blank`; those are raised to `error` in the root config too. The full list and
-the per-plugin counts live in `eslint.config.mjs`.
-
-Everything the stricter set surfaced was fixed at the source — 3,379 findings on the first
-type-aware run, 0 now. No `eslint-disable` comment exists anywhere in the tree: the last three
-(file-level `no-img-element` and an unnamed `eslint-disable-next-line` in `CompareImage`, plus a
-`@ts-ignore` on the legacy `defaultProps` bag) were replaced with `<Image fill>`, a complete
-dependency array and destructured parameter defaults.
-
-The React 19 compiler rules are on and clean too. `react-hooks/set-state-in-effect` used to have 19
-findings; all three idioms behind them were replaced rather than muted:
-
-| idiom                                                             | replacement                                                              |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `useState(false)` + `useEffect(() => setMounted(true), [])`       | `useIsClient()` — `useSyncExternalStore` with a `false` server snapshot  |
-| `useEffect(() => setValue(prop), [prop])`                         | `useSyncedState(prop)` — React's documented "adjust state during render" |
-| copying a value into state from an effect (user, cart, `loading`) | derive it during render, or read it as an external store                 |
-
-The guest cart is now a real external store (`useLocalCart`), and `loading` in the user context is
-`authenticated && user === null` instead of a second piece of state kept in sync by hand.
-
-One narrowly-scoped exemption remains, because the rule cannot physically be satisfied:
-
-- `src/emails/**` — react-email renders through its own `<Tailwind>` runtime, which knows the stock
-  palette but not this project's `@theme` tokens; a semantic token would emit
-  `hsl(var(--…))` into an email client with no stylesheet to resolve it. `no-inline-styles`,
-  `no-raw-colors` and `no-arbitrary-values` are off for these files. The other three rules
-  still apply.
-
-### What the linter actually caught
-
-Enabling it was not cosmetic. It found genuine breakage:
-
-- `callout`, `tweet`, `author` and `origin-top-center` were **not real Tailwind classes** — no CSS
-  was ever generated for them, so those styles silently did nothing.
-- `destructive` on toast actions was a dead marker class; those selectors now key off
-  `data-variant="destructive"`, matching upstream shadcn.
-- `border-neutral-200 bg-white dark:bg-neutral-700`-style pairs were hardcoded duplicates of the
-  theme. All 46 distinct raw colours (132 usages) now go through semantic tokens, which is also why
-  dark mode stopped needing hardcoded overrides.
+`npm run lint` runs ESLint across the repository with zero warnings permitted. The
+configuration and design-system rules are maintained in `eslint.config.mjs`.
 
 ## 🧪 Tests
 
@@ -337,10 +272,10 @@ Three suites. The unit suite is fast and hermetic; the other two are real: they 
 build (`next start`) against a live PostgreSQL and talk to it over HTTP.
 
 ```bash
-npm run test:unit            # Vitest, 1,706 tests across 88 files
+npm run test:unit            # Vitest unit tests
 npm run test:unit:coverage   # the same, gated at 100% on every metric
-npm run test:e2e             # 139 assertions
-npm run test:stress          # 15 assertions
+npm run test:e2e             # end-to-end tests
+npm run test:stress          # load and concurrency tests
 npm test                     # e2e then stress
 ```
 
@@ -371,21 +306,15 @@ if something already answers there, so you never accidentally test a stale build
 - validation (missing title → 400) and authorisation (anonymous write → 401, nothing persisted)
 - RTL, the Baloo Bhaijaan 2 font stack, and page-weight sanity
 
-It found four real defects on its first run, all now fixed: `DELETE /api/admin/brands/[id]` hit
-`prisma.category` and returned 500, `GET /api/profile` returned 500 for an unverified account, both
-logout endpoints redirected instead of answering 200, and the admin brand route's log tags were
-copy-pasted from categories.
-
 **`test:stress`** ramps 10 → 25 → 50 → 100 concurrent closed-loop clients for 10s each over real
 keep-alive sockets, then a 50-client authenticated API burst, then a 400-request simultaneous spike.
 It asserts zero dropped connections, zero 5xx, every response a 200, p95 under 4s, throughput that
-does not collapse, and server RSS that does not run away. Latest run: **5,894 requests, 0 errors,
-peak 228 req/s** (authenticated JSON), 400/400 on the spike, 228 MB → 396 MB RSS.
+does not collapse, and server RSS that does not run away.
 
 ## 📝 Notes
 
-- Database-backed routes render dynamically (`export const dynamic = 'force-dynamic'`), so new
-  products and orders appear immediately and `next build` does not require a live database.
+- Storefront database-backed routes render dynamically. Blog MDX compilation is cached by content
+  for up to one hour, while posts and recommendations are read on every request.
 - `middleware.ts` has been migrated to Next 16's `proxy.ts`.
 - Schema releases follow `docs/release-runbook.md` (diff → backup → apply → verify → rollback);
   launch-time environment checks live in `docs/staging-signoff.md`.

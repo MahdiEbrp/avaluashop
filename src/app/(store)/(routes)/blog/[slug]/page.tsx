@@ -4,6 +4,7 @@ import prisma from '@/lib/prisma'
 import { useTranslations } from 'next-intl'
 import { MDXRemote } from 'next-mdx-remote'
 import { serialize } from 'next-mdx-remote/serialize'
+import { unstable_cache } from 'next/cache'
 import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -17,6 +18,15 @@ async function loadBlog(slug: string) {
       include: { author: { select: { name: true } } },
    })
 }
+
+// Cache by content rather than slug: an external edit is visible immediately
+// while unchanged MDX does not need to be compiled on each dynamic request.
+const compileMdx = unstable_cache(
+   (content: string) =>
+      serialize(content, { blockJS: true, blockDangerousJS: true }),
+   ['blog-mdx-v1'],
+   { revalidate: 3600, tags: ['blog-mdx'] }
+)
 
 export const dynamic = 'force-dynamic'
 
@@ -34,14 +44,13 @@ export default async function Blog({
    }
 
    const recommendations = await prisma.blog.findMany({
+      where: { slug: { not: slug } },
       include: { author: { select: { name: true } } },
+      orderBy: [{ createdAt: 'desc' }, { slug: 'asc' }],
       take: 3,
    })
 
-   const mdx = await serialize(blog.content ?? '', {
-      blockJS: true,
-      blockDangerousJS: true,
-   })
+   const mdx = await compileMdx(blog.content ?? '')
 
    return (
       <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
