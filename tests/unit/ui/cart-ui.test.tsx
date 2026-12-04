@@ -4,7 +4,7 @@ import { Receipt } from '@/app/(store)/(routes)/cart/components/receipt'
 import { Skeleton } from '@/app/(store)/(routes)/cart/components/skeleton'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
-import { last } from '../support/assert'
+import { last, present } from '../support/assert'
 import { routerMock } from '../support/navigation'
 
 vi.mock('next/navigation', async (importOriginal) => {
@@ -141,8 +141,9 @@ describe('cart Item', () => {
       cartValue.cart = {
          items: [{ productId: 'p1', product, count: 1 }],
       } as never
-      const fetchMock = vi.fn(() =>
-         Promise.resolve(Response.json({ items: [] }))
+      const fetchMock = vi.fn(
+         (_url: string, _init?: RequestInit) =>
+            Promise.resolve(Response.json({ items: [] }))
       )
       vi.stubGlobal('fetch', fetchMock)
 
@@ -334,8 +335,9 @@ describe('cart — variant lines', () => {
       cartValue.cart = {
          items: [{ productId: 'p1', variantId: 'v1', variant, product, count: 1 }],
       } as never
-      const fetchMock = vi.fn(() =>
-         Promise.resolve(Response.json({ items: [] }))
+      const fetchMock = vi.fn(
+         (_url: string, _init?: RequestInit) =>
+            Promise.resolve(Response.json({ items: [] }))
       )
       vi.stubGlobal('fetch', fetchMock)
 
@@ -361,7 +363,7 @@ describe('cart — variant lines', () => {
          expect.objectContaining({ method: 'POST' })
       )
       const body = JSON.parse(
-         String(fetchMock.mock.calls[0][1]?.body)
+         present(fetchMock.mock.calls[0][1]).body as string
       ) as Record<string, unknown>
       expect(body).toEqual({ productId: 'p1', count: 2, variantId: 'v1' })
       vi.unstubAllGlobals()

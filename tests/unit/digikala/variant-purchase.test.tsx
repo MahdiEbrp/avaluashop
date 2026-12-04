@@ -190,14 +190,14 @@ describe('VariantPurchase', () => {
 
       expect(addToCartValue.changeCount).toHaveBeenCalledWith(1)
       const lastCall = addToCartCalls.at(-1)
-      expect(lastCall.product).toMatchObject({
+      expect(lastCall?.product).toMatchObject({
          id: 'p1',
          price: 1500,
          discount: 100,
          stock: 2,
          isAvailable: true,
       })
-      expect(lastCall.variant).toEqual({
+      expect(lastCall?.variant).toEqual({
          id: 'v2',
          title: 'قرمز / ۴۲',
          price: 1500,
@@ -210,7 +210,7 @@ describe('VariantPurchase', () => {
       renderPurchase()
 
       const lastCall = addToCartCalls.at(-1)
-      expect(lastCall.variant).toBeNull()
-      expect(lastCall.product).toMatchObject({ price: 1000, stock: 7 })
+      expect(lastCall?.variant).toBeNull()
+      expect(lastCall?.product).toMatchObject({ price: 1000, stock: 7 })
    })
 })

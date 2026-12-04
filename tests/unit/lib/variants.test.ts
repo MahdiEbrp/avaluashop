@@ -68,8 +68,8 @@ describe('lib/variants — combinations', () => {
       /* 50^3 = 125 000 > cap: the count clamps instead of allocating. */
       expect(countCombinations(options)).toBe(MAX_VARIANTS_PER_PRODUCT + 1)
       expect(exceedsVariantCap(options)).toBe(true)
-      expect(countCombinations([{ title: 'a', values: big }])).toBe(50)
-      expect(exceedsVariantCap([{ title: 'a', values: big }])).toBe(false)
+      expect(countCombinations([{ values: big }])).toBe(50)
+      expect(exceedsVariantCap([{ values: big }])).toBe(false)
    })
 })
 

@@ -379,7 +379,7 @@ describe('ProductForm required-attributes gate', () => {
 
 describe('ProductForm specs hydration', () => {
    const catalog = {
-      ...existing,
+      ...(existing as object),
       status: 'PUBLISHED',
       options: [
          {

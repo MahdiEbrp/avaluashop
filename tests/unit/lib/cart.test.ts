@@ -116,7 +116,7 @@ describe('lib/cart — shapeCartForClient', () => {
    })
 
    it('returns a cart without items as-is', () => {
-      const cart = { userId: 'u1' }
+      const cart = { userId: 'u1', items: undefined }
 
       expect(shapeCartForClient(cart)).toBe(cart)
    })
@@ -173,7 +173,12 @@ describe('lib/cart — shapeCartForClient', () => {
       })
 
       expect(
-         shaped?.items.map((item) => item.variant?.title)
+         shaped?.items.map(
+            (item) =>
+               (
+                  item as unknown as { variant?: { title?: string | null } }
+               ).variant?.title
+         )
       ).toEqual([null, null, 'سفید'])
    })
 })

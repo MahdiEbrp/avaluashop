@@ -721,7 +721,10 @@ describe('/api/admin/products/:id/variants', () => {
          productContext()
       )
       expect(malformed.status).toBe(400)
-      const anonymous = await variantsPOST(json({ variants: [] }))
+      const anonymous = await variantsPOST(
+         json({ variants: [] }),
+         productContext()
+      )
       expect(anonymous.status).toBe(401)
    })
 })
@@ -815,7 +818,10 @@ describe('/api/admin/products/:id/variants/:variantId', () => {
 
    it('PATCH needs at least one field and auth', async () => {
       const empty = await variantPATCH(json({}, ADMIN), variantContext())
-      const anonymous = await variantPATCH(json({ stock: 1 }))
+      const anonymous = await variantPATCH(
+         json({ stock: 1 }),
+         variantContext()
+      )
       expect(empty.status).toBe(400)
       expect(anonymous.status).toBe(401)
    })
@@ -1207,7 +1213,8 @@ describe('admin catalog routes — guards and failures', () => {
 
    it('category attributes DELETE requires auth, an id pair, and 500s cleanly', async () => {
       const anonymous = await categoryAttributesDELETE(
-         get({}, 'http://localhost/api/admin/categories/cat-1/attributes?attributeId=attr-1')
+         get({}, 'http://localhost/api/admin/categories/cat-1/attributes?attributeId=attr-1'),
+         categoryContext()
       )
       expect(anonymous.status).toBe(401)
 
@@ -1233,10 +1240,13 @@ describe('admin catalog routes — guards and failures', () => {
    })
 
    it('variant matrix GET/POST and single variant PATCH require auth', async () => {
-      const matrixGet = await variantsGET(get())
-      const matrixPost = await variantsPOST(json({ variants: [] }))
-      const singlePatch = await variantPATCH(json({ stock: 1 }))
-      const singleDelete = await variantDELETE(get())
+      const matrixGet = await variantsGET(get(), productContext())
+      const matrixPost = await variantsPOST(
+         json({ variants: [] }),
+         productContext()
+      )
+      const singlePatch = await variantPATCH(json({ stock: 1 }), variantContext())
+      const singleDelete = await variantDELETE(get(), variantContext())
       expect(matrixGet.status).toBe(401)
       expect(matrixPost.status).toBe(401)
       expect(singlePatch.status).toBe(401)

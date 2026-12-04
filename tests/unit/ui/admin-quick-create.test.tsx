@@ -7,6 +7,7 @@ import { Form } from '@/components/admin/ui/form'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useForm, type UseFormReturn } from 'react-hook-form'
+import { present } from '../support/assert'
 
 vi.mock('react-hot-toast', () => ({
    toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
@@ -127,7 +128,7 @@ describe('StepBasic — brand quick-create', () => {
       const { toast } = await import('react-hot-toast')
       const onBrandCreated = vi.fn()
       const fetch = vi.fn(
-         () =>
+         (_url: string, _init?: RequestInit) =>
             Response.json(
                { id: 'br2', title: 'Nova', created: true },
                { status: 201 }
@@ -149,7 +150,9 @@ describe('StepBasic — brand quick-create', () => {
          '/api/admin/brands/quick-create',
          expect.objectContaining({ method: 'POST' })
       )
-      expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({
+      expect(
+         JSON.parse(present(fetch.mock.calls[0][1]).body as string)
+      ).toEqual({
          title: 'Nova',
       })
       expect(probeOf('brandId')).toBe('br2')

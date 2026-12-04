@@ -26,6 +26,8 @@ const cartState = {
       items: {
          productId: string
          count: number
+         variantId?: string | null
+         variant?: { title: string; price: number; discount: number }
          product: { title: string; price: number; discount: number }
       }[]
    },
