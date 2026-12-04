@@ -1,8 +1,11 @@
 # Adopting Prisma migration history
 
 The repository has not yet adopted Prisma Migrate. Production currently uses the
-existing release runbook and the two idempotent SQL files invoked by
+existing release runbook and the three idempotent SQL files invoked by
 `scripts/vercel-build.sh`; the owner password-reset SQL is an operator step.
+The splitter used by that script (`scripts/split-sql.mjs`) is dollar-quote
+aware, so `DO $$ ... $$` blocks with internal semicolons are single
+statements.
 Do not enable `migrate deploy` or remove those steps until the baseline below
 has been generated, reviewed, tested, and marked on **each** existing database.
 `migrate resolve` records history; it does not apply schema changes.
