@@ -11,8 +11,15 @@ import type { MiniCartData, MiniCartLine, CartTotals } from '@/types/cart'
  * Unit price/discount of a cart line: the variant's override when present,
  * otherwise the product's own price. A variant discount can never exceed its
  * effective price (same clamp as `resolveVariantSale` on the server).
+ *
+ * Exported because the cart page rows and the checkout summary render the
+ * same variant-aware unit price. The parameter is the structural subset both
+ * `LocalCartItem` and the checkout's looser `CartLine` satisfy.
  */
-function lineUnitSale(item: LocalCartItem): { price: number; discount: number } {
+export function lineUnitSale(item: {
+   product?: { price?: number | null; discount?: number | null } | null
+   variant?: { price?: number | null; discount?: number | null } | null
+}): { price: number; discount: number } {
    const product = item.product
    const variant = item.variant
    /* `??` matches the DB semantics: a null variant price/discount inherits

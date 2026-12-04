@@ -10,6 +10,7 @@ import {
    normalizeIranianPostalCode,
    normalizePersianText,
 } from '@/lib/address'
+import { lineUnitSale } from '@/lib/mini-cart'
 import { roundToman } from '@/lib/money'
 import { redirectToPayment } from '@/lib/payments/redirect'
 import messages from '@/message/fa.json'
@@ -48,6 +49,13 @@ interface ShippingMethod {
 interface CartLine {
    productId: string
    count: number
+   variantId?: string | null
+   /** Variant override snapshot; null price/discount inherit the product. */
+   variant?: {
+      title: string | null
+      price: number | null
+      discount: number | null
+   } | null
    product: { price: number; discount: number; title: string }
 }
 
@@ -440,14 +448,16 @@ function CheckoutContent() {
    )
 
    const totals = useMemo(() => {
-      /* The cart API sends plain numbers; the context type is loose. */
+      /* The cart API sends plain numbers; the context type is loose. Unit
+         prices are variant-aware: a variant override inherits the product
+         value when null, exactly like the order the server will charge. */
       const items = (cart?.items ?? []) as readonly CartLine[]
       const subtotal = items.reduce(
-         (sum, item) => sum + item.count * item.product.price,
+         (sum, item) => sum + item.count * lineUnitSale(item).price,
          0
       )
       const productDiscount = items.reduce(
-         (sum, item) => sum + item.count * item.product.discount,
+         (sum, item) => sum + item.count * lineUnitSale(item).discount,
          0
       )
       const afterDiscount = Math.max(0, subtotal - productDiscount)
@@ -858,19 +868,26 @@ function CheckoutContent() {
                </CardHeader>
                <CardContent className="space-y-4">
                   <div className="space-y-3">
-                     {(cart.items as readonly CartLine[]).map((item) => (
-                        <div
-                           key={item.productId}
-                           className="flex justify-between gap-3 text-sm"
-                        >
-                           <span>
-                              {item.product.title} × {money.format(item.count)}
-                           </span>
-                           <span className="whitespace-nowrap">
-                              {toman(item.count * item.product.price)}
-                           </span>
-                        </div>
-                     ))}
+                      {(cart.items as readonly CartLine[]).map((item) => (
+                         <div
+                            /* Two variants of one product are two summary
+                               lines — key by product+variant. */
+                            key={`${item.productId}:${item.variantId ?? ''}`}
+                            className="flex justify-between gap-3 text-sm"
+                         >
+                            <span>
+                               {item.variant?.title
+                                  ? `${item.product.title} — ${item.variant.title}`
+                                  : item.product.title}{' '}
+                               × {money.format(item.count)}
+                            </span>
+                            <span className="whitespace-nowrap">
+                               {toman(
+                                  item.count * lineUnitSale(item).price
+                               )}
+                            </span>
+                         </div>
+                      ))}
                   </div>
                   <div className="space-y-2 border-t pt-3 text-sm">
                      <div className="space-y-1">

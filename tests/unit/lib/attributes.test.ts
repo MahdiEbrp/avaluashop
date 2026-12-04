@@ -1,5 +1,6 @@
 import {
    AttributeValueError,
+   buildSpecGroups,
    findMissingRequiredAttributes,
    formatAttributeValue,
    isAttributeType,
@@ -284,5 +285,88 @@ describe('lib/attributes — display formatting', () => {
          formatAttributeValue(row({ valueDate: new Date('nope') }))
       ).toBeNull()
       expect(formatAttributeValue(row({ valueNumber: Number.NaN }))).toBeNull()
+   })
+})
+const specDefinition = (
+   key: string,
+   name: string,
+   extra: { unit?: string | null; showOnProductPage?: boolean } = {}
+) => ({
+   key,
+   name,
+   unit: extra.unit ?? null,
+   showOnProductPage: extra.showOnProductPage ?? true,
+})
+
+const specRow = (
+   def: ReturnType<typeof specDefinition>,
+   value: Record<string, unknown> = {}
+) => ({
+   definition: def,
+   valueText: null,
+   valueNumber: null,
+   valueBoolean: null,
+   valueDate: null,
+   option: null,
+   ...value,
+})
+
+describe('lib/attributes — spec groups', () => {
+   it('groups rows by definition in first-seen order', () => {
+      const weight = specDefinition('weight', 'وزن')
+      const warranty = specDefinition('warranty', 'گارانتی')
+
+      const groups = buildSpecGroups([
+         specRow(weight, { valueText: '250 گرم' }),
+         specRow(warranty, { valueText: '۱۸ ماه' }),
+         specRow(weight, { option: { label: 'استیل' } }),
+      ])
+
+      expect(groups).toEqual([
+         {
+            title: 'وزن',
+            rows: [
+               { label: 'وزن', value: '250 گرم' },
+               { label: 'وزن', value: 'استیل' },
+            ],
+         },
+         { title: 'گارانتی', rows: [{ label: 'گارانتی', value: '۱۸ ماه' }] },
+      ])
+   })
+
+   it('drops hidden definitions, empty values and the groups they empty', () => {
+      const groups = buildSpecGroups([
+         specRow(specDefinition('secret', 'محرمانه', { showOnProductPage: false }), {
+            valueText: 'پنهان',
+         }),
+         specRow(specDefinition('material', 'جنس'), { valueText: '' }),
+         specRow(specDefinition('weight', 'وزن', { unit: 'کیلوگرم' }), {
+            valueNumber: 1.2,
+         }),
+      ])
+
+      /* The hidden and the empty-text rows leave no group behind at all. */
+      expect(groups).toEqual([
+         { title: 'وزن', rows: [{ label: 'وزن', value: '1.2 کیلوگرم' }] },
+      ])
+   })
+
+   it('renders booleans with the caller labels and dates as ISO days', () => {
+      const groups = buildSpecGroups(
+         [
+            specRow(specDefinition('warranty', 'گارانتی'), { valueBoolean: true }),
+            specRow(specDefinition('launch', 'تاریخ عرضه'), {
+               valueDate: new Date('2026-03-05T10:00:00Z'),
+            }),
+         ],
+         ['بله', 'خیر']
+      )
+
+      expect(groups[0].rows[0].value).toBe('بله')
+      expect(groups[1].rows[0].value).toBe('2026-03-05')
+   })
+
+   it('returns no groups for an empty catalog', () => {
+      expect(buildSpecGroups([])).toEqual([])
    })
 })

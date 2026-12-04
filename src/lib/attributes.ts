@@ -1,4 +1,5 @@
 import { slugify } from '@/lib/slugify'
+import type { TechSpecGroup } from '@/types/product'
 
 /**
  * Pure catalog-attribute logic: key normalisation, value validation against
@@ -351,4 +352,53 @@ export function formatAttributeValue(
       return row.valueDate.toISOString().slice(0, 10)
    }
    return null
+}
+
+/* ------------------------------------------------------------------ *
+ * PDP specification table — attribute-driven spec groups
+ * ------------------------------------------------------------------ */
+
+/** One `ProductAttributeValue` row shaped for the spec table. */
+export interface SpecAttributeRow extends AttributeValueRow {
+   definition: {
+      key: string
+      name: string
+      unit: string | null
+      showOnProductPage: boolean
+   }
+}
+
+/**
+ * Group stored attribute values into «مشخصات فنی» table groups — one group
+ * per attribute definition, in first-seen order. Rows whose definition hides
+ * from the product page, or whose value formats to nothing (an empty TEXT
+ * cell, for instance), are dropped; a group whose rows all drop disappears
+ * too, so the table never renders an empty section.
+ */
+export function buildSpecGroups(
+   rows: readonly SpecAttributeRow[],
+   booleanLabels?: readonly [string, string]
+): TechSpecGroup[] {
+   const groups: TechSpecGroup[] = []
+   const byKey = new Map<string, TechSpecGroup>()
+
+   for (const row of rows) {
+      const { definition } = row
+      if (!definition.showOnProductPage) continue
+      const value = formatAttributeValue(row, {
+         unit: definition.unit,
+         booleanLabels,
+      })
+      if (value === null) continue
+
+      let group = byKey.get(definition.key)
+      if (!group) {
+         group = { title: definition.name, rows: [] }
+         byKey.set(definition.key, group)
+         groups.push(group)
+      }
+      group.rows.push({ label: definition.name, value })
+   }
+
+   return groups
 }

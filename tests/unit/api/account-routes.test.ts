@@ -90,6 +90,41 @@ describe('GET & PATCH /api/profile', () => {
       })
    })
 
+   it('shapes the cart variant lines with their display title', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({
+         isBanned: false,
+         phone: '0912',
+         email: 'a@b.co',
+         name: 'Ada',
+         birthday: null,
+         addresses: [],
+         wishlist: [],
+         cart: {
+            items: [
+               {
+                  productId: 'p1',
+                  count: 2,
+                  variant: {
+                     id: 'v1',
+                     optionValues: [{ optionValue: { value: 'مشکی' } }],
+                  },
+               },
+            ],
+         },
+      })
+
+      const response = await profileGET(get(USER))
+      const body = (await response.json()) as {
+         cart?: { items: { variant?: { id?: string; title?: string } }[] }
+      }
+
+      expect(response.status).toBe(200)
+      expect(body.cart?.items[0].variant).toMatchObject({
+         id: 'v1',
+         title: 'مشکی',
+      })
+   })
+
    it('answers 403 for a missing, unverified, or banned account', async () => {
       prismaMock.user.findUnique.mockResolvedValueOnce(null)
       const res1 = await profileGET(get(USER))

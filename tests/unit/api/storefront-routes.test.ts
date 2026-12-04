@@ -153,6 +153,37 @@ describe('/api/cart', () => {
       })
    })
 
+   it('GET folds the variant option values into a display title', async () => {
+      prismaMock.cart.findUnique.mockResolvedValue({
+         userId: 'user-1',
+         items: [
+            {
+               productId: 'p1',
+               count: 1,
+               variant: {
+                  id: 'v1',
+                  price: null,
+                  optionValues: [
+                     { optionValue: { value: 'مشکی' } },
+                     { optionValue: { value: '۲۵۶GB' } },
+                  ],
+               },
+            },
+         ],
+      })
+
+      const response = await cartGET(get(USER))
+      const body = (await response.json()) as {
+         items: { variant?: { id?: string; title?: string } }[]
+      }
+
+      expect(response.status).toBe(200)
+      expect(body.items[0].variant).toMatchObject({
+         id: 'v1',
+         title: 'مشکی / ۲۵۶GB',
+      })
+   })
+
    it('GET answers 500 on a database failure', async () => {
       prismaMock.cart.findUnique.mockRejectedValue(new Error('down'))
 
@@ -281,6 +312,37 @@ describe('/api/cart', () => {
             count: 1,
          },
       })
+   })
+
+   it('POST shapes the refreshed cart lines the same way', async () => {
+      prismaMock.product.findFirst.mockResolvedValue({ id: 'p1' })
+      prismaMock.productVariant.findFirst.mockResolvedValue({ id: 'v1' })
+      prismaMock.cart.upsert.mockResolvedValue({})
+      prismaMock.cartItem.findFirst.mockResolvedValue(null)
+      prismaMock.cartItem.create.mockResolvedValue({})
+      prismaMock.cart.findUnique.mockResolvedValue({
+         userId: 'user-1',
+         items: [
+            {
+               productId: 'p1',
+               count: 1,
+               variant: {
+                  id: 'v1',
+                  optionValues: [{ optionValue: { value: 'قرمز' } }],
+               },
+            },
+         ],
+      })
+
+      const response = await cartPOST(
+         json({ productId: 'p1', count: 1, variantId: 'v1' }, USER)
+      )
+      const body = (await response.json()) as {
+         items: { variant?: { title?: string } }[]
+      }
+
+      expect(response.status).toBe(200)
+      expect(body.items[0].variant?.title).toBe('قرمز')
    })
 
    it('POST answers 404 for a variant of another product', async () => {

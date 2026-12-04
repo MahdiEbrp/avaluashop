@@ -3,9 +3,11 @@ import {
    buildCombinations,
    countCombinations,
    exceedsVariantCap,
+   isVariantValueAvailable,
    planVariantSync,
    resolveEffectiveSale,
    resolveVariantSale,
+   selectVariantForSelection,
    variantTitleOf,
    type DesiredVariantForPlan,
    type ExistingVariantForPlan,
@@ -267,5 +269,90 @@ describe('lib/variants — titles', () => {
       expect(variantTitleOf(null)).toBeNull()
       expect(variantTitleOf([])).toBeNull()
       expect(variantTitleOf([{ value: '' }])).toBeNull()
+   })
+})
+const selectableVariant = (
+   id: string,
+   values: Record<string, string>,
+   overrides: { isAvailable?: boolean; stock?: number } = {}
+) => ({
+   id,
+   values,
+   isAvailable: overrides.isAvailable ?? true,
+   stock: overrides.stock ?? 5,
+})
+
+describe('lib/variants — storefront selection', () => {
+   it('resolves nothing without a selection', () => {
+      expect(
+         selectVariantForSelection([selectableVariant('v1', { color: 'red' })], {})
+      ).toBeUndefined()
+   })
+
+   it('matches only a full combination on every axis', () => {
+      const variants = [
+         selectableVariant('v1', { color: 'red', size: '40' }),
+         selectableVariant('v2', { color: 'red', size: '42' }),
+      ]
+
+      /* Partial selection: no variant offers "just" one of the two axes. */
+      expect(
+         selectVariantForSelection(variants, { color: 'red' })
+      ).toBeUndefined()
+      expect(
+         selectVariantForSelection(variants, { color: 'red', size: '40' })?.id
+      ).toBe('v1')
+      expect(
+         selectVariantForSelection(variants, { color: 'red', size: '42' })?.id
+      ).toBe('v2')
+      expect(
+         selectVariantForSelection(variants, { color: 'blue', size: '40' })
+      ).toBeUndefined()
+   })
+
+   it('ignores a variant offering fewer axes than the selection', () => {
+      const variants = [selectableVariant('v1', { color: 'red' })]
+
+      expect(
+         selectVariantForSelection(variants, { color: 'red', size: '40' })
+      ).toBeUndefined()
+      expect(selectVariantForSelection(variants, { color: 'red' })?.id).toBe(
+         'v1'
+      )
+   })
+
+   it('gates a value on a sellable variant agreeing with the other axes', () => {
+      const variants = [
+         selectableVariant('v1', { color: 'red', size: '40' }),
+         selectableVariant('v2', { color: 'blue', size: '42' }, { stock: 0 }),
+         selectableVariant('v3', { color: 'green', size: '40' }, { isAvailable: false }),
+         selectableVariant('v4', { color: 'blue', size: '40' }),
+      ]
+
+      /* Empty selection: only values with a sellable variant are pickable. */
+      expect(isVariantValueAvailable(variants, {}, 'color', 'red')).toBe(true)
+      expect(isVariantValueAvailable(variants, {}, 'color', 'blue')).toBe(true)
+      expect(isVariantValueAvailable(variants, {}, 'color', 'green')).toBe(
+         false
+      )
+      expect(isVariantValueAvailable(variants, {}, 'color', 'white')).toBe(
+         false
+      )
+
+      /* After picking red, size 42 loses its only (in-stock) variant. */
+      expect(
+         isVariantValueAvailable(variants, { color: 'red' }, 'size', '40')
+      ).toBe(true)
+      expect(
+         isVariantValueAvailable(variants, { color: 'red' }, 'size', '42')
+      ).toBe(false)
+
+      /* The axis under test is exempt from the agreement check. */
+      expect(
+         isVariantValueAvailable(variants, { size: '42' }, 'color', 'blue')
+      ).toBe(false)
+      expect(
+         isVariantValueAvailable(variants, { size: '40' }, 'color', 'red')
+      ).toBe(true)
    })
 })

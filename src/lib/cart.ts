@@ -121,3 +121,45 @@ export function adjustLocalCartCount(
 
    return cart
 }
+
+/**
+ * Shape a Prisma cart for the client APIs (`/api/cart`, `/api/profile`):
+ * derive each variant line's display title — the `ProductVariant` table has
+ * no title column — so the mini cart, the cart page and the checkout summary
+ * all read the same flat `LocalCartItem`-compatible snapshot instead of
+ * re-deriving «مشکی / ۲۵۶GB» in every component.
+ */
+export function shapeCartForClient<
+   TCart extends {
+      items?:
+         | readonly {
+              variant?: {
+                 optionValues?: readonly {
+                    optionValue?: { value?: string | null } | null
+                 }[] | null
+              } | null
+           }[]
+         | null
+   },
+>(cart: TCart | null | undefined): TCart | null | undefined {
+   if (!cart?.items) return cart
+
+   return {
+      ...cart,
+      items: cart.items.map((item) =>
+         item.variant
+            ? {
+                 ...item,
+                 variant: {
+                    ...item.variant,
+                    title:
+                       item.variant.optionValues
+                          ?.map((link) => link.optionValue?.value ?? '')
+                          .filter((value) => value.length > 0)
+                          .join(' / ') || null,
+                 },
+              }
+            : item
+      ),
+   }
+}

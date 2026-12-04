@@ -243,3 +243,185 @@ describe('cart removal request failures', () => {
    })
 
 })
+
+describe('cart — variant lines', () => {
+   const variant = {
+      id: 'v1',
+      title: 'مشکی',
+      price: 150,
+      discount: 20,
+      image: '/v1.png',
+   }
+
+   it('prices the receipt with the variant override', () => {
+      cartValue.cart = {
+         items: [
+            {
+               productId: 'p1',
+               variantId: 'v1',
+               variant,
+               product: { price: 100, discount: 10 },
+               count: 2,
+            },
+         ],
+      } as never
+
+      render(<Receipt />)
+
+      /* 2 × (۱۵۰ − ۲۰): the variant overrides, not the product values. */
+      expect(screen.getByText('۳۰۰ تومان')).toBeInTheDocument()
+      expect(screen.getByText('۴۰ تومان')).toBeInTheDocument()
+      expect(screen.getByText('۲۶۰ تومان')).toBeInTheDocument()
+   })
+
+   it('renders the variant title, override price and its own line count', () => {
+      cartValue.cart = {
+         items: [
+            { productId: 'p1', variantId: 'v1', variant, product, count: 5 },
+            { productId: 'p1', variantId: 'v2', variant: { ...variant, id: 'v2' }, product, count: 2 },
+         ],
+      } as never
+
+      render(
+         <Item
+            cartItem={{
+               productId: 'p1',
+               variantId: 'v2',
+               variant: { ...variant, id: 'v2' },
+               product,
+               count: 2,
+            }}
+         />
+      )
+
+      expect(screen.getByRole('heading', { name: 'Shoe — مشکی' })).toBeInTheDocument()
+      expect(screen.getByText('۱۵۰ تومان')).toBeInTheDocument()
+      expect(screen.getByText('۱۳۰ تومان')).toBeInTheDocument()
+      /* The sibling variant's 5 must not leak into this line's stepper.
+         (The count button prints the raw number, not Persian digits.) */
+      expect(screen.getByRole('button', { name: '2' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: '5' })).not.toBeInTheDocument()
+   })
+
+   it('counts each variant line separately for guests', () => {
+      cartValue.cart = {
+         items: [
+            { productId: 'p1', variantId: 'v1', variant, product, count: 3 },
+         ],
+      } as never
+
+      render(
+         <Item
+            cartItem={{
+               productId: 'p1',
+               variantId: 'v9',
+               variant: { ...variant, id: 'v9' },
+               product,
+               count: 0,
+            }}
+         />
+      )
+
+      /* A different variant of the same product starts at zero. */
+      expect(
+         screen.getByRole('button', { name: /افزودن به سبد خرید/i })
+      ).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: '3' })).not.toBeInTheDocument()
+   })
+
+   it('posts the variantId for authenticated users', async () => {
+      authValue.authenticated = true
+      cartValue.cart = {
+         items: [{ productId: 'p1', variantId: 'v1', variant, product, count: 1 }],
+      } as never
+      const fetchMock = vi.fn(() =>
+         Promise.resolve(Response.json({ items: [] }))
+      )
+      vi.stubGlobal('fetch', fetchMock)
+
+      render(
+         <Item
+            cartItem={{
+               productId: 'p1',
+               variantId: 'v1',
+               variant,
+               product,
+               count: 1,
+            }}
+         />
+      )
+
+      await act(() => {
+         fireEvent.click(screen.getByRole('button', { name: 'افزایش تعداد' }))
+         return Promise.resolve()
+      })
+
+      expect(fetchMock).toHaveBeenCalledWith(
+         '/api/cart',
+         expect.objectContaining({ method: 'POST' })
+      )
+      const body = JSON.parse(
+         String(fetchMock.mock.calls[0][1]?.body)
+      ) as Record<string, unknown>
+      expect(body).toEqual({ productId: 'p1', count: 2, variantId: 'v1' })
+      vi.unstubAllGlobals()
+   })
+
+   it('pushes a guest line carrying the variant snapshot', async () => {
+      cartValue.cart = { items: [] } as never
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => Promise.resolve(Response.json(product)))
+      )
+
+      render(
+         <Item
+            cartItem={{
+               productId: 'p1',
+               variantId: 'v1',
+               variant,
+               product,
+               count: 0,
+            }}
+         />
+      )
+
+      await act(() => {
+         fireEvent.click(
+            screen.getByRole('button', { name: /افزودن به سبد خرید/i })
+         )
+         return Promise.resolve()
+      })
+
+      expect(cartValue.dispatchCart).toHaveBeenCalled()
+      const dispatched = cartValue.dispatchCart.mock.calls[0][0]
+      expect(dispatched.items[0]).toMatchObject({
+         productId: 'p1',
+         variantId: 'v1',
+         count: 1,
+         variant: { id: 'v1', title: 'مشکی' },
+      })
+      vi.unstubAllGlobals()
+   })
+
+   it('falls back to the variant title when the product snapshot is gone', () => {
+      cartValue.cart = { items: [] } as never
+
+      render(
+         <Item
+            cartItem={{
+               productId: 'p1',
+               variantId: 'v1',
+               variant,
+               count: 1,
+            }}
+         />
+      )
+
+      expect(
+         screen.getByRole('heading', { name: 'مشکی' })
+      ).toBeInTheDocument()
+      /* No product snapshot: the line total renders as zero. */
+      expect(screen.getByText('۱۳۰ تومان')).toBeInTheDocument()
+   })
+})

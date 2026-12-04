@@ -308,6 +308,41 @@ describe('checkout — order summary', () => {
       expect(screen.getByText('۲۶۲ تومان')).toBeInTheDocument()
    })
 
+   it('prices variant lines with their override and titles them with the variant', async () => {
+      cartState.cart = {
+         items: [
+            {
+               productId: 'p1',
+               count: 2,
+               variantId: 'v1',
+               variant: { title: 'مشکی', price: 150, discount: 20 },
+               product: { title: 'گردنبند', price: 100, discount: 5 },
+            },
+            {
+               productId: 'p2',
+               count: 1,
+               product: { title: 'شال', price: 50, discount: 0 },
+            },
+         ],
+      }
+      stubFetch(() => Promise.resolve(jsonResponse([address])))
+
+      render(<CheckoutPage />)
+      await screen.findByRole('radio')
+
+      expect(
+         screen.getByText('گردنبند — مشکی × ۲')
+      ).toBeInTheDocument()
+      expect(screen.getByText('شال × ۱')).toBeInTheDocument()
+      /* Line money uses the variant unit price: 2 × ۱۵۰. */
+      expect(screen.getByText('۳۰۰ تومان')).toBeInTheDocument()
+      /* subtotal ۳۵۰, discount ۴۰ (2×۲۰), after ۳۱۰, tax ۹٪ → ۲۸, payable ۳۳۸. */
+      expect(screen.getByText('۳۵۰ تومان')).toBeInTheDocument()
+      expect(screen.getByText('۴۰ تومان')).toBeInTheDocument()
+      expect(screen.getByText('۲۸ تومان')).toBeInTheDocument()
+      expect(screen.getByText('۳۳۸ تومان')).toBeInTheDocument()
+   })
+
    it('tells the shopper that online payment is not wired up', async () => {
       stubFetch(() => Promise.resolve(jsonResponse([address])))
 

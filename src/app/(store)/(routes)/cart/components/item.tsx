@@ -12,6 +12,7 @@ import {
    getCountInCart,
    getLocalCart,
 } from '@/lib/cart'
+import { lineUnitSale } from '@/lib/mini-cart'
 import { useCartContext } from '@/state/Cart'
 import { MinusIcon, PlusIcon, X } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -32,7 +33,7 @@ export const Item = ({ cartItem }: Readonly<ItemProps>) => {
    const { authenticated } = useAuthenticated()
    const { cart, dispatchCart } = useCartContext()
    const [fetchingCart, setFetchingCart] = useState(false)
-   const { product, productId } = cartItem
+   const { product, productId, variant, variantId } = cartItem
 
    const formatPrice = (value: number) =>
       commonT('toman', { amount: toman.format(value) })
@@ -54,13 +55,21 @@ export const Item = ({ cartItem }: Readonly<ItemProps>) => {
    async function updateCart(delta: number) {
       try {
          setFetchingCart(true)
-         const count = getCountInCart({ cartItems: cart?.items, productId })
+         const count = getCountInCart({
+            cartItems: cart?.items,
+            productId,
+            variantId,
+         })
          const nextCount = Math.max(0, count + delta)
 
          if (authenticated) {
             const response = await fetch('/api/cart', {
                method: 'POST',
-               body: JSON.stringify({ productId, count: nextCount }),
+               body: JSON.stringify({
+                  productId,
+                  count: nextCount,
+                  variantId: variantId ?? null,
+               }),
                cache: 'no-store',
                headers: { 'Content-Type': 'application/json' },
             })
@@ -68,18 +77,24 @@ export const Item = ({ cartItem }: Readonly<ItemProps>) => {
          } else {
             const localCart = getLocalCart()
             if (delta > 0 && count > 0) {
-               adjustLocalCartCount(localCart, productId, delta)
+               adjustLocalCartCount(localCart, productId, delta, variantId)
             } else if (delta > 0) {
                localCart.items.push({
                   productId,
+                  variantId: variantId ?? null,
+                  variant: variant ?? null,
                   product:
                      (await getProduct()) as ItemProps['cartItem']['product'],
                   count: 1,
                })
             } else if (count > 1) {
-               adjustLocalCartCount(localCart, productId, delta)
+               adjustLocalCartCount(localCart, productId, delta, variantId)
             } else {
-               const index = findLocalCartIndexById(localCart, productId)
+               const index = findLocalCartIndexById(
+                  localCart,
+                  productId,
+                  variantId
+               )
                if (index >= 0) localCart.items.splice(index, 1)
             }
             dispatchCart(localCart)
@@ -91,14 +106,24 @@ export const Item = ({ cartItem }: Readonly<ItemProps>) => {
       }
    }
 
-   const count = getCountInCart({ cartItems: cart?.items, productId })
+   const count = getCountInCart({
+      cartItems: cart?.items,
+      productId,
+      variantId,
+   })
    /* Rendered placeholders: a cart line whose product was deleted still has to
-      draw, so every read of `product` falls back instead of asserting. */
-   const price = (product?.price ?? 0) - (product?.discount ?? 0)
-   const image = product?.images[0] ?? ''
-   const productPrice = product?.price ?? 0
-   const productDiscount = product?.discount ?? 0
-   const isDiscounted = productDiscount > 0
+      draw, so every read falls back instead of asserting. Variant overrides
+      inherit the product values when null, same as the DB semantics. */
+   const { price: unitPrice, discount: unitDiscount } = lineUnitSale(cartItem)
+   const price = unitPrice - unitDiscount
+   const image = variant?.image || product?.images[0] || ''
+   const isDiscounted = unitDiscount > 0
+   /* «کفش — مشکی» style label; a deleted-product placeholder line still
+      renders (empty title) instead of crashing. */
+   const title =
+      product?.title && variant?.title
+         ? `${product.title} — ${variant.title}`
+         : (product?.title ?? variant?.title ?? '')
 
    function renderControls() {
       if (fetchingCart) {
@@ -150,7 +175,7 @@ export const Item = ({ cartItem }: Readonly<ItemProps>) => {
                   <Image
                      className="rounded-t-lg object-cover"
                      src={image}
-                     alt={product?.title || carouselT('defaultAlt')}
+                     alt={title || carouselT('defaultAlt')}
                      fill
                      sizes="50vw"
                   />
@@ -163,14 +188,14 @@ export const Item = ({ cartItem }: Readonly<ItemProps>) => {
                   <Image
                      className="rounded-lg object-cover"
                      src={image}
-                     alt={product?.title || carouselT('defaultAlt')}
+                     alt={title || carouselT('defaultAlt')}
                      fill
                   />
                </Link>
             </div>
             <div className="col-span-4 block space-y-3 text-right">
                <Link href={`/products/${String(product?.id)}`}>
-                  <h2 className="font-semibold">{product?.title}</h2>
+                  <h2 className="font-semibold">{title}</h2>
                </Link>
                {product?.description ? (
                   <p className="text-xs leading-6 text-muted-foreground">
@@ -182,13 +207,13 @@ export const Item = ({ cartItem }: Readonly<ItemProps>) => {
                      <>
                         <Badge variant="destructive">
                            <span className="line-through">
-                              {formatPrice(productPrice)}
+                              {formatPrice(unitPrice)}
                            </span>
                         </Badge>
                         <strong>{formatPrice(price)}</strong>
                      </>
                   ) : (
-                     <strong>{formatPrice(productPrice)}</strong>
+                     <strong>{formatPrice(unitPrice)}</strong>
                   )}
                </div>
                {renderControls()}

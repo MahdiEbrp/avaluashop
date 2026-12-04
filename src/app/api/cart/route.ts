@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma'
+import { shapeCartForClient } from '@/lib/cart'
 import { rejectBannedUser } from '@/lib/user-guard'
 import { getErrorResponse } from '@/lib/utils'
 import { NextResponse } from 'next/server'
@@ -22,6 +23,19 @@ const cartLine = z.object({
    variantId: z.string().min(1).max(64).nullish(),
 })
 
+/**
+ * `ProductVariant` has no title column: the client-facing snapshot derives the
+ * «مشکی / ۲۵۶GB» label from the linked option values, so the include pulls
+ * them along and `shapeCartForClient` folds them into `variant.title`.
+ */
+const cartVariantInclude = {
+   include: {
+      optionValues: {
+         include: { optionValue: { select: { value: true } } },
+      },
+   },
+} as const
+
 const cartInclude = {
    items: {
       include: {
@@ -31,7 +45,7 @@ const cartInclude = {
                categories: true,
             },
          },
-         variant: true,
+         variant: cartVariantInclude,
       },
    },
 } as const
@@ -126,7 +140,7 @@ export async function GET(req: Request) {
          include: cartInclude,
       })
 
-      return NextResponse.json(cart ?? { userId, items: [] })
+      return NextResponse.json(shapeCartForClient(cart) ?? { userId, items: [] })
    } catch (error) {
       console.error('[GET_CART]', error)
       return getErrorResponse(500, 'Internal error')
@@ -178,13 +192,13 @@ export async function POST(req: Request) {
             items: {
                include: {
                   product: true,
-                  variant: true,
+                  variant: cartVariantInclude,
                },
             },
          },
       })
 
-      return NextResponse.json(cart ?? { userId, items: [] })
+      return NextResponse.json(shapeCartForClient(cart) ?? { userId, items: [] })
    } catch (error) {
       if (error instanceof ZodError) {
          return getErrorResponse(400, 'INVALID CART LINE', error)

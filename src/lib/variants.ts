@@ -1,4 +1,5 @@
 import { getPriceBreakdown } from '@/lib/price'
+import type { VariantSelection } from '@/types/product'
 
 /**
  * Pure variant logic shared by the admin wizard, the admin API and the
@@ -362,6 +363,71 @@ export function planVariantSync(
    }
 
    return ctx.plan
+}
+
+/* ------------------------------------------------------------------ *
+ * Storefront selection — PDP option pickers and value availability
+ * ------------------------------------------------------------------ */
+
+/**
+ * The slice of a variant the PDP selection logic needs. `values` maps an
+ * option (axis) id to the option-value id this variant offers on that axis.
+ */
+export interface SelectableVariant {
+   id: string
+   isAvailable: boolean
+   stock: number
+   values: Readonly<Record<string, string>>
+}
+
+/**
+ * Resolve the variant matching a (possibly partial) user selection.
+ *
+ * A variant matches only when the selection covers every axis the variant
+ * offers AND each selected value equals the variant's value on that axis —
+ * a partially selected combination resolves to `undefined` so the caller can
+ * fall back to the product-level aggregate price («از … تومان»).
+ */
+export function selectVariantForSelection<T extends SelectableVariant>(
+   variants: readonly T[],
+   selection: VariantSelection
+): T | undefined {
+   const selectedEntries = Object.entries(selection)
+   if (selectedEntries.length === 0) return undefined
+
+   return variants.find((variant) => {
+      const offered = Object.entries(variant.values)
+      if (offered.length !== selectedEntries.length) return false
+      return selectedEntries.every(
+         ([optionId, valueId]) => variant.values[optionId] === valueId
+      )
+   })
+}
+
+/**
+ * True when `valueId` of `optionId` can still be picked given the current
+ * (partial) selection: some variant offers it, that variant is sellable
+ * (available and in stock), and it agrees with every OTHER already-selected
+ * axis. Used both for the server-rendered initial availability and the
+ * client-side cross-filtering after each click.
+ */
+export function isVariantValueAvailable(
+   variants: readonly SelectableVariant[],
+   selection: VariantSelection,
+   optionId: string,
+   valueId: string
+): boolean {
+   return variants.some(
+      (variant) =>
+         variant.values[optionId] === valueId &&
+         variant.isAvailable &&
+         variant.stock > 0 &&
+         Object.entries(selection).every(
+            ([selectedOptionId, selectedValueId]) =>
+               selectedOptionId === optionId ||
+               variant.values[selectedOptionId] === selectedValueId
+         )
+   )
 }
 
 /**

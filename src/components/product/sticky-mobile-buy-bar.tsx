@@ -3,7 +3,10 @@
 import { Spinner } from '@/components/native/icons'
 import { Button } from '@/components/ui/button'
 import { QuantityStepper } from '@/components/ui/quantity-stepper'
-import { type LocalCartProduct } from '@/lib/cart'
+import {
+   type LocalCartProduct,
+   type LocalCartVariant,
+} from '@/lib/cart'
 import { getPriceBreakdown } from '@/lib/price'
 import { useAddToCart } from '@/hooks/use-add-to-cart'
 import { CartContextProvider } from '@/state/Cart'
@@ -21,16 +24,19 @@ import { PriceTag } from './price-tag'
 export function StickyMobileBuyBar({
    product,
    className,
+   variant = null,
 }: Readonly<{
    product: LocalCartProduct & {
       isAvailable: boolean
       stock: number
    }
    className?: string
+   /** Selected variant snapshot; null/omitted for variant-less products. */
+   variant?: LocalCartVariant | null
 }>) {
    return (
       <CartContextProvider>
-         <StickyMobileBuyBarInner product={product} className={className} />
+         <StickyMobileBuyBarInner product={product} className={className} variant={variant} />
       </CartContextProvider>
    )
 }
@@ -38,15 +44,17 @@ export function StickyMobileBuyBar({
 function StickyMobileBuyBarInner({
    product,
    className,
+   variant,
 }: Readonly<{
    product: LocalCartProduct & {
       isAvailable: boolean
       stock: number
    }
    className?: string
+   variant?: LocalCartVariant | null
 }>) {
    const t = useTranslations('cart')
-   const { count, fetching, changeCount } = useAddToCart(product)
+   const { count, fetching, changeCount } = useAddToCart(product, variant)
    const breakdown = getPriceBreakdown(product.price, product.discount)
 
    /* CTA state machine, computed before render to keep the JSX flat */
