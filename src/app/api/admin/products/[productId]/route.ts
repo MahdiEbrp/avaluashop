@@ -1,4 +1,8 @@
 import { diffFields, recordAudit, scanAuditableFields } from '@/lib/audit'
+import {
+   archiveReason,
+   mustArchiveProduct,
+} from '@/lib/product-lifecycle'
 import { CATALOG_TAG } from '@/lib/catalog'
 import {
    attributeValuesSchema,
@@ -341,19 +345,21 @@ export async function DELETE(req: Request, context: RouteContext) {
             { status: 404 }
          )
 
-      const [orders, cartItems, reviews, wishlists] = await Promise.all([
+      /* Only history blocks a delete. A cart line or a wishlist entry is a
+         statement of intent, not a record of anything that happened — letting
+         one abandoned cart pin a product forever was the bug this fixes. Their
+         counts are still read, because deleting the product takes them with it
+         and the audit entry says how many. */
+      const [orders, reviews, cartItems, wishlists] = await Promise.all([
          prisma.orderItem.count({ where: { productId } }),
-         prisma.cartItem.count({ where: { productId } }),
          prisma.productReview.count({ where: { productId } }),
+         prisma.cartItem.count({ where: { productId } }),
          prisma.user.count({
             where: { wishlist: { some: { id: productId } } },
          }),
       ])
 
-      /* A product that history still points at cannot be deleted, so the
-         operator's intent ("take this off the store") is served by archiving
-         it. The row survives for orders, reviews and wishlists. */
-      if (orders + cartItems + reviews + wishlists > 0) {
+      if (mustArchiveProduct({ orders, reviews })) {
          const product = await prisma.$transaction(async (tx) => {
             const archived = await tx.product.update({
                where: { id: productId },
@@ -376,8 +382,11 @@ export async function DELETE(req: Request, context: RouteContext) {
                entityId: productId,
                changes: { status: { from: existing.status, to: 'ARCHIVED' } },
                metadata: {
-                  reason: 'REFERENCED_BY_HISTORY',
-                  references: { orders, cartItems, reviews, wishlists },
+                  ...archiveReason({ orders, reviews }),
+                  /* Intent rows are recorded too: they are about to be
+                     orphaned by the archive, and an operator wondering why a
+                     cart is empty deserves an answer. */
+                  orphanedIntent: { cartItems, wishlists },
                },
             })
 
@@ -388,6 +397,29 @@ export async function DELETE(req: Request, context: RouteContext) {
       }
 
       await prisma.$transaction(async (tx) => {
+         /* The intent rows are deleted explicitly rather than relying on the
+            foreign keys: `CartItem.productId` and the wishlist join are both
+            RESTRICT in `schema.prisma`, so the delete would fail on any cart
+            that still holds the product. Doing it here keeps the rule visible
+            in the code that owns it, and the counts are recorded because the
+            trail is the only place that will remember them. */
+         await tx.cartItem.deleteMany({ where: { productId } })
+         /* The wishlist is an implicit m2m join (`_Wishlist`); there is no
+            Prisma model for the row. `updateMany` cannot write a nested
+            relation, so the users holding the product are disconnected one by
+            one — bounded by the number of people who wishlisted one product. */
+         const wishlistedBy = await tx.user.findMany({
+            where: { wishlist: { some: { id: productId } } },
+            select: { id: true },
+         })
+         await Promise.all(
+            wishlistedBy.map((user) =>
+               tx.user.update({
+                  where: { id: user.id },
+                  data: { wishlist: { disconnect: { id: productId } } },
+               })
+            )
+         )
          await tx.product.delete({ where: { id: productId } })
          await recordAudit(tx, {
             actorId: admin,
@@ -395,7 +427,10 @@ export async function DELETE(req: Request, context: RouteContext) {
             action: 'PRODUCT_DELETE',
             entityType: 'Product',
             entityId: productId,
-            metadata: { title: existing.title },
+            metadata: {
+               title: existing.title,
+               removedIntent: { cartItems, wishlists },
+            },
          })
       })
       revalidateTag(CATALOG_TAG, { expire: 0 })

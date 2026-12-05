@@ -126,6 +126,21 @@ by a privileged session (`DROP TRIGGER "AuditLog_append_only" ON "AuditLog"`), t
 the trigger recreated from the migration. That is deliberate friction; do not add an application
 path that does it, and record in the release notes why it was done.
 
+**One migration changes what a delete does.** `2026-12-05-product-delete-policy.sql` rebuilds
+`CartItem_productId_fkey` as `ON DELETE CASCADE`, so deleting a product now deletes the cart lines
+that hold it. That is the intended behaviour — a cart line is intent, not history — but it is the
+one place in this repository where a schema change silently removes rows as a side effect of an
+unrelated action. Two things follow:
+
+- **Archiving is the safe operation, and it is what history gets.** A product with order lines or
+  reviews is never deleted; the route archives it and the foreign keys refuse the delete if
+  something bypasses the route. If you ever need to delete such a product by hand, you are editing
+  history — do it in a maintenance window, not in a migration.
+- **Wishlists are disconnected, not cascaded.** The wishlist is an implicit join table with no
+  Prisma model, so the delete path disconnects each holder in the same transaction. That is bounded
+  by the number of people who wishlisted one product; if that ever grows large enough to matter, the
+  fix is an explicit join model, not a bigger transaction.
+
 Two consequences worth knowing:
 
 - The database is migrated **before** the new code starts, so a migration must work with the
