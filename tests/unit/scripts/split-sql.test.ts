@@ -191,6 +191,66 @@ describe('the line-identity migration', () => {
    })
 })
 
+describe('splitStatements — comment and dollar-quote interaction', () => {
+   /**
+    * A `DO` block whose own comments contain an apostrophe is the shape that
+    * broke one shipped migration: the quote opened a string literal that never
+    * closed, the rest of the file was appended to the `DO`, and the migration
+    * "applied" as a single statement. These pin the three characters that must
+    * be inert inside a dollar-quoted body.
+    */
+   it('does not treat an apostrophe inside a dollar-quoted block as a quote', () => {
+      const sql = [
+         'DO $$ BEGIN /* Prisma\'s default name */ NULL; END $$;',
+         "SELECT 'after';",
+      ].join('\n')
+
+      const statements = splitStatements(sql)
+
+      expect(statements).toHaveLength(2)
+      expect(statements[0]).toContain('DO $$')
+      expect(statements[1]).toBe("SELECT 'after'")
+   })
+
+   it('does not treat a block comment inside a dollar-quoted block as a comment', () => {
+      /* If this were stripped as a comment the `;` inside it would still be
+         body, so the assertion is on the statement count rather than text. */
+      const sql = [
+         'DO $$ BEGIN /* a; b */ NULL; END $$;',
+         'SELECT 1;',
+      ].join('\n')
+
+      expect(splitStatements(sql)).toHaveLength(2)
+   })
+
+   it('strips a block comment that sits between statements', () => {
+      const sql = [
+         'SELECT 1;',
+         '/* a note; with a semicolon and an apostrophe like this one\'s */',
+         'SELECT 2;',
+      ].join('\n')
+
+      const statements = splitStatements(sql)
+
+      expect(statements).toHaveLength(2)
+      expect(statements[1]).toBe('SELECT 2')
+   })
+
+   it('keeps a block comment from fusing the tokens around it', () => {
+      /* A comment between two tokens must not fuse them into one. */
+      expect(splitStatements('SELECT/*c*/1;')).toEqual(['SELECT 1'])
+   })
+
+   it('handles nested block comments, which PostgreSQL allows', () => {
+      const sql = 'SELECT 1; /* outer /* inner */ still outer */ SELECT 2;'
+
+      const statements = splitStatements(sql)
+
+      expect(statements).toHaveLength(2)
+      expect(statements[1]).toBe('SELECT 2')
+   })
+})
+
 describe('split-sql entry point', () => {
    it('resolves fixtures relative to the repository root', () => {
       expect(ROOT).toBe(fileURLToPath(new URL('../../../', import.meta.url)))

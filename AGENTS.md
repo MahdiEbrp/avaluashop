@@ -80,13 +80,39 @@ Adding a file there is a production write that skips the manual runbook. So:
   constraint that lives only in `prisma/sql/` reads as drift — say so in the PR rather than being
   surprised by it;
 - `tests/unit/scripts/split-sql.test.ts` pins the statement splitter: single-quoted literals and
-  dollar-quoted blocks survive a `;`, `E'…'` escape strings do not.
+  dollar-quoted blocks survive a `;`, `E'…'` escape strings do not, and a block comment never
+  contributes SQL. The dollar-quote check must stay **above** the quote and comment checks — an
+  apostrophe inside a `DO` block once opened a literal that swallowed the rest of the file, and the
+  migration "applied" as one statement. If you write a `/* */` comment, note that it may contain an
+  apostrophe safely; if you write a `--` comment, it is stripped.
 - **Run a new migration, do not just read it.** `tests/unit/scripts/sql-invariants.test.ts` executes
   the file against `@electric-sql/pglite` — real PostgreSQL compiled to WASM, already a
   `devDependency` — starting from deliberately dirty data. A `CHECK` that the existing rows violate
   fails the deploy, not the test, if nothing executes it: the first version of the invariants
   migration died on a coupon stored as `150%`, and only an actual run caught it. The same file
   asserts that repairs come before constraints, so a dirty database can still be released.
+
+### Deleting a product: history blocks it, intent does not
+
+One predicate decides it, `mustArchiveProduct` in `src/lib/product-lifecycle.ts`, and it takes only
+`{ orders, reviews }` on purpose — the signature makes it impossible for a caller to pass a cart
+count and reintroduce the bug it fixed.
+
+- **History** (`OrderItem`, `ProductReview`) → the product is **archived** (`ARCHIVED`, stock 0).
+  An order line is the only place a sale's price snapshot exists; a review belongs to the user who
+  wrote it. Both foreign keys stay RESTRICT.
+- **Intent** (`CartItem`, `Wishlist`) → the product is **deleted** and the intent rows go with it.
+  `CartItem.productId` is `ON DELETE CASCADE` (`2026-12-05-product-delete-policy.sql`); the wishlist
+  is an implicit m2m join and the route disconnects each holder.
+
+Before this, all four were counted together, so one abandoned cart line in one shopper's basket
+turned a delete into an archive — the product stayed on the store forever and the operator got a
+result nobody asked for. When adding a new table that points at `Product`, decide which side it is
+on and say so in the schema comment; do not add it to a total.
+
+An archive deliberately leaves cart and wishlist rows alone: the product still exists, it is just
+not for sale. A delete removes them, and records how many in `metadata.removedIntent` because the
+counts disappear with the rows.
 
 ### One value per (product, attribute, option), and the key is `NULLS NOT DISTINCT`
 

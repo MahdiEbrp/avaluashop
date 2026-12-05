@@ -61,7 +61,10 @@ model CartItem {
   id      String @id @default(cuid())
   cart      Cart    @relation(fields: [cartId], references: [userId])
   cartId    String
-  product   Product @relation(fields: [productId], references: [id])
+  /// A cart line is intent, not history: when the product is deleted the
+  /// line is meaningless and cascades with it. Compare `OrderItem.productId`,
+  /// which is RESTRICT because a sale must survive.
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
   productId String
   /// Null for products sold without variants ("virtual default variant").
   /// Set when the shopper picked a specific buyable combination.
@@ -444,6 +447,8 @@ model ProductReview {
   text   String
   rating Int
 
+  /// History: a review belongs to the user who wrote it and to the product it
+  /// describes. RESTRICT, so the product is archived instead of deleted.
   product   Product @relation(fields: [productId], references: [id])
   productId String
   user      User    @relation(fields: [userId], references: [id])
