@@ -1,5 +1,6 @@
 import prisma from '@/lib/prisma'
 import { shapeCartForClient } from '@/lib/cart'
+import { isProductSellable } from '@/lib/variants'
 import { rejectBannedUser } from '@/lib/user-guard'
 import { getErrorResponse } from '@/lib/utils'
 import { NextResponse } from 'next/server'
@@ -59,7 +60,7 @@ function unauthorized() {
  * deliberately NOT checked here: the checkout transaction is the single place
  * where stock is authoritative, matching how product-level lines behave.
  */
-async function findSellableVariant(productId: string, variantId: string) {
+function findSellableVariant(productId: string, variantId: string) {
    return prisma.productVariant.findFirst({
       where: { id: variantId, productId, isAvailable: true },
       select: { id: true },
@@ -169,12 +170,18 @@ export async function POST(req: Request) {
             where: { cartId: userId, productId, variantId },
          })
       } else {
+         /* `status` is fetched, not filtered: a DRAFT/ARCHIVED product has to
+            read as "not available" rather than being silently treated as
+            missing, and the shared predicate keeps this gate identical to the
+            one the checkout uses. */
          const product = await prisma.product.findFirst({
-            where: { id: productId, isAvailable: true },
-            select: { id: true },
+            where: { id: productId },
+            select: { id: true, isAvailable: true, status: true },
          })
 
-         if (!product) return getErrorResponse(404, 'PRODUCT NOT AVAILABLE')
+         if (!product || !isProductSellable(product)) {
+            return getErrorResponse(404, 'PRODUCT NOT AVAILABLE')
+         }
 
          if (variantId) {
             const variant = await findSellableVariant(productId, variantId)

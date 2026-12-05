@@ -61,6 +61,27 @@ Because `db:push` can emit destructive DDL, it is **never** run against producti
 deploy. Follow `docs/release-runbook.md`: stage the schema change, diff it, back up, push during a
 maintenance window, verify, and keep the documented restore path ready.
 
+### `prisma/sql/` is the one exception, and it is a production write
+
+`prisma/sql/*.sql` **is** committed and **does** run automatically — `scripts/vercel-build.sh` applies
+the whole directory to the production database on every deploy, before `next build`. It exists for
+the changes `db:push` cannot express (a partial index, a `NULLS NOT DISTINCT` key, a `CHECK`), and it
+is the only place a hand-written constraint belongs.
+
+Adding a file there is a production write that skips the manual runbook. So:
+
+- name it `YYYY-MM-DD-<slug>.sql` — a name without a sortable date fails the build, by design, since
+  the previous implementation skipped such files silently;
+- make every statement idempotent (`IF NOT EXISTS`, `DROP … IF EXISTS`); the directory re-runs on
+  every deploy;
+- keep it additive and compatible with the **previous** release: it is applied while that release is
+  still serving traffic;
+- know that `prisma migrate diff` (the runbook's drift check) reads `schema.prisma` only, so a
+  constraint that lives only in `prisma/sql/` reads as drift — say so in the PR rather than being
+  surprised by it;
+- `tests/unit/scripts/split-sql.test.ts` pins the statement splitter: single-quoted literals and
+  dollar-quoted blocks survive a `;`, `E'…'` escape strings do not.
+
 Always finish with `npm run lint && npm run typecheck`. Both are cheap and gated in CI;
 `lint` treats every warning as an error.
 

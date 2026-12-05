@@ -14,6 +14,7 @@ import {
    quoteShipping,
 } from '@/lib/shipping'
 import { rejectBannedUser } from '@/lib/user-guard'
+import { isProductSellable, variantTitleOf } from '@/lib/variants'
 import { NextResponse } from 'next/server'
 
 type Tx = Prisma.TransactionClient
@@ -57,6 +58,8 @@ interface RawCartRow {
       discount: number
       isAvailable: boolean
       stock: number
+      /** Editorial lifecycle; only PUBLISHED may be bought. */
+      status: string
       _count: { variants: number }
    }
    variant: {
@@ -227,6 +230,11 @@ function isUnavailableCartLine(item: CartLine) {
  * `product.price/discount/stock`.
  */
 function normalizeCartRow(row: RawCartRow): CartLine | null {
+   /* Archived/DRAFT products are not orderable even when `isAvailable` is
+      still set, and merging the two flags here means every downstream check
+      (stock, coupon, totals) is already looking at a sellable line. */
+   if (!isProductSellable(row.product)) return null
+
    const hasVariants = row.product._count.variants > 0
    const variant = row.variant
 
@@ -250,24 +258,19 @@ function normalizeCartRow(row: RawCartRow): CartLine | null {
    return {
       productId: row.productId,
       variantId: sellable?.id ?? null,
-      variantTitle: variantTitleOf(variant),
+      /* The shared helper owns the «مشکی / ۲۵۶GB» format, so an order
+         snapshot and the cart label can never drift apart. */
+      variantTitle: variantTitleOf(variant?.optionValues.map((link) => link.optionValue)),
       count: row.count,
       product: {
          price,
          discount,
-         isAvailable: row.product.isAvailable,
+         /* Already gated above; carrying the resolved values keeps
+            `isUnavailableCartLine` truthful for the whole line. */
+         isAvailable: true,
          stock,
       },
    }
-}
-
-function variantTitleOf(variant: RawCartRow['variant']): string | null {
-   if (!variant || variant.optionValues.length === 0) return null
-   const title = variant.optionValues
-      .map((link) => link.optionValue.value)
-      .filter((value) => value.length > 0)
-      .join(' / ')
-   return title || null
 }
 
 /* Coupon redemption counts as a stock decrement, so it is reserved inside the
@@ -541,7 +544,16 @@ async function loadCheckoutRequest(
       include: {
          items: {
             include: {
-               product: { select: { price: true, discount: true, isAvailable: true, stock: true, _count: { select: { variants: true } } } },
+               product: {
+                  select: {
+                     price: true,
+                     discount: true,
+                     isAvailable: true,
+                     stock: true,
+                     status: true,
+                     _count: { select: { variants: true } },
+                  },
+               },
                variant: {
                   include: {
                      optionValues: {

@@ -430,6 +430,39 @@ export function isVariantValueAvailable(
    )
 }
 
+/* ------------------------------------------------------------------ *
+ * Storefront sale gate — the single "may a shopper buy this?" predicate
+ * ------------------------------------------------------------------ */
+
+/**
+ * Publication state as the sales paths see it. `prisma/schema.prisma` keeps
+ * `status` (editorial lifecycle) and `isAvailable` (the owner's on/off switch)
+ * independent on purpose: a DRAFT product can be `isAvailable` because the
+ * owner prepared it before publishing, and an ARCHIVED one keeps its flags.
+ * Only `PUBLISHED` is buyable, so every cart/checkout path must test BOTH.
+ */
+export const SELLABLE_PRODUCT_STATUS = 'PUBLISHED' as const
+
+/** The product-level columns every sale gate needs. */
+export interface SaleGateProduct {
+   status: string
+   isAvailable: boolean
+}
+
+/**
+ * True when a product may enter a cart or an order.
+ *
+ * Before this existed the cart route tested `isAvailable` alone, so a DRAFT or
+ * ARCHIVED product that was still flagged available could be added to the cart
+ * and then only failed at checkout — a dead end that also let unpublished
+ * catalogue data leak through the cart response. Both flags are now required
+ * in one place, and `orders/route.ts` refuses the same products on every
+ * re-read so a product archived *after* being added cannot be bought.
+ */
+export function isProductSellable(product: SaleGateProduct): boolean {
+   return product.isAvailable && product.status === SELLABLE_PRODUCT_STATUS
+}
+
 /**
  * Build the display title of a variant from its option values, e.g.
  * «مشکی / ۲۵۶GB». Order lines snapshot this string so history survives any
