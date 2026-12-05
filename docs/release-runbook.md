@@ -136,8 +136,21 @@ gh secret set APP_URL --body "https://avaluashop.vercel.app"
 gh secret list                                    # both names must appear
 ```
 
-`APP_URL` must be an absolute `https://` URL. With an empty value the old workflow failed at `curl`
-with exit code 3 and no explanation, which is why the check now reports the missing name instead.
+`APP_URL` must be an absolute `https://` URL; a value that is present but malformed fails the run
+with an explicit message, and so does a `CRON_SECRET` shorter than 16 characters.
+
+**An unset secret does not fail the run.** GitHub Actions cannot distinguish a secret that was never
+created from one set to an empty string — both arrive in the job as empty — so an unarmed hourly
+sweep is reported as a *warning* plus a job-summary note, and the job exits `0`. That is deliberate:
+
+- the Vercel cron in `vercel.json` sweeps the same orders daily, so the shop is covered either way;
+- failing the job every hour reported a healthy shop as an outage and buried the real
+  `reconcile_completed` signal under a stream of red runs;
+- the run is a warning, never a green "all good", so "armed" vs "not armed" stays unambiguous.
+
+The cost of the trade-off: a typo that empties a previously working secret now shows up as a warning
+rather than a failure. The job summary names it, and step 5 below is what actually proves the sweep
+reached the app.
 
 **Verify it actually ran** — a green workflow is not proof the sweep reached the app:
 
