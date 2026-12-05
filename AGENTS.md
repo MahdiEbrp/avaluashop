@@ -88,6 +88,31 @@ Adding a file there is a production write that skips the manual runbook. So:
   migration died on a coupon stored as `150%`, and only an actual run caught it. The same file
   asserts that repairs come before constraints, so a dirty database can still be released.
 
+### Every admin write that carries money or catalogue state leaves an audit row
+
+`AuditLog` (`prisma/sql/2026-12-05-audit-log.sql`) records who changed what, from what to what,
+for the operations in scope: product create/update/delete/archive, order status and tracking
+changes, and refund decisions.
+
+The rule that makes it trustworthy, and the one to preserve when adding a route:
+
+- **`recordAudit(tx, entry)` takes a transaction client, never the top-level `prisma`.** The write
+  joins the caller's transaction, so a failing insert rolls the change back. A trail that can fail
+  independently is a trail with silent holes. If you add an audited route, open the transaction
+  first and pass `tx` in — there is no post-response variant by design.
+- **Write only the fields that actually changed** (`diffFields`) plus a `metadata` bag for context
+  that is not a column (a refund note, a reason). Never the whole row: `updatedAt` always differs
+  and would make every save look like an edit.
+- **Never store a credential.** `recordAudit` blanks any field whose name matches
+  `password|hash|token|secret|salt|otp|apiKey|privateKey|credential` at any depth. Zod already
+  strips unknown keys on the routes, so this is the second layer, not the first.
+- **The table is append-only.** A `BEFORE UPDATE OR DELETE` trigger raises; history cannot be
+  rewritten through the ORM or by hand. There is no retention job — if one is ever needed it must
+  drop whole partitions, not rows.
+- `tests/unit/scripts/audit-log-sql.test.ts` proves the trigger, the identity `CHECK` and the
+  idempotent re-apply against real PostgreSQL; `tests/unit/api/admin-audit-trail.test.ts` proves
+  each route calls the writer inside its transaction and writes nothing when it changes nothing.
+
 Always finish with `npm run lint && npm run typecheck`. Both are cheap and gated in CI;
 `lint` treats every warning as an error.
 

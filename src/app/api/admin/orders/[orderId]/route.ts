@@ -1,3 +1,4 @@
+import { recordAudit } from '@/lib/audit'
 import { notifyOrderShipped } from '@/lib/notifications'
 import { ORDER_STATUSES, canTransitionOrderStatus } from '@/lib/order-status'
 import prisma from '@/lib/prisma'
@@ -124,7 +125,8 @@ async function sendShippingNotification(orderId: string) {
 }
 
 export async function PATCH(req: Request, { params }: RouteContext) {
-   if (!adminId(req)) return unauthorized()
+   const admin = adminId(req)
+   if (!admin) return unauthorized()
 
    const { orderId } = await params
 
@@ -147,21 +149,50 @@ export async function PATCH(req: Request, { params }: RouteContext) {
 
       if (data.status && data.status !== existing.status) {
          /* Compare-and-set prevents two admins from advancing the same order
-            from a stale page at the same time. */
-         const updated = await prisma.order.updateMany({
-            where: {
-               id: orderId,
-               status: existing.status,
-               isPaid: true,
-               shippingTrackingNumber: existing.shippingTrackingNumber,
-            },
-            data: {
-               ...data,
-               ...(data.status === 'Delivered' ? { isCompleted: true } : {}),
-            },
+            from a stale page at the same time. The audit entry is inside the
+            same transaction, so a status change cannot commit without one —
+            and a lost race (count 0) rolls the entry back with it. */
+         const applied = await prisma.$transaction(async (tx) => {
+            const result = await tx.order.updateMany({
+               where: {
+                  id: orderId,
+                  status: existing.status,
+                  isPaid: true,
+                  shippingTrackingNumber: existing.shippingTrackingNumber,
+               },
+               data: {
+                  ...data,
+                  ...(data.status === 'Delivered' ? { isCompleted: true } : {}),
+               },
+            })
+
+            /* A lost compare-and-set changes nothing, so nothing is recorded
+               and the caller answers 409 from the false return. */
+            if (result.count !== 1) return false
+
+            await recordAudit(tx, {
+               actorId: admin,
+               actorRole: 'admin',
+               action: 'ORDER_STATUS_CHANGE',
+               entityType: 'Order',
+               entityId: orderId,
+               changes: {
+                  status: { from: existing.status, to: data.status },
+                  ...(data.shippingTrackingNumber === undefined
+                     ? {}
+                     : {
+                          shippingTrackingNumber: {
+                             from: existing.shippingTrackingNumber,
+                             to: data.shippingTrackingNumber,
+                          },
+                       }),
+               },
+            })
+
+            return true
          })
 
-         if (updated.count !== 1) {
+         if (!applied) {
             return getErrorResponse(409, 'ORDER STATE CONFLICT')
          }
 
@@ -173,9 +204,27 @@ export async function PATCH(req: Request, { params }: RouteContext) {
          return NextResponse.json(order)
       }
 
-      const order = await prisma.order.update({
-         where: { id: orderId },
-         data,
+      /* A tracking-number correction with no status change: same rule, the
+         record commits with the write. */
+      const order = await prisma.$transaction(async (tx) => {
+         const saved = await tx.order.update({
+            where: { id: orderId },
+            data,
+         })
+         await recordAudit(tx, {
+            actorId: admin,
+            actorRole: 'admin',
+            action: 'ORDER_UPDATE',
+            entityType: 'Order',
+            entityId: orderId,
+            changes: {
+               shippingTrackingNumber: {
+                  from: existing.shippingTrackingNumber,
+                  to: saved.shippingTrackingNumber,
+               },
+            },
+         })
+         return saved
       })
 
       return NextResponse.json(order)

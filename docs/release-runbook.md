@@ -91,6 +91,25 @@ opposite one: a migration that applies cleanly but does nothing, because a typo 
 the discovery rule. `node scripts/list-sql.mjs` prints exactly what the next deploy will run — check
 it before merging a migration.
 
+**One migration creates a table that refuses to be changed.** `2026-12-05-audit-log.sql` adds
+`AuditLog` with a `BEFORE UPDATE OR DELETE` trigger: an application `UPDATE`/`DELETE` raises and, if
+it is inside a request's transaction, the whole request fails. This is intended — the trail is
+evidence. When working with it:
+
+```sql
+-- Read it. There is no supported way to write it outside the app.
+SELECT "createdAt", "actorId", "action", "entityType", "entityId", "changes"
+FROM "AuditLog" ORDER BY "createdAt" DESC LIMIT 50;
+
+-- What a given admin did, newest first (uses AuditLog_actorId_createdAt_idx).
+SELECT * FROM "AuditLog" WHERE "actorId" = $1 ORDER BY "createdAt" DESC;
+```
+
+If a bad row ever has to go — a test run against production by mistake — the trigger must be dropped
+by a privileged session (`DROP TRIGGER "AuditLog_append_only" ON "AuditLog"`), the row deleted, and
+the trigger recreated from the migration. That is deliberate friction; do not add an application
+path that does it, and record in the release notes why it was done.
+
 Two consequences worth knowing:
 
 - The database is migrated **before** the new code starts, so a migration must work with the

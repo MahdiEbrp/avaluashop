@@ -1,3 +1,4 @@
+import { recordAudit } from '@/lib/audit'
 import { notifyRefundDecision } from '@/lib/notifications'
 import prisma from '@/lib/prisma'
 import { adminId } from '@/lib/require-admin'
@@ -20,7 +21,8 @@ const refundDecisionSchema = z.discriminatedUnion('action', [
 type RouteContext = Readonly<{ params: Promise<{ orderId: string }> }>
 
 export async function PATCH(req: Request, { params }: RouteContext) {
-   if (!adminId(req)) {
+   const admin = adminId(req)
+   if (!admin) {
       return getErrorResponse(401, 'UNAUTHORIZED')
    }
 
@@ -114,7 +116,7 @@ export async function PATCH(req: Request, { params }: RouteContext) {
             }
          }
 
-         return tx.refund.update({
+         const refund = await tx.refund.update({
             where: { id: existingRefund.id },
             data: {
                reason: `${existingRefund.reason} | [${auditTag}] ${decision.note}`,
@@ -127,6 +129,29 @@ export async function PATCH(req: Request, { params }: RouteContext) {
                updatedAt: true,
             },
          })
+
+         /* The decision moves money out of the store, so it is recorded in the
+            same transaction that moves it. `note` is the operator's own words
+            and is the part an investigation needs most. */
+         await recordAudit(tx, {
+            actorId: admin,
+            actorRole: 'admin',
+            action:
+               decision.action === 'complete'
+                  ? 'REFUND_COMPLETE'
+                  : 'REFUND_DENY',
+            entityType: 'Refund',
+            entityId: refund.id,
+            changes: { status: { from: existing.status, to: nextStatus } },
+            metadata: {
+               orderId,
+               orderNumber: existing.number,
+               amount: refund.amount,
+               note: decision.note,
+            },
+         })
+
+         return refund
       })
 
       /* The customer is told in writing. Deliberately after the commit and

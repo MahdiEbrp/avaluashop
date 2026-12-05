@@ -52,6 +52,7 @@ export interface PrismaMock {
    shippingCarrier: TableMock
    installationState: TableMock
    mailSetting: TableMock
+   auditLog: TableMock
    $queryRaw: MockFn
    $executeRaw: MockFn
    $transaction: MockFn
@@ -95,6 +96,7 @@ const TABLES = [
    'shippingCarrier',
    'installationState',
    'mailSetting',
+   'auditLog',
 ]
 
 const CRUD = [

@@ -1,3 +1,4 @@
+import { diffFields, recordAudit, scanAuditableFields } from '@/lib/audit'
 import { CATALOG_TAG } from '@/lib/catalog'
 import {
    attributeValuesSchema,
@@ -166,7 +167,8 @@ export async function GET(req: Request, context: RouteContext) {
 }
 
 export async function PATCH(req: Request, context: RouteContext) {
-   if (!adminId(req)) return unauthorized()
+   const admin = adminId(req)
+   if (!admin) return unauthorized()
 
    try {
       const { productId } = await context.params
@@ -178,7 +180,20 @@ export async function PATCH(req: Request, context: RouteContext) {
       const input = productPatchSchema.parse(await req.json())
       const existing = await prisma.product.findUnique({
          where: { id: productId },
-         select: { id: true, price: true, discount: true, stock: true, status: true },
+         select: {
+            id: true,
+            title: true,
+            description: true,
+            price: true,
+            discount: true,
+            stock: true,
+            status: true,
+            isAvailable: true,
+            isFeatured: true,
+            isFastDelivery: true,
+            isPhysical: true,
+            brandId: true,
+         },
       })
       if (!existing)
          return NextResponse.json(
@@ -239,6 +254,36 @@ export async function PATCH(req: Request, context: RouteContext) {
             )
             if (missing.length > 0) throw new RequiredAttributesError(missing)
          }
+
+         /* The diff is built from the scalars this route can change. Relation
+            writes (`attributeValues`, `variants`) are not diffed field by field
+            — a deep structural compare would be noise — but their occurrence is
+            recorded in `metadata` so the trail never suggests the save touched
+            only the columns shown. */
+         const changes = diffFields(
+            scanAuditableFields(existing),
+            scanAuditableFields(updated)
+         )
+         const relationsTouched = [
+            input.attributeValues === undefined ? null : 'attributeValues',
+            input.options === undefined && input.variants === undefined
+               ? null
+               : 'variants',
+         ].filter((name): name is string => name !== null)
+
+         if (changes || relationsTouched.length > 0) {
+            await recordAudit(tx, {
+               actorId: admin,
+               actorRole: 'admin',
+               action: 'PRODUCT_UPDATE',
+               entityType: 'Product',
+               entityId: productId,
+               changes,
+               metadata:
+                  relationsTouched.length > 0 ? { relationsTouched } : null,
+            })
+         }
+
          return updated
       })
 
@@ -276,7 +321,8 @@ export async function PATCH(req: Request, context: RouteContext) {
 }
 
 export async function DELETE(req: Request, context: RouteContext) {
-   if (!adminId(req)) return unauthorized()
+   const admin = adminId(req)
+   if (!admin) return unauthorized()
 
    try {
       const { productId } = await context.params
@@ -287,7 +333,7 @@ export async function DELETE(req: Request, context: RouteContext) {
          )
       const existing = await prisma.product.findUnique({
          where: { id: productId },
-         select: { id: true },
+         select: { id: true, title: true, status: true },
       })
       if (!existing)
          return NextResponse.json(
@@ -304,21 +350,54 @@ export async function DELETE(req: Request, context: RouteContext) {
          }),
       ])
 
+      /* A product that history still points at cannot be deleted, so the
+         operator's intent ("take this off the store") is served by archiving
+         it. The row survives for orders, reviews and wishlists. */
       if (orders + cartItems + reviews + wishlists > 0) {
-         const product = await prisma.product.update({
-            where: { id: productId },
-            data: {
-               isAvailable: false,
-               stock: 0,
-               status: 'ARCHIVED',
-            },
-            select: { id: true, isAvailable: true, stock: true, status: true },
+         const product = await prisma.$transaction(async (tx) => {
+            const archived = await tx.product.update({
+               where: { id: productId },
+               data: {
+                  isAvailable: false,
+                  stock: 0,
+                  status: 'ARCHIVED',
+               },
+               select: { id: true, isAvailable: true, stock: true, status: true },
+            })
+
+            /* Archiving is not a delete, but it is irreversible from the UI —
+               the trail records that a human chose it, and why it happened
+               rather than a hard delete. */
+            await recordAudit(tx, {
+               actorId: admin,
+               actorRole: 'admin',
+               action: 'PRODUCT_ARCHIVE',
+               entityType: 'Product',
+               entityId: productId,
+               changes: { status: { from: existing.status, to: 'ARCHIVED' } },
+               metadata: {
+                  reason: 'REFERENCED_BY_HISTORY',
+                  references: { orders, cartItems, reviews, wishlists },
+               },
+            })
+
+            return archived
          })
          revalidateTag(CATALOG_TAG, { expire: 0 })
          return NextResponse.json({ ...product, archived: true })
       }
 
-      await prisma.product.delete({ where: { id: productId } })
+      await prisma.$transaction(async (tx) => {
+         await tx.product.delete({ where: { id: productId } })
+         await recordAudit(tx, {
+            actorId: admin,
+            actorRole: 'admin',
+            action: 'PRODUCT_DELETE',
+            entityType: 'Product',
+            entityId: productId,
+            metadata: { title: existing.title },
+         })
+      })
       revalidateTag(CATALOG_TAG, { expire: 0 })
       return NextResponse.json({ deleted: true })
    } catch (error) {
