@@ -52,6 +52,7 @@ const variantCart = (
             discount: 50,
             stock: 0,
             isAvailable: true,
+            status: 'PUBLISHED',
             _count: { variants: 1 },
          },
       },
@@ -157,6 +158,29 @@ describe('POST /api/orders — variant lines', () => {
       )
       const forged = await ordersPOST(json({ addressId: 'ad1' }, USER))
       expect(forged.status).toBe(409)
+      expect(prismaMock.order.create).not.toHaveBeenCalled()
+   })
+
+   /*
+    * A product archived (or pulled back to DRAFT) *after* the shopper added it
+    * must not be buyable. Checkout re-reads the product inside the order
+    * request, so the gate has to run on that re-read rather than trusting the
+    * cart row that was written while the product was still published.
+    */
+   it.each([
+      ['ARCHIVED', 'an archived'],
+      ['DRAFT', 'a draft'],
+   ])('drops a line whose product is now %s', async (status, _label) => {
+      const cart = variantCart(sellableVariant())
+      ;(cart.items[0].product as Record<string, unknown>).status = status
+      stubHappyPath(cart)
+
+      const response = await ordersPOST(json({ addressId: 'ad1' }, USER))
+
+      expect(response.status).toBe(409)
+      expect(prismaMock.$transaction).not.toHaveBeenCalled()
+      expect(prismaMock.product.updateMany).not.toHaveBeenCalled()
+      expect(prismaMock.productVariant.updateMany).not.toHaveBeenCalled()
       expect(prismaMock.order.create).not.toHaveBeenCalled()
    })
 

@@ -19,6 +19,9 @@ vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
 )
 
+/* The cart's sale gate needs both flags: `isAvailable` alone is not enough. */
+const SELLABLE_PRODUCT = { id: 'p1', isAvailable: true, status: 'PUBLISHED' }
+
 const cachedProducts = vi.fn(() => Promise.resolve('[]'))
 
 vi.mock('@/lib/catalog', async () => {
@@ -232,8 +235,47 @@ describe('/api/cart', () => {
       })
    })
 
+   /*
+    * Publication state and the owner's availability toggle are independent in
+    * `prisma/schema.prisma`, so a DRAFT/ARCHIVED product keeps `isAvailable`.
+    * Before the shared gate existed the cart only tested `isAvailable`, which
+    * let an unpublished product into the cart and leaked its catalogue data
+    * through the cart response until checkout finally rejected it.
+    */
+   it.each([
+      ['a DRAFT product', { id: 'p1', isAvailable: true, status: 'DRAFT' }],
+      ['an ARCHIVED product', { id: 'p1', isAvailable: true, status: 'ARCHIVED' }],
+      ['an unavailable product', { id: 'p1', isAvailable: false, status: 'PUBLISHED' }],
+   ])('POST refuses %s', async (_label, product) => {
+      prismaMock.product.findFirst.mockResolvedValue(product)
+
+      const response = await cartPOST(json({ productId: 'p1', count: 2 }, USER))
+
+      expect(response.status).toBe(404)
+      await expect(response.json()).resolves.toMatchObject({
+         message: 'PRODUCT NOT AVAILABLE',
+      })
+      expect(prismaMock.cart.upsert).not.toHaveBeenCalled()
+      expect(prismaMock.cartItem.create).not.toHaveBeenCalled()
+   })
+
+   it('POST reads status instead of filtering it, so a draft is a 404 not a leak', async () => {
+      prismaMock.product.findFirst.mockResolvedValue(SELLABLE_PRODUCT)
+      prismaMock.cart.upsert.mockResolvedValue({})
+      prismaMock.cartItem.findFirst.mockResolvedValue({ id: 'ci1' })
+      prismaMock.cartItem.update.mockResolvedValue({})
+      prismaMock.cart.findUnique.mockResolvedValue({ userId: 'user-1', items: [] })
+
+      await cartPOST(json({ productId: 'p1', count: 1 }, USER))
+
+      expect(prismaMock.product.findFirst).toHaveBeenCalledWith({
+         where: { id: 'p1' },
+         select: { id: true, isAvailable: true, status: true },
+      })
+   })
+
    it('POST creates the line and returns the refreshed cart', async () => {
-      prismaMock.product.findFirst.mockResolvedValue({ id: 'p1' })
+      prismaMock.product.findFirst.mockResolvedValue(SELLABLE_PRODUCT)
       prismaMock.cart.upsert.mockResolvedValue({})
       prismaMock.cartItem.findFirst.mockResolvedValue(null)
       prismaMock.cartItem.create.mockResolvedValue({})
@@ -265,7 +307,7 @@ describe('/api/cart', () => {
    })
 
    it('POST updates the existing line instead of duplicating it', async () => {
-      prismaMock.product.findFirst.mockResolvedValue({ id: 'p1' })
+      prismaMock.product.findFirst.mockResolvedValue(SELLABLE_PRODUCT)
       prismaMock.cart.upsert.mockResolvedValue({})
       prismaMock.cartItem.findFirst.mockResolvedValue({ id: 'ci1' })
       prismaMock.cartItem.update.mockResolvedValue({})
@@ -285,7 +327,7 @@ describe('/api/cart', () => {
    })
 
    it('POST accepts a line for a variant that belongs to the product', async () => {
-      prismaMock.product.findFirst.mockResolvedValue({ id: 'p1' })
+      prismaMock.product.findFirst.mockResolvedValue(SELLABLE_PRODUCT)
       prismaMock.productVariant.findFirst.mockResolvedValue({ id: 'v1' })
       prismaMock.cart.upsert.mockResolvedValue({})
       prismaMock.cartItem.findFirst.mockResolvedValue(null)
@@ -315,7 +357,7 @@ describe('/api/cart', () => {
    })
 
    it('POST shapes the refreshed cart lines the same way', async () => {
-      prismaMock.product.findFirst.mockResolvedValue({ id: 'p1' })
+      prismaMock.product.findFirst.mockResolvedValue(SELLABLE_PRODUCT)
       prismaMock.productVariant.findFirst.mockResolvedValue({ id: 'v1' })
       prismaMock.cart.upsert.mockResolvedValue({})
       prismaMock.cartItem.findFirst.mockResolvedValue(null)
@@ -346,7 +388,7 @@ describe('/api/cart', () => {
    })
 
    it('POST answers 404 for a variant of another product', async () => {
-      prismaMock.product.findFirst.mockResolvedValue({ id: 'p1' })
+      prismaMock.product.findFirst.mockResolvedValue(SELLABLE_PRODUCT)
       prismaMock.productVariant.findFirst.mockResolvedValue(null)
 
       const response = await cartPOST(
@@ -361,7 +403,7 @@ describe('/api/cart', () => {
    })
 
    it('POST recovers when a concurrent submit wins the unique-key race', async () => {
-      prismaMock.product.findFirst.mockResolvedValue({ id: 'p1' })
+      prismaMock.product.findFirst.mockResolvedValue(SELLABLE_PRODUCT)
       prismaMock.cart.upsert.mockResolvedValue({})
       prismaMock.cartItem.findFirst.mockResolvedValue(null)
       const p2002 = Object.assign(new Error('unique'), { code: 'P2002' })
@@ -383,7 +425,7 @@ describe('/api/cart', () => {
    })
 
    it('POST returns an empty cart shape when the reload finds nothing', async () => {
-      prismaMock.product.findFirst.mockResolvedValue({ id: 'p1' })
+      prismaMock.product.findFirst.mockResolvedValue(SELLABLE_PRODUCT)
       prismaMock.cart.findUnique.mockResolvedValue(null)
 
       const response = await cartPOST(json({ productId: 'p1', count: 1 }, USER))
@@ -413,7 +455,7 @@ describe('/api/cart', () => {
    })
 
    it('POST rethrows non-unique write failures instead of masking them', async () => {
-      prismaMock.product.findFirst.mockResolvedValue({ id: 'p1' })
+      prismaMock.product.findFirst.mockResolvedValue(SELLABLE_PRODUCT)
       prismaMock.cart.upsert.mockResolvedValue({})
       prismaMock.cartItem.findFirst.mockResolvedValue(null)
       prismaMock.cartItem.create.mockRejectedValue(new Error('disk full'))
@@ -426,7 +468,7 @@ describe('/api/cart', () => {
    })
 
    it('POST tolerates a race whose winner row vanished again', async () => {
-      prismaMock.product.findFirst.mockResolvedValue({ id: 'p1' })
+      prismaMock.product.findFirst.mockResolvedValue(SELLABLE_PRODUCT)
       prismaMock.cart.upsert.mockResolvedValue({})
       prismaMock.cartItem.findFirst.mockResolvedValue(null)
       const p2002 = Object.assign(new Error('unique'), { code: 'P2002' })
@@ -502,6 +544,7 @@ describe('POST /api/orders', () => {
                discount: 5,
                stock: 10,
                isAvailable: true,
+               status: 'PUBLISHED',
                _count: { variants: 0 },
             },
          },
@@ -515,6 +558,7 @@ describe('POST /api/orders', () => {
                discount: 0,
                stock: 3,
                isAvailable: true,
+               status: 'PUBLISHED',
                _count: { variants: 0 },
             },
          },
@@ -929,6 +973,7 @@ describe('POST /api/orders', () => {
                   discount: 0,
                   stock: 2,
                   isAvailable: true,
+                  status: 'PUBLISHED',
                   _count: { variants: 0 },
                },
             },
@@ -956,6 +1001,7 @@ describe('POST /api/orders', () => {
                   discount: 0,
                   stock: 5,
                   isAvailable: false,
+                  status: 'PUBLISHED',
                   _count: { variants: 0 },
                },
             },

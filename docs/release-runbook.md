@@ -45,6 +45,37 @@ npm run test:e2e
 Run the app against staging and walk the checkout, payment callback and refund paths before touching
 production.
 
+## 1b. The migrations that run themselves
+
+`prisma/sql/` is a second, parallel schema path that the runbook above does not cover: **Vercel runs
+it on every deploy**, before `next build`, via `scripts/vercel-build.sh` → `scripts/apply-sql.mjs`.
+A file dropped into `prisma/sql/` is applied to production on the next deploy, with no manual step
+and no PR review beyond the file itself. Treat adding one as a production write.
+
+The rules that make that safe:
+
+| Rule | Why | Enforced by |
+| --- | --- | --- |
+| Name it `YYYY-MM-DD-<slug>.sql` | Files apply oldest-first; a name without a sortable date is **skipped silently** otherwise | `scripts/list-sql.mjs` exits non-zero, which fails the build |
+| Keep every statement idempotent | The whole directory re-runs on every deploy | review; `IF NOT EXISTS`, `DROP … IF EXISTS` |
+| One statement per `;`-terminated piece | `apply-sql.mjs` runs each separately, so a later failure leaves earlier ones applied | `scripts/split-sql.mjs` |
+| Quote `;` inside string literals correctly | The splitter tracks single-quoted literals and dollar-quoted blocks; an `E'…'` escape string is **not** supported | `tests/unit/scripts/split-sql.test.ts` |
+
+**A failed statement fails the deploy** (`set -euo pipefail` in `scripts/vercel-build.sh`), so the
+old deployment keeps serving and you find out before users do. The failure mode to watch for is the
+opposite one: a migration that applies cleanly but does nothing, because a typo put its name outside
+the discovery rule. `node scripts/list-sql.mjs` prints exactly what the next deploy will run — check
+it before merging a migration.
+
+Two consequences worth knowing:
+
+- The database is migrated **before** the new code starts, so a migration must work with the
+  *previous* release still running against it. Additive only; never rename or drop a column the
+  running version reads.
+- `prisma migrate diff` (step 2) reports the *schema file*, not `prisma/sql/`. A hand-written index
+  or constraint in `prisma/sql/` that `schema.prisma` does not declare shows up as drift. Keep the
+  two in step, or accept the drift knowingly and say so in the PR.
+
 ## 2. See the SQL before it runs
 
 ```bash

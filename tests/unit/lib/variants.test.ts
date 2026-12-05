@@ -3,6 +3,7 @@ import {
    buildCombinations,
    countCombinations,
    exceedsVariantCap,
+   isProductSellable,
    isVariantValueAvailable,
    planVariantSync,
    rebuildVariantRows,
@@ -260,6 +261,30 @@ describe('lib/variants — plan sync', () => {
 
       expect(plan.errors).toEqual([])
       expect(plan.updates[0].variant.valueKeys).toEqual(['new'])
+   })
+})
+
+describe('lib/variants — sale gate', () => {
+   /*
+    * `status` (editorial lifecycle) and `isAvailable` (the owner's on/off
+    * switch) are independent columns, so all four combinations are reachable
+    * in the database and each one has a defined answer here.
+    */
+   it('sells only PUBLISHED products that are flagged available', () => {
+      expect(isProductSellable({ status: 'PUBLISHED', isAvailable: true })).toBe(true)
+      expect(isProductSellable({ status: 'PUBLISHED', isAvailable: false })).toBe(false)
+      expect(isProductSellable({ status: 'DRAFT', isAvailable: true })).toBe(false)
+      expect(isProductSellable({ status: 'ARCHIVED', isAvailable: true })).toBe(false)
+   })
+
+   it('is case-sensitive, so a stray lowercase status is never sellable', () => {
+      expect(isProductSellable({ status: 'published', isAvailable: true })).toBe(false)
+   })
+
+   it('exposes the status it compares against, so callers do not re-spell it', async () => {
+      const { SELLABLE_PRODUCT_STATUS } = await import('@/lib/variants')
+
+      expect(SELLABLE_PRODUCT_STATUS).toBe('PUBLISHED')
    })
 })
 
