@@ -114,9 +114,9 @@ the sweep depend on being the only scheduler.
 
 The workflow runs on GitHub, so it reads **GitHub repository secrets**, not Vercel environment
 variables: `CRON_SECRET` and `APP_URL` must exist in _both_ stores, with the same value, or the sweep
-is silently unarmed (`APP_URL` empty → curl exits 3; mismatched secret → the app answers 401). Set
-them per `docs/release-runbook.md` §5 and confirm a run came back `HTTP 200` with a
-`reconcile_completed` line.
+is unarmed (missing secret → a warning and `exit 0`, because the Vercel cron still covers the shop;
+mismatched secret → the app answers 401). Set them per `docs/release-runbook.md` §5 and confirm a run
+came back `HTTP 200` with a `reconcile_completed` line.
 
 ## Layout
 

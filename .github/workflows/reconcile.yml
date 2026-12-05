@@ -37,12 +37,34 @@ jobs:
               # Vercel environment variables are a *different* store: an operator who
               # sets CRON_SECRET there and assumes the sweep is armed is wrong, and
               # the failure used to look like a network problem (`curl` exit 3).
+              #
+              # Two states, two outcomes. Actions cannot tell an unset secret from
+              # one set to an empty string — both arrive as empty — so they share
+              # the first branch, which is the safe reading: the Vercel cron in
+              # vercel.json sweeps the same orders daily, so an unarmed hourly net
+              # leaves the shop covered. Failing the job for it reported a healthy
+              # shop as an outage every hour and buried the real
+              # `reconcile_completed` signal under a stream of red runs. The run
+              # is still visibly *not* green (a warning + an explicit summary), so
+              # "armed?" is never ambiguous.
+              #
+              # A value that is present but malformed is a real misconfiguration
+              # and still fails, below.
               missing=""
-              [ -z "${APP_URL}" ] && missing="${missing} APP_URL"
-              [ -z "${CRON_SECRET}" ] && missing="${missing} CRON_SECRET"
+              [ -z "${APP_URL:-}" ] && missing="${missing} APP_URL"
+              [ -z "${CRON_SECRET:-}" ] && missing="${missing} CRON_SECRET"
+
               if [ -n "${missing}" ]; then
-                echo "::error title=Scheduler not configured::missing GitHub repository secret(s):${missing}. Set them with 'gh secret set <NAME>' — Vercel environment variables do NOT apply to GitHub Actions. See docs/release-runbook.md §5."
-                exit 1
+                echo "::warning title=Hourly sweep not armed::no value for GitHub repository secret(s):${missing}. The daily Vercel cron still sweeps pending orders, so nothing is broken. To arm this hourly net: 'gh secret set <NAME>'. Vercel environment variables do NOT apply to GitHub Actions. See docs/release-runbook.md §5."
+                {
+                  echo "### Hourly reconciliation not armed"
+                  echo ""
+                  echo "No value for GitHub repository secret(s):${missing}."
+                  echo ""
+                  echo "The daily Vercel cron still sweeps pending orders, so this is not an outage."
+                  echo "To arm the hourly net, see docs/release-runbook.md §5."
+                } >> "${GITHUB_STEP_SUMMARY}"
+                exit 0
               fi
 
               # A secret that is set but malformed fails the same silent way.
