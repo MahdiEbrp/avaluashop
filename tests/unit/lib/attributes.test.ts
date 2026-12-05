@@ -191,6 +191,47 @@ describe('lib/attributes — value normalisation', () => {
       ).toEqual([])
    })
 
+   it('refuses the same option selected twice in one MULTI_SELECT value', () => {
+      const def = definition('MULTI_SELECT', [{ id: 'red' }, { id: 'blue' }])
+
+      /* MULTI_SELECT is one row per option and the table is unique on
+         (productId, definitionId, optionId), so a repeated id would insert the
+         same pair twice and surface as an opaque 500. It is a bad request, and
+         it is reported as one rather than silently collapsed — a client that
+         appends instead of replacing would otherwise look like it worked. */
+      expect(() =>
+         normalizeAttributeValue(
+            { definitionId: 'def1', optionIds: ['red', 'red'] },
+            def
+         )
+      ).toThrow(AttributeValueError)
+
+      try {
+         normalizeAttributeValue(
+            { definitionId: 'def1', optionIds: ['red', 'red'] },
+            def
+         )
+      } catch (error) {
+         expect((error as AttributeValueError).code).toBe(
+            'DUPLICATE_OPTION_SELECTION'
+         )
+      }
+   })
+
+   it('allows distinct options, blank entries aside, in one MULTI_SELECT value', () => {
+      const def = definition('MULTI_SELECT', [{ id: 'red' }, { id: 'blue' }])
+
+      /* The duplicate check runs after blanks are filtered, so a form that
+         posts `['red', '', 'blue']` — the shape the wizard produces for an
+         untouched row — is not mistaken for a duplicate `''`. */
+      const rows = normalizeAttributeValue(
+         { definitionId: 'def1', optionIds: ['red', '', 'blue'] },
+         def
+      )
+
+      expect(rows.map((row) => row.optionId)).toEqual(['red', 'blue'])
+   })
+
    it('refuses options that do not belong to the definition', () => {
       expect(() =>
          normalizeAttributeValue(

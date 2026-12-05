@@ -110,6 +110,62 @@ describe('syncProductAttributeValues', () => {
       })
    })
 
+   it('rejects two drafts for the same attribute before writing anything', async () => {
+      prismaMock.attributeDefinition.findMany.mockResolvedValue([
+         { id: 'def1', type: 'TEXT', options: [] },
+      ])
+
+      /* Both drafts normalize to a row with the same key, which the unique
+         index would reject mid-transaction as a 500. Caught before the delete
+         too, so a failed save cannot leave the product without its old values. */
+      await expectSyncCode(
+         syncProductAttributeValues(tx, 'p1', [
+            { definitionId: 'def1', text: 'آلومینیوم' },
+            { definitionId: 'def1', text: 'پلاستیک' },
+         ]),
+         'DUPLICATE_ATTRIBUTE_VALUE'
+      )
+      expect(prismaMock.productAttributeValue.deleteMany).not.toHaveBeenCalled()
+      expect(prismaMock.productAttributeValue.createMany).not.toHaveBeenCalled()
+   })
+
+   it('accepts one draft per attribute, which is the normal shape', async () => {
+      prismaMock.attributeDefinition.findMany.mockResolvedValue([
+         { id: 'def1', type: 'TEXT', options: [] },
+         { id: 'def2', type: 'NUMBER', options: [] },
+      ])
+
+      await syncProductAttributeValues(tx, 'p1', [
+         { definitionId: 'def1', text: 'آلومینیوم' },
+         { definitionId: 'def2', number: 12 },
+      ])
+
+      expect(
+         prismaMock.productAttributeValue.createMany.mock.calls[0][0].data
+      ).toHaveLength(2)
+   })
+
+   it('does not mistake a repeated option value inside one MULTI_SELECT draft for two drafts', async () => {
+      prismaMock.attributeDefinition.findMany.mockResolvedValue([
+         {
+            id: 'def1',
+            type: 'MULTI_SELECT',
+            options: [{ id: 'a' }, { id: 'b' }],
+         },
+      ])
+
+      /* One draft, two distinct options — the duplicate-draft check counts
+         drafts by definition, not rows, so this must pass it and be rejected
+         later by the normalizer's own rule only if the option repeats. */
+      await syncProductAttributeValues(tx, 'p1', [
+         { definitionId: 'def1', optionIds: ['a', 'b'] },
+      ])
+
+      expect(
+         prismaMock.productAttributeValue.createMany.mock.calls[0][0].data
+      ).toHaveLength(2)
+   })
+
    it('throws UNKNOWN_DEFINITION for a draft without a definition', async () => {
       prismaMock.attributeDefinition.findMany.mockResolvedValue([])
 

@@ -88,6 +88,25 @@ Adding a file there is a production write that skips the manual runbook. So:
   migration died on a coupon stored as `150%`, and only an actual run caught it. The same file
   asserts that repairs come before constraints, so a dirty database can still be released.
 
+### One value per (product, attribute, option), and the key is `NULLS NOT DISTINCT`
+
+`ProductAttributeValue` is unique on `(productId, definitionId, optionId)` with
+`NULLS NOT DISTINCT` (`prisma/sql/2026-12-05-attribute-value-uniqueness.sql`). Both halves
+matter, and getting either wrong is a silent data bug rather than an error:
+
+- **`optionId` in the key, not `(productId, definitionId)` alone.** `MULTI_SELECT` legitimately
+  stores one row per selected option, so a key without `optionId` would permit exactly one
+  selected option — it would turn multi-select into single-select at the storage layer.
+- **`NULLS NOT DISTINCT`, not a plain `UNIQUE`.** Every scalar type (TEXT, NUMBER, BOOLEAN,
+  DATE) leaves `optionId` NULL, and PostgreSQL treats each NULL as distinct — a plain key would
+  accept unlimited values for one attribute, with the last one winning on read.
+
+Three layers enforce it, and a change should keep all three: the index (last line), the
+normalizer (`DUPLICATE_OPTION_SELECTION` for a repeated option in one draft), and the sync
+(`DUPLICATE_ATTRIBUTE_VALUE` for two drafts of one definition). The last two exist so the common
+mistake is a 400 with a name instead of a 500 from the index. `tests/unit/scripts/attribute-value-uniqueness.test.ts`
+executes the migration on PGlite and asserts the multi-select case still works.
+
 ### Every admin write that carries money or catalogue state leaves an audit row
 
 `AuditLog` (`prisma/sql/2026-12-05-audit-log.sql`) records who changed what, from what to what,

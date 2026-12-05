@@ -330,6 +330,16 @@ model ProductAttributeValue {
 
   @@index([productId])
   @@index([definitionId, optionId])
+  /// One value per (product, attribute, option).
+  ///
+  /// MULTI_SELECT keeps one row per selected option, so a plain
+  /// `(productId, definitionId)` key would break it; this total key allows many
+  /// options and still forbids the same option twice. `optionId` is NULL for the
+  /// scalar types (TEXT/NUMBER/BOOLEAN/DATE), which is why the index in
+  /// `prisma/sql/2026-12-05-attribute-value-uniqueness.sql` is
+  /// `NULLS NOT DISTINCT`: without that a product could hold unlimited values
+  /// for one scalar attribute, and the last one would silently win on read.
+  @@unique([productId, definitionId, optionId], map: "ProductAttributeValue_productId_definitionId_optionId_key")
 }
 
 /// A buyable variant axis of one product (رنگ, سایز, حافظه). Distinct from
