@@ -67,7 +67,14 @@ export async function PATCH(req: Request, context: RouteContext) {
 
       const existing = await prisma.productVariant.findFirst({
          where: { id: variantId, productId },
-         select: { id: true, price: true, discount: true },
+         /* `product.price` is needed for the inherited case below, so it has
+            to come back with the variant. */
+         select: {
+            id: true,
+            price: true,
+            discount: true,
+            product: { select: { price: true } },
+         },
       })
       if (!existing) {
          return NextResponse.json(
@@ -76,7 +83,13 @@ export async function PATCH(req: Request, context: RouteContext) {
          )
       }
 
-      const price = input.price ?? existing.price
+      /* A NULL `price` does not mean "no price" — it means "inherit the
+         product's". Judging only the pair that is present on the variant let
+         `discount: 500` through on a product priced 100, because the old check
+         bailed out on `price !== null`. Resolve the effective price first, the
+         same way `resolveVariantSale` does at read time, and the comparison
+         covers the inherited case too. */
+      const price = input.price ?? existing.price ?? existing.product.price
       const discount = input.discount ?? existing.discount
       if (price !== null && discount !== null && discount > price) {
          return NextResponse.json(

@@ -735,6 +735,7 @@ describe('/api/admin/products/:id/variants/:variantId', () => {
          id: 'var-1',
          price: 10_000_000,
          discount: 0,
+         product: { price: 1000 },
       })
       prismaMock.productVariant.update.mockResolvedValue({ id: 'var-1' })
 
@@ -757,6 +758,7 @@ describe('/api/admin/products/:id/variants/:variantId', () => {
          id: 'var-1',
          price: null,
          discount: null,
+         product: { price: 1000 },
       })
       prismaMock.productVariant.update.mockResolvedValue({ id: 'var-1' })
 
@@ -789,6 +791,7 @@ describe('/api/admin/products/:id/variants/:variantId', () => {
          id: 'var-1',
          price: 100,
          discount: null,
+         product: { price: 1000 },
       })
 
       const response = await variantPATCH(
@@ -801,6 +804,49 @@ describe('/api/admin/products/:id/variants/:variantId', () => {
       expect(prismaMock.productVariant.update).not.toHaveBeenCalled()
    })
 
+   it('PATCH judges an inherited variant discount against the PRODUCT price', async () => {
+      /*
+       * `price: null` means "inherit the product's price", not "no price". The
+       * old check bailed out whenever the variant's own price was NULL, so a
+       * discount of 500 on a product priced 100 was accepted here and only
+       * surfaced as a nonsense sale (silently clamped by the read path). The
+       * DB CHECK added in prisma/sql/2026-12-05 rejects the row now; this is
+       * the 400 that stops it before the insert.
+       */
+      prismaMock.productVariant.findFirst.mockResolvedValue({
+         id: 'var-1',
+         price: null,
+         discount: null,
+         product: { price: 100 },
+      })
+
+      const response = await variantPATCH(
+         json({ discount: 500 }, ADMIN),
+         variantContext()
+      )
+
+      expect(response.status).toBe(400)
+      expect(await response.json()).toEqual({ message: 'DISCOUNT_EXCEEDS_PRICE' })
+      expect(prismaMock.productVariant.update).not.toHaveBeenCalled()
+   })
+
+   it('PATCH accepts an inherited variant discount that fits the product price', async () => {
+      prismaMock.productVariant.findFirst.mockResolvedValue({
+         id: 'var-1',
+         price: null,
+         discount: null,
+         product: { price: 1000 },
+      })
+      prismaMock.productVariant.update.mockResolvedValue({ id: 'var-1' })
+
+      const response = await variantPATCH(
+         json({ discount: 250 }, ADMIN),
+         variantContext()
+      )
+
+      expect(response.status).toBe(200)
+   })
+
    it('PATCH 404s for foreign or missing variants and SKU races', async () => {
       prismaMock.productVariant.findFirst.mockResolvedValue(null)
       const unknown = await variantPATCH(json({ stock: 1 }, ADMIN), variantContext())
@@ -810,6 +856,7 @@ describe('/api/admin/products/:id/variants/:variantId', () => {
          id: 'var-1',
          price: null,
          discount: null,
+         product: { price: 1000 },
       })
       prismaMock.productVariant.update.mockRejectedValue({ code: 'P2002' })
       const race = await variantPATCH(json({ sku: 'dup' }, ADMIN), variantContext())
@@ -1284,6 +1331,7 @@ describe('admin catalog routes — guards and failures', () => {
          id: 'var-1',
          price: null,
          discount: null,
+         product: { price: 1000 },
       })
       const malformed = await variantPATCH(
          json({ stock: -1 }, ADMIN),

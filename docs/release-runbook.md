@@ -61,6 +61,30 @@ The rules that make that safe:
 | One statement per `;`-terminated piece | `apply-sql.mjs` runs each separately, so a later failure leaves earlier ones applied | `scripts/split-sql.mjs` |
 | Quote `;` inside string literals correctly | The splitter tracks single-quoted literals and dollar-quoted blocks; an `E'…'` escape string is **not** supported | `tests/unit/scripts/split-sql.test.ts` |
 
+**Constraints are the dangerous kind of migration.** A `CHECK`, a unique key or a foreign key is
+validated against the rows already in the table: if one row violates it, the `ALTER` raises, `set -e`
+stops the build, and the release does not ship. That is the right outcome, but it is discovered at
+deploy time unless you do one of two things:
+
+1. **Repair first, constrain second**, in that order in the same file. The invariants migration
+   (`2026-12-05-money-and-stock-invariants.sql`) clamps bad rows to what the app already displays
+   before it adds a single constraint, and `tests/unit/scripts/sql-invariants.test.ts` asserts the
+   ordering so a later edit cannot quietly reverse it.
+2. **Run the file before you merge it.** That suite executes the migration against
+   `@electric-sql/pglite` with dirty rows seeded, which is how a `percent <= 100` check on a coupon
+   stored as `150` was caught here instead of in production.
+
+Check the live data before writing a new constraint at all:
+
+```sql
+-- Example: what a discount/price CHECK would reject today.
+SELECT count(*) FROM "Product" WHERE "discount" > "price" OR "stock" < 0;
+
+-- Example: what a value-shape CHECK would reject.
+SELECT count(*) FROM "ProductAttributeValue"
+WHERE num_nonnulls("valueText","valueNumber","valueBoolean","valueDate","optionId") <> 1;
+```
+
 **A failed statement fails the deploy** (`set -euo pipefail` in `scripts/vercel-build.sh`), so the
 old deployment keeps serving and you find out before users do. The failure mode to watch for is the
 opposite one: a migration that applies cleanly but does nothing, because a typo put its name outside

@@ -13,7 +13,8 @@
 | --- | --- | --- |
 | ۰ — حسابرسی | ✅ انجام شد | — |
 | ۱ — شکاف‌های P0 (یکتایی خطوط سبد/سفارش، دروازهٔ انتشار) | ✅ انجام شد | — |
-| ۲ — یکپارچگی دیتابیس (CHECK، سیاست حذف، audit trail) | ⬜ بعدی | — |
+| ۲a — یکپارچگی دیتابیس (CHECK + ترمیم داده) | ✅ انجام شد | — |
+| ۲b — Audit trail | ⬜ بعدی | — |
 | ۳ — کاتالوگ (PATCH جزئی، قواعد نوع ویژگی، الزام ویژگی) | ⬜ | — |
 | ۴ — سبد/پرداخت (بازخوانی قیمت، هم‌زمانی، idempotency) | 🟡 عمدتاً موجود | — |
 | ۵ — پرداخت (رکورد، callback، refund) | 🟡 عمدتاً موجود | — |
@@ -81,16 +82,76 @@ last-write-wins است؛ و جمع می‌توانست از سقف ۹۹ فرات
 
 ---
 
-## ۲. یکپارچگی دیتابیس — بعدی
+## ۲a. یکپارچگی دیتابیس — انجام شد
+
+### چه چیزی واقعاً شکاف بود
+
+حسابرسی اولیه یک ادعای **غلط** داشت که در همین مرحله اصلاح شد: «`POST /api/admin/products`
+بررسی `discount > price` ندارد». این غلط بود — `productSchema` یک `.refine` روی همان قاعده دارد.
+درس: `grep` در بازهٔ اشتباه، شکاف جعلی می‌سازد. تست `admin-products-price-rule.test.ts` حالا ثبت
+می‌کند هر مسیر **کجا** قاعده را اعمال می‌کند (Zod در POST، handler در PATCH، CHECK در DB).
+
+شکاف **واقعی** که پیدا شد:
+
+`PATCH /api/admin/products/[id]/variants/[variantId]` شرطش `price !== null && discount !== null`
+بود. `price: null` روی واریانت معنی‌اش «ارث‌بری از قیمت محصول» است، نه «قیمتی نیست» — پس یک
+واریانت با `discount: 500` روی محصول ۱۰۰ تومانی از این بررسی رد می‌شد و ذخیره می‌شد.
+
+### migration
+
+`prisma/sql/2026-12-05-money-and-stock-invariants.sql` — ۲۰ statement:
+
+| قید | جدول |
+| --- | --- |
+| `stock >= 0` | `Product`, `ProductVariant` |
+| `discount >= 0 AND discount <= price` | `Product`, `ProductVariant` |
+| `price > 0` | `Product`, `ProductVariant` |
+| `count >= 1` | `CartItem` |
+| `percent` در ۰–۱۰۰، `endDate > startDate` | `DiscountCode` |
+| دقیقاً یک ستون مقدار (`num_nonnulls(...) = 1`) | `ProductAttributeValue` |
+| `optionId` متعلق به همان `definitionId` (کلید خارجی مرکب) | `ProductAttributeValue` |
+
+### چرا ترمیم قبل از قید
+
+migration روی production با دادهٔ موجود اجرا می‌شود. یک CHECK که دادهٔ فعلی نقضش کند، **build را
+می‌شکند و دیپلوی را متوقف می‌کند**. پس اول ترمیم، بعد قید — و `sql-invariants.test.ts` ترتیب را
+قفل می‌کند.
+
+ترمیم دقیقاً همان تبدیلی است که کد هنگام **خواندن** انجام می‌دهد (`min(max(0, discount), price)`
+و `max(0, stock)`)، پس هیچ قیمت یا موجودی‌ای که مشتری می‌بیند تغییر نمی‌کند.
+
+### چرا قید دیتابیسی وقتی Zod هست
+
+Zod فقط مسیر ادمین را پوشش می‌دهد. یک اصلاح دستی SQL، یک importer آینده، یا یک کنسول Prisma از آن
+عبور می‌کند. قید دیتابیس تنها جایی است که هر نویسنده‌ای را می‌گیرد — و همان چیزی است که clampهای
+مسیر خواندن را از «تنها دفاع» به «تأیید» تبدیل می‌کند.
+
+### اثبات
+
+تست **روی PostgreSQL واقعی**، نه mock: `@electric-sql/pglite` (Postgres کامپایل‌شده به WASM).
+
+| سنجه | نتیجه |
+| --- | --- |
+| `sql-invariants.test.ts` | ۲۸ تست، هر دو جهت: ترمیم و رد |
+| تست کل | ۲۷۰۲ سبز (۱۴۷ فایل) — **+۴۰ جدید** |
+| پوشش | ۱۰۰٪ هر چهار شاخص |
+| اجرای دوم migration | no-op |
+
+**این تست همان روز اول ارزشش را ثابت کرد:** نسخهٔ اول با `CHECK (percent <= 100)` در حالی که یک
+کوپن `150` در دیتابیس بود، در PGlite شکست — یعنی در production هم build را می‌شکست. بدون اجرای
+واقعی، این فقط در دیپلوی کشف می‌شد.
+
+## ۲b. Audit trail — بعدی
 
 بازبینی‌شده، هنوز باقی:
 
-- [ ] `CHECK (stock >= 0)` روی `Product` و `ProductVariant`
-- [ ] `CHECK (discount >= 0 AND discount <= price)`
-- [ ] `CHECK (count > 0)` روی `CartItem`/`OrderItem`
-- [ ] `ProductAttributeValue`: سازگاری `optionId` با `definitionId` (امروز فقط FKهای ساده دارد)
-- [ ] Audit trail برای تغییرات ادمین (امروز هیچ جدولی نیست)
+- [x] `CHECK (stock >= 0)` روی `Product` و `ProductVariant` — `2026-12-05`
+- [x] `CHECK (discount >= 0 AND discount <= price)` — `2026-12-05`
+- [x] `CHECK (count > 0)` روی `CartItem` — `2026-12-05`
+- [x] `ProductAttributeValue`: دقیقاً یک مقدار + `optionId` سازگار با `definitionId` — `2026-12-05`
+- [ ] **Audit trail** برای تغییرات ادمین (هیچ جدولی نیست) — مرحلهٔ ۲b
 - [ ] سیاست حذف/آرشیو یکسان برای `Product`
+- [ ] `OrderItem.count > 0` — تاریخ سفارش دست‌نخورده ماند و قید عمداً اضافه نشد
 
 ## ۳–۶. باقی مراحل
 
