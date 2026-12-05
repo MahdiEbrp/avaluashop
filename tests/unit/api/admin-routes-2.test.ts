@@ -196,11 +196,16 @@ describe('admin products', () => {
    })
 
    it('PATCH writes validated product fields', async () => {
+      /* `categories` is part of the `existing` read because the publish gate
+         asks about the links the save will leave behind, not only the ones the
+         request mentions. */
       prismaMock.product.findUnique.mockResolvedValue({
          id: 'p1',
          price: 100,
          discount: 10,
          stock: 5,
+         status: 'DRAFT',
+         categories: [],
       })
       prismaMock.product.update.mockResolvedValue({ id: 'p1' })
 
@@ -1302,13 +1307,19 @@ describe('admin products — catalog sync', () => {
       expect(other.status).toBe(500)
    })
 
-   it('PATCH syncs attribute values without touching the status gate', async () => {
+   it('PATCH syncs attribute values on a draft, where the gate stays open', async () => {
+      /* A draft is allowed to be incomplete — that is what a draft is — so the
+         gate does not interrogate it. The name used to call this "without
+         touching the status gate", which was true only because the gate ran on
+         `status` being present in the body; it now runs on the product's
+         resulting state, and this case passes because that state is DRAFT. */
       prismaMock.product.findUnique.mockResolvedValue({
          id: 'p1',
          price: 100,
          discount: 10,
          stock: 5,
          status: 'DRAFT',
+         categories: [],
       })
       prismaMock.attributeDefinition.findMany.mockResolvedValue([
          { id: 'def1', type: 'TEXT', options: [] },
@@ -1337,6 +1348,7 @@ describe('admin products — catalog sync', () => {
          discount: 10,
          stock: 5,
          status: 'DRAFT',
+         categories: [],
       })
       prismaMock.productOption.findMany
          .mockResolvedValueOnce([])

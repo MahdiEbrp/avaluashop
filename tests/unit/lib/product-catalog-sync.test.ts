@@ -3,6 +3,7 @@ import {
    CONFLICT_SYNC_CODES,
    filledAttributeDefinitionIds,
    findMissingRequiredAttributes,
+   findPublishGateViolations,
    syncProductAttributeValues,
    syncProductVariants,
 } from '@/lib/product-catalog-sync'
@@ -812,6 +813,45 @@ describe('syncProductVariants — DB flow', () => {
          }),
          'VARIANT_SHAPE'
       )
+   })
+
+   it('does not look for required attributes when the product will not be published', async () => {
+      /* A draft may be incomplete; that is what a draft is. Skipping the query
+         entirely also keeps an incomplete product from costing a lookup on
+         every autosave. */
+      const missing = await findPublishGateViolations(tx, 'p1', {
+         resultingStatus: 'DRAFT',
+         categoryIds: ['cat-1'],
+      })
+
+      expect(missing).toEqual([])
+      expect(prismaMock.categoryAttribute.findMany).not.toHaveBeenCalled()
+   })
+
+   it('judges a published product against the categories the save leaves', async () => {
+      prismaMock.categoryAttribute.findMany.mockResolvedValue([])
+
+      await findPublishGateViolations(tx, 'p1', {
+         resultingStatus: 'PUBLISHED',
+         categoryIds: ['cat-new'],
+      })
+
+      expect(prismaMock.categoryAttribute.findMany).toHaveBeenCalledWith(
+         expect.objectContaining({
+            where: { categoryId: { in: ['cat-new'] } },
+         })
+      )
+   })
+
+   it('reports nothing for a published product whose categories demand nothing', async () => {
+      prismaMock.categoryAttribute.findMany.mockResolvedValue([])
+
+      await expect(
+         findPublishGateViolations(tx, 'p1', {
+            resultingStatus: 'PUBLISHED',
+            categoryIds: ['cat-1'],
+         })
+      ).resolves.toEqual([])
    })
 
    it('rejects duplicate combinations reported by the planner', async () => {

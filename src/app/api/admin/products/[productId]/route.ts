@@ -16,7 +16,7 @@ import prisma from '@/lib/prisma'
 import {
    CONFLICT_SYNC_CODES,
    CatalogSyncError,
-   findMissingRequiredAttributes,
+   findPublishGateViolations,
    syncProductAttributeValues,
    syncProductVariants,
 } from '@/lib/product-catalog-sync'
@@ -241,23 +241,26 @@ export async function PATCH(req: Request, context: RouteContext) {
             data: buildProductUpdateData(input, stock, variantCount),
          })
 
-         const status = input.status ?? existing.status
-         if (status === 'PUBLISHED') {
-            const categoryRows = await tx.product.findUnique({
-               where: { id: productId },
-               select: { categories: { select: { id: true } } },
-            })
-            const categoryIds = input.categoryIds ??
-               (input.categoryId
-                  ? [input.categoryId]
-                  : categoryRows?.categories.map((row) => row.id) ?? [])
-            const missing = await findMissingRequiredAttributes(
-               tx,
-               productId,
-               categoryIds
-            )
-            if (missing.length > 0) throw new RequiredAttributesError(missing)
-         }
+         /* The gate asks about the product's state after this save, not about
+            what the request happened to mention. It used to run only when
+            `status` was present, so `PATCH { attributeValues: [] }` on an
+            already-published product cleared its required values and left it
+            published — the request never said "PUBLISHED", so nothing checked.
+            Running it after the relation writes means `attributeValues` in this
+            same request is already reflected. */
+         const categoryRows = await tx.product.findUnique({
+            where: { id: productId },
+            select: { categories: { select: { id: true } } },
+         })
+         const categoryIds = input.categoryIds ??
+            (input.categoryId
+               ? [input.categoryId]
+               : categoryRows?.categories.map((row) => row.id) ?? [])
+         const missing = await findPublishGateViolations(tx, productId, {
+            resultingStatus: input.status ?? existing.status,
+            categoryIds,
+         })
+         if (missing.length > 0) throw new RequiredAttributesError(missing)
 
          /* The diff is built from the scalars this route can change. Relation
             writes (`attributeValues`, `variants`) are not diffed field by field

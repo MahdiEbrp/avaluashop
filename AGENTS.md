@@ -92,6 +92,28 @@ Adding a file there is a production write that skips the manual runbook. So:
   migration died on a coupon stored as `150%`, and only an actual run caught it. The same file
   asserts that repairs come before constraints, so a dirty database can still be released.
 
+### The publish gate asks about the product, not the request
+
+`findPublishGateViolations(tx, productId, { resultingStatus, categoryIds })` answers one question:
+*will a published product be missing a required attribute after this save?*
+
+Two things make that different from the obvious implementation, and both were bugs:
+
+- **It keys on the resulting status, not on `status` being present in the body.** The old gate ran
+  `if (input.status === 'PUBLISHED')`, so `PATCH { attributeValues: [] }` on an already-published
+  product cleared its required values and left it published — the request never said the word
+  "PUBLISHED", so nothing checked. If you add a route that can change attribute values, it needs
+  this gate for the same reason.
+- **It runs after the relation writes**, so values set in the same request are already visible. Run
+  before, and a request that both clears a value and re-publishes passes the gate while failing the
+  rule.
+
+`categoryIds` is what the product will be *linked to after* the save. Judging a move between
+categories by the old category's requirements is the third version of the same mistake: checking
+the wrong thing at the right time.
+
+A DRAFT is deliberately exempt — an incomplete draft is the normal state of work.
+
 ### Deleting a product: history blocks it, intent does not
 
 One predicate decides it, `mustArchiveProduct` in `src/lib/product-lifecycle.ts`, and it takes only
