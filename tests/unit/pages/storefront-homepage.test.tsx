@@ -69,7 +69,12 @@ describe('storefront homepage discovery', () => {
       render(await HomePage())
 
       /* Brands render with logos or monogram fallbacks, blog posts render in the mag rail. */
-      expect(screen.getByRole('link', { name: /Acme/ })).toBeInTheDocument()
+      const acmeLinks = screen.getAllByRole('link', { name: /Acme/ })
+      expect(acmeLinks.length).toBeGreaterThan(0)
+      /* The strip and the product card both deep-link into the brand filter. */
+      for (const link of acmeLinks) {
+         expect(link).toHaveAttribute('href', '/products?brand=Acme')
+      }
       expect(screen.getByText('راهنمای خرید زیورآلات')).toBeInTheDocument()
 
       /* Both banners render inside the hero slider region. */
