@@ -21,6 +21,7 @@ import Link from 'next/link'
 
 import {
    AvailableToggle,
+   BrandsCombobox,
    CategoriesCombobox,
    SortBy,
 } from './components/options'
@@ -47,6 +48,11 @@ function toFilterValue(raw: unknown): string | undefined {
       : undefined
 }
 
+function toSearchQuery(raw: unknown): string | undefined {
+   const value = toFilterValue(raw)
+   return value ? normalizeSearchInput(value).slice(0, 80) : undefined
+}
+
 function pageHref(page: number, filters: ProductsFilters) {
    const params = new URLSearchParams()
 
@@ -63,22 +69,53 @@ function pageHref(page: number, filters: ProductsFilters) {
 }
 
 /**
- * The catalogue now lists **every** category an administrator creates.
+ * Search terms expanded into the spellings Persian keyboards produce (see
+ * `src/lib/search.ts`), as Prisma `OR` branches: title, description, brand
+ * and keywords. `[]` when the query is empty, so the caller omits the
+ * condition instead of sending an empty `OR: []`.
+ */
+function searchOrClauses(query: string | undefined) {
+   const variants = query ? searchVariants(query) : []
+
+   return variants.flatMap((variant) => [
+      { title: { contains: variant, mode: 'insensitive' as const } },
+      {
+         description: {
+            contains: variant,
+            mode: 'insensitive' as const,
+         },
+      },
+      {
+         brand: {
+            is: {
+               title: {
+                  contains: variant,
+                  mode: 'insensitive' as const,
+               },
+            },
+         },
+      },
+      { keywords: { has: variant } },
+   ])
+}
+
+/**
+ * The catalogue lists **every** category an administrator creates.
  *
  * It used to be pinned to a fixed list of women's-accessory categories from the
  * message file, so a new category never appeared in the shop and a product in it
  * was invisible even though the admin panel showed it as published.
  *
- * Search terms are expanded into the spellings Persian keyboards produce (see
- * `src/lib/search.ts`), then matched against title, description, brand and
- * keywords.
+ * `brand` is an exact title match (the brand-strip and brand links pass the
+ * title), while `q` is the fuzzy multi-spelling search.
  */
 function buildProductsWhere(
    isAvailable: string | undefined,
    category: string | undefined,
+   brand: string | undefined,
    query: string | undefined
 ) {
-   const variants = query ? searchVariants(query) : []
+   const or = searchOrClauses(query)
 
    return {
       /* Drafts and archived products never appear in the shop, regardless of
@@ -86,30 +123,8 @@ function buildProductsWhere(
       status: 'PUBLISHED' as const,
       isAvailable: isAvailable === 'true' ? true : undefined,
       ...(category ? { categories: { some: { title: category } } } : {}),
-      ...(variants.length === 0
-         ? {}
-         : {
-              OR: variants.flatMap((variant) => [
-                 { title: { contains: variant, mode: 'insensitive' as const } },
-                 {
-                    description: {
-                       contains: variant,
-                       mode: 'insensitive' as const,
-                    },
-                 },
-                 {
-                    brand: {
-                       is: {
-                          title: {
-                             contains: variant,
-                             mode: 'insensitive' as const,
-                          },
-                       },
-                    },
-                 },
-                 { keywords: { has: variant } },
-              ]),
-           }),
+      ...(brand ? { brand: { is: { title: brand } } } : {}),
+      ...(or.length > 0 ? { OR: or } : {}),
    }
 }
 
@@ -181,10 +196,8 @@ export default async function Products({
    const sort = toFilterValue(params.sort)
    const isAvailable = toFilterValue(params.isAvailable)
    const category = toFilterValue(params.category)
-   const rawQuery = toFilterValue(params.q)
-   const query = rawQuery
-      ? normalizeSearchInput(rawQuery).slice(0, 80)
-      : undefined
+   const brand = toFilterValue(params.brand)
+   const query = toSearchQuery(params.q)
    const requestedPage = toPage(params.page)
    const activeAttributes = parseAttributeFilters(params)
 
@@ -196,14 +209,21 @@ export default async function Products({
    ]
    if (sort === 'most_expensive') orderBy = { price: 'desc' }
    else if (sort === 'least_expensive') orderBy = { price: 'asc' }
-   const baseWhere = buildProductsWhere(isAvailable, category, query)
+   const baseWhere = buildProductsWhere(isAvailable, category, brand, query)
 
    /* Facets come from everything matching the NON-attribute filters (search,
       category, availability), so a chip list never narrows itself; only the
       selected `attr.<key>` values constrain the result set. When a category is
       selected, just the attributes linked to it are offered. */
-   const [categories, facetDefinitions] = await Promise.all([
+   const [categories, brands, facetDefinitions] = await Promise.all([
       prisma.category.findMany({
+         select: { id: true, title: true },
+         orderBy: { title: 'asc' },
+      }),
+      prisma.brand.findMany({
+         where: {
+            products: { some: { status: 'PUBLISHED' } },
+         },
          select: { id: true, title: true },
          orderBy: { title: 'asc' },
       }),
@@ -285,6 +305,7 @@ export default async function Products({
       q: query,
       sort,
       category,
+      brand,
       isAvailable,
       ...attributeParams,
    }
@@ -292,12 +313,14 @@ export default async function Products({
       q: query,
       sort,
       category,
+      brand,
       isAvailable,
    })
    const facetQuery = listingQuery({
       q: query,
       sort,
       category,
+      brand,
       isAvailable,
       attributes: activeAttributes,
    })
@@ -332,6 +355,7 @@ export default async function Products({
             {category ? (
                <input type="hidden" name="category" value={category} />
             ) : null}
+            {brand ? <input type="hidden" name="brand" value={brand} /> : null}
             {isAvailable ? (
                <input type="hidden" name="isAvailable" value={isAvailable} />
             ) : null}
@@ -356,6 +380,7 @@ export default async function Products({
                   href={pageHref(1, {
                      sort,
                      category,
+                     brand,
                      isAvailable,
                      ...attributeParams,
                   })}
@@ -365,12 +390,13 @@ export default async function Products({
                </Link>
             ) : null}
          </form>
-         <div className="mb-5 grid grid-cols-2 gap-2 md:grid-cols-3">
+         <div className="mb-5 grid grid-cols-2 gap-2 md:grid-cols-4">
             <SortBy initialData={sort} />
             <CategoriesCombobox
                initialCategory={category}
                categories={categories}
             />
+            <BrandsCombobox initialBrand={brand} brands={brands} />
             <AvailableToggle initialData={isAvailable} />
          </div>
          <AttributeFacets
@@ -403,7 +429,9 @@ export default async function Products({
          ) : (
             <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center">
                <p className="font-semibold">
-                  {query || Object.keys(activeAttributes).length > 0
+                  {query ||
+                  brand ||
+                  Object.keys(activeAttributes).length > 0
                      ? t('noQueryResults')
                      : t('noCategoryProducts')}
                </p>

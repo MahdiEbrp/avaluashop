@@ -338,6 +338,7 @@ describe('listingQuery', () => {
       expect(
          listingQuery({
             isAvailable: 'true',
+            brand: 'Acme',
             category: 'کیف',
             sort: 'price',
             q: 'کیف',
@@ -348,7 +349,13 @@ describe('listingQuery', () => {
          })
       ).toBe(
          'q=%DA%A9%DB%8C%D9%81&sort=price&category=%DA%A9%DB%8C%D9%81&' +
-            'isAvailable=true&attr.rang=black&attr.zoom=b&attr.zoom=a'
+            'brand=Acme&isAvailable=true&attr.rang=black&attr.zoom=b&attr.zoom=a'
+      )
+   })
+
+   it('percent-encodes a Persian brand title', () => {
+      expect(listingQuery({ brand: 'آوالو' })).toBe(
+         'brand=%D8%A2%D9%88%D8%A7%D9%84%D9%88'
       )
    })
 

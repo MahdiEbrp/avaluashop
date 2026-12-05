@@ -117,6 +117,11 @@ describe('product header bits', () => {
       )
 
       expect(screen.getByRole('heading', { name: 'Shoe' })).toBeInTheDocument()
+      /* The brand eyebrow links to the brand-filtered catalogue. */
+      expect(screen.getByRole('link', { name: 'Acme' })).toHaveAttribute(
+         'href',
+         '/products?brand=Acme'
+      )
       expect(screen.getAllByRole('img', { name: 'امتیاز ۰٫۰ از ۵' })).toHaveLength(2)
       expect(screen.getByText('ارسال سریع — تحویل در کوتاه‌ترین زمان ممکن')).toBeInTheDocument()
       expect(screen.getByText('ارسال عادی — تحویل در چند روز کاری')).toBeInTheDocument()

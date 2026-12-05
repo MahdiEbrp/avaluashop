@@ -33,6 +33,11 @@ interface CategoryOption {
    title: string
 }
 
+interface BrandOption {
+   id: string
+   title: string
+}
+
 export function SortBy({
    initialData,
 }: Readonly<{ initialData?: string | null }>) {
@@ -138,6 +143,82 @@ export function CategoriesCombobox({
                            )}
                         />
                         {category.title}
+                     </CommandItem>
+                  ))}
+               </CommandGroup>
+            </Command>
+         </PopoverContent>
+      </Popover>
+   )
+}
+
+export function BrandsCombobox({
+   brands,
+   initialBrand,
+}: Readonly<{
+   brands: BrandOption[]
+   initialBrand?: string | null
+}>) {
+   const t = useTranslations('products')
+   const router = useRouter()
+   const pathname = usePathname()
+   const searchParams = useSearchParams()
+   const [open, setOpen] = React.useState(false)
+   const [value, setValue] = useSyncedState<string>(initialBrand || '')
+
+   return (
+      <Popover open={open} onOpenChange={setOpen}>
+         <PopoverTrigger asChild>
+            <Button
+               variant="outline"
+               role="combobox"
+               aria-expanded={open}
+               aria-label={t('brandFilterLabel')}
+               className="w-full justify-between"
+               dir="rtl"
+            >
+               <span>{value || t('allBrands')}</span>
+               <ChevronsUpDown className="me-2 h-4 shrink-0 opacity-50" />
+            </Button>
+         </PopoverTrigger>
+         <PopoverContent className="w-full p-0" dir="rtl">
+            <Command dir="rtl">
+               <CommandInput placeholder={t('searchBrandPlaceholder')} />
+               <CommandEmpty>{t('noBrandFound')}</CommandEmpty>
+               <CommandGroup>
+                  {brands.map((brand: BrandOption) => (
+                     <CommandItem
+                        key={brand.id}
+                        value={brand.title}
+                        onSelect={(selected) => {
+                           const current = new URLSearchParams(
+                              searchParams.toString()
+                           )
+                           if (selected === value) {
+                              current.delete('brand')
+                              setValue('')
+                           } else {
+                              current.set('brand', selected)
+                              setValue(selected)
+                           }
+                           current.delete('page')
+                           const query = current.toString()
+                           router.replace(
+                              query ? `${pathname}?${query}` : pathname,
+                              { scroll: false }
+                           )
+                           setOpen(false)
+                        }}
+                     >
+                        <Check
+                           className={cn(
+                              'me-2 h-4 w-4',
+                              value === brand.title
+                                 ? 'opacity-100'
+                                 : 'opacity-0'
+                           )}
+                        />
+                        {brand.title}
                      </CommandItem>
                   ))}
                </CommandGroup>

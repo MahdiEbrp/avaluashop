@@ -302,6 +302,7 @@ export interface ListingQueryInput {
    q?: string
    sort?: string
    category?: string
+   brand?: string
    isAvailable?: string
    attributes?: ActiveAttributeFilters
 }
@@ -316,6 +317,7 @@ export function listingQuery(input: ListingQueryInput): string {
    if (input.q) params.set('q', input.q)
    if (input.sort) params.set('sort', input.sort)
    if (input.category) params.set('category', input.category)
+   if (input.brand) params.set('brand', input.brand)
    if (input.isAvailable) params.set('isAvailable', input.isAvailable)
    const attributes = input.attributes ?? {}
    for (const key of Object.keys(attributes).toSorted(compareFa)) {

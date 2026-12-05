@@ -184,7 +184,7 @@ export default async function Index() {
       id: brand.id,
       title: brand.title,
       logo: brand.logo ?? null,
-      href: `/products?q=${encodeURIComponent(brand.title)}`,
+      href: `/products?brand=${encodeURIComponent(brand.title)}`,
    }))
 
    const magArticles: MagArticle[] = posts.map((post) => ({

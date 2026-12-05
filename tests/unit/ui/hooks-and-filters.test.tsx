@@ -1,5 +1,6 @@
 import {
    AvailableToggle,
+   BrandsCombobox,
    CategoriesCombobox,
    SortBy,
 } from '@/app/(store)/(routes)/products/components/options'
@@ -133,8 +134,63 @@ describe('catalog filter controls', () => {
       })
    })
 
-   /* The accessories-only storefront drops brand filtering entirely, so the
-      storefront BrandCombobox no longer exists. */
+   it('BrandsCombobox narrows the catalogue to one brand', async () => {
+      render(
+         <BrandsCombobox
+            initialBrand=""
+            brands={[{ id: 'b1', title: 'Acme' }]}
+         />
+      )
+
+      expect(screen.getByText('همه برندها')).toBeInTheDocument()
+
+      await user().click(screen.getByRole('combobox'))
+      await user().click(await screen.findByText('Acme'))
+
+      expect(routerMock.replace).toHaveBeenCalledWith('/products?brand=Acme', {
+         scroll: false,
+      })
+   })
+
+   it('BrandsCombobox shows the active brand and clears it on re-pick', async () => {
+      render(
+         <BrandsCombobox
+            initialBrand="Acme"
+            brands={[{ id: 'b1', title: 'Acme' }]}
+         />
+      )
+
+      expect(screen.getByRole('combobox')).toHaveTextContent('Acme')
+
+      await user().click(screen.getByRole('combobox'))
+      await user().click(last(screen.getAllByText('Acme')))
+
+      expect(routerMock.replace).toHaveBeenCalledWith('/products', {
+         scroll: false,
+      })
+   })
+
+   it('BrandsCombobox keeps the other filters when the brand changes', async () => {
+      resetParams({ brand: 'Acme', category: 'Shoes', page: '2' })
+      render(
+         <BrandsCombobox
+            initialBrand="Acme"
+            brands={[
+               { id: 'b1', title: 'Acme' },
+               { id: 'b2', title: 'Zeta' },
+            ]}
+         />
+      )
+
+      await user().click(screen.getByRole('combobox'))
+      await user().click(await screen.findByText('Zeta'))
+
+      /* `brand` is replaced, `page` dropped, everything else preserved. */
+      expect(routerMock.replace).toHaveBeenCalledWith(
+         '/products?brand=Zeta&category=Shoes',
+         { scroll: false }
+      )
+   })
 
    it('AvailableToggle only includes available products', async () => {
       render(<AvailableToggle initialData="false" />)

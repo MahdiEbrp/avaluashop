@@ -1,5 +1,6 @@
 import { cn } from '@/lib/utils'
 import type { RatingSummary } from '@/types/product'
+import Link from 'next/link'
 import { RatingStars } from './rating-stars'
 
 /**
@@ -24,9 +25,12 @@ export function ProductTitleBlock({
    return (
       <div className={cn('flex min-w-0 flex-col gap-1.5', className)}>
          {brand?.title ? (
-            <span className="text-xs font-semibold text-digikala">
+            <Link
+               href={`/products?brand=${encodeURIComponent(brand.title)}`}
+               className="w-fit text-xs font-semibold text-digikala transition-opacity hover:opacity-80"
+            >
                {brand.title}
-            </span>
+            </Link>
          ) : null}
          <h1 className="text-lg font-bold leading-7 text-foreground md:text-2xl md:leading-9">
             {title}

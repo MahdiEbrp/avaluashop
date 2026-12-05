@@ -76,9 +76,12 @@ export function ProductCard({
 
          <div className="flex flex-1 flex-col gap-1 p-2 md:p-3">
             {product.brand?.title ? (
-               <span className="text-2xs font-medium text-muted-foreground">
+               <Link
+                  href={`/products?brand=${encodeURIComponent(product.brand.title)}`}
+                  className="w-fit text-2xs font-medium text-muted-foreground transition-colors hover:text-digikala"
+               >
                   {product.brand.title}
-               </span>
+               </Link>
             ) : null}
             <Link
                href={`/products/${product.id}`}
