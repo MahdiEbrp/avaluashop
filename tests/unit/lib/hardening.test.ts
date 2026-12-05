@@ -13,6 +13,7 @@ import {
    RIAL_PER_TOMAN,
    assertToman,
    isTomanAmount,
+   findPriceRuleViolation,
    roundToman,
    tomanToRial,
 } from '@/lib/money'
@@ -216,6 +217,32 @@ describe('Toman authority', () => {
          guard below is only reachable for a value that is not a safe integer
          in the first place. */
       expect(tomanToRial(MAX_TOMAN)).toBe(MAX_TOMAN * RIAL_PER_TOMAN)
+   })
+})
+
+describe('price rule', () => {
+   /*
+    * One predicate for every write path, because the two admin routes drifting
+    * apart is what let `POST /api/admin/products` store a discount larger than
+    * its price while `PATCH` refused the same pair.
+    */
+   it('accepts a discount at or below the price', () => {
+      expect(findPriceRuleViolation(1000, 0)).toBeNull()
+      expect(findPriceRuleViolation(1000, 400)).toBeNull()
+      expect(findPriceRuleViolation(1000, 1000)).toBeNull()
+   })
+
+   it('reports a discount above the price', () => {
+      expect(findPriceRuleViolation(1000, 1001)).toBe('DISCOUNT_EXCEEDS_PRICE')
+      expect(findPriceRuleViolation(0, 1)).toBe('DISCOUNT_EXCEEDS_PRICE')
+   })
+
+   it('reports a negative amount, even when the comparison alone would pass', () => {
+      /* `-5 <= -5` is true, so a naive `discount > price` check would call this
+         pair legal and the CHECK constraint would reject it afterwards. */
+      expect(findPriceRuleViolation(-5, -5)).toBe('NEGATIVE_AMOUNT')
+      expect(findPriceRuleViolation(1000, -1)).toBe('NEGATIVE_AMOUNT')
+      expect(findPriceRuleViolation(-1, 0)).toBe('NEGATIVE_AMOUNT')
    })
 })
 

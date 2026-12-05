@@ -6,7 +6,7 @@ import {
    productVariantsSchema,
 } from '@/lib/catalog-schemas'
 import { mediaUrlSchema } from '@/lib/cloudinary'
-import { MAX_TOMAN } from '@/lib/money'
+import { MAX_TOMAN, findPriceRuleViolation } from '@/lib/money'
 import prisma from '@/lib/prisma'
 import {
    CONFLICT_SYNC_CODES,
@@ -189,11 +189,11 @@ export async function PATCH(req: Request, context: RouteContext) {
       const price = input.price ?? existing.price
       const discount = input.discount ?? existing.discount
       const stock = input.stock ?? existing.stock
-      if (discount > price) {
-         return NextResponse.json(
-            { message: 'DISCOUNT_EXCEEDS_PRICE' },
-            { status: 400 }
-         )
+      /* Shared with the create route so the two can never disagree again;
+         this is the rule the DB CHECK enforces as the last line. */
+      const priceViolation = findPriceRuleViolation(price, discount)
+      if (priceViolation) {
+         return NextResponse.json({ message: priceViolation }, { status: 400 })
       }
 
       const relationError = await verifyRelationsExist(input)

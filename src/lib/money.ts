@@ -22,6 +22,35 @@ export const RIAL_PER_TOMAN = 10
  */
 export const MAX_TOMAN = 1_000_000_000
 
+/**
+ * The pricing invariant every write path shares: a discount may not exceed the
+ * price it is taken from, and neither may be negative.
+ *
+ * `POST /api/admin/products` used to accept a product whose `discount` was
+ * larger than its `price` — the Zod schemas validated each field on its own
+ * (`min(0)` for one, `positive()` for the other), and only the PATCH route
+ * compared them. The storefront never showed the nonsense because
+ * `effectivePriceAndDiscount` clamps on read, which is exactly why it went
+ * unnoticed: the row was wrong, the shop looked fine, and the CHECK constraint
+ * later rejected the deploy.
+ *
+ * Returning a code rather than a boolean keeps every caller's response body
+ * identical without each one inventing its own message.
+ */
+export type PriceRuleViolation = 'DISCOUNT_EXCEEDS_PRICE' | 'NEGATIVE_AMOUNT'
+
+/**
+ * @returns the violation, or `null` when the pair is legal.
+ */
+export function findPriceRuleViolation(
+   price: number,
+   discount: number
+): PriceRuleViolation | null {
+   if (price < 0 || discount < 0) return 'NEGATIVE_AMOUNT'
+   if (discount > price) return 'DISCOUNT_EXCEEDS_PRICE'
+   return null
+}
+
 /** Thrown for values that can never be a valid price (NaN, fractions, negatives). */
 export class InvalidTomanAmountError extends Error {
    constructor(readonly value: unknown) {

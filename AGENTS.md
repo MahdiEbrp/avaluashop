@@ -81,6 +81,12 @@ Adding a file there is a production write that skips the manual runbook. So:
   surprised by it;
 - `tests/unit/scripts/split-sql.test.ts` pins the statement splitter: single-quoted literals and
   dollar-quoted blocks survive a `;`, `E'…'` escape strings do not.
+- **Run a new migration, do not just read it.** `tests/unit/scripts/sql-invariants.test.ts` executes
+  the file against `@electric-sql/pglite` — real PostgreSQL compiled to WASM, already a
+  `devDependency` — starting from deliberately dirty data. A `CHECK` that the existing rows violate
+  fails the deploy, not the test, if nothing executes it: the first version of the invariants
+  migration died on a coupon stored as `150%`, and only an actual run caught it. The same file
+  asserts that repairs come before constraints, so a dirty database can still be released.
 
 Always finish with `npm run lint && npm run typecheck`. Both are cheap and gated in CI;
 `lint` treats every warning as an error.
