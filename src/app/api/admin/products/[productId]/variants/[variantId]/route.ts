@@ -91,7 +91,12 @@ export async function PATCH(req: Request, context: RouteContext) {
          covers the inherited case too. */
       const price = input.price ?? existing.price ?? existing.product.price
       const discount = input.discount ?? existing.discount
-      if (price !== null && discount !== null && discount > price) {
+      /* `price` cannot be null here: `Product.price` is NOT NULL, so the
+         `??` chain always lands on a number. `discount` still can be — a
+         variant may inherit the product's discount — and an inherited
+         discount needs no comparison because the product row already
+         satisfies the same rule. */
+      if (discount !== null && discount > price) {
          return NextResponse.json(
             { message: 'DISCOUNT_EXCEEDS_PRICE' },
             { status: 400 }
