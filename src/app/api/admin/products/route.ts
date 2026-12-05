@@ -1,4 +1,5 @@
 import type { Prisma } from '@/generated/prisma/client'
+import { recordAudit } from '@/lib/audit'
 import { CATALOG_TAG } from '@/lib/catalog'
 import {
    attributeValuesSchema,
@@ -141,7 +142,8 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-   if (!adminId(req)) return unauthorized()
+   const admin = adminId(req)
+   if (!admin) return unauthorized()
 
    try {
       const input = productSchema.parse(await req.json())
@@ -218,6 +220,24 @@ export async function POST(req: Request) {
             )
             if (missing.length > 0) throw new RequiredAttributesError(missing)
          }
+
+         /* A create has no diff to compare against, so the snapshot itself is
+            the record: enough to answer "what did this admin add" without a
+            join to a row that may since have changed. */
+         await recordAudit(tx, {
+            actorId: admin,
+            actorRole: 'admin',
+            action: 'PRODUCT_CREATE',
+            entityType: 'Product',
+            entityId: created.id,
+            metadata: {
+               title: created.title,
+               status,
+               hasVariants,
+               categoryIds,
+            },
+         })
+
          return created
       })
 

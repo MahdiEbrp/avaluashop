@@ -792,3 +792,47 @@ model Banner {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
+
+/// One recorded administrative change, written inside the same transaction as
+/// the change itself.
+///
+/// This is an audit trail, not an event log: it answers "who changed this row,
+/// when, from what, to what" for the operations that carry money or catalogue
+/// state. Because it is written in the caller's transaction, a failed insert
+/// rolls the operation back — a change without a record is not allowed to
+/// exist, which is the property that makes the trail trustworthy.
+///
+/// Deliberately NOT a foreign key to `User`: deleting an account must never
+/// erase or orphan the record of what an administrator did. `actorId` is a
+/// plain string snapshot, the same reasoning that keeps `OrderItem.variantId`
+/// unfettered.
+model AuditLog {
+  id String @id @default(cuid())
+
+  /// Who acted: the admin's user id and the role header the request carried.
+  actorId   String
+  actorRole String
+
+  /// Stable machine code, e.g. `PRODUCT_UPDATE` or `REFUND_COMPLETE`.
+  action String
+
+  /// What was touched: `Product`, `Order`, `Refund`.
+  entityType String
+  entityId   String
+
+  /// Only the fields that actually changed, with their previous and next
+  /// values. Null when the action has no diff (a deletion records `before`).
+  changes Json?
+
+  /// Free context that is not part of the entity: a refund note, a reason, the
+  /// client IP. Kept separate from `changes` so the diff stays queryable.
+  metadata Json?
+
+  createdAt DateTime @default(now())
+
+  /// Reading the trail is always "for this entity, newest first" or "what did
+  /// this admin do, newest first".
+  @@index([entityType, entityId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+}
