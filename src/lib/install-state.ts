@@ -1,3 +1,4 @@
+import { reportRequestError } from '@/lib/observability/errors'
 import prisma from '@/lib/prisma'
 
 /**
@@ -159,7 +160,15 @@ export async function readInstallationState(): Promise<InstallationSnapshot> {
          detail: null,
       }
    } catch (error) {
-      console.error('[INSTALL_STATE]', error)
+      /* A database that cannot answer is a real 5xx-class condition, but the
+         caller (the install wizard, the storefront guard) handles it by showing
+         `unavailable`, so no response reaches `onRequestError` and this is the
+         only line the failure gets. It is structured like every other one. */
+      reportRequestError(
+         error,
+         {},
+         { routeType: 'route', routePath: '/api/install/status' }
+      )
 
       const { reason, detail } = classifyDatabaseError(error)
 

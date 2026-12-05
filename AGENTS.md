@@ -119,6 +119,35 @@ test.
 When adding a payment path, this is the pair to keep: a mock test for the
 branching, and a SQL test for the invariant.
 
+### A digest on the error page is only useful if the log contains it
+
+`error.tsx` shows the customer `error.digest`. That is a promise: _quote this and
+support can find what happened._ The promise was empty — nothing in the app wrote
+the digest anywhere, and errors in a route without a `try/catch`, and every failed
+server render, produced no record of ours at all.
+
+`src/instrumentation.ts` now implements `onRequestError`, which is how Next hands
+a server error to the app before deciding the response. Every 5xx becomes one JSON
+line (`lib/observability/errors.ts`):
+
+```
+{"event":"request_error","severity":"error","kind":"render","routePath":"/checkout","digest":"f00dbabe",…}
+```
+
+Three rules that the tests pin, and that a future change must not quietly undo:
+
+1. **Never log the request headers.** `onRequestError` receives them raw —
+   `cookie` holds the session token, `authorization` holds the bearer. A log drain
+   is read by more people than the request was. Log the path, never `headers`.
+2. **Never log the query string.** The payment callback carries the gateway token
+   as `?token=…`. `safePath` keeps only what precedes the `?`.
+3. **A 4xx is not an incident.** `getErrorResponse` used to `console.error` on
+   everything, which made 82 routine rejections louder than the real failures.
+   Only `status >= 500` is logged now.
+
+If you add a route, `try/catch` is still the pattern. If you find one without it,
+wrap it in `observeRouteHandler` rather than assuming the framework hook covers it.
+
 ### A `@@unique` in the schema is a claim, not a guarantee
 
 There is no Prisma Migrate baseline, so production was built with `db push` and

@@ -1,3 +1,4 @@
+import { observeRouteHandler } from '@/lib/observability/errors'
 import { terminateSession } from '@/lib/session'
 import { NextResponse } from 'next/server'
 
@@ -6,7 +7,9 @@ import { NextResponse } from 'next/server'
  * GET is explicitly rejected with 405 to prevent cross-site logout CSRF.
  */
 export async function POST(req: Request) {
-   return await terminateSession(req, 'admin')
+   /* A session-store outage here would otherwise 500 with no line of its
+      own; `terminateSession` handles its own known failures. */
+   return await observeRouteHandler(() => terminateSession(req, 'admin'))
 }
 
 export function GET() {
