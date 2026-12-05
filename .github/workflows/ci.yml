@@ -53,7 +53,28 @@ jobs:
         run: npm run lint
 
       - name: Unit tests with 100% coverage
-        run: npm run test:unit:coverage
+        id: unit
+        shell: bash
+        # `pipefail` keeps the exit code of vitest rather than of `tee`; without
+        # it the step would pass with failing tests as long as tee succeeded.
+        run: |
+          set -o pipefail
+          npm run test:unit:coverage 2>&1 | tee vitest-report.txt
+
+      # The job log lives in blob storage that some networks cannot reach, and a
+      # one-line "exit code 1" is not enough to act on. The summary is written
+      # from the local output so a failure names the test, not the job.
+      - name: Surface failing tests
+        if: failure() && steps.unit.outcome == 'failure'
+        run: |
+          {
+            echo '### Failing unit tests'
+            echo '```'
+            grep -E '^\s*(FAIL|×|✗)' vitest-report.txt 2>/dev/null | head -40 \
+              || echo 'no report captured'
+            echo '```'
+            tail -60 vitest-report.txt 2>/dev/null
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # The unit suite runs against hand-written Prisma doubles, so it cannot catch
   # a schema that no longer matches the queries or a page that only fails when
