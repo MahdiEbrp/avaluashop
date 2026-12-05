@@ -46,6 +46,28 @@ has been generated, reviewed, tested, and marked on **each** existing database.
    Record the cutover and rollback procedure, and stop applying the historical
    SQL separately. Future reviewed migrations must be generated and committed.
 
+## Why this matters, concretely
+
+Because there is no baseline, a `@@unique` in `schema.prisma` is a **claim about
+what someone once ran**, not evidence about any deployed database. That gap had
+a real consequence and it is worth reading before adding another constraint to
+the schema file:
+
+`Order` declares `@@unique([userId, idempotencyKey])`, and the checkout route is
+built on it — it serves a retry from the existing order and reconciles two
+concurrent requests by catching `P2002`. No file in `prisma/sql/` ever created
+that index. If the live database came from a `db push` done *before* the
+declaration, the index may not exist, and nothing in the repository would say
+so. If it is missing, the failure is silent in the direction that costs money:
+two concurrent checkouts with one key both commit, both reserve inventory, both
+consume the discount code, and the `P2002` handler never runs because there is
+nothing to violate.
+
+`2026-12-05-order-idempotency-uniqueness.sql` closes that specific hole, but the
+shape of it will recur. The rule for the SQL in `prisma/sql/`: anything the
+application's correctness depends on belongs there, not only in the schema file,
+until the baseline exists and `migrate deploy` is the release path.
+
 The baseline cannot be generated or verified in this environment: the Prisma
 schema-engine download host is inaccessible, and there is no live database
 available for comparison. This document is a plan, not a completed migration.

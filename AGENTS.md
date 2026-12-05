@@ -92,6 +92,25 @@ Adding a file there is a production write that skips the manual runbook. So:
   migration died on a coupon stored as `150%`, and only an actual run caught it. The same file
   asserts that repairs come before constraints, so a dirty database can still be released.
 
+### A `@@unique` in the schema is a claim, not a guarantee
+
+There is no Prisma Migrate baseline, so production was built with `db push` and
+`prisma/sql/` is the only thing that reliably applies to a live database. A
+constraint that exists **only** in `schema.prisma` may never have reached
+production — and `db push` against a database that already has rows will not
+add constraints that the existing data might violate.
+
+`Order.@@unique([userId, idempotencyKey])` was exactly that, and the checkout
+route depends on it: `P2002` on this index is how two concurrent requests are
+reconciled into one order. Without the index the handler never fires, both
+checkouts commit, both reserve stock, both consume the discount code.
+
+`2026-12-05-order-idempotency-uniqueness.sql` fixes that one. The rule going
+forward: **if correctness depends on a constraint, it belongs in `prisma/sql/`,
+not only in the schema file.** Add the repair first — `CREATE UNIQUE INDEX` on a
+table that already holds duplicates throws, and `set -e` turns that into a
+failed deploy.
+
 ### The publish gate asks about the product, not the request
 
 `findPublishGateViolations(tx, productId, { resultingStatus, categoryIds })` answers one question:
