@@ -94,6 +94,72 @@ describe('getErrorResponse', () => {
       expect(body.errors.fieldErrors.email.length).toBeGreaterThan(0)
       expect(body.errors.fieldErrors.age.length).toBeGreaterThan(0)
    })
+
+   /*
+    * The status decides whether this is an incident.
+    *
+    * 82 of the 112 call sites pass a 4xx — an expired token, a page that is not
+    * there, a form that failed validation. Logging those as errors is how the
+    * error stream stops being worth alerting on, and the failures that matter
+    * are then the ones that get lost in it.
+    */
+   it.each([
+      [400, 'BAD REQUEST'],
+      [401, 'UNAUTHORIZED'],
+      [403, 'FORBIDDEN'],
+      [404, 'NOT FOUND'],
+      [409, 'CONFLICT'],
+      [415, 'UNSUPPORTED'],
+      [422, 'INVALID'],
+   ])('does not log a %i', (status, message) => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {
+         /* captured */
+      })
+
+      expect(getErrorResponse(status, message).status).toBe(status)
+      expect(error).not.toHaveBeenCalled()
+
+      error.mockRestore()
+   })
+
+   it('logs a 5xx as one structured request_error line', () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {
+         /* captured */
+      })
+
+      expect(getErrorResponse(500, 'INTERNAL_ERROR').status).toBe(500)
+
+      expect(error).toHaveBeenCalledTimes(1)
+      expect(JSON.parse(String(error.mock.calls[0][0]))).toMatchObject({
+         event: 'request_error',
+         severity: 'error',
+         errorCode: 'INTERNAL_ERROR',
+         status: 500,
+      })
+
+      error.mockRestore()
+   })
+
+   it('names only the fields that failed, never their values', () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {
+         /* captured */
+      })
+      const schema = z.object({
+         email: z.email(),
+         password: z.string().min(20),
+      })
+      const parsed = schema.safeParse({ email: 'nope', password: 'hunter2' })
+
+      getErrorResponse(500, 'INTERNAL_ERROR', parsed.error)
+
+      const line = String(error.mock.calls[0][0])
+
+      expect(JSON.parse(line).fieldErrors).toEqual(['email', 'password'])
+      /* The submitted value is exactly what must not be in a log. */
+      expect(line).not.toContain('hunter2')
+
+      error.mockRestore()
+   })
 })
 
 describe('formatter', () => {

@@ -184,7 +184,18 @@ describe('readInstallationState', () => {
          reason: 'database_unreachable',
          detail: 'P1001',
       })
-      expect(errorSpy).toHaveBeenCalled()
+
+      /* The wizard handles this by showing `unavailable`, so no response ever
+         reaches `onRequestError`. This line is the failure's only record, so it
+         has to be the searchable kind — a bare `[INSTALL_STATE]` tag with a
+         stack cannot be grouped or alerted on. */
+      expect(errorSpy).toHaveBeenCalledTimes(1)
+      expect(JSON.parse(String(errorSpy.mock.calls[0][0]))).toMatchObject({
+         event: 'request_error',
+         severity: 'error',
+         routePath: '/api/install/status',
+         errorCode: 'P1001',
+      })
    })
 
    it('never treats a missing table as "not installed" either', async () => {

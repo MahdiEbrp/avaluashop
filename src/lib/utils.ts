@@ -28,13 +28,48 @@ export function isVariableValid<T>(
    return variable !== null && variable !== undefined
 }
 
-
+/**
+ * A JSON error response, and a log line only when the status says something
+ * went wrong on our side.
+ *
+ * This used to call `console.error` unconditionally, which meant the most
+ * ordinary things a shop does — a visitor whose access token expired (401), a
+ * page that is not there (404), a form that failed validation (400) — were
+ * written to the error stream. 82 of the 112 call sites pass a 4xx. On a real
+ * traffic mix those lines outnumber genuine failures by orders of magnitude, and
+ * an alert on the error stream becomes an alert nobody reads. The errors that
+ * matter are exactly the ones that get lost in it.
+ *
+ * So: a 5xx is logged as one structured line (see `lib/observability/errors`),
+ * and a 4xx is a normal answer to the client and nothing more.
+ */
 export function getErrorResponse(
    status = 500,
    message: string,
    errors: ZodError | null = null
 ) {
-   console.error({ errors, status, message })
+   if (status >= 500) {
+      console.error(
+         JSON.stringify({
+            event: 'request_error',
+            severity: 'error',
+            kind: 'route',
+            routePath: 'getErrorResponse',
+            routerKind: 'App Router',
+            method: 'UNKNOWN',
+            path: 'unknown',
+            digest: null,
+            errorName: 'HandledError',
+            errorCode: message,
+            status,
+            at: new Date().toISOString(),
+            /* Kept separate from `errorCode`: field names help, values may not. */
+            fieldErrors: errors
+               ? Object.keys(z.flattenError(errors).fieldErrors)
+               : [],
+         })
+      )
+   }
 
    return new NextResponse(
       JSON.stringify({
