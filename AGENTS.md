@@ -92,6 +92,33 @@ Adding a file there is a production write that skips the manual runbook. So:
   migration died on a coupon stored as `150%`, and only an actual run caught it. The same file
   asserts that repairs come before constraints, so a dirty database can still be released.
 
+### A passing payment test may not be testing the database
+
+The payment lifecycle helpers (`completePendingOrder`, `releasePendingOrder`) are
+tested against a Prisma mock. Those tests assert which calls were issued and in
+what order, which is the right shape for the branching — and it cannot catch the
+failure that actually matters: a conditional update that matches **no row**
+because the status moved underneath it, so a callback completes nothing and
+still returns 200.
+
+`tests/unit/scripts/payment-lifecycle-sql.test.ts` runs the same statements
+against PGlite — inside `db.transaction`, because the real helpers run inside
+`prisma.$transaction` and a guard whose `throw` does not roll back is not a
+guard — and asserts the outcomes instead. The invariant it pins: **money and
+stock move at most once per transition**, and the `WHERE status = ...`
+predicate plus the transaction are what make concurrent callbacks safe.
+Removing any of the three (either status predicate, or the transaction) fails a
+test.
+
+That file deliberately does not import the application code — PGlite is a
+PostgreSQL, not a Prisma driver, and writing an adapter to bridge them would
+mean the test exercises the adapter rather than the production path. The cost is
+that the SQL is transcribed; the benefit is that a change to the guard breaks a
+test.
+
+When adding a payment path, this is the pair to keep: a mock test for the
+branching, and a SQL test for the invariant.
+
 ### A `@@unique` in the schema is a claim, not a guarantee
 
 There is no Prisma Migrate baseline, so production was built with `db push` and
@@ -114,7 +141,7 @@ failed deploy.
 ### The publish gate asks about the product, not the request
 
 `findPublishGateViolations(tx, productId, { resultingStatus, categoryIds })` answers one question:
-*will a published product be missing a required attribute after this save?*
+_will a published product be missing a required attribute after this save?_
 
 Two things make that different from the obvious implementation, and both were bugs:
 
@@ -127,7 +154,7 @@ Two things make that different from the obvious implementation, and both were bu
   before, and a request that both clears a value and re-publishes passes the gate while failing the
   rule.
 
-`categoryIds` is what the product will be *linked to after* the save. Judging a move between
+`categoryIds` is what the product will be _linked to after_ the save. Judging a move between
 categories by the old category's requirements is the third version of the same mistake: checking
 the wrong thing at the right time.
 
