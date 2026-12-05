@@ -84,6 +84,10 @@ export const attributeValueErrorCodes = [
    'DATE_REQUIRED',
    'OPTION_REQUIRED',
    'OPTION_NOT_IN_DEFINITION',
+   /* The same option submitted twice for one MULTI_SELECT attribute. Rejected
+      rather than silently deduplicated: two rows for one option is a client
+      bug, and the DB's unique index would turn it into an opaque 500. */
+   'DUPLICATE_OPTION_SELECTION',
 ] as const
 
 export type AttributeValueErrorCode =
@@ -264,6 +268,16 @@ function normalizeMultiOptions(
       (id): id is string => !isBlank(id)
    )
    if (ids.length === 0) return []
+
+   /* MULTI_SELECT stores one row per selected option, and the table is now
+      unique on (productId, definitionId, optionId) — so `['red','red']` would
+      insert the same option twice and hit the index as a 500. The duplicate is
+      a mistake in the submitted form, not a state the store should keep, so it
+      is reported as a validation error instead of quietly collapsing to one. */
+   if (new Set(ids).size !== ids.length) {
+      throw new AttributeValueError('DUPLICATE_OPTION_SELECTION')
+   }
+
    return ids.map((id) => ({
       ...rowBase(definition),
       optionId: assertOptionBelongs(id, definition),

@@ -1056,6 +1056,100 @@ describe('admin products — catalog sync', () => {
       expect(bogus.status).toBe(500)
    })
 
+   it('POST rejects the same MULTI_SELECT option twice instead of writing it twice', async () => {
+      stubRelations()
+      prismaMock.attributeDefinition.findMany.mockResolvedValue([
+         {
+            id: 'def1',
+            type: 'MULTI_SELECT',
+            options: [{ id: 'opt-red' }, { id: 'opt-blue' }],
+         },
+      ])
+
+      const response = await productsPOST(
+         json(
+            {
+               ...validProduct,
+               status: 'DRAFT',
+               attributeValues: [
+                  { definitionId: 'def1', optionIds: ['opt-red', 'opt-red'] },
+               ],
+            },
+            ADMIN
+         )
+      )
+
+      /* `ProductAttributeValue` is unique on (productId, definitionId,
+         optionId), so writing the pair twice would come back as an opaque
+         500 from the index. The repeated option is a bad request, and it is
+         answered as one before any row is written. */
+      expect(response.status).toBe(400)
+      expect(await response.json()).toMatchObject({
+         message: 'DUPLICATE_OPTION_SELECTION',
+      })
+      expect(prismaMock.productAttributeValue.createMany).not.toHaveBeenCalled()
+   })
+
+   it('POST rejects two drafts for the same attribute, which would collide on the key', async () => {
+      stubRelations()
+      prismaMock.attributeDefinition.findMany.mockResolvedValue([
+         { id: 'def1', type: 'TEXT', options: [] },
+      ])
+
+      const response = await productsPOST(
+         json(
+            {
+               ...validProduct,
+               status: 'DRAFT',
+               attributeValues: [
+                  { definitionId: 'def1', text: 'آلومینیوم' },
+                  { definitionId: 'def1', text: 'پلاستیک' },
+               ],
+            },
+            ADMIN
+         )
+      )
+
+      /* An attribute has one value per product; a second draft is a client bug
+         that would otherwise surface as a unique-index 500 mid-transaction. */
+      expect(response.status).toBe(400)
+      expect(await response.json()).toMatchObject({
+         message: 'DUPLICATE_ATTRIBUTE_VALUE',
+      })
+      expect(prismaMock.productAttributeValue.createMany).not.toHaveBeenCalled()
+   })
+
+   it('POST still writes several distinct options of one MULTI_SELECT attribute', async () => {
+      stubRelations()
+      prismaMock.attributeDefinition.findMany.mockResolvedValue([
+         {
+            id: 'def1',
+            type: 'MULTI_SELECT',
+            options: [{ id: 'opt-red' }, { id: 'opt-blue' }],
+         },
+      ])
+
+      const response = await productsPOST(
+         json(
+            {
+               ...validProduct,
+               status: 'DRAFT',
+               attributeValues: [
+                  { definitionId: 'def1', optionIds: ['opt-red', 'opt-blue'] },
+               ],
+            },
+            ADMIN
+         )
+      )
+
+      expect(response.status).toBe(201)
+      /* The regression a `(productId, definitionId)` key would cause: the
+         second option of the same attribute must remain writable. */
+      expect(
+         prismaMock.productAttributeValue.createMany.mock.calls[0][0].data
+      ).toHaveLength(2)
+   })
+
    it('POST syncs attribute values, options and variants in one transaction', async () => {
       stubRelations()
       prismaMock.attributeDefinition.findMany.mockResolvedValue([

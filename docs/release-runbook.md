@@ -83,7 +83,23 @@ SELECT count(*) FROM "Product" WHERE "discount" > "price" OR "stock" < 0;
 -- Example: what a value-shape CHECK would reject.
 SELECT count(*) FROM "ProductAttributeValue"
 WHERE num_nonnulls("valueText","valueNumber","valueBoolean","valueDate","optionId") <> 1;
+
+-- Example: what the attribute-value uniqueness index would collapse.
+-- `2026-12-05-attribute-value-uniqueness.sql` deletes the older row of every
+-- such group, so this count is the number of rows the deploy will remove.
+SELECT count(*) FROM (
+  SELECT 1 FROM "ProductAttributeValue"
+  GROUP BY "productId", "definitionId", "optionId"
+  HAVING count(*) > 1
+) AS duplicated_values;
 ```
+
+**Duplicated attribute values are the one repair that deletes rows on a healthy
+database.** The groups are by definition indistinguishable — the key covers
+every column that could differ — so nothing is lost but a redundant copy. Run
+the count above before merging: a non-zero result is worth eyeballing first, and
+several thousand means something wrote in a loop and is worth understanding
+before the deploy quietly fixes it.
 
 **A failed statement fails the deploy** (`set -euo pipefail` in `scripts/vercel-build.sh`), so the
 old deployment keeps serving and you find out before users do. The failure mode to watch for is the

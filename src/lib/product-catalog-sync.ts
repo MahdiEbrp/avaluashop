@@ -34,6 +34,7 @@ export type CatalogSyncErrorCode =
    | 'VARIANT_DUPLICATE_COMBINATION'
    | 'VARIANT_COMBINATION_LOCKED'
    | 'DUPLICATE_SKU'
+   | 'DUPLICATE_ATTRIBUTE_VALUE'
    | AttributeValueError['code']
 
 export class CatalogSyncError extends Error {
@@ -75,7 +76,15 @@ export async function syncProductAttributeValues(
       return
    }
 
+   /* One draft per attribute. Two entries for the same definition would each
+      normalize to a row with the same (productId, definitionId, optionId) —
+      a 500 from the unique index — and there is no meaningful "second value"
+      for one attribute of one product. Caught here, before the write, so the
+      route can answer 400. */
    const definitionIds = [...new Set(drafts.map((draft) => draft.definitionId))]
+   if (definitionIds.length !== drafts.length) {
+      throw new CatalogSyncError('DUPLICATE_ATTRIBUTE_VALUE')
+   }
    const definitions = await tx.attributeDefinition.findMany({
       where: { id: { in: definitionIds } },
       include: { options: { select: { id: true } } },
