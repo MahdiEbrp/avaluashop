@@ -190,6 +190,33 @@ export async function findMissingRequiredAttributes(
    )
 }
 
+/**
+ * The publish gate, asked about the state a save is about to produce.
+ *
+ * The rule is about the **product**, not about the request: a product that is
+ * published after this save must satisfy its required attributes, whether or
+ * not this particular request mentioned `status`. Checking only when `status`
+ * appears was a real hole — a published product could be stripped of its
+ * required attribute values with `PATCH { attributeValues: [] }` and stay
+ * published, because the request never said the word "PUBLISHED".
+ *
+ * `categoryIds` is what the product will be linked to *after* the save; the
+ * caller resolves it, since only it knows whether the patch rewrote the links.
+ */
+export async function findPublishGateViolations(
+   tx: Tx,
+   productId: string,
+   options: {
+      /** The status the product will hold once the save commits. */
+      resultingStatus: string
+      /** Category links as they will stand once the save commits. */
+      categoryIds: readonly string[]
+   }
+): Promise<string[]> {
+   if (options.resultingStatus !== 'PUBLISHED') return []
+   return findMissingRequiredAttributes(tx, productId, options.categoryIds)
+}
+
 /* ------------------------------------------------------------------ *
  * Options & variants
  * ------------------------------------------------------------------ */
