@@ -120,7 +120,7 @@ async function loadMissingCatalogHalf(
                stock: true,
                image: true,
                isAvailable: true,
-               values: {
+               optionValues: {
                   select: {
                      optionValue: { select: { id: true, value: true } },
                   },
@@ -162,7 +162,7 @@ async function loadMissingCatalogHalf(
    const variants: VariantsHalf = stored.variants.map(
       (variant: StoredVariant) => {
          const values: string[] = Array.from({ length: options.length })
-         for (const link of variant.values) {
+         for (const link of variant.optionValues) {
             const axis = axisOfValue.get(link.optionValue.id)
             /* A variant bound to an axis that no longer exists is already
                broken data. Sending it back through the sync would fail with a

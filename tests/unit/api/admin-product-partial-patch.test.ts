@@ -64,7 +64,10 @@ const STORED_VARIANTS = [
       stock: 3,
       image: null,
       isAvailable: true,
-      values: [
+      /* The schema names this relation `optionValues`; an earlier version of
+         this fixture said `values`, which the mock accepted and the generated
+         Prisma types did not. CI caught it. */
+      optionValues: [
          { optionValue: { id: 'val-black', value: 'مشکی' } },
          { optionValue: { id: 'val-s', value: 'S' } },
       ],
@@ -187,7 +190,7 @@ describe('PATCH /api/admin/products/[productId] — partial catalog writes', () 
          variants: [
             {
                ...STORED_VARIANTS[0],
-               values: [
+               optionValues: [
                   { optionValue: { id: 'val-orphan', value: 'اورفان' } },
                ],
             },
