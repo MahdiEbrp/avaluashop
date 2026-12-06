@@ -8,7 +8,13 @@
  *   1. ramp: 10 → 25 → 50 → 100 concurrent clients, 10s each
  *   2. authenticated API burst at 50 concurrent clients
  *   3. spike: 400 simultaneous cold requests
- *   4. memory: server RSS before / after
+ *   4. memory: server RSS after a warm-up, sampled after every level
+ *
+ * The memory baseline is taken *after* a warm-up pass. Sampling it on a cold
+ * server charges one-time start-up work — loading each route's module graph,
+ * compiling the RSC payload shape, filling the router cache, opening the
+ * Prisma pool — to the load test, and the "growth" it reports is really the
+ * cost of serving the app's pages for the first time ever.
  *
  *   npm run test:stress
  *
@@ -17,6 +23,11 @@
  */
 import http from 'node:http'
 
+import {
+   adminCookieFor,
+   createCatalogProduct,
+   ensureInstalled,
+} from './bootstrap.mjs'
 import {
    BASE,
    PORT,
@@ -30,11 +41,6 @@ import {
    stopServer,
    summary,
 } from './harness.mjs'
-import {
-   adminCookieFor,
-   createCatalogProduct,
-   ensureInstalled,
-} from './bootstrap.mjs'
 
 const agent = new http.Agent({ keepAlive: true, maxSockets: Infinity })
 
@@ -73,6 +79,22 @@ function percentile(sorted, p) {
 
 function fmt(n) {
    return n.toFixed(0).padStart(6)
+}
+
+/**
+ * Request each route once so every module graph, RSC payload and DB query the
+ * suite will later exercise has already been paid for. Failures are ignored on
+ * purpose: the load levels that follow are what assert the app answers.
+ */
+async function warmUp(paths) {
+   for (const path of new Set(paths)) {
+      await get(path).catch(() => undefined)
+   }
+}
+
+/** Give the server a moment to finish lazy allocation and any pending GC. */
+function settle() {
+   return new Promise((resolve) => setTimeout(resolve, 1_500))
 }
 
 async function runLevel({ concurrency, durationMs, paths, cookie, label }) {
@@ -183,11 +205,6 @@ async function main() {
       verify.status
    )
 
-   const rssBefore = serverRssMiB()
-
-   /* ---------------------------------------------------------------- */
-   section('1. Ramp — public pages, closed-loop clients')
-
    const mix = [
       '/',
       '/products',
@@ -198,8 +215,24 @@ async function main() {
       '/login',
    ]
 
+   /* Serve every route once before measuring anything. A cold Next.js server
+      loads route modules and fills its caches on first request; counting that
+      as the load test's memory growth would fail the check on a code change
+      that merely adds a page. */
+   await warmUp(mix)
+
+   /* Settle before sampling: RSS only falls after V8 collects, and a sample
+      taken mid-collection reports garbage that has already been freed. */
+   await settle()
+
+   /* ---------------------------------------------------------------- */
+   section('1. Ramp — public pages, closed-loop clients')
+
+   const rssBefore = serverRssMiB()
+
    const levels = [10, 25, 50, 100]
    const reports = []
+   const rssSamples = []
    for (const concurrency of levels) {
       reports.push(
          await runLevel({
@@ -209,6 +242,7 @@ async function main() {
             label: 'public',
          })
       )
+      rssSamples.push(serverRssMiB())
    }
 
    section('2. Authenticated API burst — 50 clients on /api/products')
@@ -236,6 +270,10 @@ async function main() {
       `  400 concurrent │ ${(spikeMs / 1000).toFixed(2)}s wall │ ${spikeOk}/400 → 200 │ ${spikeErrors} failed`
    )
 
+   /* Sample after the burst has drained. Reading RSS the instant 400 requests
+      finish measures the spike's live allocations, not a leak — and those are
+      exactly what the next GC will reclaim. */
+   await settle()
    const rssAfter = serverRssMiB()
 
    /* ---------------------------------------------------------------- */
@@ -287,10 +325,18 @@ async function main() {
          ' req/s'
    )
    if (rssBefore != null && rssAfter != null) {
+      /* One-time start-up allocation is excluded by the warm-up, so what is
+         left is growth under load. A run that keeps climbing level over level
+         is exactly the shape of a leak; the curve is printed in full so the
+         trend is legible in the log, not just the verdict. */
+      const curve = [rssBefore, ...rssSamples, rssAfter]
+         .filter((v) => v != null)
+         .map((v) => v.toFixed(0))
+         .join(' → ')
       check(
-         'server memory did not run away',
+         'server memory does not run away under load',
          rssAfter < rssBefore * 2 + 200,
-         `${rssBefore.toFixed(0)}MB → ${rssAfter.toFixed(0)}MB`
+         `${curve} MB (limit ${(rssBefore * 2 + 200).toFixed(0)} MB)`
       )
    }
 
@@ -305,6 +351,7 @@ async function main() {
             apiReport,
             spike: { spikeOk, spikeErrors, spikeMs },
             rssBefore,
+            rssSamples,
             rssAfter,
          },
          null,
