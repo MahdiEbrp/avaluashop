@@ -219,8 +219,7 @@ describe('PATCH /api/admin/products/[productId] — partial catalog writes', () 
          ],
       })
 
-      const captured = synced
-      expect(captured).not.toBeNull()
+      const captured = capturedSync()
       expect(captured.options).toHaveLength(1)
    })
 })
