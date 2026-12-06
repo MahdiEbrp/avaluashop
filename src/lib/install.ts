@@ -29,7 +29,7 @@ import { ZodError, z } from 'zod'
    first. Two clicks on "Complete" — or two tabs, or a retried request — then
    serialize instead of racing to create two primary administrators. The lock
    is released with the transaction. */
-export const INSTALL_LOCK_KEY = 'avaluashop:install'
+export const INSTALL_LOCK_KEY = 'avalunashop:install'
 
 export class AlreadyInstalledError extends Error {
    constructor() {

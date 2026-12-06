@@ -80,7 +80,7 @@ describe('resolveSiteUrl', () => {
 
    it('uses the canonical deployment host when nothing is configured', () => {
       expect(resolveSiteUrl(env({}))).toBe(FALLBACK_SITE_URL)
-      expect(FALLBACK_SITE_URL).toBe('https://avaluashop.vercel.app')
+      expect(FALLBACK_SITE_URL).toBe('https://avalunashop.vercel.app')
    })
 
    it('strips trailing slashes after the origin', () => {

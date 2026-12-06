@@ -1,11 +1,11 @@
 {
-   "name": "avaluashop",
+   "name": "avalunashop",
    "version": "1.0.0",
    "private": true,
    "description": "Avaluashop — Iranian storefront and admin panel in one Next.js application",
    "author": {
-      "name": "AvaluaShop",
-      "url": "https://avaluashop.com"
+      "name": "AvalunaShop",
+      "url": "https://avalunashop.com"
    },
    "license": "MIT",
    "engines": {

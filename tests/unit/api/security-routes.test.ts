@@ -390,7 +390,7 @@ describe('POST /api/admin/uploads/sign', () => {
       await expect(signed.json()).resolves.toMatchObject({
          cloudName: 'shop-cloud',
          apiKey: 'k1',
-         folder: 'avaluashop',
+         folder: 'avalunashop',
       })
 
       /* Rate limit after 60 requests in window */

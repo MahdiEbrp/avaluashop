@@ -9,7 +9,7 @@
  * global tally.
  */
 
-const STORAGE_KEY = 'avaluashop:helpful-reviews'
+const STORAGE_KEY = 'avalunashop:helpful-reviews'
 const MAX_TRACKED = 500
 
 function readSet(): Set<string> {

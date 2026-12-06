@@ -26,8 +26,8 @@ export interface VerifiedSessionClaims {
 }
 
 export const JWT_ALGORITHM = 'HS256'
-export const JWT_ISSUER = 'avaluashop'
-export const JWT_AUDIENCE = 'avaluashop'
+export const JWT_ISSUER = 'avalunashop'
+export const JWT_AUDIENCE = 'avalunashop'
 export const JWT_MIN_SECRET_LENGTH = 32
 
 function encodeSecret(raw: string | undefined, envName: string): Uint8Array {

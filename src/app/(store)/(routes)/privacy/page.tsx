@@ -19,7 +19,7 @@ const PrivacyPolicy = () => {
             <h2 className="text-xl font-semibold mb-2">{t('contactTitle')}</h2>
             <p className="mb-4">
                {t('contactPrefix')}{' '}
-               <a href="mailto:hello@avaluashop.com">hello@avaluashop.com</a>{' '}
+               <a href="mailto:hello@avalunashop.com">hello@avalunashop.com</a>{' '}
                {t('contactSuffix')}
             </p>
          </div>

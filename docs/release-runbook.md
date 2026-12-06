@@ -171,12 +171,12 @@ a destructive release: schedule the window, announce it, and follow step 4 with 
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 pg_dump --format=custom --no-owner --no-acl \
   --dbname="$PRODUCTION_DIRECT_DATABASE_URL" \
-  --file="avaluashop-$STAMP.dump"
+  --file="avalunashop-$STAMP.dump"
 
 # An unverified backup is a rumour. Restore it into a scratch database and count rows.
-createdb avaluashop_restore_check
-pg_restore --no-owner --no-acl --dbname=avaluashop_restore_check "avaluashop-$STAMP.dump"
-psql --dbname=avaluashop_restore_check --command \
+createdb avalunashop_restore_check
+pg_restore --no-owner --no-acl --dbname=avalunashop_restore_check "avalunashop-$STAMP.dump"
+psql --dbname=avalunashop_restore_check --command \
   "SELECT (SELECT count(*) FROM \"Order\") AS orders, (SELECT count(*) FROM \"User\") AS users;"
 ```
 
@@ -237,7 +237,7 @@ openssl rand -hex 32 > /tmp/cron-secret          # one 64-char secret, one sourc
 gh secret set CRON_SECRET < /tmp/cron-secret      # what the workflow sends
 # and paste the same value into Vercel → Settings → Environment Variables (Production)
 
-gh secret set APP_URL --body "https://avaluashop.vercel.app"
+gh secret set APP_URL --body "https://avalunashop.vercel.app"
 gh secret list                                    # both names must appear
 ```
 
@@ -280,8 +280,8 @@ git revert --no-edit <release-commit> && git push
 For a destructive release, restore from the step 3 dump:
 
 ```bash
-createdb avaluashop_rollback
-pg_restore --no-owner --no-acl --dbname=avaluashop_rollback "avaluashop-$STAMP.dump"
+createdb avalunashop_rollback
+pg_restore --no-owner --no-acl --dbname=avalunashop_rollback "avalunashop-$STAMP.dump"
 # Point DATABASE_URL at the restored database, verify, then swap names — never
 # restore over the live database while the app is running.
 ```

@@ -477,7 +477,7 @@ describe('completeInstallation', () => {
 
       expect(prismaMock.$executeRaw).toHaveBeenCalled()
       expect(prismaMock.$transaction).toHaveBeenCalled()
-      expect(INSTALL_LOCK_KEY).toBe('avaluashop:install')
+      expect(INSTALL_LOCK_KEY).toBe('avalunashop:install')
 
       /* The administrator is written with a hash, never with the password. */
       const created = prismaMock.owner.create.mock.calls[0]?.[0] as {

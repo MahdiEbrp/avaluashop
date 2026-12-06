@@ -104,7 +104,7 @@ async function verifyOrderWithProvider(input: {
  * an ambiguity nobody wants in the audit log. The lock simply makes the second
  * run a no-op.
  */
-const RECONCILE_LOCK_KEY = 'avaluashop:reconcile-pending-orders'
+const RECONCILE_LOCK_KEY = 'avalunashop:reconcile-pending-orders'
 
 export interface ReconcilePendingOrdersResult {
    cutoffIso: string

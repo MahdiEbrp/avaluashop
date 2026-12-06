@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { useState, useSyncExternalStore } from 'react'
 
-const STORAGE_KEY = 'avaluashop:app-install-dismissed'
+const STORAGE_KEY = 'avalunashop:app-install-dismissed'
 
 /* sessionStorage is the cross-mount source of truth; useSyncExternalStore
    reads it after hydration (server snapshot stays `false` so SSR markup

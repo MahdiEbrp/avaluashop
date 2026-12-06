@@ -91,19 +91,19 @@ jobs:
         env:
           POSTGRES_USER: shop
           POSTGRES_PASSWORD: shop
-          POSTGRES_DB: avaluashop
+          POSTGRES_DB: avalunashop
         ports:
           - 5432:5432
         # Without a health check the first `db push` races the server start.
         options: >-
-          --health-cmd "pg_isready -U shop -d avaluashop"
+          --health-cmd "pg_isready -U shop -d avalunashop"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
 
     env:
-      DATABASE_URL: postgresql://shop:shop@127.0.0.1:5432/avaluashop?schema=public
-      DIRECT_DATABASE_URL: postgresql://shop:shop@127.0.0.1:5432/avaluashop?schema=public
+      DATABASE_URL: postgresql://shop:shop@127.0.0.1:5432/avalunashop?schema=public
+      DIRECT_DATABASE_URL: postgresql://shop:shop@127.0.0.1:5432/avalunashop?schema=public
       NEXT_PUBLIC_URL: http://127.0.0.1:3100
       APP_URL: http://127.0.0.1:3100
       JWT_SECRET_KEY: ci-only-json-web-token-secret-at-least-32-characters

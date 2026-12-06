@@ -111,7 +111,7 @@ describe('useLocalCart', () => {
       unmount()
 
       expect(remove).toHaveBeenCalledWith(
-         'avaluashop:local-cart',
+         'avalunashop:local-cart',
          expect.any(Function)
       )
       expect(remove).toHaveBeenCalledWith('storage', expect.any(Function))

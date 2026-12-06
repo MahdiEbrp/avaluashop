@@ -374,7 +374,7 @@ describe('promo affordances', () => {
 
       await user.click(screen.getByRole('button', { name: 'بستن نوار اطلاع‌رسانی' }))
       expect(screen.queryByRole('region')).not.toBeInTheDocument()
-      expect(sessionStorage.getItem('avaluashop:promo-top-dismissed')).toBe('1')
+      expect(sessionStorage.getItem('avalunashop:promo-top-dismissed')).toBe('1')
       unmount()
       render(<PromoTopBanner />)
       expect(screen.queryByRole('region')).not.toBeInTheDocument()
@@ -406,7 +406,7 @@ describe('promo affordances', () => {
 
       expect(screen.getByRole('link', { name: 'نصب اپ' })).toHaveAttribute('href', '/install')
       await user.click(screen.getByRole('button', { name: 'بستن پیشنهاد نصب' }))
-      expect(sessionStorage.getItem('avaluashop:app-install-dismissed')).toBe('1')
+      expect(sessionStorage.getItem('avalunashop:app-install-dismissed')).toBe('1')
       unmount()
       render(<AppInstallBanner />)
       expect(screen.queryByRole('region')).not.toBeInTheDocument()
@@ -449,7 +449,7 @@ describe('address selection and newsletter', () => {
       await user.type(screen.getByRole('textbox', { name: 'نام شهر را جستجو کنید…' }), 'کرج')
       await user.click(screen.getByRole('option', { name: /کرج/ }))
 
-      expect(localStorage.getItem('avaluashop:city')).toBe('کرج')
+      expect(localStorage.getItem('avalunashop:city')).toBe('کرج')
       expect(onClose).toHaveBeenCalled()
    })
 

@@ -4,14 +4,14 @@
  * One source of truth for every absolute URL the app emits — metadata,
  * `sitemap.xml`, `robots.txt`, OAuth callbacks, payment redirects and the links
  * inside transactional email. The old code hard-coded
- * `https://avaluashop.vercel.app` in some files and read `NEXT_PUBLIC_URL`
+ * `https://avalunashop.vercel.app` in some files and read `NEXT_PUBLIC_URL`
  * (unset in production) in others, which produced `undefined/products/…` in the
  * sitemap and broken email links.
  *
  * A trailing slash is stripped so `new URL(path, siteUrl)` never emits `//`.
  */
 
-export const FALLBACK_SITE_URL = 'https://avaluashop.vercel.app'
+export const FALLBACK_SITE_URL = 'https://avalunashop.vercel.app'
 
 function trimTrailingSlashes(value: string): string {
    /* `endsWith`/`slice` instead of a `\/+$` regex: the anchored quantifier can
