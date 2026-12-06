@@ -1,4 +1,5 @@
 import type { AttributeTypeName } from '@/lib/attributes'
+import { toLatinDigits } from '@/lib/digits'
 
 /**
  * Storefront specification filtering: parsing `attr.<key>=<value>` URL
@@ -6,9 +7,18 @@ import type { AttributeTypeName } from '@/lib/attributes'
  * and turning the active selections back into Prisma `where` clauses.
  * Everything here is pure — the products page owns the queries.
  *
- * v1 scope: option-based attributes (SINGLE_SELECT / MULTI_SELECT / COLOR)
- * and BOOLEAN. TEXT / NUMBER / DATE definitions flagged `isFilterable` get no
- * storefront control yet; the page filters them out of the facet query.
+ * Supported control types:
+ *
+ * | type                                | control | URL                |
+ * | ----------------------------------- | ------- | ------------------ |
+ * | SINGLE_SELECT / MULTI_SELECT / COLOR | chips   | `attr.<key>=<v>`   |
+ * | BOOLEAN                             | chips   | `attr.<key>=true`  |
+ * | NUMBER                              | min/max | `min_<key>` / `max_<key>` |
+ *
+ * TEXT and DATE definitions flagged `isFilterable` get no storefront control:
+ * a free-text contains-match is a search box (the listing already has one) and
+ * a date range needs a date picker that nothing else on the storefront uses.
+ * The page filters them out of the facet query.
  *
  * URL contract: one repeated parameter per selected value, e.g.
  * `/products?attr.rang=black&attr.rang=blue`. Values are the machine values
@@ -17,13 +27,28 @@ import type { AttributeTypeName } from '@/lib/attributes'
  * values are ignored instead of erroring.
  */
 
-/** Definition types that get a storefront facet control in v1. */
+/** Definition types that own a chip facet (one facet value per option/flag). */
 export const FILTERABLE_FACET_TYPES: readonly AttributeTypeName[] = [
    'SINGLE_SELECT',
    'MULTI_SELECT',
    'COLOR',
    'BOOLEAN',
 ]
+
+/** `min_<key>` / `max_<key>` hold the inclusive bounds of a NUMBER range. */
+const RANGE_MIN_PREFIX = 'min_'
+const RANGE_MAX_PREFIX = 'max_'
+
+/** Bounds beyond this magnitude are far outside any real product spec. */
+const MAX_RANGE_ABS = 1e15
+
+/** An ASCII digit string of any length, including the empty one. */
+function isDigits(value: string): boolean {
+   for (const char of value) {
+      if (char < '0' || char > '9') return false
+   }
+   return true
+}
 
 const ATTRIBUTE_PARAM_PREFIX = 'attr.'
 
@@ -83,15 +108,134 @@ export interface AttributeClause {
          definitionId: string
          option?: { value: { in: string[] } }
          OR?: { valueBoolean: boolean }[]
+         valueNumber?: { gte?: number; lte?: number }
       }
    }
+}
+
+/** Inclusive numeric bounds for one NUMBER attribute; both sides optional. */
+export interface NumericRange {
+   min?: number
+   max?: number
+}
+
+/** One raw query-string parameter: a value, repeated values, or absent. */
+export type RawParam = string | string[] | undefined
+
+/** Active numeric ranges: attribute key → inclusive bounds. */
+export type ActiveNumericRanges = Record<string, NumericRange>
+
+/** One range control: its definition, bounds, unit and the current selection. */
+export interface NumericFacet {
+   definitionId: string
+   key: string
+   name: string
+   unit: string | null
+   bounds: { min: number; max: number }
+   selected: NumericRange
+}
+
+/**
+ * Resolve the two meanings an ASCII comma carries on a Persian keyboard:
+ * `1,280` groups thousands, while `2,5` is a decimal comma (the admin
+ * attribute form already reads it that way). The standard disambiguation: a
+ * comma followed by exactly three digits — and by nothing else — is grouping;
+ * any other comma is a decimal point.
+ *
+ * `٬` (U+066C, the Arabic thousands separator) only ever groups, so it is
+ * dropped outright.
+ */
+function resolveSeparators(value: string): string {
+   return value
+      .replaceAll(/,(?=\d{3}(?!\d))/gu, '')
+      .replaceAll(',', '.')
+      .replaceAll('٬', '')
+}
+
+/**
+ * Accept the shapes a Persian keyboard produces: ۱٬۲۸۰ (Persian digits with a
+ * thousands separator), 1280, 12.5, -3 and 2,5 (decimal comma). Returns `null`
+ * for anything that is not a finite, sanely-bounded number.
+ */
+function toRangeBound(raw: string): number | null {
+   const latin = resolveSeparators(toLatinDigits(raw)).replaceAll(/\s/gu, '')
+   /* Deliberately not a regex: `-?digits[.digits]` tested by hand cannot
+      backtrack, and the parts are simple enough to spell out. */
+   const negative = latin.startsWith('-')
+   const body = negative ? latin.slice(1) : latin
+   const dot = body.indexOf('.')
+   if (dot !== body.lastIndexOf('.')) return null
+   const whole = dot === -1 ? body : body.slice(0, dot)
+   const fraction = dot === -1 ? '' : body.slice(dot + 1)
+   if (whole === '' && fraction === '') return null
+   if (!isDigits(whole) || !isDigits(fraction)) return null
+   const parsed = Number(latin)
+   if (!Number.isFinite(parsed) || Math.abs(parsed) > MAX_RANGE_ABS) return null
+   return parsed
+}
+
+/** The two sides of a range parameter, with the attribute key it belongs to. */
+interface RangeParam {
+   key: string
+   side: 'min' | 'max'
+}
+
+/** Recognise `min_<key>` / `max_<key>`; anything else returns `null`. */
+function rangeParamOf(param: string): RangeParam | null {
+   const isMin = param.startsWith(RANGE_MIN_PREFIX)
+   const prefix = isMin ? RANGE_MIN_PREFIX : RANGE_MAX_PREFIX
+   if (!param.startsWith(prefix)) return null
+   return {
+      key: param.slice(prefix.length),
+      side: isMin ? 'min' : 'max',
+   }
+}
+
+/** Read one `min_`/`max_` parameter list, keeping the first usable bound. */
+function firstBound(raw: RawParam): number | null {
+   for (const entry of Array.isArray(raw) ? raw : [raw]) {
+      if (typeof entry !== 'string' || entry.length > MAX_VALUE_LENGTH) continue
+      const parsed = toRangeBound(entry)
+      if (parsed !== null) return parsed
+   }
+   return null
+}
+
+/**
+ * Collect `min_<key>` / `max_<key>` into `{ key: { min, max } }`. A key whose
+ * bounds are both unusable, or whose min exceeds its max (a backwards range no
+ * product can satisfy), never appears — the page's validity check catches the
+ * latter separately so a URL can be corrected instead of silently ignored.
+ */
+export function parseNumericRanges(
+   raw: Record<string, RawParam>
+): ActiveNumericRanges {
+   const ranges: ActiveNumericRanges = {}
+   let keys = 0
+   for (const [param, value] of Object.entries(raw)) {
+      const parts = rangeParamOf(param)
+      if (!parts || !ATTRIBUTE_KEY_PATTERN.test(parts.key)) continue
+      const bound = firstBound(value)
+      if (bound === null) continue
+      const existing = ranges[parts.key]
+      if (!existing) {
+         /* `Object.entries` keys are unique, so each accepted key is new and a
+            rejected bound never consumes one of the limited slots. */
+         if (keys >= MAX_ATTRIBUTE_KEYS) continue
+         keys += 1
+      }
+      /* min_ and max_ each set only their own side, so the order they appear
+         in the query string does not matter. */
+      ranges[parts.key] = { ...existing, [parts.side]: bound }
+   }
+   return ranges
 }
 
 /**
  * Normalise one raw parameter into unique, trimmed, length-checked machine
  * values (at most `MAX_VALUES_PER_KEY`; duplicates and junk collapse away).
  */
-function toFacetValues(raw: string | string[] | undefined): string[] {
+function toFacetValues(raw: RawParam): string[] {
    const values: string[] = []
    for (const entry of Array.isArray(raw) ? raw : [raw]) {
       if (typeof entry !== 'string') continue
@@ -110,7 +254,7 @@ function toFacetValues(raw: string | string[] | undefined): string[] {
  * result.
  */
 export function parseAttributeFilters(
-   raw: Record<string, string | string[] | undefined>
+   raw: Record<string, RawParam>
 ): ActiveAttributeFilters {
    const active: ActiveAttributeFilters = {}
    for (const [param, value] of Object.entries(raw)) {
@@ -242,11 +386,7 @@ export function groupAttributeFacets(
    }
    const facets: AttributeFacet[] = []
    for (const [definitionId, draft] of drafts) {
-      const facet = facetFromDraft(
-         definitionId,
-         draft,
-         active[draft.key] ?? []
-      )
+      const facet = facetFromDraft(definitionId, draft, active[draft.key] ?? [])
       if (facet) facets.push(facet)
    }
    return facets.toSorted((a, b) => compareFa(a.name, b.name))
@@ -297,6 +437,150 @@ export function buildAttributeFacetClauses(
    return clauses
 }
 
+/**
+ * One product's numeric value for a definition. Values are deduplicated by
+ * product so a single product cannot skew its own min/max.
+ */
+export interface NumericValueRow {
+   productId: string
+   valueNumber: number | null
+   definition: {
+      id: string
+      key: string
+      name: string
+      unit: string | null
+   }
+}
+
+/**
+ * Build one range control per NUMBER definition that carries at least one
+ * finite value. Bounds come from the products in the current (non-attribute)
+ * scope, so the slider never offers a range that matches nothing. A selection
+ * is clamped into those bounds: a bookmarked `min_ram=1000` on a shop whose
+ * largest product is 512GB would otherwise show an empty list with no way to
+ * tell why.
+ */
+export function groupNumericFacets(
+   rows: NumericValueRow[],
+   active: ActiveNumericRanges
+): NumericFacet[] {
+   const drafts = new Map<
+      string,
+      {
+         key: string
+         name: string
+         unit: string | null
+         min: number
+         max: number
+      }
+   >()
+   for (const row of rows) {
+      if (row.valueNumber === null || !Number.isFinite(row.valueNumber))
+         continue
+      const current = drafts.get(row.definition.id)
+      if (!current) {
+         drafts.set(row.definition.id, {
+            key: row.definition.key,
+            name: row.definition.name,
+            unit: row.definition.unit,
+            min: row.valueNumber,
+            max: row.valueNumber,
+         })
+         continue
+      }
+      if (row.valueNumber < current.min) current.min = row.valueNumber
+      if (row.valueNumber > current.max) current.max = row.valueNumber
+   }
+   const facets: NumericFacet[] = []
+   for (const [definitionId, draft] of drafts) {
+      const wanted = active[draft.key] ?? {}
+      const selected: NumericRange = {}
+      if (wanted.min !== undefined) {
+         selected.min = Math.min(Math.max(wanted.min, draft.min), draft.max)
+      }
+      if (wanted.max !== undefined) {
+         selected.max = Math.min(Math.max(wanted.max, draft.min), draft.max)
+      }
+      facets.push({
+         definitionId,
+         key: draft.key,
+         name: draft.name,
+         unit: draft.unit,
+         bounds: { min: draft.min, max: draft.max },
+         selected,
+      })
+   }
+   return facets.toSorted((a, b) => compareFa(a.name, b.name))
+}
+
+/**
+ * True when a selected range cannot match anything: both sides present and
+ * the minimum above the maximum. Such a URL is shown back to the user as an
+ * error rather than silently returning nothing.
+ */
+export function isImpossibleRange(range: NumericRange | undefined): boolean {
+   return (
+      range?.min !== undefined &&
+      range.max !== undefined &&
+      range.min > range.max
+   )
+}
+
+/**
+ * Turn the active numeric ranges into one `where` clause per attribute. A
+ * range that covers the whole available span contributes nothing, so the
+ * query stays as narrow as the user actually made it.
+ */
+export function buildNumericFacetClauses(
+   ranges: ActiveNumericRanges,
+   facets: NumericFacet[]
+): AttributeClause[] {
+   const clauses: AttributeClause[] = []
+   for (const facet of facets) {
+      const selected = ranges[facet.key]
+      if (!selected || isImpossibleRange(selected)) continue
+      const valueNumber: { gte?: number; lte?: number } = {}
+      if (selected.min !== undefined && selected.min > facet.bounds.min) {
+         valueNumber.gte = selected.min
+      }
+      if (selected.max !== undefined && selected.max < facet.bounds.max) {
+         valueNumber.lte = selected.max
+      }
+      if (valueNumber.gte === undefined && valueNumber.lte === undefined) {
+         continue
+      }
+      clauses.push({
+         attributeValues: {
+            some: {
+               definitionId: facet.definitionId,
+               valueNumber,
+            },
+         },
+      })
+   }
+   return clauses
+}
+
+/**
+ * Add or remove one bound of `min_<key>` / `max_<key>`. An empty or
+ * unparseable value clears that bound, which is how the range form resets.
+ * Drops `page` for the same reason every other facet change does.
+ */
+export function setNumericBound(
+   query: string,
+   param: 'min' | 'max',
+   key: string,
+   value: string
+): string {
+   const params = new URLSearchParams(query)
+   const name = `${param === 'min' ? RANGE_MIN_PREFIX : RANGE_MAX_PREFIX}${key}`
+   const parsed = toRangeBound(value)
+   if (parsed === null) params.delete(name)
+   else params.set(name, String(parsed))
+   params.delete('page')
+   return params.toString()
+}
+
 /** Base filters every listing link preserves (search, sort, category, …). */
 export interface ListingQueryInput {
    q?: string
@@ -305,12 +589,32 @@ export interface ListingQueryInput {
    brand?: string
    isAvailable?: string
    attributes?: ActiveAttributeFilters
+   ranges?: ActiveNumericRanges
+}
+
+/**
+ * Flatten active ranges into `min_<key>` / `max_<key>` string pairs. The page
+ * needs this shape to carry selections through pagination links and the
+ * search form's hidden inputs.
+ */
+export function rangeParamsOf(
+   ranges: ActiveNumericRanges
+): Record<string, string> {
+   const params: Record<string, string> = {}
+   for (const [key, range] of Object.entries(ranges)) {
+      if (range.min !== undefined)
+         params[`${RANGE_MIN_PREFIX}${key}`] = String(range.min)
+      if (range.max !== undefined)
+         params[`${RANGE_MAX_PREFIX}${key}`] = String(range.max)
+   }
+   return params
 }
 
 /**
  * Build the canonical query string for the products listing (without `page`):
- * fixed-order base filters followed by the attribute parameters, keys sorted
- * so two equivalent selections always produce the same href.
+ * fixed-order base filters, then numeric ranges, then the attribute
+ * parameters. Keys are sorted so two equivalent selections always produce the
+ * same href.
  */
 export function listingQuery(input: ListingQueryInput): string {
    const params = new URLSearchParams()
@@ -319,6 +623,16 @@ export function listingQuery(input: ListingQueryInput): string {
    if (input.category) params.set('category', input.category)
    if (input.brand) params.set('brand', input.brand)
    if (input.isAvailable) params.set('isAvailable', input.isAvailable)
+   const ranges = input.ranges ?? {}
+   for (const key of Object.keys(ranges).toSorted(compareFa)) {
+      const range = ranges[key]
+      if (range.min !== undefined) {
+         params.set(`${RANGE_MIN_PREFIX}${key}`, String(range.min))
+      }
+      if (range.max !== undefined) {
+         params.set(`${RANGE_MAX_PREFIX}${key}`, String(range.max))
+      }
+   }
    const attributes = input.attributes ?? {}
    for (const key of Object.keys(attributes).toSorted(compareFa)) {
       for (const value of attributes[key]) {

@@ -323,7 +323,13 @@
     "facetTitle": "فیلتر مشخصات",
     "clearFacets": "حذف فیلترها",
     "facetYes": "دارد",
-    "facetNo": "ندارد"
+    "facetNo": "ندارد",
+    "rangeTitle": "فیلتر بازه",
+    "rangeMin": "از",
+    "rangeMax": "تا",
+    "rangeApply": "اعمال بازه",
+    "rangeInvalid": "بازهٔ انتخابی نامعتبر است؛ از باید کوچک‌تر از تا باشد.",
+    "rangeUnitHint": "واحد"
   },
   "productDetail": {
     "notFoundTitle": "محصول پیدا نشد",

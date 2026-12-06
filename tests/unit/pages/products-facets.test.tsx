@@ -235,3 +235,153 @@ describe('storefront attribute facets', () => {
       expect(screen.getByText('محصولی پیدا نشد')).toBeInTheDocument()
    })
 })
+const RAM_DEFINITION = {
+   id: 'def-ram',
+   key: 'ram',
+   name: 'حافظه',
+   unit: 'گیگابایت',
+}
+
+function numericRow(productId: string, valueNumber: number) {
+   return {
+      productId,
+      valueNumber,
+      definition: RAM_DEFINITION,
+   }
+}
+
+/**
+ * The page fires two `attributeDefinition.findMany` calls (chip facets, then
+ * NUMBER ranges) and their results differ in shape, so each test answers them
+ * in order with `mockResolvedValueOnce`.
+ */
+function mockDefinitions(chipIds: string[], numeric: typeof RAM_DEFINITION[]) {
+   prismaMock.attributeDefinition.findMany
+      .mockResolvedValueOnce(chipIds.map((id) => ({ id })))
+      .mockResolvedValueOnce(numeric)
+}
+
+describe('storefront numeric range facets', () => {
+   it('renders a range control with Persian bounds and its unit', async () => {
+      prismaMock.product.count.mockResolvedValue(3)
+      prismaMock.product.findMany.mockResolvedValue([])
+      mockDefinitions([], [RAM_DEFINITION])
+      prismaMock.productAttributeValue.findMany.mockResolvedValue([
+         numericRow('p1', 128),
+         numericRow('p2', 512),
+      ])
+
+      render(await ProductsPage({ searchParams: Promise.resolve({}) }))
+
+      expect(
+         screen.getByRole('heading', { name: 'فیلتر بازه' })
+      ).toBeInTheDocument()
+      // Bounds are shown so a user never types a value the shop cannot hold.
+      expect(screen.getByText('۱۲۸ – ۵۱۲ گیگابایت')).toBeInTheDocument()
+      expect(screen.getByLabelText('از حافظه')).toHaveValue('')
+      expect(screen.getByLabelText('تا حافظه')).toHaveValue('')
+      expect(
+         screen.getByRole('button', { name: 'اعمال بازه' })
+      ).toBeInTheDocument()
+   })
+
+   it('prefills the inputs from the URL and narrows the product query', async () => {
+      prismaMock.product.count.mockResolvedValue(1)
+      prismaMock.product.findMany.mockResolvedValue([])
+      mockDefinitions([], [RAM_DEFINITION])
+      prismaMock.productAttributeValue.findMany.mockResolvedValue([
+         numericRow('p1', 128),
+         numericRow('p2', 512),
+         numericRow('p3', 256),
+      ])
+
+      render(
+         await ProductsPage({
+            searchParams: Promise.resolve({ min_ram: '200', max_ram: '400' }),
+         })
+      )
+
+      expect(screen.getByLabelText('از حافظه')).toHaveValue('200')
+      expect(screen.getByLabelText('تا حافظه')).toHaveValue('400')
+      expect(prismaMock.product.count).toHaveBeenCalledWith({
+         where: expect.objectContaining({
+            AND: [
+               {
+                  attributeValues: {
+                     some: {
+                        definitionId: 'def-ram',
+                        valueNumber: { gte: 200, lte: 400 },
+                     },
+                  },
+               },
+            ],
+         }),
+      })
+      // The selection survives pagination and the search form.
+      expect(
+         document.querySelector('input[name="min_ram"]')
+      ).toHaveAttribute('value', '200')
+      expect(
+         document.querySelector('input[name="max_ram"]')
+      ).toHaveAttribute('value', '400')
+   })
+
+   it('reports a backwards range instead of pretending nothing matched', async () => {
+      prismaMock.product.count.mockResolvedValue(5)
+      prismaMock.product.findMany.mockResolvedValue([])
+      mockDefinitions([], [RAM_DEFINITION])
+      prismaMock.productAttributeValue.findMany.mockResolvedValue([
+         numericRow('p1', 128),
+         numericRow('p2', 512),
+      ])
+
+      render(
+         await ProductsPage({
+            searchParams: Promise.resolve({ min_ram: '400', max_ram: '200' }),
+         })
+      )
+
+      expect(screen.getByRole('alert')).toHaveTextContent(
+         'بازهٔ انتخابی نامعتبر است'
+      )
+      // The impossible range must not narrow the query: the count the page
+      // shows is the real one, and the message explains why the controls look
+      // ignored rather than leaving an unexplained empty list.
+      expect(prismaMock.product.count).toHaveBeenCalledWith({
+         where: expect.not.objectContaining({ AND: expect.anything() }),
+      })
+   })
+
+   it('omits the section entirely when no NUMBER attribute is filterable', async () => {
+      prismaMock.product.count.mockResolvedValue(1)
+      prismaMock.product.findMany.mockResolvedValue([])
+      mockDefinitions([], [])
+
+      render(await ProductsPage({ searchParams: Promise.resolve({}) }))
+
+      expect(
+         screen.queryByRole('heading', { name: 'فیلتر بازه' })
+      ).not.toBeInTheDocument()
+      // Only the chip query ran; no NUMBER sweep of attribute values.
+      expect(prismaMock.productAttributeValue.findMany).not.toHaveBeenCalled()
+   })
+
+   it('ignores a range for an attribute that is not on screen', async () => {
+      prismaMock.product.count.mockResolvedValue(2)
+      prismaMock.product.findMany.mockResolvedValue([])
+      mockDefinitions([], [RAM_DEFINITION])
+      prismaMock.productAttributeValue.findMany.mockResolvedValue([
+         numericRow('p1', 128),
+      ])
+
+      render(
+         await ProductsPage({
+            searchParams: Promise.resolve({ min_unknown: '5' }),
+         })
+      )
+
+      expect(prismaMock.product.count).toHaveBeenCalledWith({
+         where: expect.not.objectContaining({ AND: expect.anything() }),
+      })
+   })
+})
