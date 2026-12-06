@@ -16,6 +16,7 @@ import {
 import type {
    ActiveAttributeFilters,
    ActiveNumericRanges,
+   NumericValueRow,
 } from '@/lib/product-filters'
 import { VARIANT_CARD_INCLUDE, toProductSummary } from '@/lib/product-mapper'
 import { getRatingSummaries } from '@/lib/ratings'
@@ -198,12 +199,16 @@ function ProductsPagination({
  * because it is a plain query with no view state, and keeping it here holds
  * the component's cognitive complexity under the project's limit.
  */
-function loadNumericRows(
+async function loadNumericRows(
    definitions: { id: string }[],
    baseWhere: ReturnType<typeof buildProductsWhere>
-) {
+): Promise<NumericValueRow[]> {
+   /* Both branches resolve to `NumericValueRow[]`. Returning a bare `[]` on one
+      path and a Prisma promise on the other makes the inferred return type a
+      union, which the linter flags — correctly — once Prisma's real types are
+      available instead of `any`. */
    if (definitions.length === 0) return []
-   return prisma.productAttributeValue.findMany({
+   return await prisma.productAttributeValue.findMany({
       where: {
          product: baseWhere,
          definition: { id: { in: definitions.map((d) => d.id) } },
