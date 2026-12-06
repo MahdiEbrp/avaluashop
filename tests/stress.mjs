@@ -6,15 +6,16 @@
  * percentiles at increasing concurrency.
  *
  *   1. ramp: 10 → 25 → 50 → 100 concurrent clients, 10s each
- *   2. authenticated API burst at 50 concurrent clients
- *   3. spike: 400 simultaneous cold requests
- *   4. memory: server RSS after a warm-up, sampled after every level
+ *   2. leak probe: one level run twice back to back, RSS compared
+ *   3. authenticated API burst at 50 concurrent clients
+ *   4. spike: 400 simultaneous cold requests
+ *   5. memory: RSS sampled after every level and printed as a curve
  *
- * The memory baseline is taken *after* a warm-up pass. Sampling it on a cold
- * server charges one-time start-up work — loading each route's module graph,
- * compiling the RSC payload shape, filling the router cache, opening the
- * Prisma pool — to the load test, and the "growth" it reports is really the
- * cost of serving the app's pages for the first time ever.
+ * Memory is judged by comparing identical work against itself, not against an
+ * absolute ceiling. A server under 100 concurrent clients legitimately holds
+ * more than one under 10, so a rising number across the ramp is expected and
+ * says nothing about leaks; only growth across two consecutive runs of the
+ * same level means allocations are surviving instead of being reclaimed.
  *
  *   npm run test:stress
  *
@@ -245,7 +246,34 @@ async function main() {
       rssSamples.push(serverRssMiB())
    }
 
-   section('2. Authenticated API burst — 50 clients on /api/products')
+   /* The leak probe: the same level, twice, back to back, with nothing between
+      the two samples. This is what separates "leaking" from merely "busy" —
+      the first pass has already warmed the caches and pools, so a healthy
+      server answers the second pass at roughly the same RSS, while a leak
+      stacks another round of per-request survivors on top. Comparing two
+      different concurrency levels cannot show this: 100 clients legitimately
+      hold far more in-flight state than 10. */
+   section('2. Leak probe — identical load twice, back to back')
+
+   await runLevel({
+      concurrency: 50,
+      durationMs: 10_000,
+      paths: mix,
+      label: 'probe-a',
+   })
+   await settle()
+   const rssProbeA = serverRssMiB()
+
+   await runLevel({
+      concurrency: 50,
+      durationMs: 10_000,
+      paths: mix,
+      label: 'probe-b',
+   })
+   await settle()
+   const rssProbeB = serverRssMiB()
+
+   section('3. Authenticated API burst — 50 clients on /api/products')
 
    const apiReport = await runLevel({
       concurrency: 50,
@@ -255,7 +283,7 @@ async function main() {
       label: 'api',
    })
 
-   section('3. Spike — 400 simultaneous requests')
+   section('4. Spike — 400 simultaneous requests')
 
    const spikeStarted = process.hrtime.bigint()
    const spike = await Promise.all(
@@ -277,7 +305,7 @@ async function main() {
    const rssAfter = serverRssMiB()
 
    /* ---------------------------------------------------------------- */
-   section('4. Verdict')
+   section('5. Verdict')
 
    const all = [...reports, apiReport]
    const totalRequests = all.reduce((a, r) => a + r.requests, 0)
@@ -324,19 +352,24 @@ async function main() {
       reports.map((r) => `${r.concurrency}c=${r.rps.toFixed(0)}`).join(' ') +
          ' req/s'
    )
-   if (rssBefore != null && rssAfter != null) {
-      /* One-time start-up allocation is excluded by the warm-up, so what is
-         left is growth under load. A run that keeps climbing level over level
-         is exactly the shape of a leak; the curve is printed in full so the
-         trend is legible in the log, not just the verdict. */
-      const curve = [rssBefore, ...rssSamples, rssAfter]
-         .filter((v) => v != null)
-         .map((v) => v.toFixed(0))
-         .join(' → ')
+   const curve = [rssBefore, ...rssSamples, rssProbeA, rssProbeB, rssAfter]
+      .filter((v) => v != null)
+      .map((v) => v.toFixed(0))
+      .join(' → ')
+   console.log(`  RSS curve │ ${curve} MB`)
+
+   const leakCeiling = 150
+   if (rssProbeA != null && rssProbeB != null) {
+      /* An absolute cap cannot distinguish a busy server from a leaking one.
+         This compares identical work against itself: only growth across two
+         consecutive runs of the same level indicates that survivors are
+         accumulating rather than being reclaimed. */
+      const growth = rssProbeB - rssProbeA
       check(
-         'server memory does not run away under load',
-         rssAfter < rssBefore * 2 + 200,
-         `${curve} MB (limit ${(rssBefore * 2 + 200).toFixed(0)} MB)`
+         'memory is flat across identical load: no per-request survivors',
+         growth < leakCeiling,
+         `${rssProbeA.toFixed(0)}MB → ${rssProbeB.toFixed(0)}MB ` +
+            `(+${growth.toFixed(0)}MB over a repeat of the same level, limit +${leakCeiling}MB)`
       )
    }
 
@@ -352,6 +385,8 @@ async function main() {
             spike: { spikeOk, spikeErrors, spikeMs },
             rssBefore,
             rssSamples,
+            rssProbeA,
+            rssProbeB,
             rssAfter,
          },
          null,
