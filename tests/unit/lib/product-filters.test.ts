@@ -1,13 +1,22 @@
 import {
    buildAttributeFacetClauses,
+   buildNumericFacetClauses,
    groupAttributeFacets,
+   groupNumericFacets,
+   isImpossibleRange,
    listingQuery,
    parseAttributeFilters,
+   parseNumericRanges,
+   rangeParamsOf,
+   setNumericBound,
    toggleFacetValue,
 } from '@/lib/product-filters'
 import type {
    AttributeFacet,
    FacetValueRow,
+   NumericFacet,
+   NumericRange,
+   NumericValueRow,
 } from '@/lib/product-filters'
 
 function optionRow(
@@ -353,6 +362,25 @@ describe('listingQuery', () => {
       )
    })
 
+   it('includes numeric ranges in sorted key order', () => {
+      expect(
+         listingQuery({
+            q: 'کیف',
+            ranges: { weight: { max: 2.5 }, ram: { min: 256, max: 512 } },
+         })
+      ).toBe(
+         'q=%DA%A9%DB%8C%D9%81&min_ram=256&max_ram=512&max_weight=2.5'
+      )
+      // A range with only one side set emits only that side.
+      expect(listingQuery({ ranges: { ram: { min: 256 } } })).toBe(
+         'min_ram=256'
+      )
+      expect(listingQuery({ ranges: { ram: { max: 512 } } })).toBe(
+         'max_ram=512'
+      )
+      expect(listingQuery({ ranges: {} })).toBe('')
+   })
+
    it('percent-encodes a Persian brand title', () => {
       expect(listingQuery({ brand: 'آوالو' })).toBe(
          'brand=%D8%A2%D9%88%D8%A7%D9%84%D9%88'
@@ -377,5 +405,293 @@ describe('toggleFacetValue', () => {
          toggleFacetValue('attr.rang=black&attr.rang=blue&page=3', 'rang', 'black')
       ).toBe('attr.rang=blue')
       expect(toggleFacetValue('attr.rang=black', 'rang', 'black')).toBe('')
+   })
+})
+
+function numericRow(
+   productId: string,
+   valueNumber: number | null,
+   overrides: Partial<NumericValueRow['definition']> = {}
+): NumericValueRow {
+   return {
+      productId,
+      valueNumber,
+      definition: {
+         id: 'def-ram',
+         key: 'ram',
+         name: 'حافظه',
+         unit: 'گیگابایت',
+         ...overrides,
+      },
+   }
+}
+
+describe('parseNumericRanges', () => {
+   it('reads plain, Persian and grouped digits', () => {
+      expect(parseNumericRanges({ min_ram: '1280' })).toEqual({
+         ram: { min: 1280 },
+      })
+      expect(parseNumericRanges({ min_ram: '۱۲۸۰' })).toEqual({
+         ram: { min: 1280 },
+      })
+      // Persian thousands separator and an ASCII comma that groups digits.
+      expect(parseNumericRanges({ min_ram: '۱٬۲۸۰' })).toEqual({
+         ram: { min: 1280 },
+      })
+      expect(parseNumericRanges({ min_ram: '1,280' })).toEqual({
+         ram: { min: 1280 },
+      })
+   })
+
+   it('reads a comma as a decimal point when it cannot be grouping', () => {
+      // 2,5 is a half; 1,280 is one thousand two hundred.
+      expect(parseNumericRanges({ max_weight: '2,5' })).toEqual({
+         weight: { max: 2.5 },
+      })
+      expect(parseNumericRanges({ max_weight: '2,55' })).toEqual({
+         weight: { max: 2.55 },
+      })
+   })
+
+   it('accepts negatives and a bare fraction', () => {
+      expect(parseNumericRanges({ min_temp: '-3' })).toEqual({
+         temp: { min: -3 },
+      })
+      expect(parseNumericRanges({ min_temp: '-3.5' })).toEqual({
+         temp: { min: -3.5 },
+      })
+      expect(parseNumericRanges({ min_temp: '.5' })).toEqual({
+         temp: { min: 0.5 },
+      })
+   })
+
+   it('drops malformed, empty and out-of-range bounds', () => {
+      expect(parseNumericRanges({ min_ram: 'abc' })).toEqual({})
+      expect(parseNumericRanges({ min_ram: '--1' })).toEqual({})
+      expect(parseNumericRanges({ min_ram: '1.2.3' })).toEqual({})
+      expect(parseNumericRanges({ min_ram: '1e5' })).toEqual({})
+      expect(parseNumericRanges({ min_ram: '' })).toEqual({})
+      expect(parseNumericRanges({ min_ram: '-' })).toEqual({})
+      expect(parseNumericRanges({ min_ram: '.' })).toEqual({})
+      expect(parseNumericRanges({ min_ram: '1'.repeat(200) })).toEqual({})
+      // INFINITY and absurd magnitudes are outside any real specification.
+      expect(parseNumericRanges({ min_ram: '9'.repeat(20) })).toEqual({})
+      // The magnitude limit is inclusive; one digit more is rejected.
+      expect(parseNumericRanges({ min_ram: '1000000000000000' })).toEqual({
+         ram: { min: 1e15 },
+      })
+      expect(parseNumericRanges({ min_ram: '10000000000000000' })).toEqual({})
+   })
+
+   it('handles a negative fraction and stray whitespace', () => {
+      expect(parseNumericRanges({ min_temp: '-.5' })).toEqual({
+         temp: { min: -0.5 },
+      })
+      // Whitespace inside a number is stripped before parsing.
+      expect(parseNumericRanges({ min_ram: '1 280' })).toEqual({
+         ram: { min: 1280 },
+      })
+      expect(parseNumericRanges({ min_temp: '-.' })).toEqual({})
+      expect(parseNumericRanges({ min_temp: '-abc' })).toEqual({})
+      expect(parseNumericRanges({ min_temp: ' '.repeat(3) })).toEqual({})
+   })
+
+   it('merges both sides of one key regardless of parameter order', () => {
+      expect(parseNumericRanges({ min_ram: '1', max_ram: '9' })).toEqual({
+         ram: { min: 1, max: 9 },
+      })
+      expect(parseNumericRanges({ max_ram: '9', min_ram: '1' })).toEqual({
+         ram: { min: 1, max: 9 },
+      })
+   })
+
+   it('ignores non-range parameters, bad keys and falls back to a later value', () => {
+      expect(parseNumericRanges({ page: '2', sort: 'x', min: '1' })).toEqual({})
+      expect(parseNumericRanges({ 'min_a b': '1' })).toEqual({})
+      // A repeated parameter keeps the first bound that parses.
+      expect(parseNumericRanges({ min_ram: ['', '7', '9'] })).toEqual({
+         ram: { min: 7 },
+      })
+      // A missing entry in a repeated parameter is skipped, not fatal.
+      const repeated: string[] = ['', '8']
+      expect(parseNumericRanges({ min_ram: repeated })).toEqual({
+         ram: { min: 8 },
+      })
+   })
+
+   it('caps the number of distinct keys', () => {
+      const raw: Record<string, string> = {}
+      for (let index = 0; index < 15; index += 1) raw[`min_k${index}`] = '1'
+      expect(Object.keys(parseNumericRanges(raw))).toHaveLength(10)
+   })
+})
+
+describe('groupNumericFacets', () => {
+   it('computes inclusive bounds and attaches the current selection', () => {
+      const facets = groupNumericFacets(
+         [
+            numericRow('p1', 128),
+            numericRow('p2', 512),
+            numericRow('p3', 256),
+         ],
+         { ram: { min: 200 } }
+      )
+      expect(facets).toEqual([
+         {
+            definitionId: 'def-ram',
+            key: 'ram',
+            name: 'حافظه',
+            unit: 'گیگابایت',
+            bounds: { min: 128, max: 512 },
+            selected: { min: 200 },
+         },
+      ])
+   })
+
+   it('widens the bounds when a later product is smaller', () => {
+      // Rows arrive in arbitrary order, so the running min must move down as
+      // well as up; the first row alone must not fix the lower bound.
+      const facets = groupNumericFacets(
+         [
+            numericRow('p1', 512),
+            numericRow('p2', 128),
+            numericRow('p3', 256),
+         ],
+         {}
+      )
+      expect(facets[0]?.bounds).toEqual({ min: 128, max: 512 })
+   })
+
+   it('skips null and non-finite values and empty definitions', () => {
+      const facets = groupNumericFacets(
+         [
+            numericRow('p1', null),
+            numericRow('p2', Number.NaN),
+            numericRow('p3', Number.POSITIVE_INFINITY),
+         ],
+         {}
+      )
+      expect(facets).toEqual([])
+   })
+
+   it('clamps a selection into the available bounds', () => {
+      const rows = [numericRow('p1', 128), numericRow('p2', 512)]
+      // A bookmarked range far above what the catalogue offers must not leave
+      // the user staring at an empty list with no explanation.
+      expect(
+         groupNumericFacets(rows, { ram: { min: 4096, max: 9999 } })[0]?.selected
+      ).toEqual({ min: 512, max: 512 })
+      expect(
+         groupNumericFacets(rows, { ram: { min: -50, max: 0 } })[0]?.selected
+      ).toEqual({ min: 128, max: 128 })
+   })
+
+   it('ignores selections for attributes that are not on screen', () => {
+      const facets = groupNumericFacets([numericRow('p1', 128)], {
+         other: { min: 1 },
+      })
+      expect(facets[0]?.selected).toEqual({})
+   })
+
+   it('sorts facets by Persian name', () => {
+      const facets = groupNumericFacets(
+         [
+            numericRow('p1', 1, { id: 'def-z', key: 'z', name: 'وزن' }),
+            numericRow('p1', 1, { id: 'def-a', key: 'a', name: 'آرشیو' }),
+         ],
+         {}
+      )
+      expect(facets.map((facet) => facet.key)).toEqual(['a', 'z'])
+   })
+})
+
+describe('isImpossibleRange', () => {
+   it('flags only a backwards range', () => {
+      expect(isImpossibleRange({ min: 5, max: 1 })).toBe(true)
+      expect(isImpossibleRange({ min: 1, max: 5 })).toBe(false)
+      expect(isImpossibleRange({ min: 5 })).toBe(false)
+      expect(isImpossibleRange({ max: 5 })).toBe(false)
+      expect(isImpossibleRange({})).toBe(false)
+      const absent: NumericRange | undefined = undefined
+      expect(isImpossibleRange(absent)).toBe(false)
+   })
+})
+
+describe('buildNumericFacetClauses', () => {
+   const facet: NumericFacet = {
+      definitionId: 'def-ram',
+      key: 'ram',
+      name: 'حافظه',
+      unit: 'گیگابایت',
+      bounds: { min: 128, max: 1024 },
+      selected: {},
+   }
+
+   it('emits gte/lte only for the sides that actually narrow the range', () => {
+      expect(buildNumericFacetClauses({ ram: { min: 256 } }, [facet])).toEqual([
+         {
+            attributeValues: {
+               some: { definitionId: 'def-ram', valueNumber: { gte: 256 } },
+            },
+         },
+      ])
+      expect(buildNumericFacetClauses({ ram: { max: 512 } }, [facet])).toEqual([
+         {
+            attributeValues: {
+               some: { definitionId: 'def-ram', valueNumber: { lte: 512 } },
+            },
+         },
+      ])
+      expect(
+         buildNumericFacetClauses({ ram: { min: 256, max: 512 } }, [facet])
+      ).toEqual([
+         {
+            attributeValues: {
+               some: {
+                  definitionId: 'def-ram',
+                  valueNumber: { gte: 256, lte: 512 },
+               },
+            },
+         },
+      ])
+   })
+
+   it('contributes nothing for a whole-span, backward or absent range', () => {
+      // Bounds exactly at the extremes mean the user did not narrow anything.
+      expect(
+         buildNumericFacetClauses({ ram: { min: 128, max: 1024 } }, [facet])
+      ).toEqual([])
+      expect(
+         buildNumericFacetClauses({ ram: { min: 900, max: 100 } }, [facet])
+      ).toEqual([])
+      expect(buildNumericFacetClauses({ ram: {} }, [facet])).toEqual([])
+      expect(buildNumericFacetClauses({}, [facet])).toEqual([])
+      expect(buildNumericFacetClauses({ other: { min: 1 } }, [facet])).toEqual([])
+   })
+})
+
+describe('setNumericBound', () => {
+   it('sets, clears and normalises a bound while dropping the page', () => {
+      expect(setNumericBound('page=3', 'min', 'ram', '256')).toBe('min_ram=256')
+      expect(setNumericBound('min_ram=128&page=2', 'min', 'ram', '')).toBe('')
+      expect(setNumericBound('min_ram=128', 'max', 'ram', '512')).toBe(
+         'min_ram=128&max_ram=512'
+      )
+      // Persian digits and a grouped number normalise to a machine value.
+      expect(setNumericBound('', 'min', 'ram', '۱٬۲۸۰')).toBe('min_ram=1280')
+      // Junk clears the bound rather than writing nonsense.
+      expect(setNumericBound('min_ram=128', 'min', 'ram', 'abc')).toBe('')
+   })
+})
+
+describe('rangeParamsOf', () => {
+   it('flattens both sides and omits absent ones', () => {
+      expect(
+         rangeParamsOf({
+            ram: { min: 256, max: 512 },
+            weight: { max: 2.5 },
+         })
+      ).toEqual({ min_ram: '256', max_ram: '512', max_weight: '2.5' })
+      expect(rangeParamsOf({})).toEqual({})
    })
 })

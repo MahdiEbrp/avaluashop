@@ -23,18 +23,18 @@ import {
    type OptionAxisDraft,
    filledAttributeDefinitionIds,
 } from '@/lib/product-wizard'
+import { cn } from '@/lib/utils'
 import {
+   type VariantRowDraft,
    exceedsVariantCap,
    rebuildVariantRows,
    refreshVariantRowValues,
-   type VariantRowDraft,
 } from '@/lib/variants'
-import { cn } from '@/lib/utils'
 import { Plus, Trash, XIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useEffect, useState, type CSSProperties } from 'react'
-import { toast } from 'react-hot-toast'
+import { type CSSProperties, useEffect, useState } from 'react'
 import type { UseFormReturn } from 'react-hook-form'
+import { toast } from 'react-hot-toast'
 
 import type { ProductFormValues } from '../wizard-schema'
 
@@ -131,7 +131,9 @@ function withoutAxisValue(
       if (index !== axisIndex) return axis
       return {
          ...axis,
-         values: axis.values.filter((_, entryIndex) => entryIndex !== valueIndex),
+         values: axis.values.filter(
+            (_, entryIndex) => entryIndex !== valueIndex
+         ),
       }
    })
 }
@@ -364,9 +366,7 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
 
    const currentKey = `${categoryKey}#${String(reloadKey)}`
    const freshFetch = fetchState.key === currentKey ? fetchState : null
-   const attrStatus = categoryKey
-      ? (freshFetch?.status ?? 'loading')
-      : 'idle'
+   const attrStatus = categoryKey ? (freshFetch?.status ?? 'loading') : 'idle'
    const definitions = freshFetch?.definitions ?? []
 
    /* ---------------------------------------------------------------- *
@@ -431,13 +431,27 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
    const setOptions = (next: OptionAxisDraft[]) => {
       const current = form.getValues('variants') ?? []
       const previousOptions = form.getValues('options') ?? []
+      form.setValue('options', next, { shouldDirty: true })
+
+      /* Check the cap BEFORE materialising the matrix. `rebuildVariantRows`
+         allocates one row per combination, so asking "did that exceed the cap?"
+         afterwards means the browser has already built the thing the cap
+         exists to prevent — a 3-axis product with 50 values each is 125 000
+         rows, and the tab stops responding before any warning appears.
+         `countCombinations` multiplies and stops at the cap, so it is safe to
+         ask first. */
+      if (exceedsVariantCap(next)) {
+         /* Keep whatever rows exist; the message below explains why they were
+            not regenerated, and the axes stay visible so the admin can undo. */
+         return
+      }
+
       /* Same per-axis value counts → the cells kept their order, so a purely
          textual edit can refresh values in place and keep every override. */
       const rows =
          structureKeyOf(next) === structureKeyOf(previousOptions)
             ? refreshVariantRowValues(next, current)
             : rebuildVariantRows(next, current)
-      form.setValue('options', next, { shouldDirty: true })
       form.setValue('variants', rows, { shouldDirty: true })
    }
 
@@ -485,7 +499,12 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
                   ? { unit: unit.trim() }
                   : {}),
                ...(isOptionBasedAttribute(type) && labels.length > 0
-                  ? { options: labels.map((label) => ({ label, value: label })) }
+                  ? {
+                       options: labels.map((label) => ({
+                          label,
+                          value: label,
+                       })),
+                    }
                   : {}),
                isFilterable,
                isRequired,
@@ -545,6 +564,9 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
                      </th>
                      <th className="py-2 text-start font-medium">
                         {t('stockLabel')}
+                     </th>
+                     <th className="py-2 text-start font-medium">
+                        {t('variantImageLabel')}
                      </th>
                      <th className="py-2 text-start font-medium">
                         {t('variantAvailableLabel')}
@@ -617,6 +639,23 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
                                     stock: numberOrUndefined(
                                        event.target.value
                                     ),
+                                 })
+                              }}
+                           />
+                        </td>
+                        <td className="py-2">
+                           {/* Optional: an empty value means this combination
+                              shows the product's own gallery. */}
+                           <Input
+                              type="url"
+                              aria-label={t('variantImageLabel')}
+                              disabled={disabled}
+                              placeholder="https://"
+                              className="h-8 w-40 text-xs"
+                              value={row.image ?? ''}
+                              onChange={(event) => {
+                                 patchVariant(rowIndex, {
+                                    image: event.target.value || null,
                                  })
                               }}
                            />
@@ -827,9 +866,7 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
                         size="sm"
                         disabled={disabled}
                         onClick={() => {
-                           setOptions(
-                              withAddedAxisValue(options, axisIndex)
-                           )
+                           setOptions(withAddedAxisValue(options, axisIndex))
                         }}
                      >
                         {t('addAxisValue')}
@@ -866,7 +903,10 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
          >
             <div className="space-y-4">
                <div className="space-y-1.5">
-                  <label className="text-sm font-medium" htmlFor="attribute-name">
+                  <label
+                     className="text-sm font-medium"
+                     htmlFor="attribute-name"
+                  >
                      {t('attributeNameLabel')}
                   </label>
                   <Input

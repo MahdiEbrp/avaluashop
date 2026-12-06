@@ -1,31 +1,39 @@
+import { Heading } from '@/components/native/heading'
 import { ProductCard } from '@/components/product/product-card'
-import { getRatingSummaries } from '@/lib/ratings'
+import prisma from '@/lib/prisma'
 import {
-   buildAttributeFacetClauses,
    FILTERABLE_FACET_TYPES,
+   buildAttributeFacetClauses,
+   buildNumericFacetClauses,
    groupAttributeFacets,
+   groupNumericFacets,
+   isImpossibleRange,
    listingQuery,
    parseAttributeFilters,
+   parseNumericRanges,
+   rangeParamsOf,
 } from '@/lib/product-filters'
-import {
-   toProductSummary,
-   VARIANT_CARD_INCLUDE,
-} from '@/lib/product-mapper'
-import { Heading } from '@/components/native/heading'
-import prisma from '@/lib/prisma'
+import type {
+   ActiveAttributeFilters,
+   ActiveNumericRanges,
+   NumericValueRow,
+} from '@/lib/product-filters'
+import { VARIANT_CARD_INCLUDE, toProductSummary } from '@/lib/product-mapper'
+import { getRatingSummaries } from '@/lib/ratings'
 import { normalizeSearchInput, searchVariants } from '@/lib/search'
 import { SearchIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 
+import { AttributeFacets } from './components/attribute-facets'
+import { NumericFacets } from './components/numeric-facets'
 import {
    AvailableToggle,
    BrandsCombobox,
    CategoriesCombobox,
    SortBy,
 } from './components/options'
-import { AttributeFacets } from './components/attribute-facets'
 
 export const dynamic = 'force-dynamic'
 
@@ -186,21 +194,43 @@ function ProductsPagination({
    )
 }
 
-export default async function Products({
-   searchParams,
-}: Readonly<{
-   searchParams: Promise<ProductsSearchParams>
-}>) {
-   const params = (await searchParams) ?? {}
-   const t = await getTranslations('products')
-   const sort = toFilterValue(params.sort)
-   const isAvailable = toFilterValue(params.isAvailable)
-   const category = toFilterValue(params.category)
-   const brand = toFilterValue(params.brand)
-   const query = toSearchQuery(params.q)
-   const requestedPage = toPage(params.page)
-   const activeAttributes = parseAttributeFilters(params)
+/**
+ * Load the NUMBER rows behind the range controls. Split out of the component
+ * because it is a plain query with no view state, and keeping it here holds
+ * the component's cognitive complexity under the project's limit.
+ */
+async function loadNumericRows(
+   definitions: { id: string }[],
+   baseWhere: ReturnType<typeof buildProductsWhere>
+): Promise<NumericValueRow[]> {
+   /* Both branches resolve to `NumericValueRow[]`. Returning a bare `[]` on one
+      path and a Prisma promise on the other makes the inferred return type a
+      union, which the linter flags — correctly — once Prisma's real types are
+      available instead of `any`. */
+   if (definitions.length === 0) return []
+   return await prisma.productAttributeValue.findMany({
+      where: {
+         product: baseWhere,
+         definition: { id: { in: definitions.map((d) => d.id) } },
+         valueNumber: { not: null },
+      },
+      select: {
+         productId: true,
+         valueNumber: true,
+         definition: {
+            select: { id: true, key: true, name: true, unit: true },
+         },
+      },
+   })
+}
 
+/**
+ * Read and validate the listing's own query parameters, and turn `sort` into
+ * the Prisma `orderBy` it implies. Pure, so the component body stays a list of
+ * "parse, load, render" steps rather than a pile of branches.
+ */
+function parseListingParams(params: ProductsSearchParams) {
+   const sort = toFilterValue(params.sort)
    let orderBy:
       | { price: 'asc' | 'desc' }
       | ({ isFeatured: 'desc' } | { createdAt: 'desc' })[] = [
@@ -209,36 +239,71 @@ export default async function Products({
    ]
    if (sort === 'most_expensive') orderBy = { price: 'desc' }
    else if (sort === 'least_expensive') orderBy = { price: 'asc' }
-   const baseWhere = buildProductsWhere(isAvailable, category, brand, query)
+   return {
+      sort,
+      orderBy,
+      isAvailable: toFilterValue(params.isAvailable),
+      category: toFilterValue(params.category),
+      brand: toFilterValue(params.brand),
+      query: toSearchQuery(params.q),
+      requestedPage: toPage(params.page),
+   }
+}
 
-   /* Facets come from everything matching the NON-attribute filters (search,
-      category, availability), so a chip list never narrows itself; only the
-      selected `attr.<key>` values constrain the result set. When a category is
-      selected, just the attributes linked to it are offered. */
-   const [categories, brands, facetDefinitions] = await Promise.all([
-      prisma.category.findMany({
-         select: { id: true, title: true },
-         orderBy: { title: 'asc' },
-      }),
-      prisma.brand.findMany({
-         where: {
-            products: { some: { status: 'PUBLISHED' } },
-         },
-         select: { id: true, title: true },
-         orderBy: { title: 'asc' },
-      }),
-      prisma.attributeDefinition.findMany({
-         where: {
-            isFilterable: true,
-            isActive: true,
-            type: { in: [...FILTERABLE_FACET_TYPES] },
-            ...(category
-               ? { categories: { some: { category: { title: category } } } }
-               : {}),
-         },
-         select: { id: true },
-      }),
-   ])
+/**
+ * Everything the listing needs to draw its filter controls: the category and
+ * brand comboboxes, the chip facets and the numeric ranges.
+ *
+ * Facets come from everything matching the NON-attribute filters (search,
+ * category, availability), so a chip list never narrows itself; only the
+ * selected `attr.<key>` values constrain the result set. When a category is
+ * selected, just the attributes linked to it are offered.
+ *
+ * Kept out of the component on purpose: it is pure data access, and inlining
+ * it pushed the component's cognitive complexity past the project's limit.
+ */
+async function loadFacets(
+   baseWhere: ReturnType<typeof buildProductsWhere>,
+   category: string | undefined,
+   activeAttributes: ActiveAttributeFilters,
+   activeRanges: ActiveNumericRanges
+) {
+   const categoryScope = category
+      ? { categories: { some: { category: { title: category } } } }
+      : {}
+   const [categories, brands, facetDefinitions, numericDefinitions] =
+      await Promise.all([
+         prisma.category.findMany({
+            select: { id: true, title: true },
+            orderBy: { title: 'asc' },
+         }),
+         prisma.brand.findMany({
+            where: { products: { some: { status: 'PUBLISHED' } } },
+            select: { id: true, title: true },
+            orderBy: { title: 'asc' },
+         }),
+         prisma.attributeDefinition.findMany({
+            where: {
+               isFilterable: true,
+               isActive: true,
+               type: { in: [...FILTERABLE_FACET_TYPES] },
+               ...categoryScope,
+            },
+            select: { id: true },
+         }),
+         /* NUMBER definitions carry `unit` for the range control and are read
+            from `valueNumber` instead of options, so they are queried
+            separately rather than widening the chip select above. */
+         prisma.attributeDefinition.findMany({
+            where: {
+               isFilterable: true,
+               isActive: true,
+               type: 'NUMBER',
+               ...categoryScope,
+            },
+            select: { id: true, key: true, name: true, unit: true },
+         }),
+      ])
    const facetRows =
       facetDefinitions.length > 0
          ? await prisma.productAttributeValue.findMany({
@@ -265,15 +330,57 @@ export default async function Products({
               },
            })
          : []
-   const facets = groupAttributeFacets(facetRows, activeAttributes)
-   const attributeClauses = buildAttributeFacetClauses(
+   return {
+      categories,
+      brands,
+      facets: groupAttributeFacets(facetRows, activeAttributes),
+      numericFacets: groupNumericFacets(
+         await loadNumericRows(numericDefinitions, baseWhere),
+         activeRanges
+      ),
+   }
+}
+
+export default async function Products({
+   searchParams,
+}: Readonly<{
+   searchParams: Promise<ProductsSearchParams>
+}>) {
+   const params = (await searchParams) ?? {}
+   const t = await getTranslations('products')
+   const { sort, isAvailable, category, brand, query, requestedPage, orderBy } =
+      parseListingParams(params)
+   const activeAttributes = parseAttributeFilters(params)
+   const activeRanges = parseNumericRanges(params)
+   const baseWhere = buildProductsWhere(isAvailable, category, brand, query)
+
+   /* Facets come from everything matching the NON-attribute filters (search,
+      category, availability), so a chip list never narrows itself; only the
+      selected `attr.<key>` values constrain the result set. When a category is
+      selected, just the attributes linked to it are offered. */
+   const { categories, brands, facets, numericFacets } = await loadFacets(
+      baseWhere,
+      category,
       activeAttributes,
-      facets
+      activeRanges
    )
+   /* A backwards range matches nothing by definition. Answering with an empty
+      list looks like «no products fit» when the truth is «the URL is wrong»,
+      so the page says so explicitly instead. */
+   const impossibleRange = numericFacets.some((facet) =>
+      isImpossibleRange(activeRanges[facet.key])
+   )
+   /* `buildNumericFacetClauses` already drops an impossible range, so the
+      `where` below needs no guard of its own — `impossibleRange` exists purely
+      to explain the empty result to the user. */
+   const attributeClauses = [
+      ...buildAttributeFacetClauses(activeAttributes, facets),
+      ...buildNumericFacetClauses(activeRanges, numericFacets),
+   ]
    const where =
-      attributeClauses.length > 0
-         ? { ...baseWhere, AND: attributeClauses }
-         : baseWhere
+      attributeClauses.length === 0
+         ? baseWhere
+         : { ...baseWhere, AND: attributeClauses }
 
    const totalProducts = await prisma.product.count({ where })
 
@@ -288,7 +395,9 @@ export default async function Products({
       include: { brand: true, categories: true, ...VARIANT_CARD_INCLUDE },
    })
 
-   const ratings = await getRatingSummaries(products.map((product) => product.id))
+   const ratings = await getRatingSummaries(
+      products.map((product) => product.id)
+   )
    const summaries = products.map((product) =>
       toProductSummary(product, ratings.get(product.id))
    )
@@ -301,12 +410,16 @@ export default async function Products({
          values,
       ])
    )
+   /* Numeric selections flatten the same way (`min_<key>` / `max_<key>`) so
+      pagination and the search form preserve them too. */
+   const rangeParams: ProductsFilters = rangeParamsOf(activeRanges)
    const filters: ProductsFilters = {
       q: query,
       sort,
       category,
       brand,
       isAvailable,
+      ...rangeParams,
       ...attributeParams,
    }
    const baseQuery = listingQuery({
@@ -323,6 +436,7 @@ export default async function Products({
       brand,
       isAvailable,
       attributes: activeAttributes,
+      ranges: activeRanges,
    })
 
    return (
@@ -359,6 +473,9 @@ export default async function Products({
             {isAvailable ? (
                <input type="hidden" name="isAvailable" value={isAvailable} />
             ) : null}
+            {Object.entries(rangeParams).map(([name, value]) => (
+               <input key={name} type="hidden" name={name} value={value} />
+            ))}
             {Object.entries(activeAttributes).flatMap(([key, values]) =>
                values.map((value) => (
                   <input
@@ -410,6 +527,28 @@ export default async function Products({
                no: t('facetNo'),
             }}
          />
+         {numericFacets.length > 0 ? (
+            <section
+               aria-label={t('rangeTitle')}
+               className="mb-5 rounded-2xl border border-border bg-card p-4"
+            >
+               <h2 className="mb-3 text-sm font-semibold">{t('rangeTitle')}</h2>
+               {impossibleRange ? (
+                  <p role="alert" className="mb-3 text-sm text-destructive">
+                     {t('rangeInvalid')}
+                  </p>
+               ) : null}
+               <NumericFacets
+                  facets={numericFacets}
+                  labels={{
+                     min: t('rangeMin'),
+                     max: t('rangeMax'),
+                     apply: t('rangeApply'),
+                     unitHint: t('rangeUnitHint'),
+                  }}
+               />
+            </section>
+         ) : null}
          <div className="mb-4 flex items-center justify-between gap-3 text-sm text-muted-foreground">
             <p>
                {t('foundCount', {
@@ -429,9 +568,7 @@ export default async function Products({
          ) : (
             <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center">
                <p className="font-semibold">
-                  {query ||
-                  brand ||
-                  Object.keys(activeAttributes).length > 0
+                  {query || brand || Object.keys(activeAttributes).length > 0
                      ? t('noQueryResults')
                      : t('noCategoryProducts')}
                </p>

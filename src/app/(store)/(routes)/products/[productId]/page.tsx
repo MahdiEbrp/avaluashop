@@ -1,27 +1,28 @@
-import prisma from '@/lib/prisma'
-import { getRatingSummaries } from '@/lib/ratings'
 import { Breadcrumb } from '@/components/product/breadcrumb'
-import { ProductImageGallery } from '@/components/product/product-image-gallery'
-import { MobileProductTopBar } from '@/components/product/mobile-product-top-bar'
-import { ProductTitleBlock } from '@/components/product/product-title-block'
-import { KeySpecsSummary } from '@/components/product/key-specs-summary'
-import { SellerInfoCard } from '@/components/product/seller-info-card'
-import { OtherSellersList } from '@/components/product/other-sellers-list'
 import { BuyBox } from '@/components/product/buy-box'
-import { StickyMobileBuyBar } from '@/components/product/sticky-mobile-buy-bar'
-import { ProductSectionTabs } from '@/components/product/product-section-tabs'
 import { ExpertReviewSection } from '@/components/product/expert-review-section'
+import { KeySpecsSummary } from '@/components/product/key-specs-summary'
+import { MobileProductTopBar } from '@/components/product/mobile-product-top-bar'
+import { OtherSellersList } from '@/components/product/other-sellers-list'
+import { ProductImageGallery } from '@/components/product/product-image-gallery'
+import { ProductQASection } from '@/components/product/product-qa-section'
+import { ProductSectionTabs } from '@/components/product/product-section-tabs'
+import { ProductTitleBlock } from '@/components/product/product-title-block'
+import { SellerInfoCard } from '@/components/product/seller-info-card'
+import { StickyMobileBuyBar } from '@/components/product/sticky-mobile-buy-bar'
 import { TechSpecsTable } from '@/components/product/tech-specs-table'
+import { UserReviewsSection } from '@/components/product/user-reviews-section'
+import { VariantImageProvider } from '@/components/product/variant-image-context'
 import {
-   VariantPurchase,
    type PdpVariant,
    type VariantOptionInput,
+   VariantPurchase,
 } from '@/components/product/variant-purchase'
-import { buildSpecGroups } from '@/lib/attributes'
-import { variantTitleOf } from '@/lib/variants'
-import { UserReviewsSection } from '@/components/product/user-reviews-section'
-import { ProductQASection } from '@/components/product/product-qa-section'
 import { WishlistHeart } from '@/components/product/wishlist-heart'
+import { buildSpecGroups } from '@/lib/attributes'
+import prisma from '@/lib/prisma'
+import { getRatingSummaries } from '@/lib/ratings'
+import { variantTitleOf } from '@/lib/variants'
 import type { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
 import { notFound } from 'next/navigation'
@@ -67,9 +68,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 const faDigits = new Intl.NumberFormat('fa-IR')
 
 /** Scalar key/value pairs from the free-form `metadata` JSON column. */
-function metadataSpecs(
-   metadata: unknown
-): { label: string; value: string }[] {
+function metadataSpecs(metadata: unknown): { label: string; value: string }[] {
    if (metadata === null || typeof metadata !== 'object') return []
    const entries: { label: string; value: string }[] = []
    for (const [key, value] of Object.entries(metadata)) {
@@ -130,8 +129,7 @@ export default async function Product({
 
    /* Variant products swap the static buy box for the picker-driven purchase
       unit; the axes and rows below are its serialisable props. */
-   const hasVariants =
-      product.options.length > 0 && product.variants.length > 0
+   const hasVariants = product.options.length > 0 && product.variants.length > 0
    const variantOptions: VariantOptionInput[] = product.options.map(
       (option) => ({
          id: option.id,
@@ -209,106 +207,111 @@ export default async function Product({
             ]}
          />
 
-         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:gap-6">
-            {/* Gallery */}
-            <div className="lg:sticky lg:top-24 lg:col-span-4">
-               <ProductImageGallery
-                  images={product.images}
-                  alt={product.title}
-                  emptyLabel={t('notFoundTitle')}
-                  zoomLabel={pdpT('galleryZoomAria')}
-                  previousLabel={pdpT('galleryPrevAria')}
-                  nextLabel={pdpT('galleryNextAria')}
-               />
-            </div>
-
-            {/* Center column: identity + promises */}
-            <div className="flex min-w-0 flex-col gap-4 lg:col-span-5">
-               <div className="relative">
-                  <ProductTitleBlock
-                     brand={product.brand}
-                     title={product.title}
-                     rating={rating}
-                     reviewsLabel={`${faDigits.format(rating?.count ?? 0)} دیدگاه`}
-                     reviewsHref="#reviews"
-                     className="pe-12"
-                  />
-                  <WishlistHeart
-                     productId={product.id}
-                     className="absolute end-0 top-0 hidden h-10 w-10 md:inline-flex"
+         {/* The gallery and the variant picker share one selection: picking a
+            combination moves the photo. Scoped to this grid so nothing else on
+            the page re-renders when a variant is chosen. */}
+         <VariantImageProvider>
+            <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:gap-6">
+               {/* Gallery */}
+               <div className="lg:sticky lg:top-24 lg:col-span-4">
+                  <ProductImageGallery
+                     images={product.images}
+                     alt={product.title}
+                     emptyLabel={t('notFoundTitle')}
+                     zoomLabel={pdpT('galleryZoomAria')}
+                     previousLabel={pdpT('galleryPrevAria')}
+                     nextLabel={pdpT('galleryNextAria')}
                   />
                </div>
 
-               {product.description ? (
-                  <DescriptionDisclosure text={product.description} />
-               ) : null}
+               {/* Center column: identity + promises */}
+               <div className="flex min-w-0 flex-col gap-4 lg:col-span-5">
+                  <div className="relative">
+                     <ProductTitleBlock
+                        brand={product.brand}
+                        title={product.title}
+                        rating={rating}
+                        reviewsLabel={`${faDigits.format(rating?.count ?? 0)} دیدگاه`}
+                        reviewsHref="#reviews"
+                        className="pe-12"
+                     />
+                     <WishlistHeart
+                        productId={product.id}
+                        className="absolute end-0 top-0 hidden h-10 w-10 md:inline-flex"
+                     />
+                  </div>
 
-               <KeySpecsSummary
-                  specs={[
-                     ...(product.brand
-                        ? [
-                             {
-                                key: 'brand',
-                                label: pdpT('techBrand'),
-                                value: product.brand.title,
-                             },
-                          ]
-                        : []),
-                     {
-                        key: 'availability',
-                        label: pdpT('techAvailability'),
-                        value: product.isAvailable
-                           ? pdpT('inStock')
-                           : pdpT('outOfStock'),
-                     },
-                     {
-                        key: 'delivery',
-                        label: pdpT('techDelivery'),
-                        value: product.isFastDelivery
-                           ? pdpT('techFastDelivery')
-                           : pdpT('techStandardDelivery'),
-                     },
-                  ]}
-               />
+                  {product.description ? (
+                     <DescriptionDisclosure text={product.description} />
+                  ) : null}
 
-               <SellerInfoCard
-                  sellerName={pdpT('sellerName')}
-                  sellerLabel="فروشنده"
-                  promises={[
-                     'ضمانت اصالت کالا',
-                     '۷ روز مهلت تست و مرجوعی',
-                     'ارسال سریع به سراسر کشور',
-                     'پرداخت امن و مطمئن',
-                  ]}
-               />
+                  <KeySpecsSummary
+                     specs={[
+                        ...(product.brand
+                           ? [
+                                {
+                                   key: 'brand',
+                                   label: pdpT('techBrand'),
+                                   value: product.brand.title,
+                                },
+                             ]
+                           : []),
+                        {
+                           key: 'availability',
+                           label: pdpT('techAvailability'),
+                           value: product.isAvailable
+                              ? pdpT('inStock')
+                              : pdpT('outOfStock'),
+                        },
+                        {
+                           key: 'delivery',
+                           label: pdpT('techDelivery'),
+                           value: product.isFastDelivery
+                              ? pdpT('techFastDelivery')
+                              : pdpT('techStandardDelivery'),
+                        },
+                     ]}
+                  />
 
-               {/* This storefront is single-vendor today; the list renders
-                   itself only when real competing offers exist. */}
-               <OtherSellersList
-                  offers={[]}
-                  title="فروشندگان دیگر"
-                  addLabel="افزودن به سبد"
-               />
-            </div>
-
-            {/* Buy box — variant products render the picker-driven unit */}
-            {hasVariants ? (
-               <VariantPurchase
-                  product={buyBoxProduct}
-                  options={variantOptions}
-                  variants={variantRows}
-                  sellerName={pdpT('sellerName')}
-                  className="lg:col-span-3"
-               />
-            ) : (
-               <div className="lg:col-span-3">
-                  <BuyBox
-                     product={buyBoxProduct}
+                  <SellerInfoCard
                      sellerName={pdpT('sellerName')}
+                     sellerLabel="فروشنده"
+                     promises={[
+                        'ضمانت اصالت کالا',
+                        '۷ روز مهلت تست و مرجوعی',
+                        'ارسال سریع به سراسر کشور',
+                        'پرداخت امن و مطمئن',
+                     ]}
+                  />
+
+                  {/* This storefront is single-vendor today; the list renders
+                   itself only when real competing offers exist. */}
+                  <OtherSellersList
+                     offers={[]}
+                     title="فروشندگان دیگر"
+                     addLabel="افزودن به سبد"
                   />
                </div>
-            )}
-         </div>
+
+               {/* Buy box — variant products render the picker-driven unit */}
+               {hasVariants ? (
+                  <VariantPurchase
+                     product={buyBoxProduct}
+                     options={variantOptions}
+                     variants={variantRows}
+                     sellerName={pdpT('sellerName')}
+                     className="lg:col-span-3"
+                  />
+               ) : (
+                  <div className="lg:col-span-3">
+                     <BuyBox
+                        product={buyBoxProduct}
+                        sellerName={pdpT('sellerName')}
+                     />
+                  </div>
+               )}
+            </div>
+         </VariantImageProvider>
 
          <ProductSectionTabs
             className="mt-6"
@@ -384,9 +387,7 @@ export default async function Product({
             />
          </div>
 
-         {hasVariants ? null : (
-            <StickyMobileBuyBar product={buyBoxProduct} />
-         )}
+         {hasVariants ? null : <StickyMobileBuyBar product={buyBoxProduct} />}
       </div>
    )
 }

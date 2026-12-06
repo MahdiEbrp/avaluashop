@@ -1,6 +1,5 @@
-import { BuyBox } from '@/components/product/buy-box'
-import { StickyMobileBuyBar } from '@/components/product/sticky-mobile-buy-bar'
 import { Breadcrumb } from '@/components/product/breadcrumb'
+import { BuyBox } from '@/components/product/buy-box'
 import { DeliveryTag } from '@/components/product/delivery-tag'
 import { DiscountBadge } from '@/components/product/discount-badge'
 import { ExpertReviewSection } from '@/components/product/expert-review-section'
@@ -12,8 +11,13 @@ import { ProductSectionTabs } from '@/components/product/product-section-tabs'
 import { ProductTitleBlock } from '@/components/product/product-title-block'
 import { RatingStars } from '@/components/product/rating-stars'
 import { SellerInfoCard } from '@/components/product/seller-info-card'
+import { StickyMobileBuyBar } from '@/components/product/sticky-mobile-buy-bar'
 import { TechSpecsTable } from '@/components/product/tech-specs-table'
 import { UserReviewsSection } from '@/components/product/user-reviews-section'
+import {
+   VariantImageProvider,
+   useVariantImage,
+} from '@/components/product/variant-image-context'
 import { VariantSelector } from '@/components/product/variant-selector'
 import { WishlistHeart } from '@/components/product/wishlist-heart'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -89,7 +93,8 @@ beforeEach(() => {
    emblaState.scrollNext.mockClear()
    emblaState.scrollPrev.mockClear()
    emblaApi.off.mockClear()
-   for (const key of Object.keys(emblaHandlers)) Reflect.deleteProperty(emblaHandlers, key)
+   for (const key of Object.keys(emblaHandlers))
+      Reflect.deleteProperty(emblaHandlers, key)
    routerMock.push.mockClear()
    routerMock.back.mockClear()
    vi.unstubAllGlobals()
@@ -102,10 +107,18 @@ describe('product header bits', () => {
             <ProductTitleBlock
                title="Shoe"
                brand={{ id: 'b1', title: 'Acme' }}
-               rating={{ average: 4.5, count: 8, distribution: [0, 0, 0, 0, 8] }}
+               rating={{
+                  average: 4.5,
+                  count: 8,
+                  distribution: [0, 0, 0, 0, 8],
+               }}
                reviewsLabel="8 reviews"
             />
-            <RatingStars average={Number.POSITIVE_INFINITY} count={12} size="sm" />
+            <RatingStars
+               average={Number.POSITIVE_INFINITY}
+               count={12}
+               size="sm"
+            />
             <RatingStars average={-2} size="md" />
             <DeliveryTag isFastDelivery variant="row" />
             <DeliveryTag isFastDelivery={false} variant="row" />
@@ -122,9 +135,15 @@ describe('product header bits', () => {
          'href',
          '/products?brand=Acme'
       )
-      expect(screen.getAllByRole('img', { name: 'امتیاز ۰٫۰ از ۵' })).toHaveLength(2)
-      expect(screen.getByText('ارسال سریع — تحویل در کوتاه‌ترین زمان ممکن')).toBeInTheDocument()
-      expect(screen.getByText('ارسال عادی — تحویل در چند روز کاری')).toBeInTheDocument()
+      expect(
+         screen.getAllByRole('img', { name: 'امتیاز ۰٫۰ از ۵' })
+      ).toHaveLength(2)
+      expect(
+         screen.getByText('ارسال سریع — تحویل در کوتاه‌ترین زمان ممکن')
+      ).toBeInTheDocument()
+      expect(
+         screen.getByText('ارسال عادی — تحویل در چند روز کاری')
+      ).toBeInTheDocument()
       expect(screen.getByText('۱۰۰٪')).toBeInTheDocument()
       expect(screen.queryByText('۰٪')).not.toBeInTheDocument()
 
@@ -145,7 +164,9 @@ describe('product header bits', () => {
             <ProductTitleBlock title="Hat" rating={null} />
          </>
       )
-      expect(screen.queryByRole('link', { name: /دیدگاه/ })).not.toBeInTheDocument()
+      expect(
+         screen.queryByRole('link', { name: /دیدگاه/ })
+      ).not.toBeInTheDocument()
    })
 
    it('renders the breadcrumb variants and no-op for an empty trail', () => {
@@ -162,7 +183,10 @@ describe('product header bits', () => {
          />
       )
 
-      expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/')
+      expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute(
+         'href',
+         '/'
+      )
       expect(screen.getByText('Catalog')).toBeInTheDocument()
       expect(screen.getByText('Shoe')).toHaveAttribute('aria-current', 'page')
    })
@@ -188,7 +212,10 @@ describe('product header bits', () => {
 
    it('renders tech specs only for non-empty groups and stripes rows', () => {
       const { container, rerender } = render(
-         <TechSpecsTable title="Specs" groups={[{ title: 'Empty', rows: [] }]} />
+         <TechSpecsTable
+            title="Specs"
+            groups={[{ title: 'Empty', rows: [] }]}
+         />
       )
       expect(container).toBeEmptyDOMElement()
 
@@ -249,7 +276,13 @@ describe('product header bits', () => {
 
       rerender(
          <ExpertReviewSection
-            review={{ score: 42, summary: 'Summary', pros: ['Fast'], cons: ['Price'], verdict: 'Buy' }}
+            review={{
+               score: 42,
+               summary: 'Summary',
+               pros: ['Fast'],
+               cons: ['Price'],
+               verdict: 'Buy',
+            }}
             title="Expert"
             prosLabel="Pros"
             consLabel="Cons"
@@ -262,7 +295,14 @@ describe('product header bits', () => {
 
       rerender(
          <ExpertReviewSection
-            review={{ score: 7, summary: 'Summary', pros: ['Fast'], cons: [], verdict: 'Buy', author: 'Ada' }}
+            review={{
+               score: 7,
+               summary: 'Summary',
+               pros: ['Fast'],
+               cons: [],
+               verdict: 'Buy',
+               author: 'Ada',
+            }}
             title="Expert"
             prosLabel="Pros"
             consLabel="Cons"
@@ -287,16 +327,33 @@ describe('product header bits', () => {
       expect(container).toBeEmptyDOMElement()
 
       rerender(
-         <OtherSellersList offers={[offer, { ...offer, id: 'o2', seller: { id: 's2', name: 'NoRating' }, deliveryDays: 3 }]} title="Sellers" addLabel="Add" onAddToCart={onAdd} />
+         <OtherSellersList
+            offers={[
+               offer,
+               {
+                  ...offer,
+                  id: 'o2',
+                  seller: { id: 's2', name: 'NoRating' },
+                  deliveryDays: 3,
+               },
+            ]}
+            title="Sellers"
+            addLabel="Add"
+            onAddToCart={onAdd}
+         />
       )
-      await userEvent.setup().click(screen.getAllByRole('button', { name: 'Add' })[0])
+      await userEvent
+         .setup()
+         .click(screen.getAllByRole('button', { name: 'Add' })[0])
       expect(onAdd).toHaveBeenCalledWith('o1')
       expect(screen.getByText('ارسال ۳روزه')).toBeInTheDocument()
 
       rerender(
          <OtherSellersList offers={[offer]} title="Sellers" addLabel="Add" />
       )
-      expect(screen.queryByRole('button', { name: 'Add' })).not.toBeInTheDocument()
+      expect(
+         screen.queryByRole('button', { name: 'Add' })
+      ).not.toBeInTheDocument()
    })
 })
 
@@ -318,15 +375,35 @@ describe('variant selector', () => {
       )
       expect(container).toBeEmptyDOMElement()
 
-      rerender(<VariantSelector options={[textOption]} value={{ size: 's' }} onChange={onChange} />)
-      const group = required(container.querySelector('[role="radiogroup"] > div'))
-      group.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+      rerender(
+         <VariantSelector
+            options={[textOption]}
+            value={{ size: 's' }}
+            onChange={onChange}
+         />
+      )
+      const group = required(
+         container.querySelector('[role="radiogroup"] > div')
+      )
+      group.dispatchEvent(
+         new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })
+      )
       expect(onChange).toHaveBeenCalledWith({ size: 'm' })
 
       onChange.mockClear()
-      rerender(<VariantSelector options={[textOption]} value={{ size: 'm' }} onChange={onChange} />)
-      const rerenderedGroup = required(container.querySelector('[role="radiogroup"] > div'))
-      rerenderedGroup.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+      rerender(
+         <VariantSelector
+            options={[textOption]}
+            value={{ size: 'm' }}
+            onChange={onChange}
+         />
+      )
+      const rerenderedGroup = required(
+         container.querySelector('[role="radiogroup"] > div')
+      )
+      rerenderedGroup.dispatchEvent(
+         new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })
+      )
       expect(onChange).toHaveBeenCalledWith({ size: 's' })
    })
 
@@ -341,7 +418,12 @@ describe('variant selector', () => {
                   label: 'Color',
                   values: [
                      { id: 'red', label: 'Red', available: true, hex: '#f00' },
-                     { id: 'blue', label: 'Blue', available: false, hex: '#00f' },
+                     {
+                        id: 'blue',
+                        label: 'Blue',
+                        available: false,
+                        hex: '#00f',
+                     },
                   ],
                },
             ]}
@@ -371,9 +453,13 @@ describe('buy actions', () => {
 
    it('renders add, pending, stepper and unavailable buy-box states', async () => {
       const user = userEvent.setup()
-      const { rerender } = render(<BuyBox product={cartProduct} sellerName="Acme" />)
+      const { rerender } = render(
+         <BuyBox product={cartProduct} sellerName="Acme" />
+      )
 
-      await user.click(screen.getByRole('button', { name: 'افزودن به سبد خرید' }))
+      await user.click(
+         screen.getByRole('button', { name: 'افزودن به سبد خرید' })
+      )
       expect(addToCartValue.changeCount).toHaveBeenCalledWith(1)
       expect(screen.getByText('فقط ۳ عدد باقی مانده است')).toBeInTheDocument()
 
@@ -386,9 +472,17 @@ describe('buy actions', () => {
       rerender(<BuyBox product={cartProduct} sellerName="Acme" />)
       await user.click(screen.getByRole('button', { name: 'افزایش تعداد' }))
       expect(addToCartValue.changeCount).toHaveBeenCalledWith(1)
-      expect(screen.getByRole('link', { name: 'ادامه خرید' })).toHaveAttribute('href', '/cart')
+      expect(screen.getByRole('link', { name: 'ادامه خرید' })).toHaveAttribute(
+         'href',
+         '/cart'
+      )
 
-      rerender(<BuyBox product={{ ...cartProduct, isAvailable: false }} sellerName="Acme" />)
+      rerender(
+         <BuyBox
+            product={{ ...cartProduct, isAvailable: false }}
+            sellerName="Acme"
+         />
+      )
       expect(screen.getByRole('button', { name: 'ناموجود' })).toBeDisabled()
    })
 
@@ -396,14 +490,20 @@ describe('buy actions', () => {
       const user = userEvent.setup()
       const { rerender } = render(<StickyMobileBuyBar product={cartProduct} />)
 
-      await user.click(screen.getByRole('button', { name: 'افزودن به سبد خرید' }))
+      await user.click(
+         screen.getByRole('button', { name: 'افزودن به سبد خرید' })
+      )
       expect(addToCartValue.changeCount).toHaveBeenCalledWith(1)
 
       addToCartValue.count = 2
       rerender(<StickyMobileBuyBar product={cartProduct} />)
-      expect(screen.getByRole('link', { name: 'خلاصه سبد خرید' })).toHaveAttribute('href', '/cart')
+      expect(
+         screen.getByRole('link', { name: 'خلاصه سبد خرید' })
+      ).toHaveAttribute('href', '/cart')
 
-      rerender(<StickyMobileBuyBar product={{ ...cartProduct, isAvailable: false }} />)
+      rerender(
+         <StickyMobileBuyBar product={{ ...cartProduct, isAvailable: false }} />
+      )
       expect(screen.getByRole('button', { name: 'ناموجود' })).toBeDisabled()
 
       addToCartValue.count = 0
@@ -431,7 +531,9 @@ describe('mobile product chrome', () => {
       expect(routerMock.back).toHaveBeenCalled()
 
       await user.click(screen.getByRole('button', { name: 'Share' }))
-      expect(await globalThis.navigator.clipboard.readText()).toBe(globalThis.location.href)
+      expect(await globalThis.navigator.clipboard.readText()).toBe(
+         globalThis.location.href
+      )
       expect(screen.getByText('پیوند کپی شد')).toBeInTheDocument()
 
       await user.click(screen.getByRole('button', { name: 'Wishlist' }))
@@ -441,7 +543,10 @@ describe('mobile product chrome', () => {
    it('shares through the native sheet when available and restores the title after the timer', async () => {
       const share = vi.fn(() => Promise.resolve())
       const user = userEvent.setup()
-      const originalShare = Object.getOwnPropertyDescriptor(Navigator.prototype, 'share')?.value
+      const originalShare = Object.getOwnPropertyDescriptor(
+         Navigator.prototype,
+         'share'
+      )?.value
       Object.defineProperty(globalThis.navigator, 'share', {
          value: share,
          configurable: true,
@@ -458,7 +563,10 @@ describe('mobile product chrome', () => {
       )
 
       await user.click(screen.getByRole('button', { name: 'Share' }))
-      expect(share).toHaveBeenCalledWith({ title: 'Shoe', url: globalThis.location.href })
+      expect(share).toHaveBeenCalledWith({
+         title: 'Shoe',
+         url: globalThis.location.href,
+      })
       Object.defineProperty(globalThis.navigator, 'share', {
          value: originalShare,
          configurable: true,
@@ -531,14 +639,18 @@ describe('mobile product chrome', () => {
 describe('wishlist heart', () => {
    it('sends guests to login and members through the toggle API', async () => {
       const guest = render(<WishlistHeart productId="p1" />)
-      await userEvent.setup().click(screen.getByRole('button', { name: 'افزودن به علاقه‌مندی‌ها' }))
+      await userEvent
+         .setup()
+         .click(screen.getByRole('button', { name: 'افزودن به علاقه‌مندی‌ها' }))
       expect(routerMock.push).toHaveBeenCalledWith('/login')
       guest.unmount()
 
       authValue.authenticated = true
       const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
          if (!init?.method) {
-            return Promise.resolve(Response.json([{ id: 'p1' }], { status: 200 }))
+            return Promise.resolve(
+               Response.json([{ id: 'p1' }], { status: 200 })
+            )
          }
          return Promise.resolve(new Response('{}', { status: 500 }))
       })
@@ -546,7 +658,9 @@ describe('wishlist heart', () => {
       const user = userEvent.setup()
       render(<WishlistHeart productId="p1" />)
 
-      const heart = await screen.findByRole('button', { name: 'حذف از علاقه‌مندی‌ها' })
+      const heart = await screen.findByRole('button', {
+         name: 'حذف از علاقه‌مندی‌ها',
+      })
       await user.click(heart)
       expect(heart).toHaveAttribute('aria-pressed', 'true')
    })
@@ -555,7 +669,9 @@ describe('wishlist heart', () => {
       authValue.authenticated = true
       const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
          if (!init?.method) {
-            return Promise.resolve(new Response('{"no":"array"}', { status: 200 }))
+            return Promise.resolve(
+               new Response('{"no":"array"}', { status: 200 })
+            )
          }
          return Promise.reject(new Error('offline'))
       })
@@ -563,7 +679,9 @@ describe('wishlist heart', () => {
       const user = userEvent.setup()
       render(<WishlistHeart productId="p1" />)
 
-      const heart = await screen.findByRole('button', { name: 'افزودن به علاقه‌مندی‌ها' })
+      const heart = await screen.findByRole('button', {
+         name: 'افزودن به علاقه‌مندی‌ها',
+      })
       await user.click(heart)
       await waitFor(() => {
          expect(heart).toHaveAttribute('aria-pressed', 'false')
@@ -612,7 +730,9 @@ describe('product gallery and section tabs', () => {
 
       fireEvent.click(imageButtons[0])
 
-      expect(await screen.findByRole('dialog', { name: 'Shoe' })).toBeInTheDocument()
+      expect(
+         await screen.findByRole('dialog', { name: 'Shoe' })
+      ).toBeInTheDocument()
       const user = userEvent.setup()
       await user.click(screen.getByRole('button', { name: 'next' }))
       await user.click(screen.getByRole('button', { name: 'prev' }))
@@ -620,7 +740,94 @@ describe('product gallery and section tabs', () => {
       expect(emblaState.scrollPrev).toHaveBeenCalled()
 
       await user.click(screen.getByRole('button', { name: 'بستن' }))
-      expect(screen.queryByRole('dialog', { name: 'Shoe' })).not.toBeInTheDocument()
+      expect(
+         screen.queryByRole('dialog', { name: 'Shoe' })
+      ).not.toBeInTheDocument()
+   })
+
+   it('leads with the picked variant image and keeps the rest behind it', () => {
+      /* The picker and the gallery used to share nothing: choosing «مشکی»
+         left the gallery on the product's cover while the buy box sold the
+         black unit. A context lets both read one value. */
+      function Picker() {
+         const { setImage } = useVariantImage()
+         return (
+            <button
+               onClick={() => {
+                  setImage('/black.png')
+               }}
+            >
+               pick black
+            </button>
+         )
+      }
+
+      const { container } = render(
+         <VariantImageProvider>
+            <Picker />
+            <ProductImageGallery
+               images={['/white.png', '/grey.png']}
+               alt="Shoe"
+               emptyLabel="No images"
+               counterLabel="counter"
+            />
+         </VariantImageProvider>
+      )
+
+      /* Next's optimizer rewrites `src` to `/_next/image?url=…`, so the image
+         is identified by the decoded url parameter rather than the raw src. */
+      const srcOfThumbnails = () =>
+         [...container.querySelectorAll('img')].map((img) =>
+            decodeURIComponent(img.getAttribute('src') ?? '')
+         )
+
+      expect(srcOfThumbnails().some((src) => src.includes('/black.png'))).toBe(
+         false
+      )
+
+      act(() => {
+         screen.getByRole('button', { name: 'pick black' }).click()
+      })
+
+      const thumbnails = screen.getAllByRole('tab')
+      expect(thumbnails).toHaveLength(3)
+      expect(srcOfThumbnails()[0]).toContain('/black.png')
+   })
+
+   it('does not duplicate a variant image the gallery already holds', () => {
+      function Picker() {
+         const { setImage } = useVariantImage()
+         return (
+            <button
+               onClick={() => {
+                  setImage('/white.png')
+               }}
+            >
+               pick white
+            </button>
+         )
+      }
+
+      render(
+         <VariantImageProvider>
+            <Picker />
+            <ProductImageGallery
+               images={['/white.png']}
+               alt="Shoe"
+               emptyLabel="No images"
+               counterLabel="counter"
+            />
+         </VariantImageProvider>
+      )
+
+      act(() => {
+         screen.getByRole('button', { name: 'pick white' }).click()
+      })
+
+      /* A one-image gallery has no thumbnail rail at all; the assertion is
+         that adding the variant photo did not create one — i.e. the image was
+         recognised as already present rather than prepended again. */
+      expect(screen.queryAllByRole('tab')).toHaveLength(0)
    })
 
    it('uses the localized default gallery labels', async () => {
@@ -634,8 +841,12 @@ describe('product gallery and section tabs', () => {
       )
 
       const user = userEvent.setup()
-      await user.click(screen.getByRole('button', { name: 'نمایش در اندازه کامل' }))
-      expect(screen.getByRole('button', { name: 'تصویر بعدی' })).toBeInTheDocument()
+      await user.click(
+         screen.getByRole('button', { name: 'نمایش در اندازه کامل' })
+      )
+      expect(
+         screen.getByRole('button', { name: 'تصویر بعدی' })
+      ).toBeInTheDocument()
 
       emblaState.scrollNext.mockClear()
       await user.click(screen.getByRole('button', { name: 'تصویر بعدی' }))
@@ -666,7 +877,12 @@ describe('product gallery and section tabs', () => {
 
       const { unmount } = render(
          <>
-            <ProductSectionTabs tabs={[{ id: 'specs', label: 'Specs' }, { id: 'reviews', label: 'Reviews' }]} />
+            <ProductSectionTabs
+               tabs={[
+                  { id: 'specs', label: 'Specs' },
+                  { id: 'reviews', label: 'Reviews' },
+               ]}
+            />
             <section id="specs" />
             <section id="reviews" />
          </>
@@ -691,7 +907,10 @@ describe('product gallery and section tabs', () => {
          )
          return Promise.resolve()
       })
-      expect(screen.getByRole('tab', { name: 'Reviews' })).toHaveAttribute('aria-selected', 'true')
+      expect(screen.getByRole('tab', { name: 'Reviews' })).toHaveAttribute(
+         'aria-selected',
+         'true'
+      )
 
       await act(() => {
          instances[0].callback(
@@ -711,7 +930,10 @@ describe('product gallery and section tabs', () => {
          )
          return Promise.resolve()
       })
-      expect(screen.getByRole('tab', { name: 'Specs' })).toHaveAttribute('aria-selected', 'true')
+      expect(screen.getByRole('tab', { name: 'Specs' })).toHaveAttribute(
+         'aria-selected',
+         'true'
+      )
 
       unmount()
       Object.defineProperty(globalThis, 'IntersectionObserver', {
@@ -734,7 +956,10 @@ describe('product gallery and section tabs', () => {
       )
 
       await userEvent.setup().click(screen.getByRole('tab', { name: 'Specs' }))
-      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' })
+      expect(scrollIntoView).toHaveBeenCalledWith({
+         behavior: 'smooth',
+         block: 'start',
+      })
    })
 })
 
@@ -771,10 +996,15 @@ function stubReviewFetchSequence({
       const method = init?.method ?? 'GET'
       if (method === 'GET') {
          return Promise.resolve(
-            queue.shift() ?? Response.json({ reviews: [], summary: { count: 0, averageRating: 0 } }, { status: 200 })
+            queue.shift() ??
+               Response.json(
+                  { reviews: [], summary: { count: 0, averageRating: 0 } },
+                  { status: 200 }
+               )
          )
       }
-      if (method === 'POST') return Promise.resolve(new Response('{}', { status: postStatus }))
+      if (method === 'POST')
+         return Promise.resolve(new Response('{}', { status: postStatus }))
       return Promise.resolve(new Response('{}', { status: deleteStatus }))
    })
    vi.stubGlobal('fetch', fetchMock)
@@ -800,7 +1030,9 @@ describe('user reviews section', () => {
 
       await user.click(screen.getByRole('button', { name: 'همه' }))
       await user.click(screen.getAllByRole('button', { name: 'مفید بود؟' })[0])
-      expect(screen.getAllByRole('button', { name: 'از نظر شما مفید بود' })[0]).toHaveAttribute('aria-pressed', 'true')
+      expect(
+         screen.getAllByRole('button', { name: 'از نظر شما مفید بود' })[0]
+      ).toHaveAttribute('aria-pressed', 'true')
    })
 
    it('shows the no-match state when no review fits the star filter', async () => {
@@ -835,7 +1067,10 @@ describe('user reviews section', () => {
       const fetchMock = stubReviewFetchSequence({
          getResponses: [
             Response.json(reviewBody, { status: 200 }),
-            Response.json({ reviews: [], summary: { count: 0, averageRating: 0 } }, { status: 200 }),
+            Response.json(
+               { reviews: [], summary: { count: 0, averageRating: 0 } },
+               { status: 200 }
+            ),
          ],
          postStatus: 200,
       })
@@ -845,11 +1080,16 @@ describe('user reviews section', () => {
 
       expect(await screen.findByText('Excellent shoe')).toBeInTheDocument()
       await user.click(screen.getByRole('radio', { name: 'ثبت امتیاز 4' }))
-      await user.type(screen.getByRole('textbox', { name: 'متن نظر' }), 'Solid purchase')
+      await user.type(
+         screen.getByRole('textbox', { name: 'متن نظر' }),
+         'Solid purchase'
+      )
       await user.click(screen.getByRole('button', { name: 'ثبت نظر' }))
 
       await waitFor(() => {
-         expect(toast.success).toHaveBeenCalledWith('نظر شما ثبت شد. سپاس از همراهی!')
+         expect(toast.success).toHaveBeenCalledWith(
+            'نظر شما ثبت شد. سپاس از همراهی!'
+         )
       })
       expect(fetchMock).toHaveBeenCalledWith(
          '/api/products/p1/reviews',
@@ -870,8 +1110,13 @@ describe('user reviews section', () => {
          stubReviewFetchSequence({ postStatus: status })
          const { unmount } = render(<UserReviewsSection productId="p1" />)
          const user = userEvent.setup()
-         expect(await screen.findByRole('textbox', { name: 'متن نظر' })).toBeInTheDocument()
-         await user.type(screen.getByRole('textbox', { name: 'متن نظر' }), 'Long enough')
+         expect(
+            await screen.findByRole('textbox', { name: 'متن نظر' })
+         ).toBeInTheDocument()
+         await user.type(
+            screen.getByRole('textbox', { name: 'متن نظر' }),
+            'Long enough'
+         )
          await user.click(screen.getByRole('button', { name: 'ثبت نظر' }))
          expect(await screen.findByRole('alert')).toHaveTextContent(message)
          unmount()
@@ -913,7 +1158,9 @@ describe('user reviews section', () => {
       const user = userEvent.setup()
       render(<UserReviewsSection productId="p1" />)
 
-      expect(await screen.findByText('دریافت نظرات انجام نشد.')).toBeInTheDocument()
+      expect(
+         await screen.findByText('دریافت نظرات انجام نشد.')
+      ).toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: 'تلاش دوباره' }))
 
       expect(await screen.findByText('Excellent shoe')).toBeInTheDocument()
@@ -923,15 +1170,16 @@ describe('user reviews section', () => {
    it('renders the guest composer fallback', () => {
       render(<UserReviewsSection productId="p1" />)
 
-      expect(screen.getByText('برای ثبت امتیاز و نظر وارد حساب خود شوید.')).toBeInTheDocument()
+      expect(
+         screen.getByText('برای ثبت امتیاز و نظر وارد حساب خود شوید.')
+      ).toBeInTheDocument()
    })
 })
 
 describe('description disclosure', () => {
    it('clamps long copy and toggles expansion', async () => {
-      const { DescriptionDisclosure } = await import(
-         '@/app/(store)/(routes)/products/[productId]/components/description-disclosure'
-      )
+      const { DescriptionDisclosure } =
+         await import('@/app/(store)/(routes)/products/[productId]/components/description-disclosure')
       const { container, rerender } = render(
          <DescriptionDisclosure text="short" />
       )
@@ -939,8 +1187,13 @@ describe('description disclosure', () => {
       expect(container.querySelector('button')).not.toBeInTheDocument()
 
       rerender(<DescriptionDisclosure text={'x'.repeat(241)} />)
-      await userEvent.setup().click(screen.getByRole('button', { name: 'ادامه توضیحات' }))
-      expect(screen.getByRole('button', { name: 'بستن' })).toHaveAttribute('aria-expanded', 'true')
+      await userEvent
+         .setup()
+         .click(screen.getByRole('button', { name: 'ادامه توضیحات' }))
+      expect(screen.getByRole('button', { name: 'بستن' })).toHaveAttribute(
+         'aria-expanded',
+         'true'
+      )
    })
 })
 
@@ -959,7 +1212,9 @@ describe('discount and stepper decrement branches', () => {
 
    it('hides the discount badge without a discount and decrements the buy box stepper', async () => {
       const user = userEvent.setup()
-      const { rerender } = render(<BuyBox product={cartProduct} sellerName="Acme" />)
+      const { rerender } = render(
+         <BuyBox product={cartProduct} sellerName="Acme" />
+      )
       expect(screen.queryByText(/٪/)).not.toBeInTheDocument()
 
       addToCartValue.count = 2
@@ -1036,7 +1291,9 @@ describe('wishlist heart read failure', () => {
 
       render(<WishlistHeart productId="p1" />)
 
-      const heart = await screen.findByRole('button', { name: 'افزودن به علاقه‌مندی‌ها' })
+      const heart = await screen.findByRole('button', {
+         name: 'افزودن به علاقه‌مندی‌ها',
+      })
       expect(heart).toBeEnabled()
       expect(heart).toHaveAttribute('aria-pressed', 'false')
    })
@@ -1085,7 +1342,10 @@ describe('user reviews failure and empty branches', () => {
          const method = init?.method ?? 'GET'
          if (method === 'GET') {
             return Promise.resolve(
-               Response.json({ reviews: [], summary: { count: 0, averageRating: 0 } }, { status: 200 })
+               Response.json(
+                  { reviews: [], summary: { count: 0, averageRating: 0 } },
+                  { status: 200 }
+               )
             )
          }
          return Promise.reject(new Error('offline'))
@@ -1184,7 +1444,9 @@ describe('user reviews failure and empty branches', () => {
       render(<UserReviewsSection productId="p1" />)
 
       expect(
-         await screen.findByText('هنوز نظری برای این محصول ثبت نشده است. اولین نظر را شما بنویسید.')
+         await screen.findByText(
+            'هنوز نظری برای این محصول ثبت نشده است. اولین نظر را شما بنویسید.'
+         )
       ).toBeInTheDocument()
    })
 })
@@ -1196,7 +1458,6 @@ describe('product section tabs empty configuration', () => {
       expect(screen.queryByRole('tab')).not.toBeInTheDocument()
    })
 })
-
 
 describe('branch coverage gaps', () => {
    const cartProduct = {
@@ -1234,9 +1495,7 @@ describe('branch coverage gaps', () => {
 
       const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
          if (!init?.method) {
-            return Promise.resolve(
-               Response.json([], { status: 200 })
-            )
+            return Promise.resolve(Response.json([], { status: 200 }))
          }
          return Promise.resolve(new Response('{}', { status: 200 }))
       })
@@ -1262,9 +1521,7 @@ describe('branch coverage gaps', () => {
       vi.stubGlobal(
          'fetch',
          vi.fn(() =>
-            Promise.resolve(
-               Response.json({ junk: true }, { status: 200 })
-            )
+            Promise.resolve(Response.json({ junk: true }, { status: 200 }))
          )
       )
       render(
@@ -1309,9 +1566,7 @@ describe('branch coverage gaps', () => {
       authValue.authenticated = true
       const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
          if (!init?.method) {
-            return Promise.resolve(
-               Response.json([], { status: 200 })
-            )
+            return Promise.resolve(Response.json([], { status: 200 }))
          }
          return Promise.resolve(new Response('{}', { status: 500 }))
       })
@@ -1367,7 +1622,9 @@ describe('branch coverage gaps', () => {
       })
 
       render(
-         <ProductSectionTabs tabs={[{ id: 'missing-section', label: 'Specs' }]} />
+         <ProductSectionTabs
+            tabs={[{ id: 'missing-section', label: 'Specs' }]}
+         />
       )
 
       expect(screen.getByRole('tab', { name: 'Specs' })).toBeInTheDocument()

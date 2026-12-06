@@ -78,7 +78,9 @@ describe('storefront homepage discovery', () => {
       expect(screen.getByText('راهنمای خرید زیورآلات')).toBeInTheDocument()
 
       /* Both banners render inside the hero slider region. */
-      expect(screen.getByRole('region', { name: 'بنرهای ویژه' })).toBeInTheDocument()
+      expect(
+         screen.getByRole('region', { name: 'بنرهای ویژه' })
+      ).toBeInTheDocument()
       /* The category shortcut rail links to the filtered catalogue. */
       expect(
          screen
@@ -122,10 +124,9 @@ describe('storefront homepage discovery', () => {
       expect(
          screen.getByRole('heading', { name: 'جزئیات کوچک، زیبایی ماندگار' })
       ).toBeInTheDocument()
-      expect(screen.getByRole('link', { name: 'مشاهده فروشگاه' })).toHaveAttribute(
-         'href',
-         '/products'
-      )
+      expect(
+         screen.getByRole('link', { name: 'مشاهده فروشگاه' })
+      ).toHaveAttribute('href', '/products')
    })
 
    it('orders amazing offers by discount percent and tolerates zero-price rows', async () => {
@@ -177,11 +178,51 @@ describe('storefront homepage discovery', () => {
       render(await HomePage())
 
       const region = screen.getByRole('region', { name: 'پیشنهاد شگفت‌انگیز' })
-      expect(within(region).getByRole('link', { name: /High Deal/ })).toHaveAttribute(
-         'href',
-         '/products/d-high'
-      )
-      expect(within(region).getByRole('link', { name: /Low Deal/ })).toBeInTheDocument()
-      expect(within(region).getByRole('link', { name: /Free Deal/ })).toBeInTheDocument()
+      expect(
+         within(region).getByRole('link', { name: /High Deal/ })
+      ).toHaveAttribute('href', '/products/d-high')
+      expect(
+         within(region).getByRole('link', { name: /Low Deal/ })
+      ).toBeInTheDocument()
+   })
+
+   it('omits a zero-price row instead of advertising a discount on a free item', async () => {
+      /* `price: 0, discount: 5` cannot describe a real product: a discount is
+         clamped to the price, so it resolves to 0 and the tile would read
+         "free, was 5 تومان off" — a discount on nothing. The old code rendered
+         the raw columns and showed exactly that. It is now dropped, because a
+         campaign strip should not invent a saving. */
+      const zeroPrice = {
+         id: 'd-free',
+         title: 'Free Deal',
+         description: null,
+         price: 0,
+         discount: 5,
+         stock: 5,
+         isFastDelivery: false,
+         isAvailable: true,
+         isFeatured: false,
+         images: [],
+         createdAt: new Date('2024-05-02'),
+         categories: [],
+         brand: null,
+      }
+
+      prismaMock.product.findMany
+         .mockResolvedValueOnce([])
+         .mockResolvedValueOnce([zeroPrice])
+      prismaMock.category.findMany.mockResolvedValue([])
+      prismaMock.banner.findMany.mockResolvedValue([])
+      prismaMock.blog.findMany.mockResolvedValue([])
+      prismaMock.productReview.groupBy.mockResolvedValue([])
+      prismaMock.orderItem.groupBy.mockResolvedValue([])
+
+      render(await HomePage())
+
+      /* With nothing worth promoting the section is not rendered at all,
+         rather than standing empty. */
+      expect(
+         screen.queryByRole('region', { name: 'پیشنهاد شگفت‌انگیز' })
+      ).not.toBeInTheDocument()
    })
 })

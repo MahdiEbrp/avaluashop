@@ -323,7 +323,13 @@
     "facetTitle": "فیلتر مشخصات",
     "clearFacets": "حذف فیلترها",
     "facetYes": "دارد",
-    "facetNo": "ندارد"
+    "facetNo": "ندارد",
+    "rangeTitle": "فیلتر بازه",
+    "rangeMin": "از",
+    "rangeMax": "تا",
+    "rangeApply": "اعمال بازه",
+    "rangeInvalid": "بازهٔ انتخابی نامعتبر است؛ از باید کوچک‌تر از تا باشد.",
+    "rangeUnitHint": "واحد"
   },
   "productDetail": {
     "notFoundTitle": "محصول پیدا نشد",
@@ -956,6 +962,7 @@
     "variantPriceLabel": "قیمت",
     "variantDiscountLabel": "تخفیف",
     "variantAvailableLabel": "قابل خرید",
+    "variantImageLabel": "تصویر این ترکیب (اختیاری)",
     "quickCreateBrand": "برند جدید",
     "quickCreateBrandDesc": "برند مورد نظر در فهرست نیست؟ همین‌جا بسازید.",
     "quickCreateCategory": "دسته‌بندی جدید",

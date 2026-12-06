@@ -1,4 +1,6 @@
 import {
+   type DesiredVariantForPlan,
+   type ExistingVariantForPlan,
    MAX_VARIANTS_PER_PRODUCT,
    buildCombinations,
    countCombinations,
@@ -12,8 +14,6 @@ import {
    resolveVariantSale,
    selectVariantForSelection,
    variantTitleOf,
-   type DesiredVariantForPlan,
-   type ExistingVariantForPlan,
 } from '@/lib/variants'
 
 describe('lib/variants — combinations', () => {
@@ -91,6 +91,34 @@ describe('lib/variants — effective sale', () => {
       expect(resolveEffectiveSale(base, null).hasVariants).toBe(false)
    })
 
+   it('ignores an unavailable variant when it would set the display price', () => {
+      /* The cheap variant is switched off. A shopper cannot buy it at any
+         price, so it must not set «از …» on the card — the cheapest
+         BUYABLE variant does. */
+      const sale = resolveEffectiveSale(base, [
+         { price: 900, discount: 0, stock: 5, isAvailable: false },
+         { price: 2000, discount: 500, stock: 2, isAvailable: true },
+      ])
+
+      expect(sale.price).toBe(2000)
+      expect(sale.discount).toBe(500)
+      expect(sale.isAvailable).toBe(true)
+   })
+
+   it('falls back to the product price when no variant is buyable', () => {
+      /* Every variant is off. There is no «cheapest buyable» to show, so the
+         product's own price is the only honest number — and the card is marked
+         unavailable so the UI does not offer a buy action. */
+      const sale = resolveEffectiveSale(base, [
+         { price: 900, discount: 0, stock: 5, isAvailable: false },
+         { price: 1500, discount: 0, stock: 0, isAvailable: false },
+      ])
+
+      expect(sale.price).toBe(base.price)
+      expect(sale.discount).toBe(base.discount)
+      expect(sale.isAvailable).toBe(false)
+   })
+
    it('shows the cheapest variant and sums available stock', () => {
       const sale = resolveEffectiveSale(base, [
          { price: null, discount: null, stock: 3, isAvailable: true },
@@ -109,10 +137,9 @@ describe('lib/variants — effective sale', () => {
 
    it('is unavailable when the product is off sale or no variant is', () => {
       expect(
-         resolveEffectiveSale(
-            { ...base, isAvailable: false },
-            [{ price: null, discount: null, stock: 3, isAvailable: true }]
-         ).isAvailable
+         resolveEffectiveSale({ ...base, isAvailable: false }, [
+            { price: null, discount: null, stock: 3, isAvailable: true },
+         ]).isAvailable
       ).toBe(false)
       expect(
          resolveEffectiveSale(base, [
@@ -175,7 +202,6 @@ const desired = (
 })
 
 describe('lib/variants — plan sync', () => {
-
    it('creates new variants and deletes unreferenced leftovers', () => {
       const plan = planVariantSync(
          [desired({ valueKeys: ['b'] })],
@@ -247,7 +273,11 @@ describe('lib/variants — plan sync', () => {
 
       /* …and an unreferenced-by-this-plan historical variant becomes a husk
          instead of a delete. */
-      const husk = planVariantSync([], [existing({ id: 'v9', orderRefCount: 1 })], 1)
+      const husk = planVariantSync(
+         [],
+         [existing({ id: 'v9', orderRefCount: 1 })],
+         1
+      )
       expect(husk.deletes).toEqual([])
       expect(husk.husks).toEqual(['v9'])
    })
@@ -271,14 +301,24 @@ describe('lib/variants — sale gate', () => {
     * in the database and each one has a defined answer here.
     */
    it('sells only PUBLISHED products that are flagged available', () => {
-      expect(isProductSellable({ status: 'PUBLISHED', isAvailable: true })).toBe(true)
-      expect(isProductSellable({ status: 'PUBLISHED', isAvailable: false })).toBe(false)
-      expect(isProductSellable({ status: 'DRAFT', isAvailable: true })).toBe(false)
-      expect(isProductSellable({ status: 'ARCHIVED', isAvailable: true })).toBe(false)
+      expect(
+         isProductSellable({ status: 'PUBLISHED', isAvailable: true })
+      ).toBe(true)
+      expect(
+         isProductSellable({ status: 'PUBLISHED', isAvailable: false })
+      ).toBe(false)
+      expect(isProductSellable({ status: 'DRAFT', isAvailable: true })).toBe(
+         false
+      )
+      expect(isProductSellable({ status: 'ARCHIVED', isAvailable: true })).toBe(
+         false
+      )
    })
 
    it('is case-sensitive, so a stray lowercase status is never sellable', () => {
-      expect(isProductSellable({ status: 'published', isAvailable: true })).toBe(false)
+      expect(
+         isProductSellable({ status: 'published', isAvailable: true })
+      ).toBe(false)
    })
 
    it('exposes the status it compares against, so callers do not re-spell it', async () => {
@@ -290,9 +330,9 @@ describe('lib/variants — sale gate', () => {
 
 describe('lib/variants — titles', () => {
    it('joins option values into a display title', () => {
-      expect(
-         variantTitleOf([{ value: 'مشکی' }, { value: '۲۵۶GB' }])
-      ).toBe('مشکی / ۲۵۶GB')
+      expect(variantTitleOf([{ value: 'مشکی' }, { value: '۲۵۶GB' }])).toBe(
+         'مشکی / ۲۵۶GB'
+      )
       expect(variantTitleOf(null)).toBeNull()
       expect(variantTitleOf([])).toBeNull()
       expect(variantTitleOf([{ value: '' }])).toBeNull()
@@ -312,7 +352,10 @@ const selectableVariant = (
 describe('lib/variants — storefront selection', () => {
    it('resolves nothing without a selection', () => {
       expect(
-         selectVariantForSelection([selectableVariant('v1', { color: 'red' })], {})
+         selectVariantForSelection(
+            [selectableVariant('v1', { color: 'red' })],
+            {}
+         )
       ).toBeUndefined()
    })
 
@@ -352,7 +395,11 @@ describe('lib/variants — storefront selection', () => {
       const variants = [
          selectableVariant('v1', { color: 'red', size: '40' }),
          selectableVariant('v2', { color: 'blue', size: '42' }, { stock: 0 }),
-         selectableVariant('v3', { color: 'green', size: '40' }, { isAvailable: false }),
+         selectableVariant(
+            'v3',
+            { color: 'green', size: '40' },
+            { isAvailable: false }
+         ),
          selectableVariant('v4', { color: 'blue', size: '40' }),
       ]
 

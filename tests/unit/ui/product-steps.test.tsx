@@ -4,14 +4,14 @@ import { StepMedia } from '@/app/admin/(dashboard)/products/[productId]/componen
 import { StepOrganization } from '@/app/admin/(dashboard)/products/[productId]/components/steps/step-organization'
 import { StepReview } from '@/app/admin/(dashboard)/products/[productId]/components/steps/step-review'
 import {
-   splitKeywords,
    type ProductFormValues,
    type WizardStep,
+   splitKeywords,
 } from '@/app/admin/(dashboard)/products/[productId]/components/wizard-schema'
 import { Form } from '@/components/admin/ui/form'
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useForm, type UseFormReturn } from 'react-hook-form'
+import { type UseFormReturn, useForm } from 'react-hook-form'
 
 import { widgetStateSuccessAll } from '../../stubs/next-cloudinary'
 
@@ -99,7 +99,12 @@ describe('buildPayload', () => {
 
    it('accepts explicit false flags', () => {
       const payload = buildPayload(
-         { ...fullValues, isFeatured: false, isFastDelivery: false, isPhysical: false },
+         {
+            ...fullValues,
+            isFeatured: false,
+            isFastDelivery: false,
+            isPhysical: false,
+         },
          true
       )
 
@@ -142,6 +147,7 @@ describe('buildPayload', () => {
             discount: null,
             stock: 4,
             isAvailable: true,
+            image: null,
          },
       ])
    })
@@ -155,7 +161,9 @@ describe('StepBasic', () => {
    it('renders an empty description input from a null description', () => {
       render(
          <Harness defaults={{ description: null, title: '' }}>
-            {(form) => <StepBasic form={form} brands={brands} disabled={false} />}
+            {(form) => (
+               <StepBasic form={form} brands={brands} disabled={false} />
+            )}
          </Harness>
       )
 
@@ -164,7 +172,13 @@ describe('StepBasic', () => {
 })
 
 describe('StepMedia', () => {
-   const renderMedia = (images: string[] = ['https://cdn/a.png', 'https://cdn/b.png', 'https://cdn/c.png']) =>
+   const renderMedia = (
+      images: string[] = [
+         'https://cdn/a.png',
+         'https://cdn/b.png',
+         'https://cdn/c.png',
+      ]
+   ) =>
       render(
          <Harness defaults={{ images }}>
             {(form) => (
@@ -184,7 +198,11 @@ describe('StepMedia', () => {
       )
 
       expect(screen.getByTestId('probe')).toHaveTextContent(
-         JSON.stringify(['https://cdn/b.png', 'https://cdn/a.png', 'https://cdn/c.png'])
+         JSON.stringify([
+            'https://cdn/b.png',
+            'https://cdn/a.png',
+            'https://cdn/c.png',
+         ])
       )
 
       await user().click(
@@ -192,7 +210,11 @@ describe('StepMedia', () => {
       )
 
       expect(screen.getByTestId('probe')).toHaveTextContent(
-         JSON.stringify(['https://cdn/a.png', 'https://cdn/b.png', 'https://cdn/c.png'])
+         JSON.stringify([
+            'https://cdn/a.png',
+            'https://cdn/b.png',
+            'https://cdn/c.png',
+         ])
       )
    })
 
@@ -332,8 +354,6 @@ describe('StepReview', () => {
          variants: [{ values: ['مشکی'], stock: 1 }],
       })
 
-      expect(
-         screen.getByText(/مشخصه.*ترکیب تنوع/)
-      ).toBeInTheDocument()
+      expect(screen.getByText(/مشخصه.*ترکیب تنوع/)).toBeInTheDocument()
    })
 })

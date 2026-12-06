@@ -4,6 +4,7 @@ import {
    CategoriesCombobox,
    SortBy,
 } from '@/app/(store)/(routes)/products/components/options'
+import { NumericFacets } from '@/app/(store)/(routes)/products/components/numeric-facets'
 import { DataTable as AdminDataTable } from '@/components/admin/ui/data-table'
 import StoreImageUpload from '@/components/native/image-upload'
 import { DataTable } from '@/components/ui/data-table'
@@ -12,6 +13,7 @@ import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
 import { publishLocalCart, useLocalCart } from '@/hooks/use-local-cart'
 import { useAuthenticated } from '@/hooks/useAuthentication'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import type { NumericFacet } from '@/lib/product-filters'
 import userEvent from '@testing-library/user-event'
 
 import { widgetState } from '../../stubs/next-cloudinary'
@@ -515,5 +517,89 @@ describe('useUnsavedChangesGuard', () => {
 
       expect(event.defaultPrevented).toBe(false)
       unmount()
+   })
+})
+
+describe('numeric range controls', () => {
+   const ramFacet: NumericFacet = {
+      definitionId: 'def-ram',
+      key: 'ram',
+      name: 'حافظه',
+      unit: 'گیگابایت',
+      bounds: { min: 128, max: 512 },
+      selected: {},
+   }
+   const labels = { min: 'از', max: 'تا', apply: 'اعمال بازه', unitHint: 'واحد' }
+
+   it('writes both bounds and drops the page number on submit', async () => {
+      resetParams({ 'attr.rang': 'black', page: '3' })
+      render(<NumericFacets facets={[ramFacet]} labels={labels} />)
+
+      await user().type(screen.getByLabelText('از حافظه'), '256')
+      await user().type(screen.getByLabelText('تا حافظه'), '512')
+      await user().click(screen.getByRole('button', { name: 'اعمال بازه' }))
+
+      expect(routerMock.replace).toHaveBeenCalledWith(
+         '/products?attr.rang=black&min_ram=256&max_ram=512',
+         { scroll: false }
+      )
+   })
+
+   it('clears a bound that was emptied', async () => {
+      resetParams({ min_ram: '256' })
+      render(
+         <NumericFacets
+            facets={[{ ...ramFacet, selected: { min: 256 } }]}
+            labels={labels}
+         />
+      )
+
+      expect(screen.getByLabelText('از حافظه')).toHaveValue('256')
+      await user().clear(screen.getByLabelText('از حافظه'))
+      await user().click(screen.getByRole('button', { name: 'اعمال بازه' }))
+
+      expect(routerMock.replace).toHaveBeenCalledWith('/products', {
+         scroll: false,
+      })
+   })
+
+   it('accepts Persian digits typed into the input', async () => {
+      resetParams()
+      render(<NumericFacets facets={[ramFacet]} labels={labels} />)
+
+      await user().type(screen.getByLabelText('از حافظه'), '۲۵۶')
+      await user().click(screen.getByRole('button', { name: 'اعمال بازه' }))
+
+      expect(routerMock.replace).toHaveBeenCalledWith(
+         '/products?min_ram=256',
+         { scroll: false }
+      )
+   })
+
+   it('renders the available bounds and unit, and nothing without facets', () => {
+      const { container } = render(
+         <NumericFacets facets={[ramFacet]} labels={labels} />
+      )
+
+      expect(screen.getByText('۱۲۸ – ۵۱۲ گیگابایت')).toBeInTheDocument()
+      expect(screen.getByText('(گیگابایت)')).toBeInTheDocument()
+
+      const { container: empty } = render(
+         <NumericFacets facets={[]} labels={labels} />
+      )
+      expect(empty).toBeEmptyDOMElement()
+      expect(container).not.toBeEmptyDOMElement()
+   })
+
+   it('omits the unit parenthesis for a unitless attribute', () => {
+      render(
+         <NumericFacets
+            facets={[{ ...ramFacet, unit: null }]}
+            labels={labels}
+         />
+      )
+
+      expect(screen.queryByText(/\(/)).not.toBeInTheDocument()
+      expect(screen.getByText('۱۲۸ – ۵۱۲')).toBeInTheDocument()
    })
 })

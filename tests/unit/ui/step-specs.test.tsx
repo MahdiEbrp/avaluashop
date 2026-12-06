@@ -1,11 +1,9 @@
 import { StepSpecs } from '@/app/admin/(dashboard)/products/[productId]/components/steps/step-specs'
-import type {
-   ProductFormValues,
-} from '@/app/admin/(dashboard)/products/[productId]/components/wizard-schema'
+import type { ProductFormValues } from '@/app/admin/(dashboard)/products/[productId]/components/wizard-schema'
 import { Form } from '@/components/admin/ui/form'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useForm, type UseFormReturn } from 'react-hook-form'
+import { type UseFormReturn, useForm } from 'react-hook-form'
 
 vi.mock('react-hot-toast', () => ({
    toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
@@ -137,12 +135,8 @@ describe('StepSpecs — attribute loading', () => {
 
       render(<Harness />)
 
-      expect(
-         screen.getByText(/برای مشاهدهٔ مشخصات، ابتدا/)
-      ).toBeInTheDocument()
-      expect(
-         screen.getByRole('button', { name: /مشخصهٔ جدید/ })
-      ).toBeDisabled()
+      expect(screen.getByText(/برای مشاهدهٔ مشخصات، ابتدا/)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /مشخصهٔ جدید/ })).toBeDisabled()
       expect(fetch).not.toHaveBeenCalled()
    })
 
@@ -247,10 +241,7 @@ describe('StepSpecs — attribute loading', () => {
 describe('StepSpecs — attribute value editing', () => {
    const renderAll = () =>
       render(
-         <Harness
-            defaults={{ categoryIds: ['c1'] }}
-            probes={['attributes']}
-         />
+         <Harness defaults={{ categoryIds: ['c1'] }} probes={['attributes']} />
       )
 
    it('writes a text draft', async () => {
@@ -382,7 +373,9 @@ describe('StepSpecs — attribute value editing', () => {
          definition({ id: 'd-num', name: 'وزن', type: 'NUMBER' }),
          definition({ id: 'd-bool', name: 'گارانتی', type: 'BOOLEAN' }),
       ])
-      render(<Harness defaults={{ categoryIds: ['c1'] }} probes={['attributes']} />)
+      render(
+         <Harness defaults={{ categoryIds: ['c1'] }} probes={['attributes']} />
+      )
       await screen.findByText('وزن')
 
       await user().type(screen.getByLabelText('وزن'), '0')
@@ -400,10 +393,7 @@ describe('StepSpecs — required gate', () => {
       stubAttributes([definition({ isRequired: true })])
 
       render(
-         <Harness
-            defaults={{ categoryIds: ['c1'] }}
-            probes={['attributes']}
-         />
+         <Harness defaults={{ categoryIds: ['c1'] }} probes={['attributes']} />
       )
 
       expect(await screen.findByText('اجباری')).toBeInTheDocument()
@@ -454,9 +444,7 @@ describe('StepSpecs — quick-create attribute dialog', () => {
       const fetch = vi
          .fn()
          .mockResolvedValueOnce(Response.json([]))
-         .mockResolvedValueOnce(
-            Response.json({ id: 'd-new' }, { status: 201 })
-         )
+         .mockResolvedValueOnce(Response.json({ id: 'd-new' }, { status: 201 }))
          .mockResolvedValueOnce(
             Response.json([
                definition({ id: 'd-new', name: 'وزن', type: 'NUMBER' }),
@@ -467,22 +455,14 @@ describe('StepSpecs — quick-create attribute dialog', () => {
       render(<Harness defaults={{ categoryIds: ['c1'] }} />)
       await screen.findByText(/مشخصی تعریف نشده است/)
 
-      await user().click(
-         screen.getByRole('button', { name: /مشخصهٔ جدید/ })
-      )
+      await user().click(screen.getByRole('button', { name: /مشخصهٔ جدید/ }))
       await user().type(screen.getByLabelText('نام مشخصه'), 'وزن')
       await user().click(screen.getByRole('combobox'))
-      await user().click(
-         await screen.findByRole('option', { name: 'عددی' })
-      )
+      await user().click(await screen.findByRole('option', { name: 'عددی' }))
       expect(screen.getByLabelText('واحد')).toBeInTheDocument()
       await user().type(screen.getByLabelText('واحد'), 'گرم')
-      await user().click(
-         screen.getByRole('checkbox', { name: 'قابل فیلتر' })
-      )
-      await user().click(
-         screen.getByRole('checkbox', { name: 'اجباری' })
-      )
+      await user().click(screen.getByRole('checkbox', { name: 'قابل فیلتر' }))
+      await user().click(screen.getByRole('checkbox', { name: 'اجباری' }))
       await user().click(screen.getByRole('button', { name: 'ایجاد' }))
 
       await waitFor(() => {
@@ -507,18 +487,14 @@ describe('StepSpecs — quick-create attribute dialog', () => {
       const fetch = vi
          .fn()
          .mockResolvedValueOnce(Response.json([]))
-         .mockResolvedValueOnce(
-            Response.json({ id: 'd-new' }, { status: 201 })
-         )
+         .mockResolvedValueOnce(Response.json({ id: 'd-new' }, { status: 201 }))
          .mockResolvedValueOnce(Response.json([]))
       vi.stubGlobal('fetch', fetch)
 
       render(<Harness defaults={{ categoryIds: ['c1'] }} />)
       await screen.findByText(/مشخصی تعریف نشده است/)
 
-      await user().click(
-         screen.getByRole('button', { name: /مشخصهٔ جدید/ })
-      )
+      await user().click(screen.getByRole('button', { name: /مشخصهٔ جدید/ }))
       await user().type(screen.getByLabelText('نام مشخصه'), 'رنگ')
       await user().click(screen.getByRole('combobox'))
       await user().click(
@@ -526,15 +502,10 @@ describe('StepSpecs — quick-create attribute dialog', () => {
       )
       expect(screen.getByLabelText('برچسب گزینه')).toBeInTheDocument()
       await user().type(screen.getByLabelText('برچسب گزینه'), 'مشکی')
-      await user().click(
-         screen.getByRole('button', { name: 'افزودن گزینه' })
-      )
+      await user().click(screen.getByRole('button', { name: 'افزودن گزینه' }))
       expect(screen.getAllByLabelText('برچسب گزینه')).toHaveLength(2)
       /* Typing into the second input leaves the first one untouched. */
-      await user().type(
-         screen.getAllByLabelText('برچسب گزینه')[1],
-         'سفید'
-      )
+      await user().type(screen.getAllByLabelText('برچسب گزینه')[1], 'سفید')
       await user().click(
          screen.getAllByRole('button', { name: 'حذف گزینه' })[1]
       )
@@ -565,9 +536,7 @@ describe('StepSpecs — quick-create attribute dialog', () => {
       render(<Harness defaults={{ categoryIds: ['c1'] }} />)
       await screen.findByText(/مشخصی تعریف نشده است/)
 
-      await user().click(
-         screen.getByRole('button', { name: /مشخصهٔ جدید/ })
-      )
+      await user().click(screen.getByRole('button', { name: /مشخصهٔ جدید/ }))
       await user().type(screen.getByLabelText('نام مشخصه'), 'وزن')
       await user().click(screen.getByRole('button', { name: 'ایجاد' }))
 
@@ -590,13 +559,13 @@ describe('StepSpecs — quick-create attribute dialog', () => {
       render(<Harness defaults={{ categoryIds: ['c1'] }} />)
       await screen.findByText(/مشخصی تعریف نشده است/)
 
-      await user().click(
-         screen.getByRole('button', { name: /مشخصهٔ جدید/ })
-      )
+      await user().click(screen.getByRole('button', { name: /مشخصهٔ جدید/ }))
       await user().type(screen.getByLabelText('نام مشخصه'), 'وزن')
       await user().click(screen.getByRole('button', { name: 'ایجاد' }))
 
-      await waitFor(() => { expect(toast.error).toHaveBeenCalled() })
+      await waitFor(() => {
+         expect(toast.error).toHaveBeenCalled()
+      })
       /* The dialog is still open and the create button works again. */
       expect(screen.getByRole('button', { name: 'ایجاد' })).toBeEnabled()
    })
@@ -607,9 +576,7 @@ describe('StepSpecs — quick-create attribute dialog', () => {
       render(<Harness defaults={{ categoryIds: ['c1'] }} />)
       await screen.findByText(/مشخصی تعریف نشده است/)
 
-      await user().click(
-         screen.getByRole('button', { name: /مشخصهٔ جدید/ })
-      )
+      await user().click(screen.getByRole('button', { name: /مشخصهٔ جدید/ }))
       const create = screen.getByRole('button', { name: 'ایجاد' })
       expect(create).toBeDisabled()
 
@@ -626,15 +593,11 @@ describe('StepSpecs — quick-create attribute dialog', () => {
       render(<Harness defaults={{ categoryIds: ['c1'] }} />)
       await screen.findByText(/مشخصی تعریف نشده است/)
 
-      await user().click(
-         screen.getByRole('button', { name: /مشخصهٔ جدید/ })
-      )
+      await user().click(screen.getByRole('button', { name: /مشخصهٔ جدید/ }))
       await user().type(screen.getByLabelText('نام مشخصه'), 'وزن')
       await user().click(screen.getByRole('button', { name: 'انصراف' }))
 
-      await user().click(
-         screen.getByRole('button', { name: /مشخصهٔ جدید/ })
-      )
+      await user().click(screen.getByRole('button', { name: /مشخصهٔ جدید/ }))
       expect(screen.getByLabelText('نام مشخصه')).toHaveValue('')
    })
 })
@@ -673,10 +636,7 @@ describe('StepSpecs — variant axes and matrix', () => {
       expect(screen.getByText('—')).toBeInTheDocument()
 
       await user().type(screen.getByLabelText('عنوان محور، مثل رنگ'), 'رنگ')
-      await user().type(
-         screen.getByLabelText('مقدار، مثل مشکی'),
-         'مشکی'
-      )
+      await user().type(screen.getByLabelText('مقدار، مثل مشکی'), 'مشکی')
       expect(probeOf('variants')).toEqual([
          { values: ['مشکی'], stock: 0, isAvailable: true },
       ])
@@ -689,16 +649,10 @@ describe('StepSpecs — variant axes and matrix', () => {
       expect(probeOf('variants')).toHaveLength(2)
 
       /* Every row control writes through patchVariant. */
-      await user().type(
-         screen.getAllByLabelText('کد محصول')[0],
-         'SKU-1'
-      )
+      await user().type(screen.getAllByLabelText('کد محصول')[0], 'SKU-1')
       await user().type(screen.getAllByLabelText('قیمت')[0], '15000')
       await user().type(screen.getAllByLabelText('تخفیف')[0], '1000')
-      await user().type(
-         screen.getAllByLabelText('موجودی انبار')[0],
-         '5'
-      )
+      await user().type(screen.getAllByLabelText('موجودی انبار')[0], '5')
       await user().click(
          screen.getAllByRole('checkbox', { name: 'قابل خرید' })[0]
       )
@@ -733,10 +687,7 @@ describe('StepSpecs — variant axes and matrix', () => {
       )
       const titleInputs = screen.getAllByLabelText('عنوان محور، مثل رنگ')
       await user().type(titleInputs[0], 'رنگ')
-      await user().type(
-         screen.getByLabelText('مقدار، مثل مشکی'),
-         'مشکی'
-      )
+      await user().type(screen.getByLabelText('مقدار، مثل مشکی'), 'مشکی')
 
       /* Second axis: سایز / 40 */
       await user().click(
@@ -746,10 +697,7 @@ describe('StepSpecs — variant axes and matrix', () => {
          screen.getAllByLabelText('عنوان محور، مثل رنگ')[1],
          'سایز'
       )
-      await user().type(
-         screen.getAllByLabelText('مقدار، مثل مشکی')[1],
-         '40'
-      )
+      await user().type(screen.getAllByLabelText('مقدار، مثل مشکی')[1], '40')
       expect(probeOf('variants')).toEqual([
          { values: ['مشکی', '40'], stock: 0, isAvailable: true },
       ])
@@ -760,25 +708,19 @@ describe('StepSpecs — variant axes and matrix', () => {
          screen.getAllByLabelText('عنوان محور، مثل رنگ')[0],
          'رنگ'
       )
-      expect(
-         screen.getAllByLabelText('عنوان محور، مثل رنگ')[1]
-      ).toHaveValue('سایز')
+      expect(screen.getAllByLabelText('عنوان محور، مثل رنگ')[1]).toHaveValue(
+         'سایز'
+      )
 
       /* Editing the SECOND axis's value leaves the first one untouched. */
-      await user().type(
-         screen.getAllByLabelText('مقدار، مثل مشکی')[1],
-         '42'
-      )
+      await user().type(screen.getAllByLabelText('مقدار، مثل مشکی')[1], '42')
       expect(probeOf('variants')[0].values).toEqual(['مشکی', '4042'])
 
       /* Adding a value to the first axis grows only its combinations. */
       await user().click(
          screen.getAllByRole('button', { name: 'افزودن مقدار' })[0]
       )
-      await user().type(
-         screen.getAllByLabelText('مقدار، مثل مشکی')[2],
-         'سفید'
-      )
+      await user().type(screen.getAllByLabelText('مقدار، مثل مشکی')[2], 'سفید')
       expect(probeOf('variants')).toHaveLength(2)
 
       /* Removing the single value of the SECOND axis edits that axis in
@@ -817,17 +759,11 @@ describe('StepSpecs — variant axes and matrix', () => {
          screen.getByRole('button', { name: /افزودن محور تنوع/ })
       )
       await user().type(screen.getByLabelText('عنوان محور، مثل رنگ'), 'رنگ')
-      await user().type(
-         screen.getByLabelText('مقدار، مثل مشکی'),
-         'مشکی'
-      )
+      await user().type(screen.getByLabelText('مقدار، مثل مشکی'), 'مشکی')
       await user().click(
          screen.getAllByRole('button', { name: 'افزودن مقدار' })[0]
       )
-      await user().type(
-         screen.getAllByLabelText('مقدار، مثل مشکی')[1],
-         'سفید'
-      )
+      await user().type(screen.getAllByLabelText('مقدار، مثل مشکی')[1], 'سفید')
       expect(probeOf('variants')).toHaveLength(2)
 
       /* Remove one value → one row left. */
@@ -837,20 +773,82 @@ describe('StepSpecs — variant axes and matrix', () => {
       expect(probeOf('variants')).toHaveLength(1)
 
       /* Remove the last value → no combinations at all. */
-      await user().click(
-         screen.getByRole('button', { name: 'حذف مقدار' })
-      )
+      await user().click(screen.getByRole('button', { name: 'حذف مقدار' }))
       expect(
          screen.getByText('برای ساخت ترکیب، به هر محور حداقل یک مقدار بدهید.')
       ).toBeInTheDocument()
 
       /* Remove the axis → back to the empty state. */
       await user().click(screen.getByRole('button', { name: 'حذف محور' }))
-      expect(
-         screen.getByText('هنوز محوری ساخته نشده است.')
-      ).toBeInTheDocument()
+      expect(screen.getByText('هنوز محوری ساخته نشده است.')).toBeInTheDocument()
       expect(probeOf('options')).toEqual([])
       expect(probeOf('variants')).toEqual([])
+   })
+
+   it('writes a variant image and clears it back to null', async () => {
+      stubAttributes([])
+      renderMatrix({
+         options: [{ title: 'رنگ', values: [{ value: 'مشکی' }] }],
+         /* The table only exists once a combination does. */
+         variants: [{ values: ['مشکی'], stock: 0, isAvailable: true }],
+      })
+      await screen.findByRole('button', { name: 'افزودن مقدار' })
+
+      const input = screen.getByLabelText('تصویر این ترکیب (اختیاری)')
+      await user().type(input, 'https://cdn.example/black.png')
+      const written = JSON.parse(
+         screen.getByTestId('variants').textContent ?? '[]'
+      ) as { image?: string | null }[]
+      expect(written[0].image).toBe('https://cdn.example/black.png')
+
+      /* Clearing the field stores null — "this combination uses the product
+         gallery" — rather than the empty string, which the API would have to
+         guess about. */
+      await user().clear(input)
+      const cleared = JSON.parse(
+         screen.getByTestId('variants').textContent ?? '[]'
+      ) as { image?: string | null }[]
+      expect(cleared[0].image).toBeNull()
+   })
+
+   it('checks the cap before building the matrix, not after', async () => {
+      stubAttributes([])
+      /* One axis holding 200 values is exactly at the cap; adding one more
+         value makes it 201. The guard must refuse BEFORE `rebuildVariantRows`
+         allocates 201 rows — on a real 3-axis product this is the difference
+         between a warning and a frozen tab. */
+      renderMatrix({
+         options: [
+            {
+               title: 'رنگ',
+               values: Array.from({ length: 200 }, (_, index) => ({
+                  value: `v${String(index)}`,
+               })),
+            },
+         ],
+      })
+      await screen.findByRole('button', { name: 'افزودن مقدار' })
+
+      /* The probe renders `JSON.stringify(watch(...))`, which is `undefined`
+         (not `null`) before the field is ever touched — an empty string. */
+      const raw = screen.getByTestId('variants').textContent
+      const before = raw ? (JSON.parse(raw) as unknown[]) : []
+      await user().click(
+         screen.getAllByRole('button', { name: 'افزودن مقدار' })[0]
+      )
+
+      /* The axes still change — that is how the admin backs out. The rows do
+         not, because generating them is the expensive part. */
+      const optionsProbe = screen.getByTestId('options').textContent
+      const axes = optionsProbe
+         ? (JSON.parse(optionsProbe) as { values: unknown[] }[])
+         : []
+      expect(axes[0].values).toHaveLength(201)
+      const variantsProbe = screen.getByTestId('variants').textContent
+      expect(variantsProbe ? JSON.parse(variantsProbe) : []).toEqual(before)
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+         'تعداد ترکیب‌ها از حد مجاز بیشتر است'
+      )
    })
 
    it('warns when the combinations exceed the cap', async () => {
@@ -866,9 +864,9 @@ describe('StepSpecs — variant axes and matrix', () => {
          ],
       })
 
-      expect(
-         await screen.findByRole('alert')
-      ).toHaveTextContent('تعداد ترکیب‌ها از حد مجاز بیشتر است')
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+         'تعداد ترکیب‌ها از حد مجاز بیشتر است'
+      )
    })
 
    it('disables every control when loading', () => {
@@ -878,9 +876,7 @@ describe('StepSpecs — variant axes and matrix', () => {
          true
       )
 
-      expect(
-         screen.getByRole('button', { name: /مشخصهٔ جدید/ })
-      ).toBeDisabled()
+      expect(screen.getByRole('button', { name: /مشخصهٔ جدید/ })).toBeDisabled()
       expect(screen.getByLabelText('عنوان محور، مثل رنگ')).toBeDisabled()
       expect(screen.getByLabelText('مقدار، مثل مشکی')).toBeDisabled()
       expect(
