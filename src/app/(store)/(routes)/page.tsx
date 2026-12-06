@@ -1,25 +1,18 @@
+import { AmazingOffersSection } from '@/components/home/amazing-offers-section'
+import { BrandStrip } from '@/components/home/brand-strip'
+import { CategoryGrid } from '@/components/home/category-grid'
+import { HeroSlider } from '@/components/home/hero-slider'
+import { MagSection } from '@/components/home/mag-section'
+import { ProductCarouselSection } from '@/components/home/product-carousel-section'
+import { PromoBannerGrid } from '@/components/home/promo-banner-grid'
+import { SeoTextBlock } from '@/components/home/seo-text-block'
+import { ShortcutIcons } from '@/components/home/shortcut-icons'
+import { buildAmazingOffers } from '@/lib/amazing-offers'
+import { soldPercent } from '@/lib/price'
 import prisma from '@/lib/prisma'
+import { VARIANT_CARD_INCLUDE, toProductSummary } from '@/lib/product-mapper'
 import { getRatingSummaries } from '@/lib/ratings'
 import { getSoldCounts } from '@/lib/sales'
-import { soldPercent } from '@/lib/price'
-import {
-   toProductSummary,
-   VARIANT_CARD_INCLUDE,
-} from '@/lib/product-mapper'
-import { getTranslations } from 'next-intl/server'
-import Link from 'next/link'
-
-import {
-   HeroSlider,
-} from '@/components/home/hero-slider'
-import { ShortcutIcons } from '@/components/home/shortcut-icons'
-import { AmazingOffersSection } from '@/components/home/amazing-offers-section'
-import { PromoBannerGrid } from '@/components/home/promo-banner-grid'
-import { CategoryGrid } from '@/components/home/category-grid'
-import { ProductCarouselSection } from '@/components/home/product-carousel-section'
-import { BrandStrip } from '@/components/home/brand-strip'
-import { MagSection } from '@/components/home/mag-section'
-import { SeoTextBlock } from '@/components/home/seo-text-block'
 import type {
    AmazingOffer,
    BrandItem,
@@ -29,6 +22,8 @@ import type {
    PromoBanner,
    ShortcutItem,
 } from '@/types/home'
+import { getTranslations } from 'next-intl/server'
+import Link from 'next/link'
 
 export const revalidate = 60
 
@@ -55,66 +50,66 @@ function endOfLocalDay(): string {
 export default async function Index() {
    const t = await getTranslations('home')
 
-   const [
-      products,
-      discounted,
-      categories,
-      banners,
-      brands,
-      posts,
-   ] = await Promise.all([
-      prisma.product.findMany({
-         where: { status: 'PUBLISHED', isAvailable: true },
-         include: { brand: true, categories: true, ...VARIANT_CARD_INCLUDE },
-         orderBy: [{ isFeatured: 'desc' }, { createdAt: 'desc' }],
-         take: 10,
-      }),
-      prisma.product.findMany({
-         where: { status: 'PUBLISHED', isAvailable: true, discount: { gt: 0 } },
-         include: { brand: true, categories: true, ...VARIANT_CARD_INCLUDE },
-         orderBy: { discount: 'desc' },
-         take: 12,
-      }),
-      prisma.category.findMany({
-         where: {
-            products: { some: { status: 'PUBLISHED', isAvailable: true } },
-         },
-         select: {
-            id: true,
-            title: true,
-            _count: { select: { products: true } },
-         },
-         orderBy: { products: { _count: 'desc' } },
-         take: 12,
-      }),
-      prisma.banner.findMany({
-         select: {
-            id: true,
-            label: true,
-            image: true,
-            categories: { select: { title: true } },
-         },
-         orderBy: { createdAt: 'desc' },
-         take: 5,
-      }),
-      prisma.brand.findMany({
-         where: { products: { some: { status: 'PUBLISHED', isAvailable: true } } },
-         select: { id: true, title: true, logo: true },
-         orderBy: { title: 'asc' },
-         take: 12,
-      }),
-      prisma.blog.findMany({
-         orderBy: { createdAt: 'desc' },
-         take: 4,
-         select: {
-            slug: true,
-            title: true,
-            image: true,
-            description: true,
-            createdAt: true,
-         },
-      }),
-   ])
+   const [products, discounted, categories, banners, brands, posts] =
+      await Promise.all([
+         prisma.product.findMany({
+            where: { status: 'PUBLISHED', isAvailable: true },
+            include: { brand: true, categories: true, ...VARIANT_CARD_INCLUDE },
+            orderBy: [{ isFeatured: 'desc' }, { createdAt: 'desc' }],
+            take: 10,
+         }),
+         prisma.product.findMany({
+            where: {
+               status: 'PUBLISHED',
+               isAvailable: true,
+               discount: { gt: 0 },
+            },
+            include: { brand: true, categories: true, ...VARIANT_CARD_INCLUDE },
+            orderBy: { discount: 'desc' },
+            take: 12,
+         }),
+         prisma.category.findMany({
+            where: {
+               products: { some: { status: 'PUBLISHED', isAvailable: true } },
+            },
+            select: {
+               id: true,
+               title: true,
+               _count: { select: { products: true } },
+            },
+            orderBy: { products: { _count: 'desc' } },
+            take: 12,
+         }),
+         prisma.banner.findMany({
+            select: {
+               id: true,
+               label: true,
+               image: true,
+               categories: { select: { title: true } },
+            },
+            orderBy: { createdAt: 'desc' },
+            take: 5,
+         }),
+         prisma.brand.findMany({
+            where: {
+               products: { some: { status: 'PUBLISHED', isAvailable: true } },
+            },
+            select: { id: true, title: true, logo: true },
+            orderBy: { title: 'asc' },
+            take: 12,
+         }),
+         prisma.blog.findMany({
+            orderBy: { createdAt: 'desc' },
+            take: 4,
+            select: {
+               slug: true,
+               title: true,
+               image: true,
+               description: true,
+               createdAt: true,
+            },
+         }),
+      ])
 
    const allIds = [...products, ...discounted].map((product) => product.id)
    const [ratings, soldCounts] = await Promise.all([
@@ -123,30 +118,14 @@ export default async function Index() {
    ])
 
    /* «پیشنهاد شگفت‌انگیز»: highest discount percent first, six items. */
-   const offers: AmazingOffer[] = discounted
-      .map((product) => ({
+   const offers: AmazingOffer[] = buildAmazingOffers(
+      discounted.map((product) => ({
          product,
-         percent:
-            product.price > 0
-               ? Math.min(100, Math.round((product.discount / product.price) * 100))
-               : 0,
-      }))
-      .toSorted((a, b) => b.percent - a.percent)
-      .slice(0, 6)
-      .map(({ product }) => {
-         const sold = soldCounts.get(product.id) ?? 0
-         return {
-            id: product.id,
-            title: product.title,
-            image: product.images[0] ?? null,
-            price: product.price,
-            discount: product.discount,
-            isFastDelivery: product.isFastDelivery,
-            stock: product.stock,
-            soldCount: sold,
-            soldPercent: soldPercent(sold, product.stock),
-         }
-      })
+         sale: toProductSummary(product, ratings.get(product.id)),
+      })),
+      soldCounts,
+      soldPercent
+   )
 
    const heroBanners: HeroBanner[] = banners.map((banner) => ({
       id: banner.id,
@@ -173,12 +152,14 @@ export default async function Index() {
       productCount: category._count.products,
    }))
 
-   const shortcuts: ShortcutItem[] = categories.slice(0, 10).map((category, index) => ({
-      id: category.id,
-      label: category.title,
-      href: `/products?category=${encodeURIComponent(category.title)}`,
-      icon: SHORTCUT_ICONS[index % SHORTCUT_ICONS.length],
-   }))
+   const shortcuts: ShortcutItem[] = categories
+      .slice(0, 10)
+      .map((category, index) => ({
+         id: category.id,
+         label: category.title,
+         href: `/products?category=${encodeURIComponent(category.title)}`,
+         icon: SHORTCUT_ICONS[index % SHORTCUT_ICONS.length],
+      }))
 
    const brandItems: BrandItem[] = brands.map((brand) => ({
       id: brand.id,

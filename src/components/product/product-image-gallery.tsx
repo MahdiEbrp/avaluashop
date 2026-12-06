@@ -1,12 +1,14 @@
 'use client'
 
+import { Modal } from '@/components/ui/modal'
 import { cn } from '@/lib/utils'
 import useEmblaCarousel from 'embla-carousel-react'
-import { ChevronRightIcon, ChevronLeftIcon, ZoomInIcon } from 'lucide-react'
+import { ChevronLeftIcon, ChevronRightIcon, ZoomInIcon } from 'lucide-react'
 import Image from 'next/image'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { Modal } from '@/components/ui/modal'
+
+import { useVariantImage } from './variant-image-context'
 
 const faDigits = new Intl.NumberFormat('fa-IR', { useGrouping: false })
 
@@ -35,9 +37,21 @@ export function ProductImageGallery({
    emptyLabel: string
    className?: string
 }>) {
+   /* The variant the shopper picked, if any. Its photo is shown first, which
+      is what makes «مشکی» show the black unit — the alternative was leaving
+      the gallery on the product's own cover while the buy box sold something
+      else. Prepending keeps the carousel, the thumbnail rail and the lightbox
+      working on a single array, so nothing downstream needs to know. */
+   const { image: variantImage } = useVariantImage()
+   const shownImages = useMemo(() => {
+      if (!variantImage) return images
+      /* A variant image that is already in the gallery must not appear twice. */
+      return images.includes(variantImage) ? images : [variantImage, ...images]
+   }, [variantImage, images])
+
    const [emblaRef, emblaApi] = useEmblaCarousel({
       direction: 'rtl',
-      loop: images.length > 1,
+      loop: shownImages.length > 1,
    })
    const [selected, setSelected] = useState(0)
    const [lightboxOpen, setLightboxOpen] = useState(false)
@@ -62,7 +76,7 @@ export function ProductImageGallery({
       [emblaApi]
    )
 
-   if (images.length === 0) {
+   if (shownImages.length === 0) {
       return (
          <div
             className={cn(
@@ -75,7 +89,7 @@ export function ProductImageGallery({
       )
    }
 
-   const current = images[Math.min(selected, images.length - 1)]
+   const current = shownImages[Math.min(selected, shownImages.length - 1)]
 
    return (
       <div className={cn('flex flex-col gap-3', className)}>
@@ -87,7 +101,7 @@ export function ProductImageGallery({
                aria-label={alt}
             >
                <div className="flex touch-pan-y">
-                  {images.map((src, index) => (
+                  {shownImages.map((src, index) => (
                      <button
                         key={`${src}-${index}`}
                         type="button"
@@ -97,9 +111,12 @@ export function ProductImageGallery({
                            setLightboxOpen(true)
                         }}
                         onMouseMove={(event) => {
-                           const rect = event.currentTarget.getBoundingClientRect()
-                           const x = ((event.clientX - rect.left) / rect.width) * 100
-                           const y = ((event.clientY - rect.top) / rect.height) * 100
+                           const rect =
+                              event.currentTarget.getBoundingClientRect()
+                           const x =
+                              ((event.clientX - rect.left) / rect.width) * 100
+                           const y =
+                              ((event.clientY - rect.top) / rect.height) * 100
                            setOrigin(`${x}% ${y}%`)
                         }}
                         onMouseEnter={() => {
@@ -118,12 +135,15 @@ export function ProductImageGallery({
                            sizes="(min-width: 1024px) 35vw, 100vw"
                            className={cn(
                               'object-contain p-4 transition-transform duration-150',
-                              zooming && index === selected &&
+                              zooming &&
+                                 index === selected &&
                                  'scale-175 origin-(--zoom-origin)'
                            )}
                            style={
                               zooming && index === selected
-                                 ? ({ '--zoom-origin': origin } as CSSProperties)
+                                 ? ({
+                                      '--zoom-origin': origin,
+                                   } as CSSProperties)
                                  : undefined
                            }
                         />
@@ -136,7 +156,8 @@ export function ProductImageGallery({
                aria-label={counterLabel}
                className="pointer-events-none absolute bottom-3 end-3 rounded-full bg-black/55 px-2 py-0.5 text-2xs tabular-nums text-white"
             >
-               {faDigits.format(selected + 1)} از {faDigits.format(images.length)}
+               {faDigits.format(selected + 1)} از{' '}
+               {faDigits.format(shownImages.length)}
             </span>
             <button
                type="button"
@@ -150,9 +171,13 @@ export function ProductImageGallery({
             </button>
          </div>
 
-         {images.length > 1 ? (
-            <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label={alt}>
-               {images.map((src, index) => {
+         {shownImages.length > 1 ? (
+            <div
+               className="flex gap-2 overflow-x-auto pb-1"
+               role="tablist"
+               aria-label={alt}
+            >
+               {shownImages.map((src, index) => {
                   const active = index === selected
                   return (
                      <button
@@ -165,7 +190,9 @@ export function ProductImageGallery({
                         }}
                         className={cn(
                            'relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border bg-secondary transition md:h-20 md:w-20',
-                           active ? 'border-digikala ring-1 ring-digikala' : 'border-border hover:border-digikala/50'
+                           active
+                              ? 'border-digikala ring-1 ring-digikala'
+                              : 'border-border hover:border-digikala/50'
                         )}
                      >
                         <Image
@@ -198,7 +225,7 @@ export function ProductImageGallery({
                   sizes="100vw"
                   className="object-contain p-6"
                />
-               {images.length > 1 ? (
+               {shownImages.length > 1 ? (
                   <>
                      <button
                         type="button"
@@ -208,7 +235,10 @@ export function ProductImageGallery({
                         }}
                         className="absolute start-3 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur transition hover:bg-white/20"
                      >
-                        <ChevronRightIcon className="h-6 w-6" aria-hidden="true" />
+                        <ChevronRightIcon
+                           className="h-6 w-6"
+                           aria-hidden="true"
+                        />
                      </button>
                      <button
                         type="button"
@@ -218,7 +248,10 @@ export function ProductImageGallery({
                         }}
                         className="absolute end-3 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur transition hover:bg-white/20"
                      >
-                        <ChevronLeftIcon className="h-6 w-6" aria-hidden="true" />
+                        <ChevronLeftIcon
+                           className="h-6 w-6"
+                           aria-hidden="true"
+                        />
                      </button>
                   </>
                ) : null}

@@ -1,8 +1,9 @@
-import { diffFields, recordAudit, scanAuditableFields } from '@/lib/audit'
 import {
-   archiveReason,
-   mustArchiveProduct,
-} from '@/lib/product-lifecycle'
+   isUniqueConstraintViolation,
+   productCatalogInclude,
+   skuConflictResponse,
+} from '@/app/api/admin/products/route'
+import { diffFields, recordAudit, scanAuditableFields } from '@/lib/audit'
 import { CATALOG_TAG } from '@/lib/catalog'
 import {
    attributeValuesSchema,
@@ -20,11 +21,11 @@ import {
    syncProductAttributeValues,
    syncProductVariants,
 } from '@/lib/product-catalog-sync'
+import { archiveReason, mustArchiveProduct } from '@/lib/product-lifecycle'
 import { adminId } from '@/lib/require-admin'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
-import { productCatalogInclude } from '@/app/api/admin/products/route'
 
 interface RouteContext {
    params: Promise<{ productId: string }>
@@ -60,6 +61,136 @@ const productPatchSchema = z
 
 type ProductPatchInput = z.infer<typeof productPatchSchema>
 
+/** The two halves of the catalog state, as the sync function takes them. */
+type OptionsHalf = NonNullable<ProductPatchInput['options']>
+type VariantsHalf = NonNullable<ProductPatchInput['variants']>
+
+/* The transaction client is whatever `syncProductVariants` accepts. Naming it
+   this way avoids a second import of the generated Prisma namespace, which is
+   absent until `prisma generate` has run. */
+type CatalogTx = Parameters<typeof syncProductVariants>[0]
+
+/**
+ * Read the half of the catalog state a PATCH did not send.
+ *
+ * `options` (the axes) and `variants` (the combinations) are one state split
+ * across two arrays: a variant names one value per axis, so syncing variants
+ * against an empty axis list is meaningless. A partial PATCH therefore cannot
+ * be applied to one half alone — the other half has to come from the database.
+ *
+ * This is what makes "omit a field to leave it untouched" true. It replaces an
+ * earlier `input.options ?? []`, which silently cleared the axes whenever a
+ * caller sent only `variants`. The wizard always submits both, so the bug never
+ * showed up in the UI — only in the contract, and in any client that trusted it.
+ */
+async function loadMissingCatalogHalf(
+   tx: CatalogTx,
+   productId: string,
+   input: Pick<ProductPatchInput, 'options' | 'variants'>
+): Promise<{ options: OptionsHalf; variants: VariantsHalf }> {
+   /* Both halves present is the common case (the wizard always sends them),
+      and it needs no query at all. */
+   const sentOptions = input.options
+   const sentVariants = input.variants
+   if (sentOptions !== undefined && sentVariants !== undefined) {
+      return { options: sentOptions, variants: sentVariants }
+   }
+
+   const stored = await tx.product.findUnique({
+      where: { id: productId },
+      select: {
+         options: {
+            orderBy: { sortOrder: 'asc' },
+            select: {
+               id: true,
+               title: true,
+               values: {
+                  orderBy: { sortOrder: 'asc' },
+                  select: { id: true, value: true, colorCode: true },
+               },
+            },
+         },
+         variants: {
+            orderBy: { id: 'asc' },
+            select: {
+               id: true,
+               sku: true,
+               price: true,
+               discount: true,
+               stock: true,
+               image: true,
+               isAvailable: true,
+               values: {
+                  select: {
+                     optionValue: { select: { id: true, value: true } },
+                  },
+               },
+            },
+         },
+      },
+   })
+   if (!stored) throw new CatalogSyncError('VARIANT_SHAPE')
+
+   /* Values are addressed positionally by the sync function: one string per
+      axis, in the order the axes are listed. Rebuilding them from the stored
+      rows keeps that alignment, which is why the options are ordered above. */
+   type StoredOption = (typeof stored.options)[number]
+   type StoredVariant = (typeof stored.variants)[number]
+
+   const options = stored.options.map((option: StoredOption) => ({
+      id: option.id,
+      title: option.title,
+      values: option.values.map((value: StoredOption['values'][number]) => ({
+         id: value.id,
+         value: value.value,
+         colorCode: value.colorCode,
+      })),
+   }))
+
+   /* A stored variant links to option values, not to axes. Resolve each link
+      back to its axis so the values can be re-emitted in axis order — the
+      alignment the sync function relies on. */
+   const axisOfValue = new Map<string, number>()
+   for (const [axis, option] of options.entries()) {
+      for (const value of option.values) {
+         /* `id` is always selected, so it is present on a row that came from
+            the database; `value.id` is tightened to a string above. */
+         axisOfValue.set(value.id, axis)
+      }
+   }
+
+   const variants: VariantsHalf = stored.variants.map(
+      (variant: StoredVariant) => {
+         const values: string[] = Array.from({ length: options.length })
+         for (const link of variant.values) {
+            const axis = axisOfValue.get(link.optionValue.id)
+            /* A variant bound to an axis that no longer exists is already
+               broken data. Sending it back through the sync would fail with a
+               vaguer error, so name the real problem. */
+            if (axis === undefined) {
+               throw new CatalogSyncError('VARIANT_SHAPE')
+            }
+            values[axis] = link.optionValue.value
+         }
+         return {
+            id: variant.id,
+            sku: variant.sku,
+            price: variant.price,
+            discount: variant.discount,
+            stock: variant.stock,
+            image: variant.image,
+            isAvailable: variant.isAvailable,
+            values,
+         }
+      }
+   )
+
+   return {
+      options: sentOptions ?? options,
+      variants: sentVariants ?? variants,
+   }
+}
+
 /** Thrown inside the patch transaction to roll it back with a 422. */
 class RequiredAttributesError extends Error {
    readonly missing: string[]
@@ -88,8 +219,8 @@ async function verifyRelationsExist(input: ProductPatchInput) {
          )
       }
    }
-   const categoryIds = input.categoryIds ??
-      (input.categoryId ? [input.categoryId] : [])
+   const categoryIds =
+      input.categoryIds ?? (input.categoryId ? [input.categoryId] : [])
    if (categoryIds.length > 0) {
       const categories = await prisma.category.findMany({
          where: { id: { in: categoryIds } },
@@ -120,8 +251,7 @@ function buildProductUpdateData(
       variants,
       ...fields
    } = input
-   const resolvedCategoryIds = categoryIds ??
-      (categoryId ? [categoryId] : [])
+   const resolvedCategoryIds = categoryIds ?? (categoryId ? [categoryId] : [])
    return {
       ...fields,
       ...(status === undefined ? {} : { status }),
@@ -168,6 +298,140 @@ export async function GET(req: Request, context: RouteContext) {
          { status: 500 }
       )
    }
+}
+
+/**
+ * The publish gate asks about the product's state AFTER this save, not about
+ * what the request happened to mention.
+ *
+ * It used to run only when `status` was present, so `PATCH { attributeValues:
+ * [] }` on an already-published product cleared its required values and left it
+ * published — the request never said "PUBLISHED", so nothing checked. Running it
+ * after the relation writes means `attributeValues` in this same request is
+ * already reflected.
+ */
+async function assertPublishGate(
+   tx: CatalogTx,
+   productId: string,
+   input: ProductPatchInput,
+   existing: { status: string }
+): Promise<void> {
+   const categoryRows = await tx.product.findUnique({
+      where: { id: productId },
+      select: { categories: { select: { id: true } } },
+   })
+   const categoryIds =
+      input.categoryIds ??
+      (input.categoryId
+         ? [input.categoryId]
+         : (categoryRows?.categories.map((row) => row.id) ?? []))
+   const missing = await findPublishGateViolations(tx, productId, {
+      resultingStatus: input.status ?? existing.status,
+      categoryIds,
+   })
+   if (missing.length > 0) throw new RequiredAttributesError(missing)
+}
+
+/**
+ * The write half of a product PATCH.
+ *
+ * Extracted from the route so the handler reads as request → validate → apply:
+ * the transaction touches four relations, the publish gate and the audit trail,
+ * and inlining all of that pushed the handler past the complexity budget.
+ */
+async function applyProductPatch(
+   tx: CatalogTx,
+   productId: string,
+   input: ProductPatchInput,
+   existing: { status: string },
+   admin: string,
+   stock: number
+) {
+   if (input.attributeValues !== undefined) {
+      await syncProductAttributeValues(tx, productId, input.attributeValues)
+   }
+   if (input.options !== undefined || input.variants !== undefined) {
+      /* Each half can be sent alone, and the other half is then read
+            back from the database rather than replaced with `[]`. */
+      await syncProductVariants(
+         tx,
+         productId,
+         await loadMissingCatalogHalf(tx, productId, input)
+      )
+   }
+   const variantCount = await tx.productVariant.count({
+      where: { productId },
+   })
+
+   const updated = await tx.product.update({
+      where: { id: productId },
+      data: buildProductUpdateData(input, stock, variantCount),
+   })
+
+   await assertPublishGate(tx, productId, input, existing)
+
+   /* The diff is built from the scalars this route can change. Relation
+         writes (`attributeValues`, `variants`) are not diffed field by field
+         — a deep structural compare would be noise — but their occurrence is
+         recorded in `metadata` so the trail never suggests the save touched
+         only the columns shown. */
+   const changes = diffFields(
+      scanAuditableFields(existing),
+      scanAuditableFields(updated)
+   )
+   const relationsTouched = [
+      input.attributeValues === undefined ? null : 'attributeValues',
+      input.options === undefined && input.variants === undefined
+         ? null
+         : 'variants',
+   ].filter((name): name is string => name !== null)
+
+   if (changes || relationsTouched.length > 0) {
+      await recordAudit(tx, {
+         actorId: admin,
+         actorRole: 'admin',
+         action: 'PRODUCT_UPDATE',
+         entityType: 'Product',
+         entityId: productId,
+         changes,
+         metadata: relationsTouched.length > 0 ? { relationsTouched } : null,
+      })
+   }
+
+   return updated
+}
+
+/**
+ * Map every failure a PATCH can raise onto its status code.
+ *
+ * Extracted so the handler reads as one try/catch over one operation; each
+ * branch here is a decision about what the admin sees, and they belong together.
+ */
+function productPatchErrorResponse(error: unknown) {
+   if (error instanceof SyntaxError || error instanceof ZodError) {
+      return NextResponse.json({ message: 'INVALID_PRODUCT' }, { status: 400 })
+   }
+   if (error instanceof RequiredAttributesError) {
+      return NextResponse.json(
+         { message: error.message, missing: error.missing },
+         { status: 422 }
+      )
+   }
+   if (error instanceof CatalogSyncError) {
+      return NextResponse.json(
+         { message: error.code },
+         { status: CONFLICT_SYNC_CODES.includes(error.code) ? 409 : 400 }
+      )
+   }
+   /* A SKU taken by another product, or by a concurrent save, only surfaces
+      at the unique index. It is a conflict the admin can fix, not a server
+      fault, so it answers 409 like every other path does. */
+   if (isUniqueConstraintViolation(error)) return skuConflictResponse()
+   console.error('[ADMIN_PRODUCT_PATCH]', error)
+   return NextResponse.json(
+      { message: 'PRODUCT_UPDATE_FAILED' },
+      { status: 500 }
+   )
 }
 
 export async function PATCH(req: Request, context: RouteContext) {
@@ -219,79 +483,7 @@ export async function PATCH(req: Request, context: RouteContext) {
       if (relationError) return relationError
 
       await prisma.$transaction(async (tx) => {
-         if (input.attributeValues !== undefined) {
-            await syncProductAttributeValues(
-               tx,
-               productId,
-               input.attributeValues
-            )
-         }
-         if (input.options !== undefined || input.variants !== undefined) {
-            await syncProductVariants(tx, productId, {
-               options: input.options ?? [],
-               variants: input.variants ?? [],
-            })
-         }
-         const variantCount = await tx.productVariant.count({
-            where: { productId },
-         })
-
-         const updated = await tx.product.update({
-            where: { id: productId },
-            data: buildProductUpdateData(input, stock, variantCount),
-         })
-
-         /* The gate asks about the product's state after this save, not about
-            what the request happened to mention. It used to run only when
-            `status` was present, so `PATCH { attributeValues: [] }` on an
-            already-published product cleared its required values and left it
-            published — the request never said "PUBLISHED", so nothing checked.
-            Running it after the relation writes means `attributeValues` in this
-            same request is already reflected. */
-         const categoryRows = await tx.product.findUnique({
-            where: { id: productId },
-            select: { categories: { select: { id: true } } },
-         })
-         const categoryIds = input.categoryIds ??
-            (input.categoryId
-               ? [input.categoryId]
-               : categoryRows?.categories.map((row) => row.id) ?? [])
-         const missing = await findPublishGateViolations(tx, productId, {
-            resultingStatus: input.status ?? existing.status,
-            categoryIds,
-         })
-         if (missing.length > 0) throw new RequiredAttributesError(missing)
-
-         /* The diff is built from the scalars this route can change. Relation
-            writes (`attributeValues`, `variants`) are not diffed field by field
-            — a deep structural compare would be noise — but their occurrence is
-            recorded in `metadata` so the trail never suggests the save touched
-            only the columns shown. */
-         const changes = diffFields(
-            scanAuditableFields(existing),
-            scanAuditableFields(updated)
-         )
-         const relationsTouched = [
-            input.attributeValues === undefined ? null : 'attributeValues',
-            input.options === undefined && input.variants === undefined
-               ? null
-               : 'variants',
-         ].filter((name): name is string => name !== null)
-
-         if (changes || relationsTouched.length > 0) {
-            await recordAudit(tx, {
-               actorId: admin,
-               actorRole: 'admin',
-               action: 'PRODUCT_UPDATE',
-               entityType: 'Product',
-               entityId: productId,
-               changes,
-               metadata:
-                  relationsTouched.length > 0 ? { relationsTouched } : null,
-            })
-         }
-
-         return updated
+         await applyProductPatch(tx, productId, input, existing, admin, stock)
       })
 
       revalidateTag(CATALOG_TAG, { expire: 0 })
@@ -301,29 +493,7 @@ export async function PATCH(req: Request, context: RouteContext) {
       })
       return NextResponse.json(fresh)
    } catch (error) {
-      if (error instanceof SyntaxError || error instanceof ZodError) {
-         return NextResponse.json(
-            { message: 'INVALID_PRODUCT' },
-            { status: 400 }
-         )
-      }
-      if (error instanceof RequiredAttributesError) {
-         return NextResponse.json(
-            { message: error.message, missing: error.missing },
-            { status: 422 }
-         )
-      }
-      if (error instanceof CatalogSyncError) {
-         return NextResponse.json(
-            { message: error.code },
-            { status: CONFLICT_SYNC_CODES.includes(error.code) ? 409 : 400 }
-         )
-      }
-      console.error('[ADMIN_PRODUCT_PATCH]', error)
-      return NextResponse.json(
-         { message: 'PRODUCT_UPDATE_FAILED' },
-         { status: 500 }
-      )
+      return productPatchErrorResponse(error)
    }
 }
 
@@ -371,7 +541,12 @@ export async function DELETE(req: Request, context: RouteContext) {
                   stock: 0,
                   status: 'ARCHIVED',
                },
-               select: { id: true, isAvailable: true, stock: true, status: true },
+               select: {
+                  id: true,
+                  isAvailable: true,
+                  stock: true,
+                  status: true,
+               },
             })
 
             /* Archiving is not a delete, but it is irreversible from the UI —

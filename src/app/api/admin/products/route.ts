@@ -47,10 +47,14 @@ const productSchema = z
       options: productOptionsSchema.optional(),
       variants: productVariantsSchema.optional(),
    })
-   .refine((value) => Boolean(value.categoryId) || Boolean(value.categoryIds?.length), {
-      message: 'At least one category is required',
-      path: ['categoryIds'],
-   })
+   .refine(
+      (value) =>
+         Boolean(value.categoryId) || Boolean(value.categoryIds?.length),
+      {
+         message: 'At least one category is required',
+         path: ['categoryIds'],
+      }
+   )
    .refine((value) => value.discount <= value.price, {
       message: 'Discount cannot exceed price',
       path: ['discount'],
@@ -103,6 +107,30 @@ export function catalogSyncErrorResponse(error: CatalogSyncError) {
       { message: error.code },
       { status: CONFLICT_SYNC_CODES.includes(error.code) ? 409 : 400 }
    )
+}
+
+/**
+ * A unique-constraint violation, recognisable without importing Prisma's error
+ * class (which the edge runtime does not always carry).
+ *
+ * `P2002` on a variant write is almost always the SKU, which is the one unique
+ * column the admin types by hand. The database is the only authority on whether
+ * a SKU is free — a pre-flight `SELECT` cannot see a concurrent request — so
+ * the conflict is detected here, at the write that lost the race, and answered
+ * as a 409 rather than a 500.
+ */
+export function isUniqueConstraintViolation(error: unknown): boolean {
+   return (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      (error as { code?: unknown }).code === 'P2002'
+   )
+}
+
+/** 409 for a SKU that is already taken, wherever the collision surfaces. */
+export function skuConflictResponse() {
+   return NextResponse.json({ message: 'SKU_ALREADY_EXISTS' }, { status: 409 })
 }
 
 export async function GET(req: Request) {
@@ -252,15 +280,9 @@ export async function POST(req: Request) {
             { status: 422 }
          )
       }
-      if (error instanceof CatalogSyncError) return catalogSyncErrorResponse(error)
-      if (
-         typeof error === 'object' &&
-         error !== null &&
-         'code' in error &&
-         error.code === 'P2002'
-      ) {
-         return NextResponse.json({ message: 'DUPLICATE_SKU' }, { status: 409 })
-      }
+      if (error instanceof CatalogSyncError)
+         return catalogSyncErrorResponse(error)
+      if (isUniqueConstraintViolation(error)) return skuConflictResponse()
       console.error('[ADMIN_PRODUCTS_POST]', error)
       return NextResponse.json(
          { message: 'PRODUCT_CREATE_FAILED' },

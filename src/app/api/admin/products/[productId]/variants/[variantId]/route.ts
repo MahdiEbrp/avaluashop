@@ -1,3 +1,7 @@
+import {
+   isUniqueConstraintViolation,
+   skuConflictResponse,
+} from '@/app/api/admin/products/route'
 import { CATALOG_TAG } from '@/lib/catalog'
 import { mediaUrlSchema } from '@/lib/cloudinary'
 import { MAX_TOMAN } from '@/lib/money'
@@ -122,17 +126,7 @@ export async function PATCH(req: Request, context: RouteContext) {
             { status: 400 }
          )
       }
-      if (
-         typeof error === 'object' &&
-         error !== null &&
-         'code' in error &&
-         error.code === 'P2002'
-      ) {
-         return NextResponse.json(
-            { message: 'SKU_ALREADY_EXISTS' },
-            { status: 409 }
-         )
-      }
+      if (isUniqueConstraintViolation(error)) return skuConflictResponse()
       if (
          typeof error === 'object' &&
          error !== null &&

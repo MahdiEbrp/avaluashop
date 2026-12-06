@@ -70,6 +70,8 @@ export const formSchema = z
                discount: z.number().nullish(),
                stock: z.number().optional(),
                isAvailable: z.boolean().optional(),
+               /* Optional gallery image for this combination. */
+               image: z.string().nullish(),
             })
          )
          .optional(),
@@ -82,7 +84,10 @@ export const formSchema = z
 export type ProductFormValues = z.infer<typeof formSchema>
 
 /** Fields validated before entering the next step. */
-export const stepFields: Record<Exclude<WizardStep, 'review'>, (keyof ProductFormValues)[]> = {
+export const stepFields: Record<
+   Exclude<WizardStep, 'review'>,
+   (keyof ProductFormValues)[]
+> = {
    basic: ['title', 'description', 'keywords', 'brandId'],
    media: ['images'],
    pricing: ['price', 'discount', 'stock'],

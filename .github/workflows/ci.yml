@@ -134,3 +134,13 @@ jobs:
 
       - name: End-to-end suite
         run: npm run test:e2e
+
+      # The stress suite boots the same production build and drives it with a
+      # closed-loop load generator: a concurrency ramp, an authenticated burst,
+      # a 400-client spike and an RSS check. It lived in package.json but no
+      # workflow ever ran it, so "the app holds up under load" was an assumption
+      # rather than a gate. It runs after e2e because it needs the same built
+      # server and database, and a functional failure is the more useful signal
+      # to see first.
+      - name: Stress suite
+        run: npm run test:stress

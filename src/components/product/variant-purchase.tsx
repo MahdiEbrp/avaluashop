@@ -1,23 +1,25 @@
 'use client'
 
 import type { LocalCartProduct, LocalCartVariant } from '@/lib/cart'
+import { cn } from '@/lib/utils'
 import {
+   type SelectableVariant,
    isVariantValueAvailable,
    resolveEffectiveSale,
    resolveVariantSale,
    selectVariantForSelection,
-   type SelectableVariant,
 } from '@/lib/variants'
-import { cn } from '@/lib/utils'
 import type {
    VariantOption,
    VariantSelection,
    VariantValue,
 } from '@/types/product'
 import { useTranslations } from 'next-intl'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+
 import { BuyBox } from './buy-box'
 import { StickyMobileBuyBar } from './sticky-mobile-buy-bar'
+import { useVariantImage } from './variant-image-context'
 import { VariantSelector } from './variant-selector'
 
 /**
@@ -74,6 +76,13 @@ export function VariantPurchase({
 
    const selected = selectVariantForSelection(variants, selection)
 
+   /* Tell the gallery which photo belongs to the picked combination. A
+      variant without its own image leaves the product gallery alone. */
+   const { setImage } = useVariantImage()
+   useEffect(() => {
+      setImage(selected?.image ?? null)
+   }, [selected?.image, setImage])
+
    /* Cross-filtered availability for the picker. */
    const selectorOptions = useMemo(
       () =>
@@ -108,7 +117,7 @@ export function VariantPurchase({
               stock: variant.stock,
               isAvailable: variant.isAvailable,
            }))
-      )
+        )
 
    const snapshot: LocalCartVariant | null = selected
       ? {

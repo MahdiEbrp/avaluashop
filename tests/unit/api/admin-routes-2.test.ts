@@ -1005,12 +1005,12 @@ describe('admin users', () => {
    })
 })
 
-   const stubRelations = () => {
-      prismaMock.brand.findUnique.mockResolvedValue({ id: 'br1' })
-      prismaMock.category.findMany.mockResolvedValue([{ id: 'c1' }])
-      prismaMock.product.create.mockResolvedValue({ id: 'p1' })
-      prismaMock.productOption.create.mockResolvedValue({ id: 'opt1' })
-   }
+const stubRelations = () => {
+   prismaMock.brand.findUnique.mockResolvedValue({ id: 'br1' })
+   prismaMock.category.findMany.mockResolvedValue([{ id: 'c1' }])
+   prismaMock.product.create.mockResolvedValue({ id: 'p1' })
+   prismaMock.productOption.create.mockResolvedValue({ id: 'opt1' })
+}
 
 describe('admin products — catalog sync', () => {
    const validProduct = {
@@ -1052,7 +1052,9 @@ describe('admin products — catalog sync', () => {
       )
       expect(blank.status).toBe(200)
       expect(prismaMock.product.findMany).toHaveBeenLastCalledWith(
-         expect.objectContaining({ where: expect.not.objectContaining({ status: expect.anything() }) })
+         expect.objectContaining({
+            where: expect.not.objectContaining({ status: expect.anything() }),
+         })
       )
 
       const bogus = await productsGET(
@@ -1180,7 +1182,12 @@ describe('admin products — catalog sync', () => {
       expect(response.status).toBe(201)
       expect(prismaMock.productAttributeValue.createMany).toHaveBeenCalledWith(
          expect.objectContaining({
-            data: [expect.objectContaining({ productId: 'p1', valueText: 'آلومینیوم' })],
+            data: [
+               expect.objectContaining({
+                  productId: 'p1',
+                  valueText: 'آلومینیوم',
+               }),
+            ],
          })
       )
       expect(prismaMock.productVariant.create).toHaveBeenCalledWith(
@@ -1241,7 +1248,12 @@ describe('admin products — catalog sync', () => {
       prismaMock.categoryAttribute.findMany.mockResolvedValue([
          {
             isRequired: false,
-            attribute: { id: 'a1', name: 'رنگ', isRequired: true, isActive: true },
+            attribute: {
+               id: 'a1',
+               name: 'رنگ',
+               isRequired: true,
+               isActive: true,
+            },
          },
       ])
       prismaMock.productAttributeValue.groupBy.mockResolvedValue([])
@@ -1299,7 +1311,7 @@ describe('admin products — catalog sync', () => {
       prismaMock.product.create.mockRejectedValue({ code: 'P2002' })
       const race = await productsPOST(json(validProduct, ADMIN))
       expect(race.status).toBe(409)
-      expect(await race.json()).toEqual({ message: 'DUPLICATE_SKU' })
+      expect(await race.json()).toEqual({ message: 'SKU_ALREADY_EXISTS' })
 
       stubRelations()
       prismaMock.product.create.mockRejectedValue({ code: 'P2003' })
@@ -1349,6 +1361,10 @@ describe('admin products — catalog sync', () => {
          stock: 5,
          status: 'DRAFT',
          categories: [],
+         /* A real product row always carries these relations; the route reads
+            the untouched half of the catalog state from them. */
+         options: [],
+         variants: [],
       })
       prismaMock.productOption.findMany
          .mockResolvedValueOnce([])
@@ -1376,6 +1392,9 @@ describe('admin products — catalog sync', () => {
          discount: 10,
          stock: 5,
          status: 'DRAFT',
+         categories: [],
+         options: [],
+         variants: [],
       })
 
       const shape = await productPATCH(
@@ -1414,7 +1433,12 @@ describe('admin products — catalog sync', () => {
       prismaMock.categoryAttribute.findMany.mockResolvedValue([
          {
             isRequired: false,
-            attribute: { id: 'a1', name: 'رنگ', isRequired: true, isActive: true },
+            attribute: {
+               id: 'a1',
+               name: 'رنگ',
+               isRequired: true,
+               isActive: true,
+            },
          },
       ])
       prismaMock.productAttributeValue.groupBy.mockResolvedValue([])

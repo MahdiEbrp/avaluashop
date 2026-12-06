@@ -956,6 +956,7 @@
     "variantPriceLabel": "قیمت",
     "variantDiscountLabel": "تخفیف",
     "variantAvailableLabel": "قابل خرید",
+    "variantImageLabel": "تصویر این ترکیب (اختیاری)",
     "quickCreateBrand": "برند جدید",
     "quickCreateBrandDesc": "برند مورد نظر در فهرست نیست؟ همین‌جا بسازید.",
     "quickCreateCategory": "دسته‌بندی جدید",

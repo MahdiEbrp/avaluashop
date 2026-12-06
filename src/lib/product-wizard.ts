@@ -65,6 +65,7 @@ export interface StoredVariantRow {
    discount: number | null
    stock: number
    isAvailable: boolean
+   image?: string | null
    optionValues: {
       optionValue: { id: string; value: string; option: { id: string } }
    }[]
@@ -164,6 +165,7 @@ export function variantRowsFromVariants(
       discount: variant.discount ?? undefined,
       stock: variant.stock,
       isAvailable: variant.isAvailable,
+      image: variant.image ?? undefined,
    }))
 }
 
@@ -194,6 +196,7 @@ export interface ApiVariantInput {
    discount: number | null
    stock: number
    isAvailable: boolean
+   image: string | null
 }
 
 /** Drop drafts without any usable value; normalise every kept field. */
@@ -227,9 +230,7 @@ interface AxisPlan {
    rawIndexes: number[]
 }
 
-function planAxes(
-   options: readonly OptionAxisDraft[] | undefined
-): AxisPlan {
+function planAxes(options: readonly OptionAxisDraft[] | undefined): AxisPlan {
    const axes: ApiOptionInput[] = []
    const rawIndexes: number[] = []
 
@@ -281,18 +282,33 @@ export function toApiVariants(
          .map((rawIndex) => (row.values[rawIndex] ?? '').trim())
          .filter(Boolean)
       if (values.length !== rawIndexes.length) continue
-      out.push({
-         id: row.id ?? null,
-         values,
-         sku: row.sku?.trim() ? row.sku.trim() : null,
-         price: row.price && row.price > 0 ? row.price : null,
-         discount: row.discount && row.discount > 0 ? row.discount : null,
-         stock: row.stock && row.stock > 0 ? row.stock : 0,
-         isAvailable: row.isAvailable ?? true,
-      })
+      out.push(normalizeVariantRow(row, values))
    }
 
    return out
+}
+
+/**
+ * One wizard row as the API wants it: trims the text fields, drops zeroes to
+ * null (the server reads null as "inherit the product") and keeps an empty
+ * value string out of the payload entirely.
+ */
+function normalizeVariantRow(
+   row: VariantRowDraft,
+   values: string[]
+): ApiVariantInput {
+   const sku = row.sku?.trim()
+   const image = row.image?.trim()
+   return {
+      id: row.id ?? null,
+      values,
+      sku: sku || null,
+      price: row.price && row.price > 0 ? row.price : null,
+      discount: row.discount && row.discount > 0 ? row.discount : null,
+      stock: row.stock && row.stock > 0 ? row.stock : 0,
+      isAvailable: row.isAvailable ?? true,
+      image: image || null,
+   }
 }
 
 /** Ids of definitions that already carry a value (required-gate input). */

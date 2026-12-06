@@ -221,9 +221,10 @@ describe('lib/product-wizard — submission', () => {
 
    it('returns no variants when no axis survives', () => {
       expect(
-         toApiVariants([{ title: '', values: [{ value: 'x' }] }], [
-            { values: ['x'] },
-         ])
+         toApiVariants(
+            [{ title: '', values: [{ value: 'x' }] }],
+            [{ values: ['x'] }]
+         )
       ).toEqual([])
       expect(toApiVariants()).toEqual([])
       /* An axis survives but the rows were cleared → no payload rows. */
@@ -249,6 +250,7 @@ describe('lib/product-wizard — submission', () => {
                discount: 0,
                stock: 3,
                isAvailable: false,
+               image: 'https://cdn.example/black-l.jpg',
             },
             /* a gap in the dropped-axis position keeps the row valid */
             { values: ['سفید', '', 'M'], price: -5, discount: -5 },
@@ -268,6 +270,7 @@ describe('lib/product-wizard — submission', () => {
             discount: null,
             stock: 3,
             isAvailable: false,
+            image: 'https://cdn.example/black-l.jpg',
          },
          {
             id: null,
@@ -277,6 +280,7 @@ describe('lib/product-wizard — submission', () => {
             discount: null,
             stock: 0,
             isAvailable: true,
+            image: null,
          },
          {
             id: null,
@@ -286,6 +290,7 @@ describe('lib/product-wizard — submission', () => {
             discount: 500,
             stock: 0,
             isAvailable: true,
+            image: null,
          },
       ])
    })

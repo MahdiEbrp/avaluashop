@@ -15,6 +15,13 @@
  */
 import { readFile } from 'node:fs/promises'
 import { Client } from 'pg'
+import {
+   LEDGER_DDL,
+   LEDGER_TABLE,
+   partitionMigrations,
+   recordStatement,
+   shouldSkipApplied,
+} from './migration-ledger.mjs'
 import { splitStatements } from './split-sql.mjs'
 
 const files = process.argv.slice(2)
@@ -34,23 +41,46 @@ if (!url) {
 // certificate verification, matching Neon's documented node-pg setup.
 const ssl = /sslmode=/i.test(url) ? undefined : { rejectUnauthorized: false }
 
-for (const file of files) {
-   const sql = await readFile(file, 'utf8')
-   const statements = splitStatements(sql)
+/* One connection for the whole run: the ledger has to be read before the
+   first file is applied and written after each one, and a connection per file
+   would triple the round-trips to a remote Neon instance for no benefit. */
+const client = new Client({ connectionString: url, ssl })
+const skipApplied = shouldSkipApplied()
 
-   const client = new Client({ connectionString: url, ssl })
-   try {
-      await client.connect()
+try {
+   await client.connect()
+
+   /* The ledger is a record, not a gate — see scripts/migration-ledger.mjs for
+      why. It is created before anything is read so a first run records itself
+      like any other. */
+   await client.query(LEDGER_DDL)
+   const ledger = await client.query(
+      `SELECT "name" FROM "${LEDGER_TABLE}" ORDER BY "appliedAt"`
+   )
+   const recorded = ledger.rows.map((row) => row.name)
+
+   const { apply, skipped } = partitionMigrations(files, recorded, skipApplied)
+   if (skipped.length > 0) {
+      console.log(
+         `ledger: skipping ${skipped.length} already-applied file(s) (MIGRATION_LEDGER_SKIP=1)`
+      )
+   }
+
+   for (const file of apply) {
+      const sql = await readFile(file, 'utf8')
+      const statements = splitStatements(sql)
       for (const statement of statements) {
          await client.query(statement)
       }
+      const record = recordStatement(file)
+      await client.query(record.text, record.values)
       console.log(`applied ${file} (${statements.length} statement(s))`)
-   } catch (error) {
-      console.error(`failed to apply ${file}: ${(error && error.message) || error}`)
-      process.exit(1)
-   } finally {
-      await client.end().catch(() => {
-         // ignore teardown errors either way
-      })
    }
+} catch (error) {
+   console.error(`sql migration failed: ${(error && error.message) || error}`)
+   process.exit(1)
+} finally {
+   await client.end().catch(() => {
+      // ignore teardown errors either way
+   })
 }

@@ -139,7 +139,10 @@ function effectivePriceAndDiscount(
    slice: Pick<VariantSaleSlice, 'price' | 'discount'>
 ): { price: number; discount: number } {
    const price = slice.price ?? base.price
-   const discount = Math.min(Math.max(0, slice.discount ?? base.discount), price)
+   const discount = Math.min(
+      Math.max(0, slice.discount ?? base.discount),
+      price
+   )
    return { price, discount }
 }
 
@@ -198,6 +201,9 @@ export function resolveEffectiveSale(
    let stock = 0
    let anyAvailable = false
    for (const variant of usable) {
+      if (!variant.isAvailable) continue
+      anyAvailable = true
+      stock += Math.max(0, Math.floor(variant.stock))
       const resolved = effectivePriceAndDiscount(base, variant)
       const final = resolved.price - resolved.discount
       if (final < cheapestFinal) {
@@ -205,9 +211,18 @@ export function resolveEffectiveSale(
          cheapestPrice = resolved.price
          cheapestDiscount = resolved.discount
       }
-      if (variant.isAvailable) {
-         anyAvailable = true
-         stock += Math.max(0, Math.floor(variant.stock))
+   }
+
+   /* Nothing is buyable, so there is no «cheapest buyable» to advertise. The
+      product's own price is the only honest number, and `isAvailable: false`
+      below tells the UI not to offer a buy action. */
+   if (!anyAvailable) {
+      const breakdown = getPriceBreakdown(base.price, base.discount)
+      return {
+         ...breakdown,
+         hasVariants: true,
+         stock: 0,
+         isAvailable: false,
       }
    }
 
@@ -254,10 +269,7 @@ export interface DesiredVariantForPlan {
 }
 
 export type VariantPlanErrorCode =
-   | 'SHAPE'
-   | 'DUPLICATE_COMBINATION'
-   | 'LIMIT_EXCEEDED'
-   | 'COMBINATION_LOCKED'
+   'SHAPE' | 'DUPLICATE_COMBINATION' | 'LIMIT_EXCEEDED' | 'COMBINATION_LOCKED'
 
 export interface VariantPlan {
    creates: DesiredVariantForPlan[]
@@ -492,6 +504,8 @@ export interface VariantRowDraft {
    discount?: number | null
    stock?: number
    isAvailable?: boolean
+   /** Variant-specific gallery image; null/undefined inherits the product's. */
+   image?: string | null
 }
 
 /**
