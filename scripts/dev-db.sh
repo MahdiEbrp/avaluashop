@@ -9,13 +9,13 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PGDATA="${PGDATA_LOCAL:-/tmp/avaluashop-pgdata}"
+PGDATA="${PGDATA_LOCAL:-/tmp/avalunashop-pgdata}"
 PGPORT=5432
 PGMIGRATOR_ROLE="shop_migrator"
 PGMIGRATOR_PASSWORD="shop_migrator"
 PGUSER_ROLE="shop"
 PGPASSWORD_ROLE="shop"
-PGDATABASE="avaluashop"
+PGDATABASE="avalunashop"
 LOG="${PGDATA}.log"
 MIGRATE_URL="postgresql://${PGMIGRATOR_ROLE}:${PGMIGRATOR_PASSWORD}@127.0.0.1:${PGPORT}/${PGDATABASE}?schema=public"
 URL="postgresql://${PGUSER_ROLE}:${PGPASSWORD_ROLE}@127.0.0.1:${PGPORT}/${PGDATABASE}?schema=public"

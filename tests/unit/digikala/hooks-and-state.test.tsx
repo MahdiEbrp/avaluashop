@@ -169,7 +169,7 @@ function HelpfulVotesHarness() {
 }
 
 describe('helpful votes store and hook', () => {
-   const key = 'avaluashop:helpful-reviews'
+   const key = 'avalunashop:helpful-reviews'
 
    it('stores only string entries and caps the tracked history', () => {
       localStorage.setItem(
@@ -233,7 +233,7 @@ function CityHarness() {
 
 describe('CityProvider', () => {
    it('hydrates from localStorage and persists valid selections', async () => {
-      localStorage.setItem('avaluashop:city', 'یزد')
+      localStorage.setItem('avalunashop:city', 'یزد')
       const user = userEvent.setup()
       render(
          <CityProvider>
@@ -244,7 +244,7 @@ describe('CityProvider', () => {
       expect(screen.getByTestId('city')).toHaveTextContent('یزد')
       await user.click(screen.getByRole('button', { name: 'set city' }))
       expect(screen.getByTestId('city')).toHaveTextContent('کرج')
-      expect(localStorage.getItem('avaluashop:city')).toBe('کرج')
+      expect(localStorage.getItem('avalunashop:city')).toBe('کرج')
       await user.click(screen.getByRole('button', { name: 'blank city' }))
       expect(screen.getByTestId('city')).toHaveTextContent('کرج')
    })
@@ -330,7 +330,7 @@ describe('MobileMenuProvider', () => {
 })
 
 describe('store and hook edge coverage', () => {
-   const helpfulKey = 'avaluashop:helpful-reviews'
+   const helpfulKey = 'avalunashop:helpful-reviews'
 
    it('ignores stored votes that are not a string array', () => {
       localStorage.setItem(helpfulKey, JSON.stringify({ nope: true }))

@@ -10,7 +10,7 @@
 ### متغیرهای محیطی لازم
 
 - `APP_SETTINGS_ENCRYPTION_KEY`: کلید ۳۲ بایتی برای رمزنگاری اعتبارنامه‌ها (base64 یا hex). با `openssl rand -base64 32` بسازید. **بدون این کلید هیچ اعتبارنامه‌ای ذخیره یا خوانده نمی‌شود.**
-- `APP_URL`: نشانی اصلی سایت، مانند `https://avaluashop.vercel.app`.
+- `APP_URL`: نشانی اصلی سایت، مانند `https://avalunashop.vercel.app`.
 
 ### تنظیم از پنل مدیریت
 

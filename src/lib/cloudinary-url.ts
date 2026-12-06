@@ -9,7 +9,7 @@ export const ALLOWED_IMAGE_FORMATS = [
 ] as const
 
 export const MAX_UPLOAD_FILE_BYTES = 5 * 1024 * 1024
-export const UPLOAD_FOLDER = 'avaluashop'
+export const UPLOAD_FOLDER = 'avalunashop'
 
 const SAFE_EXTENSION_PATTERN = /\.(?:jpe?g|png|webp|avif)$/i
 const SAFE_LOCAL_PATH_PATTERN = /^\/[a-z0-9/_-]+\.(?:jpe?g|png|webp|avif)$/i

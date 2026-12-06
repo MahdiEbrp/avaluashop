@@ -20,7 +20,7 @@ export const JWT_SECRET =
    process.env.JWT_SECRET_KEY ?? 'placeholder-secret-key-at-least-32-chars-long'
 export const DATABASE_URL =
    process.env.DATABASE_URL ??
-   'postgresql://shop:shop@127.0.0.1:5432/avaluashop?schema=public'
+   'postgresql://shop:shop@127.0.0.1:5432/avalunashop?schema=public'
 /* Codes are stored as a keyed MAC, never in plaintext, so the suite has to
    compute the same digest the application does to log in. */
 export const OTP_PEPPER =
@@ -162,8 +162,8 @@ export async function mintToken(sub, role = 'user') {
    const { SignJWT } = await import('jose')
    return new SignJWT({ role, type: 'access' })
       .setProtectedHeader({ alg: 'HS256', kid: 'current' })
-      .setIssuer('avaluashop')
-      .setAudience('avaluashop')
+      .setIssuer('avalunashop')
+      .setAudience('avalunashop')
       .setJti(crypto.randomUUID())
       .setSubject(sub)
       .setIssuedAt()

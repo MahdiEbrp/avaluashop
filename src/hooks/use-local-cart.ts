@@ -3,7 +3,7 @@
 import { type LocalCart, getLocalCart, writeLocalCart } from '@/lib/cart'
 import { useSyncExternalStore } from 'react'
 
-const CART_EVENT = 'avaluashop:local-cart'
+const CART_EVENT = 'avalunashop:local-cart'
 
 /* getSnapshot has to return a referentially stable value or React re-renders
    forever, hence the cache. `undefined` doubles as "not read yet". */

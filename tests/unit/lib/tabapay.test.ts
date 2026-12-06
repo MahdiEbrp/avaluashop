@@ -47,7 +47,7 @@ beforeEach(() => {
    process.env.APP_SETTINGS_ENCRYPTION_KEY = Buffer.alloc(32, 5).toString(
       'base64'
    )
-   process.env.APP_URL = 'https://avaluashop.vercel.app'
+   process.env.APP_URL = 'https://avalunashop.vercel.app'
    resetPrismaMock()
    prismaMock.paymentProvider.findUnique.mockResolvedValue(providerRow())
 })
@@ -168,7 +168,7 @@ describe('Tabapay adapter configuration', () => {
 
       const form = requestInit(fetchMock).body as FormData
       expect(form.get('callbackURL')).toBe(
-         'https://avaluashop.vercel.app/api/payments/tabapay/callback'
+         'https://avalunashop.vercel.app/api/payments/tabapay/callback'
       )
 
       process.env.APP_URL = saved.appUrl
@@ -179,7 +179,7 @@ describe('Tabapay adapter configuration', () => {
    it('falls back to the public URL variables and strips a trailing slash', async () => {
       delete process.env.APP_URL
       delete process.env.NEXT_PUBLIC_URL
-      process.env.NEXT_PUBLIC_APP_URL = 'https://avaluashop.vercel.app/'
+      process.env.NEXT_PUBLIC_APP_URL = 'https://avalunashop.vercel.app/'
       const fetchMock = vi.fn((_url: string, _init?: RequestInit) =>
          gatewayResponse({
             responseCode: 1,
@@ -194,7 +194,7 @@ describe('Tabapay adapter configuration', () => {
 
       const form = requestInit(fetchMock).body as FormData
       expect(form.get('callbackURL')).toBe(
-         'https://avaluashop.vercel.app/api/payments/tabapay/callback'
+         'https://avalunashop.vercel.app/api/payments/tabapay/callback'
       )
    })
 
@@ -342,7 +342,7 @@ describe('Tabapay adapter', () => {
       /* The callback is built from the resolved canonical origin, which here
          is `APP_URL` set in `beforeEach`. */
       expect(form.get('callbackURL')).toBe(
-         'https://avaluashop.vercel.app/api/payments/tabapay/callback'
+         'https://avalunashop.vercel.app/api/payments/tabapay/callback'
       )
       expect(form.get('mobile')).toBe('09120000000')
    })

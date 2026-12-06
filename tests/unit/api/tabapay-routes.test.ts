@@ -44,7 +44,7 @@ beforeEach(() => {
       tests/setup.ts to localhost). Clearing it here makes the assertions
       prove that the *configured* production origin is used. */
    delete process.env.NEXT_PUBLIC_URL
-   process.env.APP_URL = 'https://avaluashop.vercel.app'
+   process.env.APP_URL = 'https://avalunashop.vercel.app'
    vi.mocked(validateTabapayConfiguration).mockReturnValue({} as never)
    vi.mocked(isTabapayAmountValid).mockReturnValue(true)
    silenceConsole()
@@ -424,7 +424,7 @@ describe('POST /api/payments/tabapay', () => {
 const callback = () =>
    get(
       {},
-      'https://avaluashop.vercel.app/api/payments/tabapay/callback?token=tabapay-token'
+      'https://avalunashop.vercel.app/api/payments/tabapay/callback?token=tabapay-token'
    )
 
 describe('GET /api/payments/tabapay/callback', () => {
@@ -443,7 +443,7 @@ describe('GET /api/payments/tabapay/callback', () => {
 
       expect(response.status).toBe(303)
       expect(response.headers.get('location')).toBe(
-         'https://avaluashop.vercel.app/checkout?payment=success&orderId=order-1'
+         'https://avalunashop.vercel.app/checkout?payment=success&orderId=order-1'
       )
       expect(verifyTabapayPayment).toHaveBeenCalledWith({
          token: 'tabapay-token',
@@ -506,12 +506,12 @@ describe('GET /api/payments/tabapay/callback', () => {
 
    it('redirects to a failure page when the token is missing', async () => {
       const response = await tabapayCallbackGET(
-         get({}, 'https://avaluashop.vercel.app/api/payments/tabapay/callback')
+         get({}, 'https://avalunashop.vercel.app/api/payments/tabapay/callback')
       )
 
       expect(response.status).toBe(303)
       expect(response.headers.get('location')).toBe(
-         'https://avaluashop.vercel.app/checkout?payment=failed'
+         'https://avalunashop.vercel.app/checkout?payment=failed'
       )
    })
 
@@ -519,7 +519,7 @@ describe('GET /api/payments/tabapay/callback', () => {
       const response = await tabapayCallbackGET(
          get(
             {},
-            `https://avaluashop.vercel.app/api/payments/tabapay/callback?token=${'a'.repeat(129)}`
+            `https://avalunashop.vercel.app/api/payments/tabapay/callback?token=${'a'.repeat(129)}`
          )
       )
 
@@ -538,16 +538,16 @@ describe('GET /api/payments/tabapay/callback', () => {
       const response = await tabapayCallbackGET(
          get(
             {},
-            'https://avaluashop.vercel.app/api/payments/tabapay/callback?token=tabapay-token'
+            'https://avalunashop.vercel.app/api/payments/tabapay/callback?token=tabapay-token'
          )
       )
 
       expect(response.status).toBe(303)
       expect(response.headers.get('location')).toContain(
-         'https://avaluashop.vercel.app/checkout?payment='
+         'https://avalunashop.vercel.app/checkout?payment='
       )
 
-      process.env.APP_URL = 'https://avaluashop.vercel.app'
+      process.env.APP_URL = 'https://avalunashop.vercel.app'
    })
 
    it('redirects to a failure page for an unknown token', async () => {
@@ -556,12 +556,12 @@ describe('GET /api/payments/tabapay/callback', () => {
       const response = await tabapayCallbackGET(
          get(
             {},
-            'https://avaluashop.vercel.app/api/payments/tabapay/callback?token=unknown'
+            'https://avalunashop.vercel.app/api/payments/tabapay/callback?token=unknown'
          )
       )
 
       expect(response.headers.get('location')).toBe(
-         'https://avaluashop.vercel.app/checkout?payment=failed'
+         'https://avalunashop.vercel.app/checkout?payment=failed'
       )
    })
 
@@ -579,12 +579,12 @@ describe('GET /api/payments/tabapay/callback', () => {
       const response = await tabapayCallbackGET(
          get(
             {},
-            'https://avaluashop.vercel.app/api/payments/tabapay/callback?token=tabapay-token'
+            'https://avalunashop.vercel.app/api/payments/tabapay/callback?token=tabapay-token'
          )
       )
 
       expect(response.headers.get('location')).toBe(
-         'https://avaluashop.vercel.app/checkout?payment=success&orderId=order-1'
+         'https://avalunashop.vercel.app/checkout?payment=success&orderId=order-1'
       )
       expect(verifyTabapayPayment).not.toHaveBeenCalled()
    })
@@ -603,7 +603,7 @@ describe('GET /api/payments/tabapay/callback', () => {
       const response = await tabapayCallbackGET(
          get(
             {},
-            'https://avaluashop.vercel.app/api/payments/tabapay/callback?token=tabapay-token'
+            'https://avalunashop.vercel.app/api/payments/tabapay/callback?token=tabapay-token'
          )
       )
 

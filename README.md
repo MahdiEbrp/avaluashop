@@ -1,8 +1,8 @@
-# AvaluaShop — فروشگاه اینترنتی آوالواشاپ
+# AvalunaShop — فروشگاه اینترنتی آوالوناشاپ
 
 <div align="center"><h3>Full-Stack E-Commerce Platform</h3><p>TypeScript · Next.js · Prisma ORM · TailwindCSS</p></div>
 
-AvaluaShop is a complete, RTL/Persian-ready e-commerce platform built as a **single Next.js
+AvalunaShop is a complete, RTL/Persian-ready e-commerce platform built as a **single Next.js
 application**: the customer-facing storefront at `/` and the admin panel at `/admin`. One codebase,
 one build, one deployment.
 
@@ -80,8 +80,8 @@ left-to-right instead, change that one attribute in `src/app/layout.tsx`.
 ## 🏃 Getting started
 
 ```bash
-git clone https://github.com/MahdiEbrp/avaluashop
-cd avaluashop
+git clone https://github.com/MahdiEbrp/avalunashop
+cd avalunashop
 
 # single install — one package, no workspaces
 npm install
@@ -98,7 +98,7 @@ npm run db:push
 ```
 
 No PostgreSQL handy? `bash scripts/dev-db.sh` provisions one for you: it installs the server if it is
-missing, initialises a disposable cluster in `/tmp/avaluashop-pgdata`, starts it on
+missing, initialises a disposable cluster in `/tmp/avalunashop-pgdata`, starts it on
 `127.0.0.1:5432` and pushes the Prisma schema. It is idempotent, so re-running it is free — which is exactly what
 you want after a container restart, when the binaries are gone but the data directory survived.
 
@@ -290,7 +290,7 @@ reserved for provably unreachable guards and each one says why.
 own fixtures: they complete the install wizard on a fresh database (or reuse an existing
 installation), build a real catalog through the admin API and drive a real checkout, so there is no
 seed step. The suites
-default to `postgresql://shop:shop@127.0.0.1:5432/avaluashop`; override with the `DATABASE_URL`
+default to `postgresql://shop:shop@127.0.0.1:5432/avalunashop`; override with the `DATABASE_URL`
 environment variable. `TEST_PORT` changes the port (default `3100`) — the harness refuses to start
 if something already answers there, so you never accidentally test a stale build.
 

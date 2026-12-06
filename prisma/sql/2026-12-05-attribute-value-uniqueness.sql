@@ -37,7 +37,7 @@ DO $$
 BEGIN
     IF current_setting('server_version_num')::int < 150000 THEN
         RAISE EXCEPTION
-            'AvaluaShop requires PostgreSQL 15+ for NULLS NOT DISTINCT attribute values (server is %)',
+            'AvalunaShop requires PostgreSQL 15+ for NULLS NOT DISTINCT attribute values (server is %)',
             current_setting('server_version');
     END IF;
 END $$;

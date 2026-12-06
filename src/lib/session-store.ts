@@ -36,7 +36,7 @@ type MemoryEntries = Map<string, { value: string; expiresAt: number }>
  * same Node.js process, so the state is anchored to `globalThis` instead. That
  * is still per-process — a real multi-instance deployment needs Redis.
  */
-const MEMORY_STORE_KEY = Symbol.for('avaluashop.session.memoryEntries')
+const MEMORY_STORE_KEY = Symbol.for('avalunashop.session.memoryEntries')
 
 function sharedMemoryEntries(): MemoryEntries {
    const holder = globalThis as unknown as Record<

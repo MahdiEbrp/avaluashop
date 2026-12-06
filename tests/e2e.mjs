@@ -1137,7 +1137,7 @@ async function main() {
       body: {
          admin: {
             name: 'Late Admin',
-            email: `late-${Date.now()}@avaluashop.com`,
+            email: `late-${Date.now()}@avalunashop.com`,
             password: 'a-long-enough-password',
             confirmPassword: 'a-long-enough-password',
          },
@@ -1159,7 +1159,7 @@ async function main() {
 
    const testMailAfterInstall = await req('/api/install/test-email', {
       method: 'POST',
-      body: { to: 'owner@avaluashop.com' },
+      body: { to: 'owner@avalunashop.com' },
    })
    check(
       'POST /api/install/test-email → 409 ALREADY_INSTALLED (no SMTP probing)',

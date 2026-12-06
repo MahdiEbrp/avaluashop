@@ -37,7 +37,7 @@ export const IRANIAN_CITIES = [
    'بندرعباس',
 ] as const
 
-const STORAGE_KEY = 'avaluashop:city'
+const STORAGE_KEY = 'avalunashop:city'
 const DEFAULT_CITY = 'تهران'
 
 /* localStorage is the cross-mount source of truth; useSyncExternalStore reads

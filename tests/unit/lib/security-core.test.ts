@@ -115,7 +115,7 @@ describe('cloudinary media URL allowlist & upload signing', () => {
    it('allows safe Cloudinary HTTPS images and clean local raster assets while blocking XSS vectors', () => {
       expect(
          isSafeMediaUrl(
-            'https://res.cloudinary.com/demo/image/upload/v1/avaluashop/bag.webp'
+            'https://res.cloudinary.com/demo/image/upload/v1/avalunashop/bag.webp'
          )
       ).toBe(true)
       expect(isSafeMediaUrl('/banners/hero_1.avif')).toBe(true)
@@ -328,12 +328,12 @@ describe('mail & sms first-party transports', () => {
 
 describe('CSRF defense-in-depth', () => {
    it('validates Sec-Fetch-Site, Origin, Referer, allowedOrigins, and Content-Type', () => {
-      vi.stubEnv('APP_URL', 'https://avaluashop.com')
+      vi.stubEnv('APP_URL', 'https://avalunashop.com')
       vi.stubEnv('NEXT_PUBLIC_APP_URL', 'not-a-valid-url')
 
       const getReq = new NextRequest('http://localhost:3000/api/cart')
       expect(verifyCsrf(getReq)).toBeNull()
-      expect(allowedOrigins(getReq).has('https://avaluashop.com')).toBe(true)
+      expect(allowedOrigins(getReq).has('https://avalunashop.com')).toBe(true)
 
       /* Cross-site Fetch Metadata blocked */
       expect(
@@ -369,7 +369,7 @@ describe('CSRF defense-in-depth', () => {
          verifyCsrf(
             new NextRequest('http://localhost:3000/api/cart', {
                method: 'DELETE',
-               headers: { referer: 'https://avaluashop.com/cart' },
+               headers: { referer: 'https://avalunashop.com/cart' },
             })
          )
       ).toBeNull()
