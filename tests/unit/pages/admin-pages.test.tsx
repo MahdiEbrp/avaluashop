@@ -333,6 +333,44 @@ describe('admin list pages', () => {
       expect(screen.queryAllByText('کیف')).toHaveLength(0)
    })
 
+   it('products list keeps every pager prop serialisable', async () => {
+      prismaMock.product.count.mockResolvedValue(2)
+      prismaMock.product.findMany.mockResolvedValue([product])
+      prismaMock.category.findMany.mockResolvedValue([category])
+      prismaMock.brand.findMany.mockResolvedValue([brand])
+
+      const element = await ProductsPage()
+
+      /* The App Router refuses to pass a function from a Server Component to a
+         Client Component. `@testing-library/react` renders the tree directly
+         and never crosses that boundary, so it cannot catch this — that is how
+         `/admin/products` answered 500 in production with every test green.
+         Walk the element tree and assert no function prop is headed for a
+         client boundary. */
+      const functions: string[] = []
+      const walk = (node: unknown, path: string) => {
+         if (node === null || typeof node !== 'object') return
+         if (Array.isArray(node)) {
+            for (const [index, child] of node.entries()) {
+               walk(child, `${path}[${index}]`)
+            }
+            return
+         }
+
+         const candidate = node as {
+            props?: Record<string, unknown>
+            children?: unknown
+         }
+         for (const [key, value] of Object.entries(candidate.props ?? {})) {
+            if (typeof value === 'function') functions.push(`${path}.${key}`)
+         }
+         walk(candidate.props?.children, path)
+      }
+      walk(element, 'page')
+
+      expect(functions).toEqual([])
+   })
+
    it('products list', async () => {
       prismaMock.product.count.mockResolvedValue(2)
       prismaMock.product.findMany.mockResolvedValue([

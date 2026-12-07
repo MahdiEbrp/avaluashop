@@ -26,16 +26,46 @@ export interface PaginationBarProps {
    pageSize: number
    /** Rows after filters — the number the range sentence counts to. */
    total: number
-   /** Builds a URL for a page, keeping every other query parameter. */
-   pageHref: (page: number) => string
    /**
-    * Builds a URL for the current filters at a different page size. Required:
-    * the picker resets to page 1, and a caller that cannot express that would
-    * silently drop the size the user just chose.
+    * A URL template holding `{page}`, e.g. `/admin/products?stock=low&page={page}`.
+    *
+    * This is a string, not a function, on purpose: every caller of this bar is
+    * a Server Component, and React cannot serialise a function across the
+    * server/client boundary — passing one threw «Functions cannot be passed
+    * directly to Client Components» and took `/admin/products` down with a 500.
+    * The template carries the same information (the current filters) in a
+    * shape that survives the boundary.
     */
-   sizeHref: (size: number) => string
+   hrefTemplate: string
+   /**
+    * A URL template holding `{size}`, e.g.
+    * `/admin/products?stock=low&per={size}`. The picker goes to page 1, so the
+    * template must not carry a `page` parameter.
+    */
+   sizeTemplate: string
    /** Rendered between the range sentence and the pager (the CSV button). */
    actions?: React.ReactNode
+}
+
+/**
+ * Substitutes `{key}` placeholders; the values are always plain numbers.
+ *
+ * The encoded spelling is handled too: `URLSearchParams` percent-encodes the
+ * braces, so a template built with it arrives holding `%7Bpage%7D` and a plain
+ * `{page}` search would silently find nothing and leave a raw placeholder in
+ * the href.
+ */
+export function fillTemplate(
+   template: string,
+   values: Record<string, number>
+): string {
+   let out = template
+   for (const [key, value] of Object.entries(values)) {
+      out = out
+         .replaceAll(`{${key}}`, String(value))
+         .replaceAll(encodeURIComponent(`{${key}}`), String(value))
+   }
+   return out
 }
 
 /**
@@ -51,15 +81,15 @@ export function PaginationBar({
    page,
    pageSize,
    total,
-   pageHref,
-   sizeHref,
+   hrefTemplate,
+   sizeTemplate,
    actions,
 }: Readonly<PaginationBarProps>) {
    const totalPages = Math.max(1, Math.ceil(total / pageSize))
    const from = total === 0 ? 0 : (page - 1) * pageSize + 1
    const to = Math.min(page * pageSize, total)
-
-
+   const pageHref = (next: number) => fillTemplate(hrefTemplate, { page: next })
+   const sizeHref = (size: number) => fillTemplate(sizeTemplate, { size })
 
    return (
       <div className="flex flex-col gap-3 text-xs sm:flex-row sm:items-center sm:justify-between">

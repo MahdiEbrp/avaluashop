@@ -95,19 +95,42 @@ export function activeProductTab(params: ProductSearchParams): string {
 }
 
 /**
- * A URL for one page of the same list. Empty values are dropped so the address
- * bar stays readable and two paths to the same view are not two cache keys.
+ * A URL template for the same list at another page, with `{page}` left for the
+ * pager to fill in.
+ *
+ * Empty values are dropped so the address bar stays readable. The result is a
+ * *string*, not a builder function: `PaginationBar` is a Client Component, and
+ * a function handed to it from this Server Component is not serialisable —
+ * that mismatch is what answered 500 on `/admin/products`.
  */
-export function buildProductPageUrl(
-   params: ProductSearchParams,
-   page: number
+export function buildProductPageHrefTemplate(
+   params: ProductSearchParams
 ): string {
    const query = new URLSearchParams()
-   for (const [key, value] of Object.entries({ ...params, page: String(page) })) {
+   for (const [key, value] of Object.entries(params)) {
+      /* `per` rides along: paging without it would silently reset the size. */
       if (value) query.set(key, value)
    }
+   query.set('page', '{page}')
 
-   /* `page` is always set, so the query string is never empty and there is no
-      bare-path arm to get wrong. */
+   return `/admin/products?${query.toString()}`
+}
+
+/**
+ * A URL template for the same list at another page size, with `{size}` left
+ * for the picker. The page is pinned to 1 on purpose: staying on page 3 after
+ * a resize can land the user on a page that no longer exists.
+ */
+export function buildProductSizeHrefTemplate(
+   params: ProductSearchParams
+): string {
+   const query = new URLSearchParams()
+   for (const [key, value] of Object.entries(params)) {
+      /* `page` is replaced by the pinned 1 below, not carried through. */
+      if (key !== 'page' && key !== 'per' && value) query.set(key, value)
+   }
+   query.set('per', '{size}')
+   query.set('page', '1')
+
    return `/admin/products?${query.toString()}`
 }

@@ -1,6 +1,7 @@
 import { ProductsFilters } from '@/app/admin/(dashboard)/products/components/filters'
 import {
    PaginationBar,
+   fillTemplate,
    pageWindow,
 } from '@/components/admin/shared/pagination-bar'
 import { render, screen, waitFor, within } from '@testing-library/react'
@@ -263,8 +264,10 @@ describe('page window', () => {
    })
 })
 
-const noop = (page: number) => `/admin/products?page=${page}`
-const noopSize = (size: number) => `/admin/products?per=${size}`
+/* Templates, not builders: `PaginationBar` is a Client Component, so a
+   function prop would fail to serialise across the server boundary. */
+const PAGE_TEMPLATE = '/admin/products?page={page}'
+const SIZE_TEMPLATE = '/admin/products?per={size}'
 
 describe('pagination bar', () => {
 
@@ -275,8 +278,8 @@ describe('pagination bar', () => {
             page={2}
             pageSize={25}
             total={124}
-            pageHref={noop}
-            sizeHref={noopSize}
+            hrefTemplate={PAGE_TEMPLATE}
+            sizeTemplate={SIZE_TEMPLATE}
          />
       )
 
@@ -291,8 +294,8 @@ describe('pagination bar', () => {
             page={1}
             pageSize={25}
             total={0}
-            pageHref={noop}
-            sizeHref={noopSize}
+            hrefTemplate={PAGE_TEMPLATE}
+            sizeTemplate={SIZE_TEMPLATE}
          />
       )
 
@@ -305,8 +308,8 @@ describe('pagination bar', () => {
             page={1}
             pageSize={25}
             total={75}
-            pageHref={noop}
-            sizeHref={noopSize}
+            hrefTemplate={PAGE_TEMPLATE}
+            sizeTemplate={SIZE_TEMPLATE}
          />
       )
 
@@ -323,8 +326,8 @@ describe('pagination bar', () => {
             page={1}
             pageSize={25}
             total={10}
-            pageHref={noop}
-            sizeHref={noopSize}
+            hrefTemplate={PAGE_TEMPLATE}
+            sizeTemplate={SIZE_TEMPLATE}
          />
       )
 
@@ -347,8 +350,8 @@ describe('pagination bar', () => {
             page={1}
             pageSize={25}
             total={200}
-            pageHref={noop}
-            sizeHref={noopSize}
+            hrefTemplate={PAGE_TEMPLATE}
+            sizeTemplate={SIZE_TEMPLATE}
          />
       )
 
@@ -367,8 +370,8 @@ describe('pagination bar', () => {
             page={1}
             pageSize={25}
             total={124}
-            pageHref={noop}
-            sizeHref={noopSize}
+            hrefTemplate={PAGE_TEMPLATE}
+            sizeTemplate={SIZE_TEMPLATE}
             actions={<button type="button">خروجی</button>}
          />
       )
@@ -461,12 +464,79 @@ describe('page size bounds', () => {
       expect(parseProductPage('2.5')).toBe(2)
    })
 
-   it('builds a bare path when every parameter is empty', async () => {
-      const { buildProductPageUrl } = await import(
+   it('builds a page template with no filters', async () => {
+      const { buildProductPageHrefTemplate } = await import(
          '@/lib/admin/product-filters'
       )
 
-      expect(buildProductPageUrl({}, 1)).toBe('/admin/products?page=1')
+      expect(buildProductPageHrefTemplate({})).toBe(
+         '/admin/products?page=%7Bpage%7D'
+      )
+   })
+
+   it('carries the active filters into the page template', async () => {
+      const { buildProductPageHrefTemplate } = await import(
+         '@/lib/admin/product-filters'
+      )
+
+      const template = buildProductPageHrefTemplate({
+         stock: 'low',
+         availability: 'available',
+      })
+
+      expect(template).toContain('stock=low')
+      expect(template).toContain('availability=available')
+      expect(template).toContain('page=%7Bpage%7D')
+   })
+
+   it('carries the page size into a page link', async () => {
+      const { buildProductPageHrefTemplate } = await import(
+         '@/lib/admin/product-filters'
+      )
+
+      /* Dropping `per` here would silently reset the size on every page
+         change; the tests for the page already pin this. */
+      expect(buildProductPageHrefTemplate({ per: '50' })).toContain('per=50')
+   })
+
+   it('pins the size template to page 1 and keeps the filters', async () => {
+      const { buildProductSizeHrefTemplate } = await import(
+         '@/lib/admin/product-filters'
+      )
+
+      const template = buildProductSizeHrefTemplate({
+         page: '3',
+         per: '25',
+         stock: 'low',
+      })
+
+      /* Resizing off page 3 could land the user on a page that no longer
+         exists, so the template pins page 1 rather than carrying the old one. */
+      expect(template).toContain('page=1')
+      expect(template).not.toContain('page=3')
+      expect(template).toContain('per=%7Bsize%7D')
+      expect(template).toContain('stock=low')
+   })
+})
+
+describe('url templates', () => {
+   it('substitutes a plain placeholder', () => {
+      expect(fillTemplate('/a?page={page}', { page: 3 })).toBe('/a?page=3')
+   })
+
+   it('substitutes a percent-encoded placeholder', () => {
+      /* `URLSearchParams` encodes the braces, so this is the spelling a
+         template actually arrives in. Without this arm the href would keep a
+         literal `%7Bpage%7D` and every page link would go to page 1. */
+      expect(fillTemplate('/a?page=%7Bpage%7D', { page: 7 })).toBe(
+         '/a?page=7'
+      )
+   })
+
+   it('fills every placeholder in a multi-parameter template', () => {
+      expect(
+         fillTemplate('/a?size=%7Bsize%7D&page={page}', { size: 50, page: 2 })
+      ).toBe('/a?size=50&page=2')
    })
 })
 
