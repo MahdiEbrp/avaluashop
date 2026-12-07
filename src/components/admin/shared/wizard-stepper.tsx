@@ -70,7 +70,11 @@ export function WizardStepper({
       <nav
          aria-label={label}
          className={cn(
-            'bg-background/85 sticky top-14 z-20 -mx-4 border-b border-border px-4 py-2.5 backdrop-blur-xl sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8',
+            /* `top-0`, not the old `top-14`: the shell's `<main>` is now the
+               scroll container, so its top edge already sits below the 56px
+               topbar. The negative inline margins still bleed the bar to the
+               full width of that container, canceling the gutter `main` adds. */
+            'bg-background/85 sticky top-0 z-20 -mx-4 border-b border-border px-4 py-2.5 backdrop-blur-xl sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8',
             className
          )}
       >

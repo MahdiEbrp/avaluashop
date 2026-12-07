@@ -12,7 +12,7 @@ export default async function NewProductPage() {
 
    return (
       <div className="flex-col">
-         <div className="flex-1 space-y-4 pt-6 pb-12">
+         <div className="flex-1 space-y-5 pb-12">
             <ProductForm
                categories={categories}
                brands={brands}

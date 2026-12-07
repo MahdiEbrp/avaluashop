@@ -82,7 +82,10 @@ export function AdminSidebar({
    return (
       <aside
          className={cn(
-            'bg-card sticky top-0 flex h-dvh shrink-0 flex-col border-e border-border transition-all',
+            /* No `overflow-hidden` here: the account menu deliberately opens
+               *outside* the collapsed rail, so the aside must not clip it. The
+               nav below owns its own overflow instead. */
+            'bg-card flex h-full shrink-0 flex-col border-e border-border transition-all duration-200',
             collapsed ? SIDEBAR_COLLAPSED : SIDEBAR_WIDTH
          )}
       >
@@ -115,9 +118,12 @@ export function AdminSidebar({
          </div>
 
          {/* Groups */}
+         {/* `scrollbar-none` was hiding the one cue that told you there was
+             more nav below. The nav keeps its own scroll; the bar is thin and
+             only appears when the list actually overflows. */}
          <nav
             aria-label={t('sectionsAria')}
-            className="scrollbar-none flex-1 overflow-y-auto px-2 py-3"
+            className="admin-scrollbar flex-1 overflow-y-auto overflow-x-hidden px-2 py-3"
          >
             {groups.map((group, index) => (
                <div key={group.titleKey ?? `group-${index}`} className="mb-1">
@@ -307,7 +313,17 @@ function AccountMenu({
          {open ? (
             <div
                role="menu"
-               className="bg-popover text-popover-foreground shadow-popover absolute inset-x-0 bottom-full z-50 mb-2 overflow-hidden rounded-lg border border-border p-1"
+               className={cn(
+                  'bg-popover text-popover-foreground shadow-popover absolute bottom-full z-50 mb-2 overflow-hidden rounded-lg border border-border p-1',
+                  /* Collapsed: the sidebar is 72px, so a menu pinned to
+                     `inset-x-0` would be 56px wide and squeeze the three theme
+                     buttons down to icons with nowhere to put their labels.
+                     Anchor it to the sidebar's inner edge and give it a usable
+                     width instead. */
+                  collapsed
+                     ? 'start-0 w-56'
+                     : 'inset-x-0'
+               )}
             >
                <Link
                   href="/"
@@ -340,15 +356,19 @@ function AccountMenu({
                         onClick={() => {
                            setTheme(value)
                         }}
+                        /* `min-w-0` lets the label truncate instead of
+                           forcing the column wider than its third. */
                         className={cn(
-                           'flex flex-col items-center gap-1 rounded-sm py-2 text-xs transition-colors',
+                           'flex min-w-0 flex-col items-center gap-1.5 rounded-sm px-1 py-2 text-xs transition-colors',
                            resolvedTheme === value
                               ? 'bg-accent text-accent-foreground font-semibold'
                               : 'hover:bg-secondary text-muted-foreground'
                         )}
                      >
-                        <Icon className="size-4" aria-hidden />
-                        {t(key as never)}
+                        <Icon className="size-4 shrink-0" aria-hidden />
+                        <span className="w-full truncate text-center">
+                           {t(key as never)}
+                        </span>
                      </button>
                   ))}
                </div>

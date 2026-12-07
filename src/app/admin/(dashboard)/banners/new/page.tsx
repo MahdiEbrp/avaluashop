@@ -13,7 +13,7 @@ export default async function NewBannerPage() {
 
    return (
       <div className="flex-col">
-         <div className="flex-1 space-y-4 py-6">
+         <div className="flex-1 space-y-5 pb-12">
             <AdminPageHeader
                title="بنر جدید"
                backHref="/admin/banners"

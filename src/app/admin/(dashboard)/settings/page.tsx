@@ -98,7 +98,7 @@ export default function SettingsPage() {
 
    if (!settings) {
       return (
-         <main className="mx-auto max-w-3xl py-10" dir="rtl">
+         <div className="mx-auto max-w-3xl pb-12 pt-2" dir="rtl">
             <h1 className="text-2xl font-bold">{t('title')}</h1>
             <p role="alert" className="mt-4 rounded-lg border p-4 text-sm">
                {message || t('unavailable')}
@@ -112,7 +112,7 @@ export default function SettingsPage() {
             >
                {commonT('retry')}
             </button>
-         </main>
+         </div>
       )
    }
 
@@ -164,7 +164,7 @@ export default function SettingsPage() {
    }
 
    return (
-      <main className="mx-auto max-w-3xl space-y-6 py-8" dir="rtl">
+      <div className="mx-auto max-w-3xl space-y-6 pb-12 pt-2" dir="rtl">
          <header>
             <p className="text-sm text-muted-foreground">
                {t('storeManagement')}
@@ -352,6 +352,6 @@ export default function SettingsPage() {
                </button>
             </div>
          </form>
-      </main>
+      </div>
    )
 }

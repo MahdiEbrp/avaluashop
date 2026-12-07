@@ -168,7 +168,7 @@ const ProductPage = async ({
 
    return (
       <div className="flex-col">
-         <div className="flex-1 pt-6 pb-12">
+         <div className="flex-1 space-y-5 pb-12">
             <div className="flex items-center justify-between">
                <Heading
                   title={t('detailTitle')}

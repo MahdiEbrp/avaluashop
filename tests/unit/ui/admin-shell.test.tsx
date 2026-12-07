@@ -1,5 +1,6 @@
 import { AdminSidebar } from '@/components/admin/admin-sidebar'
 import { AdminTopbar } from '@/components/admin/admin-topbar'
+import { AdminShell } from '@/app/admin/(dashboard)/shell'
 import {
    CommandPalette,
    useCommandPalette,
@@ -730,6 +731,42 @@ describe('keyboard shortcuts', () => {
 })
 
 describe('sidebar edge cases', () => {
+   it('keeps a scrollbar on the nav instead of hiding it', () => {
+      const { container } = render(<AdminSidebar user={{ name: 'ن', email: 'n@e.c' }} />)
+
+      /* The nav is the one place that overflows; `scrollbar-none` used to hide
+         the only cue that more items existed below the fold. */
+      const nav = screen.getByRole('navigation', { name: 'بخش‌های پنل مدیریت' })
+      expect(nav).toHaveClass('admin-scrollbar')
+      expect(nav).not.toHaveClass('scrollbar-none')
+      expect(container.querySelector('aside')).not.toHaveClass('sticky')
+   })
+
+   it('gives the collapsed account menu a readable width outside the rail', async () => {
+      const user = userEvent.setup()
+      globalThis.localStorage.setItem('admin:sidebar', 'collapsed')
+      render(<AdminSidebar user={{ name: 'ن', email: 'n@e.c' }} />)
+
+      await user.click(screen.getByRole('button', { name: 'منوی حساب کاربری' }))
+
+      const menu = screen.getByRole('menu')
+      /* A 72px rail cannot host a 3-column theme picker, so the menu opens at
+         a fixed width from the rail's inner edge rather than `inset-x-0`. */
+      expect(menu).toHaveClass('w-56', 'start-0', 'bottom-full')
+      expect(menu).not.toHaveClass('inset-x-0')
+   })
+
+   it('stretches the account menu to the full rail when expanded', async () => {
+      const user = userEvent.setup()
+      render(<AdminSidebar user={{ name: 'ن', email: 'n@e.c' }} />)
+
+      await user.click(screen.getByRole('button', { name: 'منوی حساب کاربری' }))
+
+      const menu = screen.getByRole('menu')
+      expect(menu).toHaveClass('inset-x-0', 'bottom-full')
+      expect(menu).not.toHaveClass('w-56')
+   })
+
    it('renders the collapsed rail without labels', () => {
       globalThis.localStorage.setItem('admin:sidebar', 'collapsed')
 
@@ -787,5 +824,37 @@ describe('account menu escape handling', () => {
       await user.keyboard('a')
 
       expect(screen.getByRole('menu')).toBeInTheDocument()
+   })
+})
+
+describe('shell scroll ownership', () => {
+   it('locks the viewport and makes main the only scroller', () => {
+      const { container } = render(
+         <AdminShell user={{ name: 'ن', email: 'n@e.c' }} sidebar={<aside />}>
+            <p>محتوا</p>
+         </AdminShell>
+      )
+
+      /* `min-h-dvh` let the shell grow past the viewport, so the sidebar
+         (sticky, h-dvh) slid its bottom group out of reach and the page
+         scrolled as a whole instead of only the content column. */
+      const root = container.firstElementChild as HTMLElement
+      expect(root).toHaveClass('h-dvh', 'overflow-hidden')
+      expect(root).not.toHaveClass('min-h-dvh')
+
+      const main = screen.getByRole('main')
+      expect(main).toHaveClass('admin-scrollbar', 'overflow-y-auto')
+      expect(main).toHaveClass('px-4', 'sm:px-6', 'lg:px-8')
+   })
+
+   it('puts the gutter on main so unwrapped pages still get it', () => {
+      render(
+         <AdminShell user={{ name: 'ن', email: 'n@e.c' }} sidebar={<aside />}>
+            {/* a page that never uses `AdminPage` */}
+            <div className="flex-col" />
+         </AdminShell>
+      )
+
+      expect(screen.getByRole('main')).toHaveClass('px-4')
    })
 })
