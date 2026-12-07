@@ -25,7 +25,12 @@ import { EllipsisVerticalIcon, Trash2Icon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useParams, useRouter } from 'next/navigation'
 import * as React from 'react'
-import { type FieldErrors, type Resolver, useForm } from 'react-hook-form'
+import {
+   type FieldErrors,
+   type Resolver,
+   useForm,
+   useWatch,
+} from 'react-hook-form'
 import { toast } from 'react-hot-toast'
 
 import { StepBasic } from './steps/step-basic'
@@ -314,7 +319,10 @@ export const ProductForm: React.FC<ProductFormProps> = ({
       }
    }
 
-   const values = form.watch()
+   /* `form.watch()` reads the whole form on every render, which React Compiler
+      cannot memoise — it bails out of compiling the component. `useWatch`
+      subscribes to the same values through the supported hook. */
+   const values = useWatch({ control: form.control }) as ProductFormValues
 
    const readiness = [
       {
