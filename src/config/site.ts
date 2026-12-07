@@ -25,7 +25,7 @@ const config = {
       site: siteUrl,
       support: 'mailto:hello@avalunashop.com',
       instagram: 'https://instagram.com/avalunashop',
-      github: 'https://github.com/avalunashop',
+      github: 'https://github.com/MahdiEbrp/avalunashop',
    },
 }
 
