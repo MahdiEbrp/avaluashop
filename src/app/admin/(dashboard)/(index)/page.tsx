@@ -62,7 +62,7 @@ export default async function DashboardPage({
             <div className="flex-1 space-y-4 pt-4 sm:pt-6">
                {/* ۱) خوشامد + انتخاب بازه */}
                <header className="flex flex-wrap items-center justify-between gap-3">
-                  <h1 className="text-2xl font-semibold tracking-tight">
+                  <h1 className="text-2xl font-semibold tracking-normal">
                      {t('greeting', { date: greetingDateLabel() })}
                   </h1>
                   <RangeSelector
@@ -102,7 +102,7 @@ export default async function DashboardPage({
          <div className="flex-1 space-y-4 pt-4 sm:pt-6">
             {/* ۱) خوشامد + انتخاب بازه */}
             <header className="flex flex-wrap items-center justify-between gap-3">
-               <h1 className="text-2xl font-semibold tracking-tight">
+               <h1 className="text-2xl font-semibold tracking-normal">
                   {t('greeting', { date: greetingDateLabel() })}
                </h1>
                <RangeSelector

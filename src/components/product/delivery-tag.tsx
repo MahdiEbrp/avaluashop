@@ -41,7 +41,7 @@ export function DeliveryTag({
    return (
       <span
          className={cn(
-            'inline-flex items-center gap-1 rounded-md bg-warning-soft px-1.5 py-0.5 text-3xs font-bold leading-4 text-warning-foreground ring-1 ring-inset ring-warning/40',
+            'inline-flex items-center gap-1 rounded-md bg-warning-soft px-1.5 py-0.5 text-xs font-bold leading-4 text-warning-foreground ring-1 ring-inset ring-warning/40',
             className
          )}
       >

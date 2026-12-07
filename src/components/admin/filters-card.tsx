@@ -72,7 +72,7 @@ export function FiltersCard({
                   <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-secondary text-secondary-foreground">
                      <ListFilterIcon className="h-4 w-4" aria-hidden="true" />
                   </span>
-                  <span className="text-sm font-semibold tracking-tight">
+                  <span className="text-sm font-semibold tracking-normal">
                      {title}
                   </span>
                   {activeCount > 0 ? (

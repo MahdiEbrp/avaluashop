@@ -68,7 +68,7 @@ export function UsersTable({
                         <td className="px-3 py-3">
                            <Badge
                               tone={
-                                 item.type === 'owner' ? 'success' : 'secondary'
+                                 item.type === 'owner' ? 'success' : 'neutral'
                               }
                            >
                               {t(item.type)}
@@ -96,7 +96,7 @@ export function UsersTable({
                   <div className="flex items-center justify-between">
                      <h3 className="font-semibold">{item.name || '—'}</h3>
                      <Badge
-                        tone={item.type === 'owner' ? 'success' : 'secondary'}
+                        tone={item.type === 'owner' ? 'success' : 'neutral'}
                      >
                         {t(item.type)}
                      </Badge>

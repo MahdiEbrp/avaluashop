@@ -49,13 +49,13 @@ export function OtherSellersList({
                            <DeliveryTag
                               isFastDelivery={offer.deliveryDays <= 1}
                               variant="row"
-                              className="text-3xs"
+                              className="text-xs"
                            />
                         </div>
                      </div>
                      <div className="flex flex-col items-end gap-1">
                         <PriceTag price={breakdown.price} size="sm" />
-                        <span className="text-3xs text-muted-foreground">
+                        <span className="text-xs text-muted-foreground">
                            ارسال {faDigits.format(offer.deliveryDays)}روزه
                         </span>
                      </div>

@@ -120,7 +120,7 @@ function Recomendations({
                            </div>
                            <div className="p-5">
                               <div className="w-full">
-                                 <h5 className="mb-3 text-justify font-medium tracking-tight text-foreground dark:text-white">
+                                 <h5 className="mb-3 text-justify font-medium tracking-normal text-foreground dark:text-white">
                                     {title}
                                  </h5>
                                  <p className="block text-sm text-foreground dark:text-muted-foreground">

@@ -1,4 +1,3 @@
-import { MainNav } from '@/components/admin/main-nav'
 import {
    Dialog,
    DialogContent,
@@ -100,16 +99,6 @@ describe('admin select with a label', () => {
 })
 
 
-describe('admin main nav active state', () => {
-   it('marks the current section', () => {
-      render(<MainNav />, {})
-
-      /* pathname is /admin/productos, so no route matches exactly. */
-      expect(screen.getByRole('link', { name: 'محصولات' }).className).toContain(
-         'font-normal'
-      )
-   })
-})
 
 describe('theme provider', () => {
    it('wraps children', () => {

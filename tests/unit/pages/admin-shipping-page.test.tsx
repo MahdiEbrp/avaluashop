@@ -327,9 +327,7 @@ describe('admin shipping page', () => {
       )
    })
 
-   it('asks before disabling and sends DELETE when confirmed', async () => {
-      const confirmMock = vi.fn(() => true)
-      vi.stubGlobal('confirm', confirmMock)
+   it('asks in a dialog, then sends DELETE when confirmed', async () => {
       const fetchMock = stubFetch(
          jsonResponse([flat]),
          jsonResponse({ deleted: true }),
@@ -340,7 +338,16 @@ describe('admin shipping page', () => {
 
       fireEvent.click(await screen.findByRole('button', { name: 'حذف / توقف' }))
 
-      expect(confirmMock).toHaveBeenCalled()
+      /* The confirm is an in-app dialog now: it carries the method's name and
+         a verb that says what will happen, neither of which `confirm()` can. */
+      const dialog = await screen.findByRole('dialog')
+      expect(dialog).toHaveTextContent(flat.title)
+      expect(
+         within(dialog).getByRole('button', { name: 'حذف / توقف' })
+      ).toBeInTheDocument()
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'حذف / توقف' }))
+
       await waitFor(() => {
          expect(fetchMock.mock.calls[1][1]?.method).toBe('DELETE')
       })
@@ -349,29 +356,30 @@ describe('admin shipping page', () => {
       )
    })
 
-   it('does nothing when the operator cancels the confirmation', async () => {
-      const confirmMock = vi.fn(() => false)
-      vi.stubGlobal('confirm', confirmMock)
+   it('sends nothing when the operator cancels the dialog', async () => {
       const fetchMock = stubFetch(jsonResponse([flat]))
 
       render(<ShippingPage />)
 
       fireEvent.click(await screen.findByRole('button', { name: 'حذف / توقف' }))
 
-      expect(confirmMock).toHaveBeenCalled()
+      const dialog = await screen.findByRole('dialog')
+      fireEvent.click(within(dialog).getByRole('button', { name: 'انصراف' }))
+
+      await waitFor(() => {
+         expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      })
       expect(fetchMock).toHaveBeenCalledTimes(1)
    })
 
    it('reports a failed disable', async () => {
-      vi.stubGlobal(
-         'confirm',
-         vi.fn(() => true)
-      )
       stubFetch(jsonResponse([flat]), jsonResponse({}, false))
 
       render(<ShippingPage />)
 
       fireEvent.click(await screen.findByRole('button', { name: 'حذف / توقف' }))
+      const dialog = await screen.findByRole('dialog')
+      fireEvent.click(within(dialog).getByRole('button', { name: 'حذف / توقف' }))
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
          'غیرفعال‌سازی روش ارسال انجام نشد.'
@@ -636,5 +644,28 @@ describe('shipping filters and pagination', () => {
       expect(routerMock.push).toHaveBeenCalledWith(
          '/admin/shipping?status=active&page=1'
       )
+   })
+})
+
+describe('disable dialog dismissal', () => {
+   it('clears the pending method when the dialog is dismissed with Escape', async () => {
+      stubFetch(jsonResponse([flat]))
+
+      render(<ShippingPage />)
+
+      fireEvent.click(await screen.findByRole('button', { name: 'حذف / توقف' }))
+      const dialog = await screen.findByRole('dialog')
+
+      fireEvent.keyDown(dialog, { key: 'Escape' })
+
+      await waitFor(() => {
+         expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      })
+
+      /* Reopening starts clean: the next confirm targets the method the user
+         picked now, not the one from the dismissed dialog. */
+      fireEvent.click(screen.getByRole('button', { name: 'حذف / توقف' }))
+      expect(await screen.findByRole('dialog')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'انصراف' }))
    })
 })

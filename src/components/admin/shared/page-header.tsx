@@ -12,11 +12,17 @@ interface AdminPageHeaderProps {
    /** Primary actions rendered at the inline-end edge of the header. */
    actions?: ReactNode
    className?: string
+   /** Rendered between the title block and the actions (tabs, filters). */
+   children?: ReactNode
 }
 
 /**
- * Standard admin page header: optional deterministic back link, title,
- * description and an action slot. RTL-aware — the back arrow points right.
+ * The one page header. There used to be three styles — `Heading`, this one and
+ * a hand-rolled `<h2>` in a dozen pages — which is why no two admin screens
+ * agreed on a title size.
+ *
+ * `h1` is 24px semibold, the description is 13px grey, and the action slot
+ * sits at the inline-end edge. Exactly one `h1` per page: this is it.
  */
 export function AdminPageHeader({
    title,
@@ -25,31 +31,37 @@ export function AdminPageHeader({
    backLabel,
    actions,
    className,
+   children,
 }: Readonly<AdminPageHeaderProps>) {
    return (
-      <div className={cn('space-y-2', className)}>
+      <div className={cn('flex flex-col gap-4', className)}>
          {backHref ? (
             <Link
                href={backHref}
-               className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition hover:text-foreground"
+               className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
             >
-               <ArrowRightIcon className="h-4 w-4" aria-hidden="true" />
+               <ArrowRightIcon className="size-4" aria-hidden="true" />
                {backLabel}
             </Link>
          ) : null}
          <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-               <h2 className="text-xl font-bold tracking-tight text-balance sm:text-2xl">
+               <h1 className="text-2xl font-semibold text-balance text-foreground">
                   {title}
-               </h2>
+               </h1>
                {description ? (
-                  <p className="mt-0.5 text-xs leading-6 text-muted-foreground">{description}</p>
+                  <p className="mt-1 max-w-2xl text-xs text-muted-foreground">
+                     {description}
+                  </p>
                ) : null}
             </div>
             {actions ? (
-               <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>
+               <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  {actions}
+               </div>
             ) : null}
          </div>
+         {children}
       </div>
    )
 }

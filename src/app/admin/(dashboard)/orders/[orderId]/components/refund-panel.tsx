@@ -90,7 +90,7 @@ export function RefundPanel({
 
    return (
       <section className="mt-4 space-y-3 rounded-lg border border-border p-4 text-sm">
-         <h2 className="text-lg font-bold tracking-wider">{t('refundTitle')}</h2>
+         <h2 className="text-lg font-bold tracking-normal">{t('refundTitle')}</h2>
 
          <dl className="grid gap-2 sm:grid-cols-2">
             <div>

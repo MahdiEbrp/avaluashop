@@ -71,7 +71,7 @@ export function MiniCart({
                               {line.title}
                            </Link>
                            <div className="mt-1 flex items-center justify-between gap-1">
-                              <span className="text-3xs tabular-nums text-muted-foreground">
+                              <span className="text-xs tabular-nums text-muted-foreground">
                                  {faCount.format(line.quantity)} ×
                               </span>
                               <span className="text-2xs font-bold tabular-nums text-foreground">
@@ -83,7 +83,7 @@ export function MiniCart({
                   ))}
                </ul>
                {data.lines.length > 3 ? (
-                  <p className="mt-1 text-center text-3xs text-muted-foreground">
+                  <p className="mt-1 text-center text-xs text-muted-foreground">
                      + {faCount.format(data.lines.length - 3)} کالا
                   </p>
                ) : null}
@@ -94,12 +94,12 @@ export function MiniCart({
                   </span>
                   <span className="text-sm font-extrabold tabular-nums text-foreground">
                      {toman.format(data.subtotal)}
-                     <span className="ms-1 text-3xs font-medium text-muted-foreground">
+                     <span className="ms-1 text-xs font-medium text-muted-foreground">
                         تومان
                      </span>
                   </span>
                </div>
-               <p className="mt-1.5 flex items-center gap-1 text-3xs text-muted-foreground">
+               <p className="mt-1.5 flex items-center gap-1 text-xs text-muted-foreground">
                   <TruckIcon className="h-3.5 w-3.5 shrink-0 text-success" aria-hidden="true" />
                   {freeShippingNote}
                </p>

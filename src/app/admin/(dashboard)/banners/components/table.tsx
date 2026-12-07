@@ -125,7 +125,7 @@ export function BannersTable({
                   <ImageIcon className="h-7 w-7" aria-hidden="true" />
                )}
             </span>
-            <p className="text-base font-semibold tracking-tight">
+            <p className="text-base font-semibold tracking-normal">
                {hasActiveFilters ? t('noMatches') : t('emptyState')}
             </p>
             {hasActiveFilters ? (

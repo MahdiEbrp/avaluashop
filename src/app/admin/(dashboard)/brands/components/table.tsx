@@ -59,7 +59,7 @@ function EmptyState({ hasActiveFilters }: Readonly<{ hasActiveFilters: boolean }
             <span className="grid h-14 w-14 place-items-center rounded-2xl bg-secondary text-muted-foreground">
                <TagIcon className="h-7 w-7" aria-hidden="true" />
             </span>
-            <p className="text-base font-semibold tracking-tight">
+            <p className="text-base font-semibold tracking-normal">
                {brandsT('brandsFreshTitle')}
             </p>
             <p className="max-w-md text-sm leading-6 text-muted-foreground">
@@ -74,7 +74,7 @@ function EmptyState({ hasActiveFilters }: Readonly<{ hasActiveFilters: boolean }
          <span className="grid h-14 w-14 place-items-center rounded-2xl bg-secondary text-muted-foreground">
             <SearchXIcon className="h-7 w-7" aria-hidden="true" />
          </span>
-         <p className="text-base font-semibold tracking-tight">
+         <p className="text-base font-semibold tracking-normal">
             {brandsT('brandsEmptyTitle')}
          </p>
          <p className="max-w-md text-sm leading-6 text-muted-foreground">
@@ -101,7 +101,7 @@ export function BrandTable({
    return (
       <>
          {/* Desktop / tablet table */}
-         <div className="hidden overflow-hidden rounded-xl border border-border bg-card md:block">
+         <div className="bg-card hidden overflow-x-auto rounded-lg border border-border md:block">
             <table className="w-full min-w-160 text-sm">
                <thead className="bg-secondary/50">
                   <tr>
@@ -146,7 +146,7 @@ export function BrandTable({
             {data.map((item) => (
                <li
                   key={item.id}
-                  className="flex items-start gap-3 rounded-xl border border-border bg-card p-3"
+                  className="flex items-start gap-3 rounded-lg border border-border bg-card p-3"
                >
                   <div className="min-w-0 flex-1">
                      <div className="flex items-start justify-between gap-2">

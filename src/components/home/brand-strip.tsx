@@ -48,7 +48,7 @@ export function BrandStrip({
                         {brand.title.trim().slice(0, 1)}
                      </span>
                   )}
-                  <span className="max-w-24 truncate text-3xs font-medium text-muted-foreground">
+                  <span className="max-w-24 truncate text-xs font-medium text-muted-foreground">
                      {brand.title}
                   </span>
                </Link>

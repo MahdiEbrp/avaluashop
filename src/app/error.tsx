@@ -24,7 +24,7 @@ export default function StorefrontError({
             className="h-10 w-10 text-foreground/40"
             aria-hidden
          />
-         <h1 className="text-2xl font-semibold tracking-tight">
+         <h1 className="text-2xl font-semibold tracking-normal">
             {t('storeTitle')}
          </h1>
          <p className="max-w-md text-sm text-foreground/70">

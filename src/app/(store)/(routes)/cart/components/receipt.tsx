@@ -37,7 +37,7 @@ export function Receipt() {
    return (
       <Card variant={loading ? 'loading' : 'default'} dir="rtl">
          <CardHeader className="p-4 pb-0">
-            <h2 className="font-bold tracking-tight">{t('summaryTitle')}</h2>
+            <h2 className="font-bold tracking-normal">{t('summaryTitle')}</h2>
          </CardHeader>
          <CardContent className="p-4">
             <div className="space-y-3 text-sm">

@@ -112,7 +112,7 @@ export function ProductCard({
                   </span>
                )}
                {lowStock ? (
-                  <p className="mt-1 text-3xs font-semibold text-crimson">
+                  <p className="mt-1 text-xs font-semibold text-crimson">
                      فقط {faDigits.format(product.stock)} عدد باقی مانده
                   </p>
                ) : null}

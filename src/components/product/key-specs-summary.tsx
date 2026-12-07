@@ -47,7 +47,7 @@ export function KeySpecsSummary({
                   {iconFor(spec.key)}
                </span>
                <span className="min-w-0">
-                  <dt className="text-3xs text-muted-foreground">
+                  <dt className="text-xs text-muted-foreground">
                      {spec.label}
                   </dt>
                   <dd className="truncate text-xs font-semibold text-foreground">

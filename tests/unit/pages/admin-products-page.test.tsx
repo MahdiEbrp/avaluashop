@@ -1,7 +1,8 @@
 import ProductsPage from '@/app/admin/(dashboard)/products/page'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 
 import { prismaMock } from '../support/db'
+import { stubLocation } from '../support/location'
 
 vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
@@ -77,7 +78,7 @@ describe('admin products page query building', () => {
          stock: { lte: 5 },
       })
       expect(prismaMock.product.findMany).toHaveBeenCalledWith(
-         expect.objectContaining({ skip: 12, take: 12 })
+         expect.objectContaining({ skip: 25, take: 25 })
       )
    })
 
@@ -115,7 +116,13 @@ describe('admin products page query building', () => {
          expect.stringContaining('page=1')
       )
       expect(next).toHaveAttribute('href', expect.stringContaining('page=3'))
-      expect(previous).toHaveAttribute('href', expect.stringContaining('q=Runner'))
+      expect(previous).toHaveAttribute(
+         'href',
+         expect.stringContaining('q=Runner')
+      )
+
+      /* The current page is a span, not a link to itself. */
+      expect(screen.getByText('۲')).toHaveAttribute('aria-current', 'page')
    })
 
    it('disables the next control on the last page', async () => {
@@ -124,9 +131,10 @@ describe('admin products page query building', () => {
       render(await renderPage({ page: '1' }))
 
       expect(screen.queryByRole('link', { name: 'بعدی' })).not.toBeInTheDocument()
-      expect(
-         screen.getByText('بعدی', { selector: 'span[aria-disabled="true"]' })
-      ).toBeInTheDocument()
+      expect(screen.getByLabelText('بعدی')).toHaveAttribute(
+         'aria-disabled',
+         'true'
+      )
    })
 
    it('drops empty-string params from the pagination links', async () => {
@@ -140,9 +148,10 @@ describe('admin products page query building', () => {
    it('disables the previous control on the first page', async () => {
       render(await renderPage({}))
 
-      expect(
-         screen.getByText('قبلی', { selector: 'span[aria-disabled="true"]' })
-      ).toBeInTheDocument()
+      expect(screen.getByLabelText('قبلی')).toHaveAttribute(
+         'aria-disabled',
+         'true'
+      )
    })
 
    it('renders an empty fallback for missing brand and category titles', async () => {
@@ -158,5 +167,139 @@ describe('admin products page query building', () => {
       render(await renderPage({}))
 
       expect(screen.getAllByText('—').length).toBeGreaterThan(0)
+   })
+})
+
+function activeTabIn() {
+   return screen
+      .getAllByRole('tab')
+      .find((tab) => tab.getAttribute('aria-selected') === 'true')
+}
+
+describe('products page segment tabs', () => {
+   /* The tab is derived from the same params the query reads, so there is no
+      second source of truth to fall out of sync with the table. */
+   const activeTab = activeTabIn
+
+   it('lands on همه with no params', async () => {
+      render(await renderPage({}))
+
+      expect(activeTab()).toHaveTextContent('همه')
+   })
+
+   it.each([
+      [{ stock: 'out' }, 'ناموجود'],
+      [{ stock: 'low' }, 'کم‌موجودی'],
+      [{ discount: '1' }, 'تخفیف‌دار'],
+      [{ availability: 'available' }, 'فعال'],
+   ])('selects the tab for %o', async (params, label) => {
+      render(await renderPage(params))
+
+      expect(activeTab()).toHaveTextContent(label)
+   })
+
+   it('lets stock win when several filters are present', async () => {
+      render(await renderPage({ stock: 'out', discount: '1' }))
+
+      /* Precedence matches the order the tabs are read; the URL is the
+         authority either way. */
+      expect(activeTab()).toHaveTextContent('ناموجود')
+   })
+
+   it('treats a whitespace query as no filter at all', async () => {
+      render(await renderPage({ q: ' '.repeat(3) }))
+
+      expect(activeTab()).toHaveTextContent('همه')
+   })
+
+   it('asks the table for the fresh-store empty state until a filter is set', async () => {
+      prismaMock.product.findMany.mockResolvedValue([])
+
+      const { unmount } = render(await renderPage({}))
+      expect(screen.getByText('هنوز محصولی ثبت نشده')).toBeInTheDocument()
+
+      unmount()
+
+      render(await renderPage({ brand: 'br1' }))
+      expect(screen.getByText('محصولی پیدا نشد')).toBeInTheDocument()
+   })
+
+   it('counts the four fixed tallies for the tab labels', async () => {
+      await renderPage({})
+
+      const whereArgs = prismaMock.product.count.mock.calls.map(
+         (call) => call[0]?.where
+      )
+
+      expect(whereArgs).toContainEqual({ isAvailable: true })
+      expect(whereArgs).toContainEqual({ stock: { lte: 5 } })
+      expect(whereArgs).toContainEqual({ stock: 0 })
+      expect(whereArgs).toContainEqual({ discount: { gt: 0 } })
+   })
+})
+
+describe('products page pagination wiring', () => {
+   it('keeps the page size in the page links and resets to page 1 on resize', async () => {
+      /* 100 products at 25 a page is four pages, so page 2 has a next. */
+      render(await renderPage({ per: '25', page: '2', brand: 'br1' }))
+
+      /* The rendered links carry `per`, so paging does not silently resize. */
+      const next = screen.getByRole('link', { name: 'بعدی' })
+      expect(next).toHaveAttribute('href', expect.stringContaining('per=25'))
+      expect(next).toHaveAttribute('href', expect.stringContaining('page=3'))
+
+      /* The bar renders a picker and a count-labelled export. */
+      expect(
+         screen.getByRole('combobox', { name: 'تعداد در صفحه' })
+      ).toHaveValue('25')
+      /* Both the header and the bar offer the export; the bar's is the one
+         that sits beside the range sentence. */
+      expect(
+         screen.getAllByRole('button', { name: /خروجی \(۱۰۰ مورد\)/ }).length
+      ).toBeGreaterThan(0)
+   })
+
+   it('honours a valid page size when querying', async () => {
+      await renderPage({ per: '100' })
+
+      expect(prismaMock.product.findMany).toHaveBeenCalledWith(
+         expect.objectContaining({ take: 100 })
+      )
+   })
+
+   it('ignores a page size outside the offered set', async () => {
+      await renderPage({ per: '7' })
+
+      expect(prismaMock.product.findMany).toHaveBeenCalledWith(
+         expect.objectContaining({ take: 25 })
+      )
+   })
+})
+
+describe('products page size picker', () => {
+   it('builds a page-1 URL that keeps the filters and changes the size', async () => {
+      const assign = vi.fn()
+      /* `stubLocation` copies origin/host, which `next/image` needs. */
+      stubLocation({ assign })
+
+      render(await renderPage({ per: '25', page: '3', brand: 'br1' }))
+
+      const picker = screen.getByRole('combobox', {
+         name: 'تعداد در صفحه',
+      })
+      fireEvent.change(picker, { target: { value: '50' } })
+
+      /* The size is in the URL so the server can see it; paging back to 1
+         stops the user landing on an out-of-range page after a resize. */
+      expect(assign).toHaveBeenCalledWith(
+         expect.stringContaining('per=50')
+      )
+      expect(assign).toHaveBeenCalledWith(
+         expect.stringContaining('page=1')
+      )
+      expect(assign).toHaveBeenCalledWith(
+         expect.stringContaining('brand=br1')
+      )
+      vi.unstubAllGlobals()
    })
 })

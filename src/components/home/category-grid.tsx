@@ -62,7 +62,7 @@ export function CategoryGrid({
                   <span className="line-clamp-2 min-h-8 text-2xs font-semibold leading-4 text-foreground md:text-xs">
                      {category.title}
                   </span>
-                  <span className="text-4xs tabular-nums text-muted-foreground">
+                  <span className="text-xs tabular-nums text-muted-foreground">
                      {countLabel.replace(
                         '{count}',
                         faCount.format(category.productCount)

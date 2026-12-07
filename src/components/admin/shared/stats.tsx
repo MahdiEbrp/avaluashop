@@ -61,7 +61,7 @@ export function AdminStats({ items }: Readonly<{ items: AdminStatItem[] }>) {
                      </dt>
                      <dd
                         className={cn(
-                           'mt-0.5 text-2xl leading-7 font-extrabold tracking-tight tabular-nums',
+                           'mt-0.5 text-2xl leading-7 font-extrabold tracking-normal tabular-nums',
                            toneClasses[tone]
                         )}
                      >

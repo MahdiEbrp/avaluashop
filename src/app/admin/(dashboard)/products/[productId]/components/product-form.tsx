@@ -328,7 +328,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                      >
                         <span
                            aria-hidden="true"
-                           className="flex h-5 w-5 items-center justify-center rounded-full bg-secondary text-3xs tabular-nums"
+                           className="flex h-5 w-5 items-center justify-center rounded-full bg-secondary text-xs tabular-nums"
                         >
                            {reached && !current ? (
                               <CheckIcon className="h-3 w-3" />

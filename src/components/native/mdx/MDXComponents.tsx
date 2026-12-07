@@ -38,7 +38,7 @@ function Callout({ emoji, children }: CalloutProps) {
 
 function Header({ title }: Readonly<{ title: string }>) {
    return (
-      <h2 className="mt-8 scroll-m-20 text-2xl font-semibold tracking-tight">
+      <h2 className="mt-8 scroll-m-20 text-2xl font-semibold tracking-normal">
          {title}
       </h2>
    )

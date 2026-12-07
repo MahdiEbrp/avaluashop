@@ -9,7 +9,7 @@ export default function Step({ number, title }: StepProps) {
          <div className="flex h-8 w-8 items-center justify-center rounded-full border border-border pt-1 font-bold text-primary border-border">
             {number}
          </div>
-         <h3 className="ml-3 font-bold tracking-tight">{title}</h3>
+         <h3 className="ml-3 font-bold tracking-normal">{title}</h3>
       </div>
    )
 }

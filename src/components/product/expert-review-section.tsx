@@ -46,7 +46,7 @@ export function ExpertReviewSection({
                <span className="text-xl font-black leading-none tabular-nums">
                   {faDigits.format(Math.min(10, Math.max(0, review.score)))}
                </span>
-               <span className="text-4xs font-medium">از ۱۰</span>
+               <span className="text-xs font-medium">از ۱۰</span>
             </span>
             <div className="min-w-0 flex-1">
                <h2 className="flex items-center gap-1.5 text-sm font-bold text-foreground md:text-base">
@@ -57,7 +57,7 @@ export function ExpertReviewSection({
                   {review.summary}
                </p>
                {review.author ? (
-                  <p className="mt-1 text-3xs text-muted-foreground">
+                  <p className="mt-1 text-xs text-muted-foreground">
                      {review.author}
                   </p>
                ) : null}

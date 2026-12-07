@@ -262,7 +262,7 @@ export function UserAuthForm({
                   <Input
                      id="otp"
                      dir="ltr"
-                     className="text-start tracking-widest"
+                     className="text-start tracking-normal"
                      placeholder="123456"
                      inputMode="numeric"
                      autoComplete="one-time-code"

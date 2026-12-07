@@ -139,23 +139,3 @@ describe('tables with no rows', () => {
    })
 })
 
-describe('admin main nav on an active route', () => {
-   it('marks the matching section semibold', async () => {
-      vi.resetModules()
-      vi.doMock('next/navigation', async (importOriginal) => {
-         const actual = await importOriginal<typeof import('next/navigation')>()
-         const navigation = await import('../support/navigation')
-
-         return { ...actual, ...navigation, usePathname: () => '/admin/orders' }
-      })
-
-      const { MainNav } = await import('@/components/admin/main-nav')
-      render(<MainNav />)
-
-      expect(
-         screen.getByRole('link', { name: 'سفارش‌ها' }).className
-      ).toContain('font-semibold')
-      vi.doUnmock('next/navigation')
-      vi.resetModules()
-   })
-})

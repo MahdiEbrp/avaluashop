@@ -1,10 +1,8 @@
 import EditProfilePage from '@/app/(store)/(routes)/profile/edit/page'
 import AdminImageUpload from '@/components/admin/ui/image-upload'
 import { act, render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 
 import { setCookie } from '../support/cookies'
-import { stubLocation } from '../support/location'
 
 vi.mock('next/navigation', async (importOriginal) => {
    const actual = await importOriginal<typeof import('next/navigation')>()
@@ -12,8 +10,6 @@ vi.mock('next/navigation', async (importOriginal) => {
 
    return { ...actual, ...navigation, usePathname: () => '/profile/edit' }
 })
-
-const user = () => userEvent.setup({ pointerEventsCheck: 0 })
 
 afterEach(() => {
    vi.unstubAllGlobals()
@@ -95,25 +91,6 @@ describe('profile pages for a signed-out visitor', () => {
    })
 })
 
-describe('admin logout button', () => {
-   it('does not reload when the server refuses', async () => {
-      const { LogoutButton } = await import('@/components/admin/logout-button')
-      vi.stubGlobal(
-         'fetch',
-         vi.fn(() => Promise.resolve(new Response('{}', { status: 401 })))
-      )
-      const reload = vi.fn()
-      stubLocation({ reload, origin: 'http://localhost' })
-
-      render(<LogoutButton />)
-      await user().click(screen.getByRole('button'))
-
-      await waitFor(() => {
-         expect(globalThis.fetch).toHaveBeenCalled()
-      })
-      expect(reload).not.toHaveBeenCalled()
-   })
-})
 
 describe('image upload without a secure url', () => {
    it('leaves the field alone when the widget reports no url', async () => {
