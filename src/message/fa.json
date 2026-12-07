@@ -34,7 +34,11 @@
     "saving": "در حال ذخیره...",
     "delete": "حذف",
     "edit": "ویرایش",
-    "create": "ایجاد"
+    "create": "ایجاد",
+    "pagination": "صفحه‌بندی",
+    "showingRange": "نمایش {from} تا {to} از {total}",
+    "rowsPerPage": "تعداد در صفحه",
+    "goToPage": "رفتن به صفحه"
   },
   "orderStatus": {
     "PendingPayment": "در انتظار پرداخت",
@@ -932,8 +936,6 @@
     "colProduct": "محصول",
     "colFinalPrice": "قیمت پس از تخفیف",
     "colActions": "عملیات",
-    "colStatus": "وضعیت",
-    "statusActive": "فعال",
     "statusInactive": "غیرفعال",
     "stockLowBadge": "کم‌موجود",
     "stockOutBadge": "ناموجود",
@@ -1041,7 +1043,8 @@
     "brandCreatedToast": "برند ایجاد شد و انتخاب شد.",
     "categoryCreatedToast": "دسته‌بندی ایجاد شد و انتخاب شد.",
     "reviewSectionSpecs": "مشخصات و تنوع",
-    "reviewSpecsSummary": "{attributes} مشخصه · {variants} ترکیب تنوع"
+    "reviewSpecsSummary": "{attributes} مشخصه · {variants} ترکیب تنوع",
+    "exportCsvCount": "خروجی ({count} مورد)"
   },
   "adminOrders": {
     "pageTitle": "سفارش‌ها ({count})",

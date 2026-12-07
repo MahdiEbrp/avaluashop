@@ -1,0 +1,113 @@
+import { LOW_STOCK_THRESHOLD } from '@/app/admin/(dashboard)/products/components/constants'
+import type { Prisma } from '@/generated/prisma/client'
+
+/**
+ * The products list's URL contract, in one place.
+ *
+ * The page builds its Prisma `where` from these params, and the CSV route
+ * builds the same `where` from the same params. Keeping one copy means the
+ * export can never disagree with the table about what "filtered" means — a
+ * class of bug that shows up as a file with 52 rows under a button that says
+ * 124.
+ */
+export interface ProductSearchParams {
+   q?: string
+   category?: string
+   brand?: string
+   availability?: string
+   discount?: string
+   stock?: string
+   page?: string
+   per?: string
+}
+
+export function buildProductWhere(
+   params: ProductSearchParams
+): Prisma.ProductWhereInput {
+   const where: Prisma.ProductWhereInput = {}
+
+   const q = params.q?.trim()
+   if (q) {
+      where.OR = [
+         { title: { contains: q, mode: 'insensitive' } },
+         { id: { equals: q } },
+      ]
+   }
+
+   if (params.category) {
+      where.categories = { some: { id: params.category } }
+   }
+   if (params.brand) where.brandId = params.brand
+   if (params.availability === 'available') where.isAvailable = true
+   if (params.availability === 'unavailable') where.isAvailable = false
+   if (params.discount === '1') where.discount = { gt: 0 }
+   if (params.stock === 'low') where.stock = { lte: LOW_STOCK_THRESHOLD }
+   if (params.stock === 'out') where.stock = { equals: 0 }
+
+   return where
+}
+
+/** A page number from the URL: anything unparseable falls back to page 1. */
+export function parseProductPage(raw: string | undefined): number {
+   const parsed = Number.parseInt(raw ?? '', 10)
+   return Number.isFinite(parsed) && parsed >= 1 ? parsed : 1
+}
+
+export const PRODUCT_PAGE_SIZES = [25, 50, 100] as const
+export const DEFAULT_PRODUCT_PAGE_SIZE = 25
+
+/**
+ * Rows per page from the URL. Only the three sizes the bar offers are honoured,
+ * so `?per=1` cannot be used to hammer the database with tiny queries.
+ */
+export function parseProductPageSize(raw: string | undefined): number {
+   const parsed = Number.parseInt(raw ?? '', 10)
+   return PRODUCT_PAGE_SIZES.includes(
+      parsed as (typeof PRODUCT_PAGE_SIZES)[number]
+   )
+      ? parsed
+      : DEFAULT_PRODUCT_PAGE_SIZE
+}
+
+/** True when at least one filter is narrowing the list. */
+export function hasProductFilters(params: ProductSearchParams): boolean {
+   return Boolean(
+      params.q?.trim() ||
+         params.category ||
+         params.brand ||
+         params.availability ||
+         params.discount === '1' ||
+         params.stock
+   )
+}
+
+/**
+ * Which segment tab is selected. The tabs are filters, so the tab is derived
+ * from the same params the query reads — there is no second source of truth to
+ * fall out of sync with the table.
+ */
+export function activeProductTab(params: ProductSearchParams): string {
+   if (params.stock === 'out') return 'out'
+   if (params.stock === 'low') return 'low'
+   if (params.discount === '1') return 'discounted'
+   if (params.availability === 'available') return 'active'
+   return 'all'
+}
+
+/**
+ * A URL for one page of the same list. Empty values are dropped so the address
+ * bar stays readable and two paths to the same view are not two cache keys.
+ */
+export function buildProductPageUrl(
+   params: ProductSearchParams,
+   page: number
+): string {
+   const query = new URLSearchParams()
+   for (const [key, value] of Object.entries({ ...params, page: String(page) })) {
+      if (value) query.set(key, value)
+   }
+
+   /* `page` is always set, so the query string is never empty and there is no
+      bare-path arm to get wrong. */
+   return `/admin/products?${query.toString()}`
+}
