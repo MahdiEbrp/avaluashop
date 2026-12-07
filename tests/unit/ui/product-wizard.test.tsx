@@ -80,14 +80,16 @@ const renderEdit = () =>
       />
    )
 /** Step labels as the stepper renders them, in wizard order. */
-const STEP_LABELS = [
+/* Typed `string[]` rather than `as const`: `goToReview` walks these in order
+   and indexes forward, which a readonly literal tuple rejects. */
+const STEP_LABELS: readonly string[] = [
    'اطلاعات پایه',
    'تصاویر',
    'قیمت و موجودی',
    'دسته‌بندی و نمایش',
    'مشخصات و تنوع',
    'بازبینی و انتشار',
-] as const
+]
 
 /** The next-step button announces its destination: «بعدی: تصاویر». */
 const nextButtonName = (target: string) => `بعدی: ${target}`

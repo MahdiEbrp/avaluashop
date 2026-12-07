@@ -128,7 +128,9 @@ describe('category form delete confirmation', () => {
    it('closes the confirmation without deleting', async () => {
       render(
          <CategoryForm
-            initialData={{ id: 'c1', title: 'Shoes', description: 'b1' }}
+            initialData={
+               { id: 'c1', title: 'Shoes', description: 'b1' } as never
+            }
          />
       )
 
@@ -143,7 +145,9 @@ describe('category form delete confirmation', () => {
    it('closes the confirmation without deleting', async () => {
       render(
          <CategoryForm
-            initialData={{ id: 'c1', title: 'Shoes', description: 'b1' }}
+            initialData={
+               { id: 'c1', title: 'Shoes', description: 'b1' } as never
+            }
          />
       )
 
@@ -172,7 +176,7 @@ describe('product form delete confirmation', () => {
                   isAvailable: true,
                   brandId: 'b1',
                   categories: [{ id: 'c1' }],
-               }
+               } as never
             }
          />
       )
