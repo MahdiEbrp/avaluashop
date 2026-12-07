@@ -5,7 +5,8 @@ import { SegmentTabs } from '@/components/admin/shared/segment-tabs'
 import { Button } from '@/components/admin/ui/button'
 import {
    activeProductTab,
-   buildProductPageUrl,
+   buildProductPageHrefTemplate,
+   buildProductSizeHrefTemplate,
    buildProductWhere,
    hasProductFilters,
    parseProductPage,
@@ -38,9 +39,10 @@ export default async function ProductsPage({
    const filtersActive = hasProductFilters(params)
    const t = await getTranslations('adminProducts')
 
-   const buildPageHref = (next: number) => buildProductPageUrl(params, next)
-   const buildSizeHref = (size: number) =>
-      buildProductPageUrl({ ...params, per: String(size) }, 1)
+   /* Templates, not functions: `PaginationBar` is a Client Component and a
+      function cannot cross that boundary. */
+   const hrefTemplate = buildProductPageHrefTemplate(params)
+   const sizeTemplate = buildProductSizeHrefTemplate(params)
    const nf = new Intl.NumberFormat('fa-IR')
 
    const [
@@ -174,8 +176,8 @@ export default async function ProductsPage({
             page={page}
             pageSize={pageSize}
             total={filteredCount}
-            pageHref={buildPageHref}
-            sizeHref={buildSizeHref}
+            hrefTemplate={hrefTemplate}
+            sizeTemplate={sizeTemplate}
             actions={
                <ExportCsvButton count={filteredCount} params={{ ...params }} />
             }
