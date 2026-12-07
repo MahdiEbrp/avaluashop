@@ -66,7 +66,8 @@ export const RevenueKpiCard = ({
    return (
       <Link
          href={href}
-         className="animate-card-in group col-span-2 flex h-full flex-col justify-between rounded-md border border-border bg-card p-4 transition-all duration-200 hover:border-foreground/20 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+         data-kpi
+         className="animate-card-in group col-span-2 flex h-full lg:col-span-2 flex-col justify-between rounded-md border border-border bg-card p-4 transition-all duration-200 hover:border-foreground/20 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
          <div className="flex items-center justify-between gap-2">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
@@ -81,7 +82,7 @@ export const RevenueKpiCard = ({
                <span className="block text-xs font-medium text-muted-foreground">
                   {label}
                </span>
-               <span className="mt-1 block break-words text-3xl font-semibold leading-9 tracking-normal tabular-nums">
+               <span className="mt-1 block text-2xl font-semibold leading-9 tracking-normal tabular-nums lg:text-3xl">
                   {value}
                </span>
             </span>

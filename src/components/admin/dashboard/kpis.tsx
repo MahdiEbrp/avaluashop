@@ -51,7 +51,10 @@ export const KpiRow = ({
    }
 
    return (
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <div
+         data-testid="kpi-row"
+         className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5"
+      >
          <RevenueKpiCard
             href="/admin/payments"
             icon="Wallet"
@@ -86,7 +89,12 @@ export const KpiRow = ({
                   deltaPct={kpisResult.data.successfulPayments.deltaPct}
                   deltaLabel={tPrev('prevPeriod')}
                />
+               {/* The last of three 1-wide tiles spans both columns on the
+                   narrow layout, where three would otherwise leave one cell
+                   empty beside it. `lg:` restores the single-column span
+                   because five tracks fit there. */}
                <KpiCard
+                  className="col-span-2 lg:col-span-1"
                   href="/admin/users"
                   icon={UserPlus}
                   label={t('newCustomers')}

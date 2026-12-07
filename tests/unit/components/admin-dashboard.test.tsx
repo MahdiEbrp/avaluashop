@@ -30,6 +30,16 @@ vi.mock('next/navigation', async () => {
    return { ...actual, useRouter: () => routerMock }
 })
 
+/** `col-span-N` from a class list, ignoring the `lg:` variant. */
+const baseSpan = (list: DOMTokenList) =>
+   Number([...list].find((name) => /^col-span-\d+$/.test(name))?.slice(9) ?? 1)
+/** The `lg:` span wins over the base one, exactly as the cascade decides it. */
+const lgSpan = (list: DOMTokenList) =>
+   Number(
+      [...list].find((name) => /^lg:col-span-\d+$/.test(name))?.slice(12) ??
+         baseSpan(list)
+   )
+
 const ok = <T,>(data: T): Settled<T> => ({ ok: true, data })
 const fail = <T,>(): Settled<T> => ({ ok: false })
 
@@ -273,6 +283,50 @@ describe('RevenueKpiCard', () => {
          expect(container.querySelector('svg')).not.toBeNull()
          unmount()
       }
+   })
+
+   /**
+    * The KPI row is one wide revenue tile plus three small ones. The row was
+    * `lg:grid-cols-4` while the revenue tile spanned two columns, so the four
+    * tiles needed five cells in a four-cell track: the fourth wrapped onto a
+    * second row and left a hole the size of a card. It looked plausible enough
+    * in a screenshot that it survived review — hence an assertion on the
+    * arithmetic rather than on anyone's eye.
+    */
+   it('gives the KPI row enough columns for its widest tile', () => {
+      const { getByTestId, unmount } = render(
+         <KpiRow
+            revenueResult={ok(overviewFixture)}
+            kpisResult={ok(kpisFixture)}
+         />
+      )
+
+      const row = getByTestId('kpi-row')
+      const tiles = [...row.querySelectorAll('[data-kpi]')].map((tile) =>
+         tile.classList
+      )
+
+      /* Both breakpoints failed for different reasons: `lg:grid-cols-4` with a
+         two-column revenue tile overflowed, and pairing four cells into
+         two-column tracks left a cell empty — the hole in the screenshots. */
+      for (const [width, tracks, spanOf] of [
+         ['base', 2, baseSpan],
+         ['lg', 5, lgSpan],
+      ] as const) {
+         const declared = row.classList.contains(
+            width === 'lg' ? 'lg:grid-cols-5' : 'grid-cols-2'
+         )
+         expect(declared).toBe(true)
+
+         const used = tiles.reduce((total, list) => total + spanOf(list), 0)
+
+         /* A total that is not a whole number of rows leaves the trailing
+            hole; a tile wider than the track is clamped, which overflows. */
+         expect(used % tracks).toBe(0)
+         expect(tiles.every((list) => spanOf(list) <= tracks)).toBe(true)
+      }
+
+      unmount()
    })
 })
 

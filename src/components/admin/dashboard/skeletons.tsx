@@ -13,8 +13,8 @@ const CardShell = () => (
 
 /** Matches the KPI row: one wide revenue tile + three small tiles. */
 export const KpiRowSkeleton = () => (
-   <div aria-busy className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-      <div className="col-span-2 flex h-36 flex-col justify-between rounded-md border border-border bg-card p-4">
+   <div aria-busy className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
+      <div className="col-span-2 flex h-36 flex-col justify-between rounded-md border border-border bg-card p-4 lg:col-span-2">
          <div className="flex items-center justify-between">
             <Skeleton className="h-9 w-9" />
             <Skeleton className="h-6 w-14" />
