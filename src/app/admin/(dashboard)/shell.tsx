@@ -22,13 +22,28 @@ export function AdminShell({ children, sidebar, user }: Readonly<AdminShellProps
    const { open, setOpen } = useCommandPalette()
 
    return (
-      <div className="bg-background flex min-h-dvh" data-user-email={user.email ?? undefined}>
+      /* `h-dvh` + `overflow-hidden`, not `min-h-dvh`: the shell owns the
+         viewport, and the *content column* is the only scroll container. With
+         `min-h-dvh` the sidebar was itself a scrolling element that grew past
+         the viewport, so its bottom pinned group (account menu) slid out of
+         reach and the collapse toggle drifted as the page grew. */
+      <div
+         className="bg-background flex h-dvh overflow-hidden"
+         data-user-email={user.email ?? undefined}
+      >
          {sidebar}
-         <div className="flex min-w-0 flex-1 flex-col">
+         <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
             <AdminTopbar onOpenSearch={() => {
                   setOpen(true)
                }} />
-            <main className="flex-1 pt-6">{children}</main>
+            {/* The one scroller. The stepper and the wizard's sticky bars
+                inside it stick against this element, not the window.
+                Horizontal padding lives here rather than in `AdminPage`:
+                ten older pages never wrapped themselves in it, so their
+                content ran flush into the sidebar and the viewport edge. */}
+            <main className="admin-scrollbar flex-1 overflow-y-auto px-4 pb-0 pt-6 sm:px-6 lg:px-8">
+               {children}
+            </main>
          </div>
          {/* Remount on each open so query/highlight reset without an effect. */}
          <CommandPalette key={String(open)} open={open} onOpenChange={setOpen} />

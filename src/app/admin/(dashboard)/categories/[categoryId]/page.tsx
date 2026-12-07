@@ -48,7 +48,7 @@ const CategoryPage = async ({
 
    return (
       <div className="flex-col">
-         <div className="flex-1 space-y-4 py-6">
+         <div className="flex-1 space-y-5 pb-12">
             <CategoryForm initialData={category} tree={tree} />
          </div>
       </div>

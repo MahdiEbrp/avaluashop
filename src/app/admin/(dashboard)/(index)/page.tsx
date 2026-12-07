@@ -59,7 +59,7 @@ export default async function DashboardPage({
 
       return (
          <div className="flex-col">
-            <div className="flex-1 space-y-4 pt-4 sm:pt-6">
+            <div className="flex-1 space-y-5 pb-12">
                {/* ۱) خوشامد + انتخاب بازه */}
                <header className="flex flex-wrap items-center justify-between gap-3">
                   <h1 className="text-2xl font-semibold tracking-normal">
@@ -99,7 +99,7 @@ export default async function DashboardPage({
 
    return (
       <div className="flex-col">
-         <div className="flex-1 space-y-4 pt-4 sm:pt-6">
+         <div className="flex-1 space-y-5 pb-12">
             {/* ۱) خوشامد + انتخاب بازه */}
             <header className="flex flex-wrap items-center justify-between gap-3">
                <h1 className="text-2xl font-semibold tracking-normal">

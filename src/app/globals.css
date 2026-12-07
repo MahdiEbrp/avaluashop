@@ -360,6 +360,29 @@
    .scrollbar-none::-webkit-scrollbar {
       display: none;
    }
+
+   /* A real scrollbar for the admin's two scrolling regions (the nav rail and
+      the content column). Thin and track-less, so it reads as a position
+      indicator rather than chrome — but visible, unlike `scrollbar-none`,
+      which hid the only signal that a list continued below the fold. */
+   .admin-scrollbar {
+      scrollbar-width: thin;
+      scrollbar-color: hsl(var(--border)) transparent;
+   }
+   .admin-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+   }
+   .admin-scrollbar::-webkit-scrollbar-track {
+      background: transparent;
+   }
+   .admin-scrollbar::-webkit-scrollbar-thumb {
+      border-radius: 9999px;
+      background-color: hsl(var(--border));
+   }
+   .admin-scrollbar:hover::-webkit-scrollbar-thumb {
+      background-color: hsl(var(--muted-foreground) / 0.35);
+   }
    @keyframes card-in {
       from {
          opacity: 0;

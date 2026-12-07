@@ -80,29 +80,20 @@ describe('admin shell frame', () => {
 })
 
 describe('page template', () => {
-   it('caps the width and pads the sides by default', () => {
+   it('caps the width and leaves the gutter to the shell', () => {
       const { container } = render(
          <AdminPage>
             <p>محتوا</p>
          </AdminPage>
       )
 
-      expect(container.firstElementChild).toHaveClass(
-         'max-w-360',
-         'px-4',
-         'pb-12'
-      )
-   })
-
-   it('drops the horizontal padding when bled', () => {
-      const { container } = render(
-         <AdminPage bleed>
-            <p>محتوا</p>
-         </AdminPage>
-      )
-
-      expect(container.firstElementChild).toHaveClass('px-0')
+      expect(container.firstElementChild).toHaveClass('max-w-360', 'pb-12')
+      /* The gutter lives on the shell's `<main>`, so every page shares one
+         edge — including the older pages that never used this wrapper.
+         Declaring `px-*` here as well would double it. */
+      expect(container.firstElementChild?.className).not.toContain('px-4')
       expect(container.firstElementChild?.className).not.toContain('sm:px-6')
+      expect(container.firstElementChild?.className).not.toContain('lg:px-8')
    })
 
    it('keeps a caller class and still spaces sections', () => {
