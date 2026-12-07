@@ -208,17 +208,61 @@ describe('authenticated cart mutations', () => {
 describe('product form image field', () => {
    const categories = [{ id: 'c1', title: 'Shoes' }]
 
-   it('appends an uploaded image and removes it', async () => {
+   /**
+    * Render a complete product, walk the wizard to review, then open the step
+    * whose review row is at `editIndex`.
+    *
+    * Forward pills are gated as of the two-column wizard, so a test can no
+    * longer click «تصاویر» on a blank form; the review rows are the wizard's
+    * own way back into a step.
+    */
+   const openStepViaReview = async (editIndex: number) => {
       render(
          <ProductForm
             categories={categories as never}
-            brands={[] as never}
-            initialData={null}
+            brands={[{ id: 'b1', title: 'Acme' }] as never}
+            initialData={
+               {
+                  id: 'p1',
+                  title: 'Shoe',
+                  description: 'Blue',
+                  price: 100,
+                  discount: 0,
+                  stock: 3,
+                  images: [],
+                  categories: [{ id: 'c1', title: 'Shoes' }],
+                  brandId: 'b1',
+                  isAvailable: true,
+                  isFeatured: false,
+               } as never
+            }
          />
       )
 
-      /* Jump straight to the media step with the step pill. */
-      await user().click(screen.getByRole('button', { name: 'تصاویر' }))
+      const labels = [
+         'تصاویر',
+         'قیمت و موجودی',
+         'دسته‌بندی و نمایش',
+         'مشخصات و تنوع',
+         'بازبینی و انتشار',
+      ]
+
+      for (const label of labels) {
+         await user().click(screen.getByRole('button', { name: /^بعدی: / }))
+         await waitFor(() => {
+            expect(
+               screen.getByRole('button', { name: label })
+            ).toHaveAttribute('aria-current', 'step')
+         })
+      }
+
+      await user().click(
+         screen.getAllByRole('button', { name: 'ویرایش' })[editIndex]
+      )
+   }
+
+   it('appends an uploaded image and removes it', async () => {
+      await openStepViaReview(1)
 
       act(() => {
          widgetState.onSuccess?.({
@@ -233,21 +277,14 @@ describe('product form image field', () => {
       fireEvent.click(remove)
 
       expect(
-         screen.getByRole('heading', { name: 'ایجاد محصول' })
+         screen.getByRole('heading', { name: 'ویرایش محصول' })
       ).toBeInTheDocument()
    })
 
    it('toggles the featured and fast-delivery switches', async () => {
-      render(
-         <ProductForm
-            categories={categories as never}
-            brands={[] as never}
-            initialData={null}
-         />
-      )
+      await openStepViaReview(2)
 
       /* Pricing step holds the merchandising checkboxes. */
-      await user().click(screen.getByRole('button', { name: 'قیمت و موجودی' }))
 
       const featured = screen.getByRole('checkbox', { name: 'محصول ویژه' })
       const fastDelivery = screen.getByRole('checkbox', { name: 'ارسال سریع' })

@@ -103,14 +103,12 @@ describe('product form delete failure', () => {
          />
       )
 
-      const destructive = present(
-         screen
-            .getAllByRole('button')
-            .find((button) => button.className.includes('destructive'))
-      )
-      await user().click(destructive)
+      /* Delete is behind the header's ⋯ menu, and the confirm button names
+         the action rather than saying «تأیید و ادامه». */
+      await user().click(screen.getByRole('button', { name: 'عملیات بیشتر' }))
+      await user().click(screen.getByRole('menuitem', { name: /حذف محصول/ }))
       await user().click(
-         await screen.findByRole('button', { name: 'تأیید و ادامه' })
+         screen.getByRole('button', { name: 'حذف محصول', hidden: true })
       )
 
       await waitFor(() => {

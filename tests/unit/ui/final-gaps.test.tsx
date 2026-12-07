@@ -307,18 +307,17 @@ describe('admin forms request failures', () => {
          />
       )
 
-      const destructive = present(
-         screen
-            .getAllByRole('button')
-            .find((button) => button.className.includes('destructive'))
-      )
-      await user().click(destructive)
+      /* Delete lives behind the header's ⋯ menu; the confirm names the action. */
+      await user().click(screen.getByRole('button', { name: 'عملیات بیشتر' }))
+      await user().click(screen.getByRole('menuitem', { name: /حذف محصول/ }))
       await waitFor(() =>
          expect(
-            screen.getByRole('button', { name: 'تأیید و ادامه' })
+            screen.getByRole('button', { name: 'حذف محصول', hidden: true })
          ).toBeInTheDocument()
       )
-      await user().click(screen.getByRole('button', { name: 'تأیید و ادامه' }))
+      await user().click(
+         screen.getByRole('button', { name: 'حذف محصول', hidden: true })
+      )
 
       await waitFor(() => {
          expect(toast.error).toHaveBeenCalledWith(

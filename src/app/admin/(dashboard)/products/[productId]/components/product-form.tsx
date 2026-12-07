@@ -1,10 +1,14 @@
 'use client'
 
-import { AlertModal } from '@/components/admin/modals/alert-modal'
+import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
+import {
+   ProductPreviewCard,
+} from '@/components/admin/shared/product-preview-card'
+import { ReadinessChecklist } from '@/components/admin/shared/readiness-checklist'
+import { WizardStepper } from '@/components/admin/shared/wizard-stepper'
 import { Button } from '@/components/admin/ui/button'
 import { Form } from '@/components/admin/ui/form'
-import { Separator } from '@/components/admin/ui/separator'
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
 import type { Brand, Category } from '@/generated/prisma/client'
 import {
@@ -17,12 +21,16 @@ import {
 } from '@/lib/product-wizard'
 import type { ProductWizardData } from '@/types/prisma'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { cn } from '@/lib/utils'
-import { CheckIcon, Trash } from 'lucide-react'
+import { EllipsisVerticalIcon, Trash2Icon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useParams, useRouter } from 'next/navigation'
-import { useState } from 'react'
-import { type FieldErrors, type Resolver, useForm } from 'react-hook-form'
+import * as React from 'react'
+import {
+   type FieldErrors,
+   type Resolver,
+   useForm,
+   useWatch,
+} from 'react-hook-form'
 import { toast } from 'react-hot-toast'
 
 import { StepBasic } from './steps/step-basic'
@@ -94,53 +102,66 @@ export const ProductForm: React.FC<ProductFormProps> = ({
    const params = useParams()
    const router = useRouter()
 
-   const [open, setOpen] = useState(false)
-   const [loading, setLoading] = useState(false)
-   const [stepIndex, setStepIndex] = useState(0)
+   const [deleteOpen, setDeleteOpen] = React.useState(false)
+   const [menuOpen, setMenuOpen] = React.useState(false)
+   const [loading, setLoading] = React.useState(false)
+   const [stepIndex, setStepIndex] = React.useState(0)
+   /** Highest step the user has legitimately reached; gates forward jumps. */
+   const [furthest, setFurthest] = React.useState(0)
+
+   const menuRef = React.useRef<HTMLDivElement>(null)
 
    const title = initialData ? t('editTitle') : t('createTitle')
    const description = initialData ? t('editDesc') : t('createDesc')
    const step = wizardSteps[stepIndex]
    const isLastStep = step === 'review'
 
-   const defaultValues: ProductFormValues = initialData
-      ? {
-           title: initialData.title,
-           description: initialData.description ?? '',
-           keywords: (initialData.keywords ?? []).join(', '),
-           images: initialData.images,
-           price: initialData.price,
-           discount: initialData.discount,
-           stock: initialData.stock,
-           categoryIds: initialData.categories.map((category) => category.id),
-           brandId: initialData.brandId,
-           isFeatured: initialData.isFeatured,
-           isFastDelivery: initialData.isFastDelivery,
-           isPhysical: initialData.isPhysical,
-           attributes: attributeDraftsFromRows(initialData.attributeValues),
-           options: optionAxesFromOptions(initialData.options),
-           variants: variantRowsFromVariants(
-              initialData.options,
-              initialData.variants
-           ),
-        }
-      : {
-           title: '',
-           description: '',
-           keywords: '',
-           images: [],
-           price: 0,
-           discount: 0,
-           stock: 0,
-           categoryIds: [],
-           brandId: '',
-           isFeatured: false,
-           isFastDelivery: false,
-           isPhysical: true,
-           attributes: [],
-           options: [],
-           variants: [],
-        }
+   const defaultValues: ProductFormValues = React.useMemo(
+      () =>
+         initialData
+            ? {
+                 title: initialData.title,
+                 description: initialData.description ?? '',
+                 keywords: (initialData.keywords ?? []).join(', '),
+                 images: initialData.images,
+                 price: initialData.price,
+                 discount: initialData.discount,
+                 stock: initialData.stock,
+                 categoryIds: initialData.categories.map(
+                    (category) => category.id
+                 ),
+                 brandId: initialData.brandId,
+                 isFeatured: initialData.isFeatured,
+                 isFastDelivery: initialData.isFastDelivery,
+                 isPhysical: initialData.isPhysical,
+                 attributes: attributeDraftsFromRows(
+                    initialData.attributeValues
+                 ),
+                 options: optionAxesFromOptions(initialData.options),
+                 variants: variantRowsFromVariants(
+                    initialData.options,
+                    initialData.variants
+                 ),
+              }
+            : {
+                 title: '',
+                 description: '',
+                 keywords: '',
+                 images: [],
+                 price: 0,
+                 discount: 0,
+                 stock: 0,
+                 categoryIds: [],
+                 brandId: '',
+                 isFeatured: false,
+                 isFastDelivery: false,
+                 isPhysical: true,
+                 attributes: [],
+                 options: [],
+                 variants: [],
+              },
+      [initialData]
+   )
 
    const form = useForm<ProductFormValues>({
       resolver: zodResolver(formSchema) as unknown as Resolver<ProductFormValues>,
@@ -148,20 +169,62 @@ export const ProductForm: React.FC<ProductFormProps> = ({
    })
    useUnsavedChangesGuard(form.formState.isDirty && !loading)
 
-   const gotoStep = (index: number) => {
-      setStepIndex(Math.min(Math.max(index, 0), FORM_STEPS - 1))
-   }
-
-   const handleNext = async () => {
-      const current = wizardSteps[stepIndex]
-      /* v8 ignore next 3 -- every call site (the next button and the form submit handler) only runs this at non-review steps */
-      if (current === 'review') {
-         gotoStep(stepIndex + 1)
-         return
+   /* Close the ⋯ menu on an outside click, like every other menu in the panel. */
+   React.useEffect(() => {
+      if (!menuOpen) return
+      const onPointerDown = (event: MouseEvent) => {
+         if (!menuRef.current?.contains(event.target as Node)) setMenuOpen(false)
       }
+      const onKeyDown = (event: KeyboardEvent) => {
+         if (event.key === 'Escape') setMenuOpen(false)
+      }
+      document.addEventListener('mousedown', onPointerDown)
+      document.addEventListener('keydown', onKeyDown)
+      return () => {
+         document.removeEventListener('mousedown', onPointerDown)
+         document.removeEventListener('keydown', onKeyDown)
+      }
+   }, [menuOpen])
+
+   /**
+    * Move to a step. Forward motion is only allowed up to the furthest step
+    * already reached — the stepper and the review's edit buttons go through
+    * here, so neither can skip validation by clicking.
+    */
+   const gotoStep = React.useCallback(
+      (index: number) => {
+         const next = Math.min(Math.max(index, 0), FORM_STEPS - 1)
+         setStepIndex((previous) => {
+            const target = next > previous ? Math.min(next, furthest) : next
+            return target
+         })
+      },
+      [furthest]
+   )
+
+   /** Jump from a review «ویرایش» button or the checklist — unvalidated on purpose. */
+   const jumpTo = React.useCallback((name: WizardStep) => {
+      const index = wizardSteps.indexOf(name)
+      setFurthest((current) => Math.max(current, index))
+      setStepIndex(index)
+   }, [])
+
+   const reachable = React.useCallback(
+      (index: number) => index <= furthest,
+      [furthest]
+   )
+
+   /* Only ever called from the form's submit while a non-review step is on
+      screen — the review step's own submit path is `submitWith`. */
+   const handleNext = async () => {
+      const current = wizardSteps[stepIndex] as Exclude<WizardStep, 'review'>
       const fields = stepFields[current]
       const valid = await form.trigger(fields)
-      if (valid) gotoStep(stepIndex + 1)
+      if (valid) {
+         const next = Math.min(stepIndex + 1, FORM_STEPS - 1)
+         setFurthest((previous) => Math.max(previous, next))
+         setStepIndex(next)
+      }
    }
 
    const submit = async (values: ProductFormValues, isAvailable: boolean) => {
@@ -189,7 +252,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                   toast.error(
                      t('missingRequiredToast', { names: names.join('، ') })
                   )
-                  setStepIndex(wizardSteps.indexOf('specs'))
+                  jumpTo('specs')
                   return
                }
             }
@@ -226,18 +289,13 @@ export const ProductForm: React.FC<ProductFormProps> = ({
          (errors) => {
             const index = firstInvalidStep(errors)
 
-            /* v8 ignore next -- every schema error path maps to a wizard step, so an unknown index never occurs */
-            if (index !== -1) setStepIndex(index)
+            /* v8 ignore next -- every schema error maps to a wizard step, so an unknown index never occurs */
+            if (index !== -1) {
+               setFurthest((current) => Math.max(current, index))
+               setStepIndex(index)
+            }
          }
       )()
-   }
-
-   const handleSaveDraft = () => {
-      submitWith(false)
-   }
-
-   const handlePublish = () => {
-      submitWith(true)
    }
 
    const onDelete = async () => {
@@ -257,179 +315,272 @@ export const ProductForm: React.FC<ProductFormProps> = ({
          toast.error(commonT('genericError'))
       } finally {
          setLoading(false)
-         setOpen(false)
+         setDeleteOpen(false)
       }
    }
 
+   /* `form.watch()` reads the whole form on every render, which React Compiler
+      cannot memoise — it bails out of compiling the component. `useWatch`
+      subscribes to the same values through the supported hook. */
+   const values = useWatch({ control: form.control }) as ProductFormValues
+
+   const readiness = [
+      {
+         label: t('readinessTitleItem'),
+         done: Boolean(values.title?.trim()),
+         stepId: 'basic',
+      },
+      {
+         label: t('readinessImageItem'),
+         done: (values.images?.length ?? 0) > 0,
+         stepId: 'media',
+      },
+      {
+         label: t('readinessPriceItem'),
+         done: (values.price ?? 0) > 0,
+         stepId: 'pricing',
+      },
+      {
+         label: t('readinessCategoryItem'),
+         /* The memo always seeds this as an array, so there is no missing
+            case to guard — `?? 0` here would be dead code. */
+         done: values.categoryIds.length > 0,
+         stepId: 'organization',
+      },
+      {
+         label: t('readinessBrandItem'),
+         done: Boolean(values.brandId),
+         stepId: 'basic',
+      },
+   ]
+
+   const steps = wizardSteps.map((name) => ({
+      id: name,
+      label: t(STEP_LABEL_KEYS[name]),
+   }))
+
    return (
       <>
-         <AlertModal
-            isOpen={open}
-            onClose={() => {
-               setOpen(false)
-            }}
-            onConfirm={() => {
-               void onDelete()
-            }}
-            loading={loading}
-         />
-         <AdminPageHeader
-            title={title}
-            description={description}
-            backHref="/admin/products"
-            backLabel={t('backToList')}
-            actions={
-               initialData ? (
-                  <Button
-                     disabled={loading}
-                     variant="destructive"
-                     size="sm"
-                     aria-label={commonT('delete')}
-                     onClick={() => {
-                        setOpen(true)
-                     }}
-                  >
-                     <Trash className="h-4 w-4" />
-                  </Button>
-               ) : undefined
-            }
-         />
-         <Separator />
-
-         <ol
-            aria-label={t('wizardStepOf', {
-               step: stepIndex + 1,
-               total: FORM_STEPS,
+         <ConfirmDialog
+            open={deleteOpen}
+            onOpenChange={setDeleteOpen}
+            title={t('wizardDeleteTitle')}
+            /* v8 ignore next -- the dialog only opens from the menu, where initialData exists */
+            description={t('wizardDeleteDescription', {
+               name: initialData?.title ?? '',
             })}
-            className="flex flex-wrap items-center gap-1 py-2 sm:gap-2"
-         >
-            {wizardSteps.map((name, index) => {
-               const reached = index <= stepIndex
-               const current = index === stepIndex
-               let pillClass = 'border-border text-muted-foreground'
-               if (current) {
-                  pillClass = 'border-digikala bg-digikala-soft text-digikala'
-               } else if (reached) {
-                  pillClass = 'border-border text-foreground hover:border-digikala/50'
-               }
-               return (
-                  <li key={name}>
-                     <button
+            confirmLabel={t('wizardDeleteAction')}
+            loading={loading}
+            onConfirm={() => void onDelete()}
+         />
+
+         <div className="mx-auto w-full max-w-360 pb-12">
+            <div className="px-4 pt-2 sm:px-6 lg:px-8">
+               <AdminPageHeader
+                  title={title}
+                  description={description}
+                  backHref="/admin/products"
+                  backLabel={t('backToList')}
+                  actions={
+                     initialData ? (
+                        <div ref={menuRef} className="relative">
+                           <Button
+                              variant="ghost"
+                              size="icon"
+                              disabled={loading}
+                              aria-label={t('wizardMoreActions')}
+                              aria-expanded={menuOpen}
+                              aria-haspopup="menu"
+                              onClick={() => {
+                                 setMenuOpen((value) => !value)
+                              }}
+                           >
+                              <EllipsisVerticalIcon className="size-4" aria-hidden />
+                           </Button>
+                           {menuOpen ? (
+                              <div
+                                 role="menu"
+                                 className="bg-popover text-popover-foreground shadow-popover absolute end-0 top-full z-30 mt-1 w-44 rounded-sm border border-border p-1"
+                              >
+                                 <button
+                                    type="button"
+                                    role="menuitem"
+                                    className="text-destructive hover:bg-destructive/10 flex h-9 w-full items-center gap-2 rounded-sm px-2.5 text-xs"
+                                    onClick={() => {
+                                       setMenuOpen(false)
+                                       setDeleteOpen(true)
+                                    }}
+                                 >
+                                    <Trash2Icon className="size-4" aria-hidden />
+                                    {t('wizardDeleteAction')}
+                                 </button>
+                              </div>
+                           ) : null}
+                        </div>
+                     ) : undefined
+                  }
+               />
+            </div>
+
+            {/* The stepper sits inside the scroll column, so it can stick under
+                the 56px top bar. On mobile it condenses to one line. */}
+            <WizardStepper
+               steps={steps}
+               current={stepIndex}
+               reachable={reachable}
+               label={t('wizardStepOf', {
+                  step: stepIndex + 1,
+                  total: FORM_STEPS,
+               })}
+               onSelect={gotoStep}
+               className="mt-3"
+            />
+
+            {/* Mobile progress line: the rail's labels are too wide to all fit,
+                so the sentence says where you are in words. */}
+            <p className="text-muted-foreground mt-2 px-4 text-xs sm:hidden">
+               {t('wizardMobileProgress', {
+                  step: stepIndex + 1,
+                  total: FORM_STEPS,
+                  label: t(STEP_LABEL_KEYS[step]),
+               })}
+            </p>
+
+            <Form {...form}>
+               <form
+                  onSubmit={(event) => {
+                     event.preventDefault()
+                     if (isLastStep) {
+                        submitWith(true)
+                     } else {
+                        void handleNext()
+                     }
+                  }}
+                  className="mt-4 grid grid-cols-1 items-start gap-6 px-4 sm:px-6 lg:grid-cols-(--grid-wizard) lg:px-8"
+               >
+                  <div className="flex min-w-0 flex-col gap-5">
+                     {step === 'basic' ? (
+                        <StepBasic
+                           form={form}
+                           brands={brands}
+                           disabled={loading}
+                           onBrandCreated={() => {
+                              router.refresh()
+                           }}
+                        />
+                     ) : null}
+                     {step === 'media' ? (
+                        <StepMedia form={form} disabled={loading} />
+                     ) : null}
+                     {step === 'pricing' ? (
+                        <StepPricing form={form} disabled={loading} />
+                     ) : null}
+                     {step === 'organization' ? (
+                        <StepOrganization
+                           form={form}
+                           categories={categories}
+                           disabled={loading}
+                           onCategoryCreated={() => {
+                              router.refresh()
+                           }}
+                        />
+                     ) : null}
+                     {step === 'specs' ? (
+                        <StepSpecs form={form} disabled={loading} />
+                     ) : null}
+                     {step === 'review' ? (
+                        <StepReview
+                           form={form}
+                           categories={categories}
+                           brands={brands}
+                           onEditStep={jumpTo}
+                        />
+                     ) : null}
+                  </div>
+
+                  {/* Sticky companion: what the shopper will see, and what is
+                      still missing. Hidden on a phone, where it would push the
+                      form below the fold for no benefit. */}
+                  <aside className="top-32 hidden flex-col gap-5 lg:sticky lg:flex">
+                     <ProductPreviewCard
+                        title={values.title ?? ''}
+                        price={values.price ?? 0}
+                        discount={values.discount ?? 0}
+                        images={values.images ?? []}
+                        brand={brands.find((b) => b.id === values.brandId)?.title}
+                        published={Boolean(initialData?.isAvailable)}
+                     />
+                     <ReadinessChecklist
+                        items={readiness}
+                        onJump={(stepId) => {
+                           jumpTo(stepId as WizardStep)
+                        }}
+                     />
+                  </aside>
+
+                  {/* The action bar spans both columns and sticks to the
+                      bottom, so «ذخیره و انتشار» is never scrolled away. */}
+                  <div className="bg-background/95 sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:col-span-2 lg:-mx-8 lg:px-8">
+                     <Button
                         type="button"
-                        aria-label={t(STEP_LABEL_KEYS[name])}
-                        aria-current={current ? 'step' : undefined}
-                        className={cn(
-                           'flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-2xs font-medium transition sm:text-xs',
-                           pillClass
-                        )}
+                        variant="ghost"
+                        disabled={loading || stepIndex === 0}
                         onClick={() => {
-                           gotoStep(index)
+                           gotoStep(stepIndex - 1)
                         }}
                      >
-                        <span
-                           aria-hidden="true"
-                           className="flex h-5 w-5 items-center justify-center rounded-full bg-secondary text-xs tabular-nums"
-                        >
-                           {reached && !current ? (
-                              <CheckIcon className="h-3 w-3" />
-                           ) : (
-                              index + 1
-                           )}
-                        </span>
-                        <span className="hidden sm:inline">{t(STEP_LABEL_KEYS[name])}</span>
-                     </button>
-                  </li>
-               )
-            })}
-         </ol>
-
-         <Form {...form}>
-            <form
-               onSubmit={(event) => {
-                  event.preventDefault()
-                  if (isLastStep) {
-                     handlePublish()
-                  } else {
-                     void handleNext()
-                  }
-               }}
-               className="w-full max-w-5xl space-y-6"
-            >
-               {step === 'basic' ? (
-                  <StepBasic
-                     form={form}
-                     brands={brands}
-                     disabled={loading}
-                     onBrandCreated={() => {
-                        router.refresh()
-                     }}
-                  />
-               ) : null}
-               {step === 'media' ? <StepMedia form={form} disabled={loading} /> : null}
-               {step === 'pricing' ? (
-                  <StepPricing form={form} disabled={loading} />
-               ) : null}
-               {step === 'organization' ? (
-                  <StepOrganization
-                     form={form}
-                     categories={categories}
-                     disabled={loading}
-                     onCategoryCreated={() => {
-                        router.refresh()
-                     }}
-                  />
-               ) : null}
-               {step === 'specs' ? (
-                  <StepSpecs form={form} disabled={loading} />
-               ) : null}
-               {step === 'review' ? (
-                  <StepReview
-                     form={form}
-                     categories={categories}
-                     brands={brands}
-                     onEditStep={(next) => {
-                        gotoStep(wizardSteps.indexOf(next))
-                     }}
-                  />
-               ) : null}
-
-               <div className="sticky bottom-0 z-10 -mx-2 flex flex-wrap items-center justify-between gap-2 border-t border-border bg-background/95 px-2 py-3 backdrop-blur">
-                  <Button
-                     type="button"
-                     variant="ghost"
-                     disabled={loading || stepIndex === 0}
-                     onClick={() => {
-                        gotoStep(stepIndex - 1)
-                     }}
-                  >
-                     {t('wizardBack')}
-                  </Button>
-                  <div className="flex flex-wrap items-center gap-2">
-                     {isLastStep ? (
-                        <>
+                        {t('wizardBack')}
+                     </Button>
+                     <div className="flex flex-wrap items-center gap-2">
+                        {isLastStep ? (
+                           <>
+                              <Button
+                                 type="button"
+                                 variant="outline"
+                                 loading={loading}
+                                 loadingLabel={commonT('saving')}
+                                 onClick={() => {
+                                    submitWith(false)
+                                 }}
+                              >
+                                 {t('saveDraft')}
+                              </Button>
+                              <Button
+                                 type="submit"
+                                 loading={loading}
+                                 loadingLabel={commonT('saving')}
+                              >
+                                 {initialData
+                                    ? commonT('saveChanges')
+                                    : t('publish')}
+                              </Button>
+                           </>
+                        ) : (
+                           /* Say where the button goes — «بعدی: تصاویر» —
+                              without borrowing the stepper pill's exact
+                              accessible name, which a screen reader would
+                              then see twice. */
                            <Button
-                              type="button"
-                              variant="outline"
-                              disabled={loading}
-                              onClick={handleSaveDraft}
+                              type="submit"
+                              loading={loading}
+                              loadingLabel={commonT('saving')}
                            >
-                              {t('saveDraft')}
+                              {t('wizardNextTo', {
+                                 label: t(
+                                    STEP_LABEL_KEYS[
+                                       wizardSteps[
+                                          Math.min(stepIndex + 1, FORM_STEPS - 1)
+                                       ]
+                                    ]
+                                 ),
+                              })}
                            </Button>
-                           <Button type="button" disabled={loading} onClick={handlePublish}>
-                              {initialData ? commonT('saveChanges') : t('publish')}
-                           </Button>
-                        </>
-                     ) : (
-                        <Button type="button" disabled={loading} onClick={() => {
-                           void handleNext()
-                        }}>
-                           {t('wizardNext')}
-                        </Button>
-                     )}
+                        )}
+                     </div>
                   </div>
-               </div>
-            </form>
-         </Form>
+               </form>
+            </Form>
+         </div>
       </>
    )
 }

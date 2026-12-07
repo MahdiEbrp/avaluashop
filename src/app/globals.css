@@ -109,6 +109,12 @@
    --text-2xs: 12px;
    --text-2xs--line-height: calc(1 / 12 * 15);
 
+   /* The one step between a caption and body: help text under a field. It is
+      12.5px rather than 13px because it sits under a 13px label inside the
+      same block, and matching the label would make the two read as peers. */
+   --text-2sm: 12.5px;
+   --text-2sm--line-height: 1.7;
+
    /* Persian body. 1.7–1.8 line height, zero letter-spacing. Every step below
       carries its own line-height so `text-sm` is readable without adding
       `leading-6` at 97 call sites. */
@@ -126,6 +132,12 @@
    --text-2xl--line-height: calc(1 / 24 * 34);
    --text-3xl: 30px;
    --text-3xl--line-height: calc(1 / 30 * 42);
+
+   /* The product wizard: a ~720px form column and a 320px sticky companion.
+      Named here because `grid-cols-[minmax(0,45rem)_20rem]` is exactly the
+      kind of arbitrary value the lint rules exist to stop — and because the
+      two widths are a design decision, not a one-off. */
+   --grid-wizard: minmax(0, 45rem) 20rem;
 
    /* Cinematic section/hero ratios (16/9 is the built-in aspect-video) */
    --aspect-wide: 16 / 10;

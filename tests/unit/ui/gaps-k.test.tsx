@@ -11,7 +11,7 @@ import {
 import userEvent from '@testing-library/user-event'
 
 import { widgetState } from '../../stubs/next-cloudinary'
-import { last, present } from '../support/assert'
+import { last } from '../support/assert'
 import { setCookie } from '../support/cookies'
 import { rejectWith } from '../support/http'
 import { noop } from '../support/noop'
@@ -39,14 +39,41 @@ describe('admin product form image list', () => {
       render(
          <ProductForm
             categories={[{ id: 'c1', title: 'Shoes' }] as never}
-            brands={[] as never}
-            initialData={null}
+            brands={[{ id: 'b1', title: 'Acme' }] as never}
+            initialData={
+               {
+                  id: 'p1',
+                  title: 'Shoe',
+                  description: 'Blue',
+                  price: 100,
+                  discount: 0,
+                  /* `stock` is required by the pricing step; without it the
+                     walk stalls there, which is the gate doing its job. */
+                  stock: 3,
+                  images: [],
+                  isFeatured: false,
+                  isAvailable: true,
+                  brandId: 'b1',
+                  categories: [{ id: 'c1', title: 'Shoes' }],
+               } as never
+            }
          />
       )
 
-      /* The upload control lives on the media step of the wizard; the step
-         pills navigate freely between steps. */
-      await user().click(screen.getByRole('button', { name: 'تصاویر' }))
+      /* The upload control lives on the media step. Forward pills are gated
+         now, so reach media the way the wizard intends: walk to review, then
+         press the media row's «ویرایش». */
+      for (const label of ['تصاویر', 'قیمت و موجودی', 'دسته‌بندی و نمایش', 'مشخصات و تنوع', 'بازبینی و انتشار']) {
+         await user().click(screen.getByRole('button', { name: /^بعدی: / }))
+         await waitFor(() => {
+            expect(screen.getByRole('button', { name: label })).toHaveAttribute(
+               'aria-current',
+               'step'
+            )
+         })
+      }
+
+      await user().click(screen.getAllByRole('button', { name: 'ویرایش' })[1])
 
       act(() => {
          widgetState.onSuccess?.({
@@ -57,7 +84,9 @@ describe('admin product form image list', () => {
          })
       })
 
-      /* One thumbnail now exists: its trash button removes that very URL. */
+      /* One thumbnail now exists, with one trash button. (The header's delete
+         action moved into the ⋯ menu, so it is no longer a `destructive`
+         button on this page.) */
       await waitFor(() => {
          expect(
             screen
@@ -114,14 +143,14 @@ describe('admin product form image list', () => {
          />
       )
 
-      const destructive = present(
-         screen
-            .getAllByRole('button')
-            .find((button) => button.className.includes('destructive'))
-      )
-      await user().click(destructive)
+      /* Delete lives in the header's ⋯ menu; the confirm names the action. */
+      await user().click(screen.getByRole('button', { name: 'عملیات بیشتر' }))
+      await user().click(screen.getByRole('menuitem', { name: /حذف محصول/ }))
       await user().click(
-         await screen.findByRole('button', { name: 'تأیید و ادامه' })
+         await screen.findByRole('button', {
+            name: 'حذف محصول',
+            hidden: true,
+         })
       )
 
       await waitFor(() => {
@@ -155,21 +184,21 @@ describe('admin product form image list', () => {
       const findAllByTextResult2 = await screen.findAllByText('Nike')
       await user().click(last(findAllByTextResult2))
 
-      await user().click(screen.getByRole('button', { name: 'مرحله بعد' }))
-      await user().click(screen.getByRole('button', { name: 'مرحله بعد' }))
+      await user().click(screen.getByRole('button', { name: /^بعدی: / }))
+      await user().click(screen.getByRole('button', { name: /^بعدی: / }))
       await user().type(screen.getByPlaceholderText('۲۵۰۰۰۰'), '100')
 
       const stock = screen.getByPlaceholderText('۱۰')
       await user().clear(stock)
       await user().type(stock, '5')
 
-      await user().click(screen.getByRole('button', { name: 'مرحله بعد' }))
+      await user().click(screen.getByRole('button', { name: /^بعدی: / }))
       await user().click(screen.getByRole('checkbox', { name: 'Shoes' }))
 
       /* organization → specs (the definitions fetch rejects here and the
          step survives in its error state) → review. */
-      await user().click(screen.getByRole('button', { name: 'مرحله بعد' }))
-      await user().click(screen.getByRole('button', { name: 'مرحله بعد' }))
+      await user().click(screen.getByRole('button', { name: /^بعدی: / }))
+      await user().click(screen.getByRole('button', { name: /^بعدی: / }))
       await user().click(
          screen.getByRole('button', { name: 'ذخیره و انتشار' })
       )
