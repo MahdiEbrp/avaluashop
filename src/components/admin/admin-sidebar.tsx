@@ -255,6 +255,11 @@ function AccountMenu({
             cache: 'no-store',
          })
          if (response.status === 200) globalThis.location.reload()
+      } catch {
+         /* A dead network must not leave the confirm button spinning, and it
+            must not surface as an unhandled rejection either: the session is
+            still live, the user is still on the page, and the only sensible
+            recovery is to try again. */
       } finally {
          setPending(false)
       }

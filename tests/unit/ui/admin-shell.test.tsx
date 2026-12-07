@@ -313,8 +313,9 @@ describe('sidebar account menu', () => {
          })
       )
 
-      /* `finally` clears the pending flag, so the button is usable again
-         instead of spinning forever on a dead request. */
+      /* `finally` clears the pending flag and the `catch` swallows the
+         rejection, so the button is usable again instead of spinning forever
+         — and the failed request never escapes as an unhandled rejection. */
       await waitFor(() => {
          expect(
             within(screen.getByRole('dialog')).getByRole('button', {
