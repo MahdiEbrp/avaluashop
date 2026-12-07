@@ -13,11 +13,13 @@ import {
    type LucideIcon,
    Package,
    Percent,
+   Receipt,
    Settings,
    ShoppingCart,
    Tag,
    Truck,
    Users,
+   Wallet,
 } from 'lucide-react'
 
 export interface NavItem {
@@ -66,6 +68,8 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
       items: [
          { href: '/admin/users', key: 'users', icon: Users },
          { href: '/admin/shipping', key: 'shipping', icon: Truck },
+         { href: '/admin/tax', key: 'tax', icon: Receipt },
+         { href: '/admin/gateways', key: 'gateways', icon: Wallet },
          { href: '/admin/settings', key: 'settings', icon: Settings },
       ],
    },
@@ -78,7 +82,8 @@ export const ADMIN_NAV_ROUTES: NavItem[] = [
 ]
 
 export type AdminNavRouteKey = 'dashboard' | 'orders' | 'products' | 'payments'
-   | 'categories' | 'brands' | 'users' | 'codes' | 'shipping' | 'banners' | 'settings'
+   | 'categories' | 'brands' | 'users' | 'codes' | 'shipping' | 'tax' | 'gateways'
+   | 'banners' | 'settings'
 
 export interface AdminNavRoute {
    href: string

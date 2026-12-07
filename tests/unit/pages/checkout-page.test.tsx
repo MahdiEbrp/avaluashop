@@ -1655,8 +1655,14 @@ describe('checkout — shipping methods', () => {
 
       render(<CheckoutPage />)
 
+      /* The empty-state line is already on screen before the fetch settles
+         (the list starts empty), so a bare `findByText` can resolve without the
+         response ever being applied — the test would pass whether or not the
+         `Array.isArray` guard ran. Waiting for the enabled submit button means
+         the fetch resolved and `setShippingMethods` has run. */
+      await ready()
       expect(
-         await screen.findByText(/روش ارسالی تعریف نشده است/)
+         screen.getByText(/روش ارسالی تعریف نشده است/)
       ).toBeInTheDocument()
    })
 
