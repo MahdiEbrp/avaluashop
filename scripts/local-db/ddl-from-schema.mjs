@@ -42,6 +42,27 @@ const NATIVE_TYPES = {
    Timestamp: 'timestamp(3)',
 }
 
+/**
+ * @typedef {object} FieldAttribute
+ * @property {string} key   e.g. `default`, `relation`, `db.Text`
+ * @property {string} args  the parenthesised arguments, empty when there are none
+ */
+
+/**
+ * @typedef {object} Field
+ * @property {string} name
+ * @property {string} type
+ * @property {boolean} isList
+ * @property {boolean} isOptional
+ * @property {FieldAttribute[]} attributes
+ */
+
+/**
+ * @typedef {object} Model
+ * @property {Field[]} fields
+ * @property {string[]} attributes
+ */
+
 const quote = (name) => `"${name}"`
 
 /* Prisma spells referential actions in camelCase; SQL wants two words. */
@@ -59,6 +80,10 @@ const ACTIONS = {
  * Blocks are found by their brace lines rather than by a full parser: Prisma
  * does not allow nested braces inside a model or enum, so the shape is
  * unambiguous.
+ */
+/**
+ * @param {string} source
+ * @returns {{enums: Map<string, string[]>, models: Map<string, Model>, order: string[]}}
  */
 export function parseSchema(source) {
    const enums = new Map()
@@ -79,7 +104,9 @@ export function parseSchema(source) {
    }
 
    for (const [, name, body] of source.matchAll(modelRe)) {
+      /** @type {Field[]} */
       const fields = []
+      /** @type {string[]} */
       const attributes = []
 
       for (const rawLine of body.split('\n')) {
@@ -109,6 +136,10 @@ export function parseSchema(source) {
  * attribute (a link to another model) and carries no column of its own, so it
  * is dropped here — the scalar foreign-key field beside it owns the column.
  */
+/**
+ * @param {string} line
+ * @returns {Field | null}
+ */
 function parseField(line) {
    const match = /^(\w+)\s+(\w+)(\[\])?(\?)?\s*(.*)$/.exec(line)
    if (!match) return null
@@ -118,6 +149,7 @@ function parseField(line) {
    /* `@default(autoincrement())` nests a call inside the argument list, so a
       flat `[^)]*` would stop at the inner `)`. Scanning with a depth counter
       keeps the whole argument. */
+   /** @type {FieldAttribute[]} */
    const attributes = []
    for (let i = 0; i < rest.length; i++) {
       if (rest[i] !== '@') continue

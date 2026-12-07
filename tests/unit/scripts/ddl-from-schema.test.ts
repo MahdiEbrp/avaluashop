@@ -34,12 +34,12 @@ describe('ddl from schema', () => {
          'model A {\n  id Int @id @default(autoincrement())\n}'
       )
 
-      const id = models.get('A').fields[0]
-      const def = id.attributes.find((a) => a.key === 'default')
+      const id = models.get('A')?.fields[0]
+      const def = id?.attributes.find((attribute) => attribute.key === 'default')
 
       /* A flat `[^)]*` capture stops at the `)` inside `autoincrement()`,
          which is how `autoincrement(` once ended up in a DEFAULT clause. */
-      expect(def.args).toBe('autoincrement()')
+      expect(def?.args).toBe('autoincrement()')
    })
 
    it('emits an identity column for autoincrement', () => {
