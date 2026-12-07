@@ -31,10 +31,10 @@ export function Logo({
          </span>
          {showText ? (
             <span className="flex flex-col leading-none">
-               <span className="text-lg font-black tracking-tight text-foreground md:text-2xl">
+               <span className="text-lg font-black tracking-normal text-foreground md:text-2xl">
                   {config.name}
                </span>
-               <span className="mt-1 text-4xs font-medium text-muted-foreground md:text-3xs">
+               <span className="mt-1 text-xs font-medium text-muted-foreground md:text-xs">
                   خرید آنلاین اکسسوری
                </span>
             </span>

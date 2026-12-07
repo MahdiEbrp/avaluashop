@@ -42,7 +42,7 @@ export function NewsletterForm({ className }: Readonly<{ className?: string }>) 
          <span className="text-xs font-bold text-foreground">
             {t('newsletterTitle')}
          </span>
-         <p className="mt-1 text-3xs leading-4 text-muted-foreground">
+         <p className="mt-1 text-xs leading-4 text-muted-foreground">
             {t('newsletterHint')}
          </p>
          {state === 'done' ? (
@@ -65,7 +65,7 @@ export function NewsletterForm({ className }: Readonly<{ className?: string }>) 
             </Button>
          )}
          {state === 'error' ? (
-            <p role="alert" className="mt-1 text-3xs font-semibold text-crimson">
+            <p role="alert" className="mt-1 text-xs font-semibold text-crimson">
                {t('newsletterError')}
             </p>
          ) : null}

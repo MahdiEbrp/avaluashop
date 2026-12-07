@@ -51,7 +51,7 @@ export function SellerInfoCard({
                </span>
             </span>
             {yearsActive && yearsActive > 0 ? (
-               <span className="ms-auto rounded-md bg-secondary px-2 py-1 text-3xs font-medium text-muted-foreground">
+               <span className="ms-auto rounded-md bg-secondary px-2 py-1 text-xs font-medium text-muted-foreground">
                   {faDigits.format(yearsActive)} سال سابقه
                </span>
             ) : null}

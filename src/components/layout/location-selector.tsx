@@ -31,7 +31,7 @@ export function LocationSelector({
          >
             <MapPinIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
             <span className="flex flex-col items-start leading-4">
-               <span className="text-4xs text-muted-foreground">
+               <span className="text-xs text-muted-foreground">
                   {t('deliverTo')}
                </span>
                <span className="font-bold text-foreground">{city}</span>

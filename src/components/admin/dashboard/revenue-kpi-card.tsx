@@ -54,7 +54,7 @@ export const RevenueKpiCard = ({
                <span className="block text-xs font-medium text-muted-foreground">
                   {label}
                </span>
-               <span className="mt-1 block break-words text-3xl font-semibold leading-9 tracking-tight tabular-nums">
+               <span className="mt-1 block break-words text-3xl font-semibold leading-9 tracking-normal tabular-nums">
                   {value}
                </span>
             </span>

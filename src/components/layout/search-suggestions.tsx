@@ -139,7 +139,7 @@ export function SearchSuggestions({
                         {product.title}
                      </span>
                      {product.brand ? (
-                        <span className="mt-0.5 block text-3xs text-muted-foreground">
+                        <span className="mt-0.5 block text-xs text-muted-foreground">
                            {product.brand}
                         </span>
                      ) : null}

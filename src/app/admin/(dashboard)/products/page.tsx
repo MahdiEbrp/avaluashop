@@ -1,15 +1,10 @@
+import { AdminPage, AdminPageSection } from '@/components/admin/shared/page-shell'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
-import { AdminStats } from '@/components/admin/shared/stats'
+import { SegmentTabs } from '@/components/admin/shared/segment-tabs'
 import { Button } from '@/components/admin/ui/button'
 import prisma from '@/lib/prisma'
 import type { Prisma } from '@/generated/prisma/client'
-import {
-   AlertTriangleIcon,
-   BadgePercentIcon,
-   CheckCircle2Icon,
-   PackageIcon,
-   PlusIcon,
-} from 'lucide-react'
+import { PlusIcon } from 'lucide-react'
 import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 
@@ -58,6 +53,18 @@ function buildWhere(params: SearchParams): Prisma.ProductWhereInput {
    return where
 }
 
+/**
+ * Which segment tab is selected. The tabs are filters, so the tab is derived
+ * from the same params the table reads — there is no separate state to drift.
+ */
+function activeTabId(params: SearchParams): string {
+   if (params.stock === 'out') return 'out'
+   if (params.stock === 'low') return 'low'
+   if (params.discount === '1') return 'discounted'
+   if (params.availability === 'available') return 'active'
+   return 'all'
+}
+
 const hasActiveFilters = (params: SearchParams): boolean =>
    Boolean(
       params.q?.trim() ||
@@ -95,6 +102,7 @@ export default async function ProductsPage({
       totalProducts,
       totalAvailable,
       totalLowStock,
+      totalOut,
       totalDiscounted,
       filteredCount,
       products,
@@ -104,6 +112,7 @@ export default async function ProductsPage({
       prisma.product.count(),
       prisma.product.count({ where: { isAvailable: true } }),
       prisma.product.count({ where: { stock: { lte: LOW_STOCK_THRESHOLD } } }),
+      prisma.product.count({ where: { stock: 0 } }),
       prisma.product.count({ where: { discount: { gt: 0 } } }),
       prisma.product.count({ where }),
       prisma.product.findMany({
@@ -151,7 +160,8 @@ export default async function ProductsPage({
    }))
 
    return (
-      <div className="space-y-4 py-5 sm:py-6">
+      <AdminPage className="py-6">
+         <AdminPageSection>
          <AdminPageHeader
             title={t('pageTitle', { count: nf.format(filteredCount) })}
             description={t('pageDescription')}
@@ -177,33 +187,44 @@ export default async function ProductsPage({
             }
          />
 
-         <AdminStats
-            items={[
+         {/* The four stat cards are the table's quick filters now: same numbers,
+             same questions, one control instead of a card row above the data. */}
+         <SegmentTabs
+            label={t('pageDescription')}
+            activeId={activeTabId(params)}
+            tabs={[
                {
-                  id: 'total',
-                  label: t('statsTotal'),
-                  value: nf.format(totalProducts),
-                  icon: PackageIcon,
+                  id: 'all',
+                  label: t('tabAll'),
+                  count: nf.format(totalProducts),
+                  href: '/admin/products',
                },
                {
-                  id: 'available',
-                  label: t('statsAvailable'),
-                  value: nf.format(totalAvailable),
-                  tone: 'success',
-                  icon: CheckCircle2Icon,
+                  id: 'active',
+                  label: t('tabActive'),
+                  count: nf.format(totalAvailable),
+                  dot: 'success',
+                  href: '/admin/products?availability=available',
                },
                {
                   id: 'low',
-                  label: t('statsLowStock'),
-                  value: nf.format(totalLowStock),
-                  tone: 'warning',
-                  icon: AlertTriangleIcon,
+                  label: t('tabLow'),
+                  count: nf.format(totalLowStock),
+                  dot: 'warning',
+                  href: '/admin/products?stock=low',
+               },
+               {
+                  id: 'out',
+                  label: t('tabOut'),
+                  count: nf.format(totalOut),
+                  dot: 'danger',
+                  href: '/admin/products?stock=out',
                },
                {
                   id: 'discounted',
-                  label: t('statsDiscounted'),
-                  value: nf.format(totalDiscounted),
-                  icon: BadgePercentIcon,
+                  label: t('tabDiscounted'),
+                  count: nf.format(totalDiscounted),
+                  href: '/admin/products?discount=1',
                },
             ]}
          />
@@ -249,6 +270,7 @@ export default async function ProductsPage({
                )}
             </div>
          </div>
-      </div>
+         </AdminPageSection>
+      </AdminPage>
    )
 }

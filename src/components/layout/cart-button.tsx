@@ -65,7 +65,7 @@ function CartButtonInner({ className }: Readonly<{ className?: string }>) {
          >
             <ShoppingBasketIcon className="h-6 w-6" aria-hidden="true" />
             {data.itemsCount > 0 ? (
-               <span className="absolute -end-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-background bg-digikala px-1 text-3xs font-black tabular-nums leading-none text-white">
+               <span className="absolute -end-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-background bg-digikala px-1 text-xs font-black tabular-nums leading-none text-white">
                   {faCount.format(data.itemsCount)}
                </span>
             ) : null}

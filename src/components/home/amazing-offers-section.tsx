@@ -59,7 +59,7 @@ export function AmazingOffersSection({
                   <h2 className="text-base font-black text-white md:text-xl">
                      {title}
                   </h2>
-                  <p className="text-3xs font-medium text-white/85">
+                  <p className="text-xs font-medium text-white/85">
                      {endsInLabel}
                   </p>
                </div>
@@ -104,7 +104,7 @@ export function AmazingOffersSection({
                               className="object-contain p-1.5"
                            />
                         ) : (
-                           <span className="flex h-full w-full items-center justify-center text-3xs text-muted-foreground">
+                           <span className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
                               بدون تصویر
                            </span>
                         )}
@@ -121,7 +121,7 @@ export function AmazingOffersSection({
                            />
                         ) : null}
                      </span>
-                     <span className="line-clamp-2 min-h-8 text-3xs font-medium leading-4 text-foreground">
+                     <span className="line-clamp-2 min-h-8 text-xs font-medium leading-4 text-foreground">
                         {offer.title}
                      </span>
                      <span className="mt-auto flex flex-col gap-1">
@@ -144,7 +144,7 @@ export function AmazingOffersSection({
                                  style={{ '--sold': `${offer.soldPercent}%` } as CSSProperties}
                               />
                            </span>
-                           <span className="whitespace-nowrap text-4xs tabular-nums text-muted-foreground">
+                           <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
                               {faDigits.format(offer.soldCount)} {soldLabel}
                            </span>
                         </span>

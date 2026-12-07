@@ -225,7 +225,7 @@ export function InstallWizard({
    if (unavailable) {
       return (
          <div className="mx-auto w-full max-w-xl px-6 py-16">
-            <h1 className="text-2xl font-semibold tracking-tight">
+            <h1 className="text-2xl font-semibold tracking-normal">
                {t('unavailableTitle')}
             </h1>
             <p className="mt-4 text-sm text-muted-foreground">
@@ -255,7 +255,7 @@ export function InstallWizard({
    return (
       <div className="mx-auto w-full max-w-2xl px-6 py-12">
          <header className="mb-8">
-            <h1 className="text-2xl font-semibold tracking-tight">
+            <h1 className="text-2xl font-semibold tracking-normal">
                {t('heading')}
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">

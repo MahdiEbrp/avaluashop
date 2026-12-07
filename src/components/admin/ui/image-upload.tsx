@@ -105,7 +105,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
                      <Button
                         type="button"
                         disabled={disabled}
-                        variant="secondary"
+                        variant="outline"
                         onClick={onClick}
                         className="flex gap-2"
                      >
@@ -119,7 +119,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
             <Button
                type="button"
                disabled
-               variant="secondary"
+               variant="outline"
                className="flex gap-2"
                title="NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME"
             >

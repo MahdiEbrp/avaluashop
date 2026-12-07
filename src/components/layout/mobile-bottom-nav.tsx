@@ -37,7 +37,7 @@ function MobileBottomNavInner() {
 
    const itemClass = (active: boolean) =>
       cn(
-         'flex h-full flex-1 flex-col items-center justify-center gap-0.5 text-4xs font-medium transition-colors',
+         'flex h-full flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium transition-colors',
          active ? 'text-digikala' : 'text-muted-foreground'
       )
 
@@ -69,7 +69,7 @@ function MobileBottomNavInner() {
                <span className="relative">
                   <ShoppingBasketIcon className="h-5 w-5" aria-hidden="true" />
                   {itemsCount > 0 ? (
-                     <span className="absolute -end-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-digikala px-1 text-4xs font-black tabular-nums leading-none text-white">
+                     <span className="absolute -end-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-digikala px-1 text-xs font-black tabular-nums leading-none text-white">
                         {faCount.format(itemsCount)}
                      </span>
                   ) : null}

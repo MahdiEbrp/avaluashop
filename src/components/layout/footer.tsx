@@ -72,7 +72,7 @@ export default function Footer() {
                      >
                         <Icon className="h-5 w-5" />
                      </span>
-                     <span className="text-3xs font-bold leading-4 text-foreground md:text-2xs">
+                     <span className="text-xs font-bold leading-4 text-foreground md:text-2xs">
                         {label}
                      </span>
                   </div>
@@ -87,7 +87,7 @@ export default function Footer() {
                <p className="mt-3 max-w-xs text-2xs leading-6 text-muted-foreground">
                   {t('tagline')}
                </p>
-               <p className="mt-3 text-3xs leading-5 text-muted-foreground">
+               <p className="mt-3 text-xs leading-5 text-muted-foreground">
                   {t('copyright', {
                      year: String(getYear(new Date())),
                      name: config.name,

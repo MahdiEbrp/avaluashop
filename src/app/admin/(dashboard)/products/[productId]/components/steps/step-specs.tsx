@@ -748,7 +748,7 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
                   <span className="flex items-center gap-1.5 text-sm font-medium">
                      {definition.name}
                      {isDefinitionRequired(definition, categoryIds) ? (
-                        <span className="rounded-full bg-digikala-soft px-1.5 py-0.5 text-3xs text-digikala">
+                        <span className="rounded-full bg-digikala-soft px-1.5 py-0.5 text-xs text-digikala">
                            {t('requiredBadge')}
                         </span>
                      ) : null}

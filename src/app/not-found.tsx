@@ -10,7 +10,7 @@ export default function NotFound() {
    return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">
          <CompassIcon className="h-10 w-10 text-foreground/40" aria-hidden />
-         <h1 className="text-2xl font-semibold tracking-tight">{t('title')}</h1>
+         <h1 className="text-2xl font-semibold tracking-normal">{t('title')}</h1>
          <p className="max-w-md text-sm text-foreground/70">
             {t('description')}
          </p>

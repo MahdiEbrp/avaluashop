@@ -1,7 +1,10 @@
 /**
- * Single source of truth for the admin panel navigation. Consumed by both
- * the desktop `MainNav` (inline links, lg and up) and `AdminMobileNav`
- * (collapsible panel on smaller viewports), so the two never drift apart.
+ * Single source of truth for the admin panel navigation.
+ *
+ * Ten destinations used to sit in one flat row and overflowed it. They are now
+ * grouped into four, with "dashboard" as the first item standing alone above
+ * the groups. Both the desktop sidebar and the mobile drawer read this list, so
+ * the two can never drift apart.
  */
 import {
    CreditCard,
@@ -17,20 +20,65 @@ import {
    Users,
 } from 'lucide-react'
 
-export const ADMIN_NAV_ROUTES = [
-   { href: '/admin/orders', key: 'orders', icon: ShoppingCart },
-   { href: '/admin/products', key: 'products', icon: Package },
-   { href: '/admin/payments', key: 'payments', icon: CreditCard },
-   { href: '/admin/categories', key: 'categories', icon: Layers },
-   { href: '/admin/brands', key: 'brands', icon: Tag },
-   { href: '/admin/users', key: 'users', icon: Users },
-   { href: '/admin/codes', key: 'codes', icon: Percent },
-   { href: '/admin/shipping', key: 'shipping', icon: Truck },
-   { href: '/admin/banners', key: 'banners', icon: Image },
-   { href: '/admin/settings', key: 'settings', icon: Settings },
-] as const
+export interface NavItem {
+   href: string
+   key: string
+   icon: LucideIcon
+}
 
-export type AdminNavRouteKey = (typeof ADMIN_NAV_ROUTES)[number]['key']
+export interface NavGroup {
+   /** Translation key for the 12px grey group heading. */
+   titleKey: string
+   items: NavItem[]
+}
+
+export const ADMIN_HOME: NavItem = {
+   href: '/admin',
+   key: 'dashboard',
+   icon: Layers,
+}
+
+export const ADMIN_NAV_GROUPS: NavGroup[] = [
+   {
+      titleKey: 'groupSales',
+      items: [
+         { href: '/admin/orders', key: 'orders', icon: ShoppingCart },
+         { href: '/admin/payments', key: 'payments', icon: CreditCard },
+      ],
+   },
+   {
+      titleKey: 'groupCatalog',
+      items: [
+         { href: '/admin/products', key: 'products', icon: Package },
+         { href: '/admin/categories', key: 'categories', icon: Layers },
+         { href: '/admin/brands', key: 'brands', icon: Tag },
+      ],
+   },
+   {
+      titleKey: 'groupMarketing',
+      items: [
+         { href: '/admin/codes', key: 'codes', icon: Percent },
+         { href: '/admin/banners', key: 'banners', icon: Image },
+      ],
+   },
+   {
+      titleKey: 'groupSystem',
+      items: [
+         { href: '/admin/users', key: 'users', icon: Users },
+         { href: '/admin/shipping', key: 'shipping', icon: Truck },
+         { href: '/admin/settings', key: 'settings', icon: Settings },
+      ],
+   },
+]
+
+/** Flat list, in menu order, starting with the dashboard. */
+export const ADMIN_NAV_ROUTES: NavItem[] = [
+   ADMIN_HOME,
+   ...ADMIN_NAV_GROUPS.flatMap((group) => group.items),
+]
+
+export type AdminNavRouteKey = 'dashboard' | 'orders' | 'products' | 'payments'
+   | 'categories' | 'brands' | 'users' | 'codes' | 'shipping' | 'banners' | 'settings'
 
 export interface AdminNavRoute {
    href: string
@@ -39,13 +87,49 @@ export interface AdminNavRoute {
    active: boolean
 }
 
+export const isRouteActive = (href: string, currentPath: string): boolean =>
+   href === '/admin'
+      ? currentPath === '/admin' || currentPath === '/admin/'
+      : currentPath === href || currentPath.startsWith(`${href}/`)
+
 export const buildAdminNavRoutes = (
    translate: (key: AdminNavRouteKey) => string,
    currentPath: string
 ): AdminNavRoute[] =>
    ADMIN_NAV_ROUTES.map(({ href, key, icon }) => ({
       href,
-      label: translate(key),
+      label: translate(key as AdminNavRouteKey),
       icon,
-      active: currentPath === href || currentPath.startsWith(`${href}/`),
+      active: isRouteActive(href, currentPath),
    }))
+
+/**
+ * The grouped menu, already localised and with the active flag resolved.
+ * The sidebar renders groups; the mobile drawer and the command palette use
+ * `buildAdminNavRoutes` instead.
+ */
+export const buildAdminNavGroups = (
+   translate: (key: AdminNavRouteKey) => string,
+   currentPath: string
+) => [
+   {
+      titleKey: null as string | null,
+      items: [
+         {
+            href: ADMIN_HOME.href,
+            label: translate('dashboard'),
+            icon: ADMIN_HOME.icon,
+            active: isRouteActive(ADMIN_HOME.href, currentPath),
+         },
+      ],
+   },
+   ...ADMIN_NAV_GROUPS.map((group) => ({
+      titleKey: group.titleKey,
+      items: group.items.map(({ href, key, icon }) => ({
+         href,
+         label: translate(key as AdminNavRouteKey),
+         icon,
+         active: isRouteActive(href, currentPath),
+      })),
+   })),
+]

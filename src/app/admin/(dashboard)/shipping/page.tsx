@@ -1,6 +1,7 @@
 'use client'
 
 import { FiltersCard } from '@/components/admin/filters-card'
+import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
 import { Button } from '@/components/admin/ui/button'
@@ -186,8 +187,14 @@ function ShippingContent() {
       }
    }
 
-   async function disable(method: Method) {
-      if (!globalThis.confirm(t('confirmDisable'))) return
+   /* The dialog collects the method and the confirm carries its name, so the
+      user reads «حذف روش ارسال» plus which method — something a native
+      `confirm()` cannot do. */
+   const [pendingDisable, setPendingDisable] = useState<Method | null>(null)
+
+   async function confirmDisable() {
+      const method = pendingDisable
+      if (!method) return
       try {
          const response = await fetch(
             `/api/admin/shipping-methods/${method.id}`,
@@ -199,6 +206,11 @@ function ShippingContent() {
       } catch {
          setMessage(t('errDisableFailed'))
          setError(true)
+      } finally {
+         /* Close either way. On success the dialog has done its job; on failure
+            leaving a modal open would hide the error behind it — Radix marks
+            the rest of the page inert while a dialog is up. */
+         setPendingDisable(null)
       }
    }
 
@@ -351,7 +363,7 @@ function ShippingContent() {
                </p>
             )}
             {!loading && visible.length > 0 && (
-               <div className="overflow-hidden rounded-xl border border-border bg-card">
+               <div className="bg-card overflow-x-auto rounded-lg border border-border">
                   <div
                      aria-hidden="true"
                      className="hidden grid-cols-5 gap-3 bg-secondary/50 px-4 py-3 text-2xs font-semibold text-muted-foreground md:grid"
@@ -433,7 +445,7 @@ function ShippingContent() {
                               <button
                                  type="button"
                                  onClick={() => {
-                                    void disable(method)
+                                    setPendingDisable(method)
                                  }}
                                  disabled={!method.isActive}
                                  className="rounded-lg border px-3 py-2 text-xs disabled:opacity-40"
@@ -477,6 +489,23 @@ function ShippingContent() {
                </div>
             </div>
          </section>
+
+         <ConfirmDialog
+            open={pendingDisable !== null}
+            onOpenChange={(open) => {
+               if (!open) setPendingDisable(null)
+            }}
+            title={t('deleteStop')}
+            description={
+               pendingDisable
+                  ? `${pendingDisable.title} — ${t('confirmDisable')}`
+                  : t('confirmDisable')
+            }
+            confirmLabel={t('deleteStop')}
+            onConfirm={() => {
+               void confirmDisable()
+            }}
+         />
       </main>
    )
 }

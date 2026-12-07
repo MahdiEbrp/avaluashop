@@ -74,7 +74,7 @@ export function AppInstallBanner({ className }: Readonly<{ className?: string }>
             <span className="text-2xs font-bold text-foreground">
                {t('title')}
             </span>
-            <span className="text-4xs text-muted-foreground">
+            <span className="text-xs text-muted-foreground">
                {t('subtitle')}
             </span>
          </span>

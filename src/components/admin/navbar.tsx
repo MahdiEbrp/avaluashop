@@ -29,7 +29,7 @@ export default function Navbar() {
                   <Store className="h-4.5 w-4.5" aria-hidden />
                </span>
                <span className="hidden flex-col leading-tight sm:flex">
-                  <span className="text-xs font-extrabold tracking-tight">
+                  <span className="text-xs font-extrabold tracking-normal">
                      {t('panelTitle')}
                   </span>
                   <span className="text-2xs font-medium text-muted-foreground">

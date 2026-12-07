@@ -63,7 +63,7 @@ interface RowProps extends RowHandlers {
 
 function ProductCountBadge({ count }: Readonly<{ count: number }>) {
    return (
-      <Badge variant="outline" className="tabular-nums text-3xs">
+      <Badge variant="outline" className="tabular-nums text-xs">
          {categoriesT('treeProducts', { count })}
       </Badge>
    )
@@ -71,7 +71,7 @@ function ProductCountBadge({ count }: Readonly<{ count: number }>) {
 
 function InactiveBadge() {
    return (
-      <Badge variant="secondary" className="text-3xs">
+      <Badge tone="neutral" className="text-xs">
          {categoriesT('activeDisabled')}
       </Badge>
    )
@@ -249,7 +249,7 @@ function EmptyState({ hasActiveFilters }: Readonly<{ hasActiveFilters: boolean }
             <span className="grid h-14 w-14 place-items-center rounded-2xl bg-secondary text-muted-foreground">
                <FolderTreeIcon className="h-7 w-7" aria-hidden="true" />
             </span>
-            <p className="text-base font-semibold tracking-tight">
+            <p className="text-base font-semibold tracking-normal">
                {categoriesT('categoriesFreshTitle')}
             </p>
             <p className="max-w-md text-sm leading-6 text-muted-foreground">
@@ -264,7 +264,7 @@ function EmptyState({ hasActiveFilters }: Readonly<{ hasActiveFilters: boolean }
          <span className="grid h-14 w-14 place-items-center rounded-2xl bg-secondary text-muted-foreground">
             <SearchXIcon className="h-7 w-7" aria-hidden="true" />
          </span>
-         <p className="text-base font-semibold tracking-tight">
+         <p className="text-base font-semibold tracking-normal">
             {categoriesT('categoriesEmptyTitle')}
          </p>
          <p className="max-w-md text-sm leading-6 text-muted-foreground">
@@ -435,7 +435,7 @@ export function CategoryTable({
    return (
       <>
          {/* Desktop / tablet table */}
-         <div className="hidden overflow-hidden rounded-xl border border-border bg-card md:block">
+         <div className="bg-card hidden overflow-x-auto rounded-lg border border-border md:block">
             <table className="w-full min-w-160 text-sm">
                <thead className="bg-secondary/50">
                   <tr>
@@ -521,7 +521,7 @@ export function CategoryTable({
                return (
                   <li
                      key={node.id}
-                     className="rounded-xl border border-border bg-card p-3"
+                     className="rounded-lg border border-border bg-card p-3"
                   >
                      <div className="flex items-start justify-between gap-2">
                         <div

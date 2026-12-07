@@ -1,3 +1,4 @@
+import { LoginBrandPanel } from '@/components/admin/login-brand-panel'
 import config from '@/config/site'
 import messages from '@/message/fa.json'
 import { Metadata } from 'next'
@@ -17,53 +18,39 @@ export const metadata: Metadata = {
    description: adminAuthMetaT('metaDescription'),
 }
 
+/**
+ * Split sign-in screen.
+ *
+ * The old panel was a `bg-brand-ink` rectangle with the logo in `currentColor`,
+ * which is inherited near-black — so the store name was invisible on the dark
+ * ground. It also had nothing else on it, and the form sat on the page
+ * background with no card.
+ *
+ * `h-dvh`, not `h-screen`: on mobile browsers `100vh` includes the URL bar and
+ * the form's bottom edge falls off the screen.
+ */
 export default function AuthenticationPage() {
    const t = useTranslations('adminAuth')
    const authT = useTranslations('auth')
 
    return (
-      <div className="container relative h-screen flex-col items-center justify-center md:grid lg:max-w-none lg:grid-cols-2 lg:px-0">
-         <div className="relative hidden h-full flex-col bg-muted p-10 border-e lg:flex">
-            <div className="absolute inset-0 bg-brand-ink" />
-            <Link
-               href="/"
-               className="relative z-20 flex items-center text-lg font-medium"
-            >
-               <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="me-2 h-6 w-6"
-               >
-                  <path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3" />
-               </svg>
-               {config.name}
-            </Link>
-         </div>
-         <div className="p-8">
-            <div className="mx-auto flex w-full flex-col justify-center space-y-6 sm:w-87.5">
-               <div className="flex flex-col space-y-2 text-center">
-                  <h1 className="text-2xl font-semibold tracking-tight">
-                     {t('heading')}
-                  </h1>
-                  <p className="text-sm text-muted-foreground">
+      <div className="grid min-h-dvh lg:grid-cols-2">
+         <LoginBrandPanel storeName={config.name} />
+
+         <div className="bg-background flex items-center justify-center px-4 py-10 sm:px-8">
+            <div className="bg-card shadow-card w-full max-w-sm rounded-lg border border-border p-6 sm:p-8">
+               <div className="mb-6 flex flex-col gap-1.5">
+                  <h1 className="text-2xl font-semibold">{t('heading')}</h1>
+                  <p className="text-muted-foreground text-xs">
                      {t('subheadingPassword')}
                   </p>
                </div>
                <UserAuthForm />
-               <p className="px-8 text-center text-sm text-muted-foreground">
+               <p className="text-muted-foreground mt-6 text-center text-xs">
                   {authT('privacyPrefix')}{' '}
-                  <Link
-                     href="/privacy"
-                     className="underline underline-offset-4 hover:text-primary"
-                  >
+                  <Link href="/privacy" className="text-foreground underline underline-offset-4">
                      {authT('privacyLink')}
-                  </Link>{' '}
-                  {authT('privacySuffix')}
+                  </Link>
                </p>
             </div>
          </div>

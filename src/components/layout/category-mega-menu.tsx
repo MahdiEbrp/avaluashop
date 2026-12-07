@@ -152,7 +152,7 @@ export function CategoryMegaMenu({
                               )}
                            >
                               <span className="line-clamp-1">{category.title}</span>
-                              <span className="flex items-center gap-1 text-3xs font-normal tabular-nums text-muted-foreground">
+                              <span className="flex items-center gap-1 text-xs font-normal tabular-nums text-muted-foreground">
                                  {faCount.format(category.productCount)}
                                  <ChevronLeftIcon className="h-3.5 w-3.5" aria-hidden="true" />
                               </span>

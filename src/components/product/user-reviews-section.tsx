@@ -122,7 +122,7 @@ function ReviewsSummarySection({
                            style={{ '--rating': `${(amount / maxBucket) * 100}%` } as CSSProperties}
                         />
                      </div>
-                     <span className="w-6 text-3xs tabular-nums text-muted-foreground">
+                     <span className="w-6 text-xs tabular-nums text-muted-foreground">
                         {faNumber.format(amount)}
                      </span>
                   </div>
@@ -435,7 +435,7 @@ export function UserReviewsSection({
                               className="h-3.5 w-3.5 text-success"
                            />
                         </div>
-                        <span className="text-3xs text-muted-foreground">
+                        <span className="text-xs text-muted-foreground">
                            {format.dateTime(new Date(review.createdAt), {
                               dateStyle: 'medium',
                            })}
@@ -465,7 +465,7 @@ export function UserReviewsSection({
                            <button
                               type="button"
                               onClick={() => void deleteReview()}
-                              className="inline-flex items-center gap-1 text-3xs text-muted-foreground transition hover:text-crimson"
+                              className="inline-flex items-center gap-1 text-xs text-muted-foreground transition hover:text-crimson"
                            >
                               <Trash2Icon className="h-3.5 w-3.5" aria-hidden="true" />
                               {t('deleteMine')}
@@ -520,7 +520,7 @@ export function UserReviewsSection({
                   }}
                />
                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-3xs text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                      {t('verifiedPurchaseHint')}
                   </p>
                   <Button

@@ -67,7 +67,7 @@ export function MagSection({
                   <span className="flex flex-1 flex-col gap-1.5 p-3">
                      <time
                         dateTime={article.publishedAt}
-                        className="text-3xs tabular-nums text-muted-foreground"
+                        className="text-xs tabular-nums text-muted-foreground"
                      >
                         {jalaliDate.format(new Date(article.publishedAt))}
                      </time>
@@ -84,7 +84,7 @@ export function MagSection({
                            {article.description}
                         </span>
                      ) : null}
-                     <span className="mt-auto inline-flex items-center gap-1 pt-1 text-3xs font-semibold text-digikala">
+                     <span className="mt-auto inline-flex items-center gap-1 pt-1 text-xs font-semibold text-digikala">
                         ادامه مطلب
                         <ArrowLeftIcon className="h-3 w-3" aria-hidden="true" />
                      </span>

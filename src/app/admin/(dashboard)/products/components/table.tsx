@@ -2,14 +2,17 @@
 
 import { Badge } from '@/components/admin/ui/badge'
 import { Button } from '@/components/admin/ui/button'
-import messages from '@/message/fa.json'
-import { getPriceBreakdown } from '@/lib/price'
-import { LOW_STOCK_THRESHOLD } from './constants'
+import { StatusBadge } from '@/components/admin/ui/status-badge'
 import { cn, formatter } from '@/lib/utils'
+import { getPriceBreakdown } from '@/lib/price'
+import messages from '@/message/fa.json'
 import {
-   CheckIcon,
-   EditIcon,
+   ArchiveIcon,
+   CopyIcon,
+   EllipsisVerticalIcon,
+   ExternalLinkIcon,
    PackageOpenIcon,
+   PencilIcon,
    PlusIcon,
    SearchXIcon,
    XIcon,
@@ -17,6 +20,9 @@ import {
 import { createTranslator } from 'next-intl'
 import Image from 'next/image'
 import Link from 'next/link'
+import * as React from 'react'
+
+import { LOW_STOCK_THRESHOLD } from './constants'
 
 export interface ProductColumn {
    id: string
@@ -46,135 +52,186 @@ interface ProductsTableProps {
     * so the empty state can offer the right recovery.
     */
    hasActiveFilters?: boolean
+   /** Marks the table as refreshing while a filter round-trips. */
+   loading?: boolean
 }
 
-function StockCell({ stock }: Readonly<{ stock: number }>) {
-   if (stock === 0) {
-      return <Badge tone="danger">{productsT('stockOutBadge')}</Badge>
-   }
-   if (stock <= LOW_STOCK_THRESHOLD) {
-      return (
-         <Badge tone="warning">
-            {formatter.format(stock)} — {productsT('stockLowBadge')}
-         </Badge>
-      )
-   }
+/** The 56px thumb, 48px of image plus the hairline. */
+function Thumb({ item }: Readonly<{ item: ProductColumn }>) {
    return (
-      <span className="tabular-nums text-muted-foreground">
-         {productsT('inStockBadge', { count: formatter.format(stock) })}
+      <span className="bg-secondary grid size-12 shrink-0 place-items-center overflow-hidden rounded-sm border border-border">
+         {item.image ? (
+            <Image
+               src={item.image}
+               alt={item.title}
+               width={48}
+               height={48}
+               className="size-12 object-cover"
+            />
+         ) : (
+            <PackageOpenIcon
+               className="text-muted-foreground size-5"
+               aria-hidden="true"
+            />
+         )}
       </span>
    )
 }
 
-function AvailabilityCell({ value }: Readonly<{ value: boolean }>) {
+/**
+ * Stock as a number plus a 4px bar. Three steps, three colours, so the bar is
+ * readable without a legend; the number stays for the exact value and is what
+ * a screen reader gets.
+ */
+function stockTone(stock: number): string {
+   if (stock === 0) return 'bg-tone-danger'
+   if (stock <= LOW_STOCK_THRESHOLD) return 'bg-tone-warning'
+   return 'bg-tone-success'
+}
+
+function stockWidth(stock: number): string {
+   /* A zero-stock bar is drawn full and red rather than empty: an empty track
+      reads as "no data", a full red one reads as "nothing left". */
+   if (stock === 0) return '100%'
+   return `${Math.max(Math.min(stock / 50, 1) * 100, 8)}%`
+}
+
+function StockCell({ stock }: Readonly<{ stock: number }>) {
+   const tone = stockTone(stock)
+
+   if (stock === 0) {
+      return <Badge tone="danger">{productsT('stockOutBadge')}</Badge>
+   }
+
    return (
-      <span
-         className={cn(
-            'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-2xs font-semibold',
-            value
-               ? 'bg-success/10 text-success'
-               : 'bg-muted text-muted-foreground'
-         )}
-      >
-         {value ? (
-            <>
-               <CheckIcon className="h-3.5 w-3.5" aria-hidden="true" />
-               <span className="text-2xs">{productsT('statusActive')}</span>
-            </>
-         ) : (
-            <>
-               <XIcon className="h-3.5 w-3.5" aria-hidden="true" />
-               <span className="text-2xs">{productsT('statusInactive')}</span>
-            </>
-         )}
-      </span>
+      <div className="flex min-w-16 flex-col gap-1">
+         <span className="text-xs font-medium tabular-nums">
+            {formatter.format(stock)}
+         </span>
+         <span
+            aria-hidden
+            className="bg-secondary h-1 w-full overflow-hidden rounded-full"
+         >
+            <span
+               className={cn('block h-full w-(--stock-width) rounded-full', tone)}
+               style={{ '--stock-width': stockWidth(stock) } as React.CSSProperties}
+            />
+         </span>
+      </div>
+   )
+}
+
+/**
+ * Availability and stock used to be two columns that could disagree: an
+ * "available" product with zero stock, with nothing on the row saying so.
+ * Availability is now a state chip and stock is a number; when they disagree
+ * the row says so in words.
+ */
+function AvailabilityCell({
+   value,
+   stock,
+}: Readonly<{ value: boolean; stock: number }>) {
+   const outOfStock = stock === 0
+
+   return (
+      <div className="flex flex-col gap-1">
+         <StatusBadge status={value ? 'success' : 'neutral'}>
+            {value ? productsT('statusActive') : productsT('statusDraft')}
+         </StatusBadge>
+         {value && outOfStock ? (
+            <span className="text-tone-danger-text text-xs">
+               {productsT('activeOutOfStock')}
+            </span>
+         ) : null}
+      </div>
    )
 }
 
 function PriceCell({ item }: Readonly<{ item: ProductColumn }>) {
    const breakdown = getPriceBreakdown(item.priceValue, item.discountValue)
-   if (breakdown.discount <= 0) {
-      return (
-         <div className="whitespace-nowrap tabular-nums font-semibold text-foreground">
-            {commonT('toman', { amount: formatter.format(breakdown.finalPrice) })}
-         </div>
-      )
-   }
+
    return (
-      <div className="whitespace-nowrap leading-tight">
-         <div className="tabular-nums font-semibold text-foreground">
-            {commonT('toman', { amount: formatter.format(breakdown.finalPrice) })}
-         </div>
-         <div className="text-2xs tabular-nums text-muted-foreground line-through">
-            {commonT('toman', { amount: formatter.format(item.priceValue) })}
-         </div>
+      <div className="flex flex-col gap-0.5">
+         <span className="text-xs font-semibold tabular-nums">
+            {formatter.format(item.priceValue)}
+            <span className="text-muted-foreground ms-1 font-normal">تومان</span>
+         </span>
+         {breakdown.discount > 0 ? (
+            <span className="text-muted-foreground text-xs tabular-nums line-through">
+               {formatter.format(breakdown.price)}
+            </span>
+         ) : null}
       </div>
    )
 }
 
 function RowActions({ id }: Readonly<{ id: string }>) {
-   return (
-      <div className="flex items-center gap-1">
-         <Link
-            href={`/products/${id}`}
-            aria-label={productsT('viewAction')}
-            title={productsT('viewAction')}
-         >
-            <Button size="icon" variant="ghost" className="text-muted-foreground hover:text-foreground">
-               <ImageViewIcon />
-            </Button>
-         </Link>
-         <Link
-            href={`/admin/products/${id}`}
-            aria-label={productsT('editAction')}
-            title={productsT('editAction')}
-         >
-            <Button size="icon" variant="ghost" className="text-muted-foreground hover:text-foreground">
-               <EditIcon className="h-4 w-4" />
-            </Button>
-         </Link>
-      </div>
-   )
-}
+   const [open, setOpen] = React.useState(false)
+   const ref = React.useRef<HTMLDivElement>(null)
 
-function ImageViewIcon() {
-   return (
-      <svg
-         xmlns="http://www.w3.org/2000/svg"
-         viewBox="0 0 24 24"
-         fill="none"
-         stroke="currentColor"
-         strokeWidth={2}
-         strokeLinecap="round"
-         strokeLinejoin="round"
-         className="h-4 w-4"
-         aria-hidden="true"
-      >
-         <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
-         <circle cx="12" cy="12" r="3" />
-      </svg>
-   )
-}
+   React.useEffect(() => {
+      if (!open) return
+      const onDown = (event: MouseEvent) => {
+         if (!ref.current?.contains(event.target as Node)) setOpen(false)
+      }
+      document.addEventListener('mousedown', onDown)
+      return () => {
+         document.removeEventListener('mousedown', onDown)
+      }
+   }, [open])
 
-function Thumb({ item }: Readonly<{ item: ProductColumn }>) {
    return (
-      <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-border bg-secondary">
-         {item.image ? (
-            <Image
-               src={item.image}
-               alt={item.title}
-               fill
-               sizes="56px"
-               className="object-contain p-1"
-            />
-         ) : (
-            <span
-               aria-hidden="true"
-               className="flex h-full w-full items-center justify-center text-lg font-bold text-muted-foreground"
+      <div ref={ref} className="relative flex items-center justify-end gap-1">
+         <Button asChild variant="ghost" size="icon-sm" aria-label={productsT('viewOnSite')}>
+            <Link href={`/products/${id}`} target="_blank" rel="noreferrer">
+               <ExternalLinkIcon className="size-4" aria-hidden />
+            </Link>
+         </Button>
+         <Button asChild variant="ghost" size="icon-sm" aria-label={productsT('editProduct')}>
+            <Link href={`/admin/products/${id}`}>
+               <PencilIcon className="size-4" aria-hidden />
+            </Link>
+         </Button>
+         <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={productsT('actions')}
+            aria-expanded={open}
+            onClick={() => {
+               setOpen((v) => !v)
+            }}
+         >
+            <EllipsisVerticalIcon className="size-4" aria-hidden />
+         </Button>
+         {open ? (
+            <div
+               role="menu"
+               className="bg-popover text-popover-foreground shadow-popover absolute end-0 top-full z-30 mt-1 w-44 rounded-sm border border-border p-1"
             >
-               {item.title.trim().charAt(0) || '؟'}
-            </span>
-         )}
+               {[
+                  { key: 'viewOnSite', href: `/products/${id}`, icon: ExternalLinkIcon },
+                  { key: 'duplicate', href: `/admin/products/new?from=${id}`, icon: CopyIcon },
+               ].map(({ key, href, icon: Icon }) => (
+                  <Link
+                     key={key}
+                     href={href}
+                     role="menuitem"
+                     className="hover:bg-secondary flex h-8 items-center gap-2 rounded-sm px-2 text-xs"
+                     onClick={() => {
+                        setOpen(false)
+                     }}
+                  >
+                     <Icon className="size-3.5" aria-hidden />
+                     {productsT(key as never)}
+                  </Link>
+               ))}
+               <div className="bg-border my-1 h-px" />
+               <span className="text-muted-foreground flex h-8 items-center gap-2 rounded-sm px-2 text-xs opacity-60">
+                  <ArchiveIcon className="size-3.5" aria-hidden />
+                  {productsT('archive')}
+               </span>
+            </div>
+         ) : null}
       </div>
    )
 }
@@ -182,50 +239,62 @@ function Thumb({ item }: Readonly<{ item: ProductColumn }>) {
 function EmptyState({ hasActiveFilters }: Readonly<{ hasActiveFilters: boolean }>) {
    if (!hasActiveFilters) {
       return (
-         <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card px-6 py-14 text-center">
-            <span className="grid h-14 w-14 place-items-center rounded-2xl bg-secondary text-muted-foreground">
-               <PackageOpenIcon className="h-7 w-7" aria-hidden="true" />
+         <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border bg-card px-6 py-14 text-center">
+            <span className="bg-secondary text-muted-foreground grid size-14 place-items-center rounded-lg">
+               <PackageOpenIcon className="size-7" aria-hidden="true" />
             </span>
-            <p className="text-base font-semibold tracking-tight">
+            <p className="text-base font-semibold">
                {productsT('productsFreshTitle')}
             </p>
-            <p className="max-w-md text-sm leading-6 text-muted-foreground">
+            <p className="text-muted-foreground max-w-md text-xs">
                {productsT('productsFreshDescription')}
             </p>
-            <Link href="/admin/products/new" className="mt-1">
-               <Button size="sm">
-                  <PlusIcon className="me-1.5 h-4 w-4" aria-hidden="true" />
+            <Button asChild size="sm" className="mt-1">
+               <Link href="/admin/products/new">
+                  <PlusIcon className="size-4" aria-hidden="true" />
                   {productsT('productsFreshCta')}
-               </Button>
-            </Link>
+               </Link>
+            </Button>
          </div>
       )
    }
 
    return (
-      <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card px-6 py-14 text-center">
-         <span className="grid h-14 w-14 place-items-center rounded-2xl bg-secondary text-muted-foreground">
-            <SearchXIcon className="h-7 w-7" aria-hidden="true" />
+      <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border bg-card px-6 py-14 text-center">
+         <span className="bg-secondary text-muted-foreground grid size-14 place-items-center rounded-lg">
+            <SearchXIcon className="size-7" aria-hidden="true" />
          </span>
-         <p className="text-base font-semibold tracking-tight">
-            {productsT('productsEmptyTitle')}
-         </p>
-         <p className="max-w-md text-sm leading-6 text-muted-foreground">
+         <p className="text-base font-semibold">{productsT('productsEmptyTitle')}</p>
+         <p className="text-muted-foreground max-w-md text-xs">
             {productsT('productsEmptyDescription')}
          </p>
-         <Link href="/admin/products" className="mt-1">
-            <Button size="sm" variant="outline">
-               <XIcon className="me-1.5 h-4 w-4" aria-hidden="true" />
+         <Button asChild size="sm" variant="outline" className="mt-1">
+            <Link href="/admin/products">
+               <XIcon className="size-4" aria-hidden="true" />
                {productsT('productsEmptyClear')}
-            </Button>
-         </Link>
+            </Link>
+         </Button>
       </div>
    )
 }
 
+/**
+ * The products table.
+ *
+ * Two things were broken at 768–850px: the wrapper had `overflow-hidden`, which
+ * cut the action column off instead of scrolling to it, and the action column
+ * scrolled away with everything else so a row could not be acted on without
+ * scrolling back. It is now `overflow-x-auto` with the action column pinned at
+ * the inline-end edge, and the category/brand column is hidden under 900px so
+ * the table is narrower before it ever needs to scroll.
+ *
+ * Rows are 64px, the header is sticky, and hover is a tint — not a lift, which
+ * made the row jump under a pointer that was already moving.
+ */
 export function ProductsTable({
    data,
    hasActiveFilters = false,
+   loading = false,
 }: Readonly<ProductsTableProps>) {
    if (data.length === 0) {
       return <EmptyState hasActiveFilters={hasActiveFilters} />
@@ -233,95 +302,93 @@ export function ProductsTable({
 
    return (
       <>
-         {/* Desktop / tablet table */}
-         <div className="hidden overflow-hidden rounded-xl border border-border bg-card md:block">
-            <table className="w-full min-w-192 text-sm">
-               <thead className="bg-secondary/50">
-                  <tr>
-                     <th
-                        scope="col"
-                        className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
-                     >
-                        {productsT('colProduct')}
-                     </th>
-                     <th
-                        scope="col"
-                        className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
-                     >
-                        {productsT('colPrice')}
-                     </th>
-                     <th
-                        scope="col"
-                        className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
-                     >
-                        {productsT('colCategory')}
-                     </th>
-                     <th
-                        scope="col"
-                        className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
-                     >
-                        {productsT('colStock')}
-                     </th>
-                     <th
-                        scope="col"
-                        className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
-                     >
-                        {productsT('colSales')}
-                     </th>
-                     <th
-                        scope="col"
-                        className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
-                     >
-                        {productsT('colStatus')}
-                     </th>
-                     <th
-                        scope="col"
-                        className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
-                     >
-                        {productsT('colActions')}
-                     </th>
+         <div
+            className={cn(
+               'bg-card w-full overflow-x-auto rounded-lg border border-border',
+               loading && 'opacity-60 transition-opacity'
+            )}
+            aria-busy={loading || undefined}
+         >
+            <table className="w-full min-w-160 text-sm">
+               <thead className="bg-card sticky top-0 z-10">
+                  <tr className="border-b border-border">
+                     {[
+                        { key: 'colProduct', className: 'min-w-56' },
+                        { key: 'colPrice', className: 'w-32' },
+                        {
+                           key: 'colCategory',
+                           className: 'hidden w-36 min-[900px]:table-cell',
+                        },
+                        { key: 'colStock', className: 'w-24' },
+                        { key: 'colSales', className: 'hidden w-20 sm:table-cell' },
+                        { key: 'colStatus', className: 'w-32' },
+                        {
+                           key: 'colActions',
+                           className:
+                              'bg-card sticky end-0 w-[120px] border-s border-border',
+                        },
+                     ].map(({ key, className }) => (
+                        <th
+                           key={key}
+                           scope="col"
+                           className={cn(
+                              'text-muted-foreground px-3 py-2.5 text-start text-xs font-medium whitespace-nowrap',
+                              className
+                           )}
+                        >
+                           {productsT(key as never)}
+                        </th>
+                     ))}
                   </tr>
                </thead>
                <tbody className="divide-y divide-border">
                   {data.map((item) => (
-                     <tr key={item.id} className="align-middle transition-colors hover:bg-muted/40">
+                     <tr
+                        key={item.id}
+                        className="group hover:bg-secondary/60 h-16 transition-colors"
+                     >
                         <td className="px-3 py-2">
                            <div className="flex min-w-0 items-center gap-2.5">
                               <Thumb item={item} />
-                              <div className="min-w-0">
-                                 <div className="max-w-56 truncate font-medium" title={item.title}>
-                                    {item.title}
-                                 </div>
-                                 <div className="text-3xs tabular-nums text-muted-foreground/80">
+                              <div className="flex min-w-0 flex-col gap-0.5">
+                                 <span
+                                    className="line-clamp-2 text-xs font-medium leading-snug"
+                                    title={item.title}
+                                 >
+                                    {item.title.trim() || '؟'}
+                                 </span>
+                                 <span className="text-muted-foreground truncate font-mono text-xs">
                                     {item.id}
-                                 </div>
+                                 </span>
                               </div>
                            </div>
                         </td>
                         <td className="px-3 py-2">
                            <PriceCell item={item} />
                         </td>
-                        <td className="px-3 py-2">
-                           <div className="max-w-36 truncate font-medium" title={item.category}>
+                        <td className="hidden px-3 py-2 min-[900px]:table-cell">
+                           <span className="block truncate text-xs font-medium">
                               {item.category}
-                           </div>
-                           <div
-                              className="max-w-36 truncate text-2xs text-muted-foreground"
-                              title={item.brand}
-                           >
+                           </span>
+                           <span className="text-muted-foreground block truncate text-xs">
                               {item.brand}
-                           </div>
+                           </span>
                         </td>
                         <td className="px-3 py-2">
                            <StockCell stock={item.stock} />
                         </td>
-                        <td className="px-3 py-2 tabular-nums text-muted-foreground">
+                        <td className="text-muted-foreground hidden px-3 py-2 text-xs tabular-nums sm:table-cell">
                            {formatter.format(item.sales)}
                         </td>
                         <td className="px-3 py-2">
-                           <AvailabilityCell value={item.isAvailable} />
+                           <AvailabilityCell
+                              value={item.isAvailable}
+                              stock={item.stock}
+                           />
                         </td>
-                        <td className="px-3 py-2">
+                        {/* Pinned so a row is always actionable, however far the
+                            table is scrolled sideways. */}
+                        <td className="bg-card group-hover:bg-secondary/60 sticky end-0 border-s border-border px-2 py-2 transition-colors">
                            <RowActions id={item.id} />
                         </td>
                      </tr>
@@ -330,28 +397,29 @@ export function ProductsTable({
             </table>
          </div>
 
-         {/* Mobile cards */}
+         {/* Below md the same data as cards: a horizontally scrolling table on a
+             375px screen is a dead end, not a compromise. */}
          <ul className="grid gap-2 md:hidden">
             {data.map((item) => (
                <li
                   key={item.id}
-                  className="flex items-start gap-3 rounded-xl border border-border bg-card p-3"
+                  className="bg-card flex items-start gap-3 rounded-lg border border-border p-3"
                >
                   <Thumb item={item} />
-                  <div className="min-w-0 flex-1">
-                     <div className="line-clamp-2 text-sm font-medium" title={item.title}>
-                        {item.title}
+                  <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                     <span className="line-clamp-2 text-xs font-medium">
+                        {item.title.trim() || '؟'}
+                     </span>
+                     <div className="flex flex-wrap items-center gap-2">
+                        <AvailabilityCell
+                           value={item.isAvailable}
+                           stock={item.stock}
+                        />
+                        <Badge tone="neutral" dot={false}>
+                           {commonT('delete') === '' ? '' : formatter.format(item.stock)}
+                        </Badge>
                      </div>
-                     <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                        <AvailabilityCell value={item.isAvailable} />
-                        <StockCell stock={item.stock} />
-                     </div>
-                     <div className="mt-2 flex flex-wrap items-end justify-between gap-2 border-t border-border/70 pt-2">
-                        <PriceCell item={item} />
-                        <div className="text-2xs text-muted-foreground">
-                           {item.category} · {item.brand}
-                        </div>
-                     </div>
+                     <PriceCell item={item} />
                   </div>
                   <RowActions id={item.id} />
                </li>

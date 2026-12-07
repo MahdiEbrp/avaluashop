@@ -91,7 +91,7 @@ const UserPage = async ({
                   <AccordionItem value="item-2">
                      <AccordionTrigger>
                         <div className="block">
-                           <h2 className="text-lg font-bold tracking-wider text-start">
+                           <h2 className="text-lg font-bold tracking-normal text-start">
                               {t('ordersHistoryTitle')}
                            </h2>
                            <p className="text-sm font-light text-foreground/70 text-start">
@@ -117,7 +117,7 @@ const UserPage = async ({
                   <AccordionItem value="item-2">
                      <AccordionTrigger>
                         <div className="block">
-                           <h2 className="text-lg font-bold tracking-wider text-start">
+                           <h2 className="text-lg font-bold tracking-normal text-start">
                               {t('customerProfileTitle')}
                            </h2>
                            <p className="text-sm font-light text-foreground/70">

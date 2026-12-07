@@ -341,7 +341,10 @@ describe('dashboard shell', () => {
          })
       )
 
-      expect(screen.getByText('پنل مدیریت')).toBeInTheDocument()
+      /* The sidebar shows the panel title twice on purpose — once as the
+         store subtitle and once as the account fallback when no name loaded —
+         so this asserts presence, not uniqueness. */
+      expect(screen.getAllByText('پنل مدیریت').length).toBeGreaterThan(0)
       expect(screen.getByText('admin child')).toBeInTheDocument()
 
       setHeaders({})
