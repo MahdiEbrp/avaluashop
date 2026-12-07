@@ -8,7 +8,7 @@ import { RevenueKpiCard } from '@/components/admin/dashboard/revenue-kpi-card'
 import type { Settled } from '@/lib/settle'
 import { formatter } from '@/lib/utils'
 import { toFaDigits } from '@/lib/dashboard-range'
-import { CreditCard, Receipt, UserPlus, Wallet } from 'lucide-react'
+import { CreditCard, Receipt, UserPlus } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 
 const toFaInt = (value: number) => toFaDigits(Math.round(value))
@@ -54,7 +54,7 @@ export const KpiRow = ({
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
          <RevenueKpiCard
             href="/admin/payments"
-            icon={Wallet}
+            icon="Wallet"
             label={t('revenue')}
             value={formatter.format(revenueValue)}
             deltaPct={revenueDelta}

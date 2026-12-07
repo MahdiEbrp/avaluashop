@@ -95,8 +95,19 @@ const commonT = createTranslator({
 })
 
 export const formatter = {
+   /** Money: digits plus the «تومان» unit. Never use this for a count. */
    format: (value: number) =>
       commonT('toman', {
          amount: persianNumberFormatter.format(Math.round(value)),
       }),
+
+   /**
+    * A plain Persian number — a stock count, a sales count, a row count.
+    *
+    * `format` appends the currency unit, so using it for a count printed
+    * «۳۰ تومان» as a stock level and «۱۲ تومان» as a sales figure. Two
+    * functions instead of one formatter with a flag: the unit is either part of
+    * the value or it is not, and that is a property of the call site.
+    */
+   number: (value: number) => persianNumberFormatter.format(Math.round(value)),
 }

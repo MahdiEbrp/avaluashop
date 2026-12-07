@@ -23,7 +23,6 @@ import DashboardLoading from '@/app/admin/(dashboard)/(index)/loading'
 import type { Settled } from '@/lib/settle'
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Wallet } from 'lucide-react'
 import { routerMock } from '../support/navigation'
 
 vi.mock('next/navigation', async () => {
@@ -205,7 +204,7 @@ describe('RevenueKpiCard', () => {
       const { container } = render(
          <RevenueKpiCard
             href="/admin/payments"
-            icon={Wallet}
+            icon="Wallet"
             label="درآمد فروش"
             value="۲۵۰٬۰۰۰ تومان"
             deltaPct={25}
@@ -226,7 +225,7 @@ describe('RevenueKpiCard', () => {
       const { container } = render(
          <RevenueKpiCard
             href="/admin/payments"
-            icon={Wallet}
+            icon="Wallet"
             label="درآمد فروش"
             value="۰ تومان"
             deltaPct={null}
@@ -236,6 +235,44 @@ describe('RevenueKpiCard', () => {
 
       expect(screen.queryByText('٪')).not.toBeInTheDocument()
       expect(container.querySelector('.recharts-responsive-container')).toBeNull()
+   })
+
+   it('takes an icon name, not a component', () => {
+      /* The dashboard shell that renders this tile is a Server Component and
+         this file is `'use client'`. Passing the `Wallet` function across that
+         boundary threw «Functions cannot be passed directly to Client
+         Components» and took `/admin` down with a 500 — a string is the only
+         shape that survives. */
+      const { container } = render(
+         <RevenueKpiCard
+            href="/admin/payments"
+            icon="CreditCard"
+            label="درآمد فروش"
+            value="۰ تومان"
+            deltaPct={null}
+         />
+      )
+
+      expect(container.querySelector('svg.lucide-credit-card')).not.toBeNull()
+   })
+
+   it('renders every allowed icon name', () => {
+      for (const name of ['Wallet', 'Receipt', 'CreditCard', 'UserPlus'] as const) {
+         const { container, unmount } = render(
+            <RevenueKpiCard
+               href="/admin/payments"
+               icon={name}
+               label="درآمد فروش"
+               value="۰ تومان"
+               deltaPct={null}
+            />
+         )
+
+         /* The tile must draw an icon and must not throw on any of the names
+            the dashboard actually passes. */
+         expect(container.querySelector('svg')).not.toBeNull()
+         unmount()
+      }
    })
 })
 

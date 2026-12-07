@@ -15,9 +15,21 @@ const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts')
  * matters is locked down: no external script origins, no framing, no plugins,
  * no base-uri rewriting.
  */
+/*
+ * React's *development* bundle evaluates strings at runtime (the Refresh
+ * runtime and the eval-backed module wrapper), so a strict `script-src` makes
+ * the dev server hydrate nothing and log «eval() is not supported in this
+ * environment». `'unsafe-eval'` therefore exists only under `next dev`; a
+ * production build is compiled ahead of time and keeps the strict policy.
+ */
+const scriptSrc =
+   process.env.NODE_ENV === 'development'
+      ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
+      : "script-src 'self' 'unsafe-inline'"
+
 const contentSecurityPolicy = [
    "default-src 'self'",
-   "script-src 'self' 'unsafe-inline'",
+   scriptSrc,
    "style-src 'self' 'unsafe-inline'",
    "img-src 'self' data: blob: https:",
    "font-src 'self' data:",

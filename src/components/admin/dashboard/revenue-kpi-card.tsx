@@ -1,7 +1,7 @@
 'use client'
 
 import { DeltaBadge } from '@/components/admin/kpi-delta-badge'
-import type { LucideIcon } from 'lucide-react'
+import { CreditCard, Receipt, UserPlus, Wallet, type LucideIcon } from 'lucide-react'
 import Link from 'next/link'
 import {
    Area,
@@ -15,13 +15,37 @@ export interface SparklinePoint {
    current: number
 }
 
+/** The icon names this tile is allowed to render. */
+export type KpiIconName = 'Wallet' | 'Receipt' | 'CreditCard' | 'UserPlus'
+
+/**
+ * Icon *names* cross the server/client boundary, not components.
+ *
+ * This file is a Client Component and the dashboard shell that renders it is a
+ * Server Component. A `LucideIcon` is a function (`{ render: function Wallet }`)
+ * and cannot cross that boundary — passing one threw «Functions cannot be
+ * passed directly to Client Components», the same failure that took
+ * `/admin/products` down in production. A string survives; the lookup happens
+ * here, on the client, where all of lucide already lives.
+ *
+ * The map is module-level rather than a lookup inside render: resolving a
+ * component during render gives it a new identity every time and would reset
+ * its state (the `react-hooks/static-components` rule exists for exactly that).
+ */
+const KPI_ICONS: Record<KpiIconName, LucideIcon> = {
+   Wallet,
+   Receipt,
+   CreditCard,
+   UserPlus,
+}
+
 /**
  * The one wide KPI tile: revenue with its delta and an inline sparkline.
  * Brand pink stays reserved for this chart and the primary chart below.
  */
 export const RevenueKpiCard = ({
    href,
-   icon: Icon,
+   icon,
    label,
    value,
    deltaPct,
@@ -29,13 +53,16 @@ export const RevenueKpiCard = ({
    sparkline,
 }: Readonly<{
    href: string
-   icon: LucideIcon
+   /** Name, not component: see `iconFor`. */
+   icon: KpiIconName
    label: string
    value: string
    deltaPct: number | null
    deltaLabel?: string
    sparkline?: SparklinePoint[]
 }>) => {
+   const Icon = KPI_ICONS[icon]
+
    return (
       <Link
          href={href}

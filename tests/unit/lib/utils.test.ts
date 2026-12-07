@@ -166,4 +166,14 @@ describe('formatter', () => {
    it('renders Persian Toman currency', () => {
       expect(formatter.format(12.5)).toBe('۱۳ تومان')
    })
+
+   it('renders a bare count with no currency unit', () => {
+      /* `format` is money and appends «تومان». Using it for a count printed
+         «۳۰ تومان» as a stock level and «۱۲ تومان» as a sales figure, so the
+         unit-free spelling needs its own call — and a test, because the two are
+         one keystroke apart at the call site. */
+      expect(formatter.number(30)).toBe('۳۰')
+      expect(formatter.number(12.5)).toBe('۱۳')
+      expect(formatter.number(0)).toBe('۰')
+   })
 })
