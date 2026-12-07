@@ -54,6 +54,8 @@ const fetchMock = (responses: (() => Promise<Response>)[]) => {
    return fetch
 }
 const okResponse = () => Promise.resolve(new Response('{}', { status: 200 }))
+/** The specs step loads the category attribute definitions on mount. */
+const defsJson = () => Promise.resolve(Response.json([]))
 const okJson = () =>
    Promise.resolve(
       Response.json({ id: 'p1' }, {
@@ -77,10 +79,88 @@ const renderEdit = () =>
          initialData={existing}
       />
    )
-const goToReview = async () => {
+/** Step labels as the stepper renders them, in wizard order. */
+const STEP_LABELS = [
+   'اطلاعات پایه',
+   'تصاویر',
+   'قیمت و موجودی',
+   'دسته‌بندی و نمایش',
+   'مشخصات و تنوع',
+   'بازبینی و انتشار',
+] as const
+
+/** The next-step button announces its destination: «بعدی: تصاویر». */
+const nextButtonName = (target: string) => `بعدی: ${target}`
+
+/**
+ * Press the next-step button and wait until `label` is the step on screen.
+ *
+ * Each press runs `form.trigger`, which resolves asynchronously, so clicking
+ * twice without waiting would press the *current* step's next button again
+ * while validation is still in flight.
+ */
+const advanceTo = async (label: string) => {
+   const current = STEP_LABELS.indexOf(label) - 1
+
    await user().click(
-      screen.getByRole('button', { name: 'بازبینی و انتشار' })
+      screen.getByRole('button', { name: nextButtonName(STEP_LABELS[current + 1]) })
    )
+
+   await waitFor(() => {
+      expect(screen.getByRole('button', { name: label })).toHaveAttribute(
+         'aria-current',
+         'step'
+      )
+   })
+}
+
+/**
+ * Walk the wizard to the review step.
+ *
+ * Forward jumps through the stepper are gated now — a pill past the furthest
+ * validated step is disabled — so a test that wants the review screen has to
+ * earn it the way a user does.
+ */
+const goToReview = async () => {
+   /* Each press lands on the *next* step, so the labels to wait for are the
+      ones after «اطلاعات پایه». */
+   for (const label of STEP_LABELS.slice(1)) {
+      await advanceTo(label)
+   }
+}
+
+/**
+ * The call the form made to the save endpoint.
+ *
+ * Walking the wizard to review fires the specs step's definitions fetch, so
+ * the save request is not necessarily `calls[0]`; find it by URL instead of
+ * counting requests.
+ */
+const saveCall = (fetch: ReturnType<typeof vi.fn>) => {
+   const call = fetch.mock.calls.find(
+      (entry: unknown[]) => entry[0] !== DEFS_URL
+   )
+
+   if (!call) throw new Error('expected the form to have saved')
+   return call
+}
+const DEFS_URL = '/api/admin/attributes?categoryIds=c1'
+
+/**
+ * Walk from wherever the wizard is up to the review step.
+ *
+ * Used after a jump to a mid-wizard step, where the number of remaining
+ * presses depends on where the jump landed.
+ */
+const walkToReview = async () => {
+   const u = user()
+
+   for (;;) {
+      const next = screen.queryByRole('button', { name: /^بعدی: / })
+
+      if (!next) return
+      await u.click(next)
+   }
 }
 
 afterEach(() => {
@@ -94,56 +174,81 @@ describe('ProductForm wizard mechanics', () => {
 
       renderCreate()
       await user().click(
-         screen.getByRole('button', { name: 'مرحله بعد' })
+         screen.getByRole('button', { name: nextButtonName('تصاویر') })
       )
 
       expect(screen.getByPlaceholderText('عنوان محصول')).toBeInTheDocument()
       expect(fetch).not.toHaveBeenCalled()
    })
 
+   /* An invalid review is no longer reachable by clicking a pill on a fresh
+      form — forward jumps are gated — but it is easy to *create* one: walk up,
+      jump back to a step with review's «ویرایش», break it, then return through
+      the still-reachable review pill. Publishing must notice. */
    it('jumps to the failing step when publishing an invalid review', async () => {
-      const fetch = fetchMock([])
+      const fetch = fetchMock([defsJson])
 
-      renderCreate()
+      renderEdit()
       await goToReview()
+      await user().click(screen.getAllByRole('button', { name: 'ویرایش' })[0])
+      await user().clear(screen.getByPlaceholderText('عنوان محصول'))
       await user().click(
-         screen.getByRole('button', { name: 'ذخیره و انتشار' })
+         screen.getByRole('button', { name: 'بازبینی و انتشار' })
+      )
+      await user().click(
+         screen.getByRole('button', { name: 'ذخیره تغییرات' })
       )
 
       expect(screen.getByPlaceholderText('عنوان محصول')).toBeInTheDocument()
-      expect(fetch).not.toHaveBeenCalled()
+      expect(fetch).toHaveBeenCalledTimes(1)
    })
 
    it('jumps to the failing step when saving a draft of an invalid review', async () => {
-      const fetch = fetchMock([])
+      const fetch = fetchMock([defsJson])
 
-      renderCreate()
+      renderEdit()
       await goToReview()
+      await user().click(screen.getAllByRole('button', { name: 'ویرایش' })[0])
+      await user().clear(screen.getByPlaceholderText('عنوان محصول'))
+      await user().click(
+         screen.getByRole('button', { name: 'بازبینی و انتشار' })
+      )
       await user().click(
          screen.getByRole('button', { name: 'ذخیره پیش‌نویس' })
       )
 
       expect(screen.getByPlaceholderText('عنوان محصول')).toBeInTheDocument()
-      expect(fetch).not.toHaveBeenCalled()
+      expect(fetch).toHaveBeenCalledTimes(1)
    })
 
-   it('navigates with the back button and the stepper pills', async () => {
+   it('gates forward pills and lets the back button walk each step', async () => {
       renderEdit()
 
+      /* «قیمت و موجودی» is step 3 and has not been reached yet, so the pill
+         must be locked rather than jumping the admin past validation. */
+      expect(
+         screen.getByRole('button', { name: 'قیمت و موجودی' })
+      ).toBeDisabled()
+
+      /* Earn the steps through the real next handler ... */
+      await goToReview()
+      expect(screen.getByText('بازبینی نهایی')).toBeInTheDocument()
+
+      /* ... then a reached pill becomes clickable ... */
       await user().click(
          screen.getByRole('button', { name: 'قیمت و موجودی' })
       )
-
       expect(screen.getByPlaceholderText('۲۵۰۰۰۰')).toBeInTheDocument()
 
+      /* ... and the back button walks one step at a time. */
       await user().click(
          screen.getByRole('button', { name: 'مرحله قبل' })
       )
-
       expect(screen.getByText('تصاویر محصول')).toBeInTheDocument()
    })
 
    it('jumps to a step from each review edit button', async () => {
+      fetchMock([defsJson, defsJson, defsJson, defsJson, defsJson])
       renderEdit()
       await goToReview()
 
@@ -155,19 +260,19 @@ describe('ProductForm wizard mechanics', () => {
       await user().click(buttons[0])
       expect(screen.getByPlaceholderText('عنوان محصول')).toBeInTheDocument()
 
-      await goToReview()
+      await walkToReview()
       await user().click(screen.getAllByRole('button', { name: 'ویرایش' })[1])
       expect(screen.getByText('تصاویر محصول')).toBeInTheDocument()
 
-      await goToReview()
+      await walkToReview()
       await user().click(screen.getAllByRole('button', { name: 'ویرایش' })[2])
       expect(screen.getByPlaceholderText('۲۵۰۰۰۰')).toBeInTheDocument()
 
-      await goToReview()
+      await walkToReview()
       await user().click(screen.getAllByRole('button', { name: 'ویرایش' })[3])
       expect(screen.getByText('Shoes')).toBeInTheDocument()
 
-      await goToReview()
+      await walkToReview()
       await user().click(screen.getAllByRole('button', { name: 'ویرایش' })[4])
       expect(
          screen.getByRole('button', { name: /مشخصهٔ جدید/ })
@@ -175,7 +280,7 @@ describe('ProductForm wizard mechanics', () => {
    })
 
    it('publishes an existing product from the review step', async () => {
-      const fetch = fetchMock([okJson])
+      const fetch = fetchMock([defsJson, okJson])
       const { toast } = await import('react-hot-toast')
 
       renderEdit()
@@ -187,9 +292,9 @@ describe('ProductForm wizard mechanics', () => {
       await waitFor(() => {
          expect(fetch).toHaveBeenCalled()
       })
-      expect(fetch.mock.calls[0][0]).toEqual('/api/admin/products/p1')
-      expect(fetch.mock.calls[0][1]?.method).toEqual('PATCH')
-      expect(bodyOf(fetch.mock.calls[0][1])).toMatchObject({
+      expect(saveCall(fetch)[0]).toEqual('/api/admin/products/p1')
+      expect((saveCall(fetch)[1] as RequestInit).method).toEqual('PATCH')
+      expect(bodyOf(saveCall(fetch)[1] as RequestInit)).toMatchObject({
          title: 'Runner',
          price: 20_000,
          isAvailable: true,
@@ -200,7 +305,7 @@ describe('ProductForm wizard mechanics', () => {
    })
 
    it('saves a draft from the review step', async () => {
-      const fetch = fetchMock([okJson])
+      const fetch = fetchMock([defsJson, okJson])
       const { toast } = await import('react-hot-toast')
 
       renderEdit()
@@ -212,13 +317,13 @@ describe('ProductForm wizard mechanics', () => {
       await waitFor(() => {
          expect(fetch).toHaveBeenCalled()
       })
-      expect(bodyOf(fetch.mock.calls[0][1]).isAvailable).toBe(false)
-      expect(bodyOf(fetch.mock.calls[0][1]).status).toBe('DRAFT')
+      expect(bodyOf(saveCall(fetch)[1] as RequestInit).isAvailable).toBe(false)
+      expect(bodyOf(saveCall(fetch)[1] as RequestInit).status).toBe('DRAFT')
       expect(toast.success).toHaveBeenCalledWith('پیش‌نویس ذخیره شد.')
    })
 
    it('submits the form on Enter from a text field', async () => {
-      const fetch = fetchMock([okJson])
+      const fetch = fetchMock([defsJson, okJson])
 
       const { container } = renderEdit()
       await goToReview()
@@ -230,7 +335,7 @@ describe('ProductForm wizard mechanics', () => {
       await waitFor(() => {
          expect(fetch).toHaveBeenCalled()
       })
-      expect(bodyOf(fetch.mock.calls[0][1]).isAvailable).toBe(true)
+      expect(bodyOf(saveCall(fetch)[1] as RequestInit).isAvailable).toBe(true)
    })
 
    it('routes an Enter-submit on a non-final step through the next handler', async () => {
@@ -271,22 +376,22 @@ describe('ProductForm wizard mechanics', () => {
       )
 
       await user().click(
-         screen.getByRole('button', { name: 'مرحله بعد' })
+         screen.getByRole('button', { name: nextButtonName('تصاویر') })
       )
       await user().click(
-         screen.getByRole('button', { name: 'مرحله بعد' })
+         screen.getByRole('button', { name: nextButtonName('قیمت و موجودی') })
       )
       await user().clear(screen.getByPlaceholderText('۲۵۰۰۰۰'))
       await user().type(screen.getByPlaceholderText('۲۵۰۰۰۰'), '20')
 
       await user().click(
-         screen.getByRole('button', { name: 'مرحله بعد' })
+         screen.getByRole('button', { name: nextButtonName('دسته‌بندی و نمایش') })
       )
       await user().click(screen.getByRole('checkbox', { name: 'Shoes' }))
 
       /* organization → specs: the step mounts and loads definitions. */
       await user().click(
-         screen.getByRole('button', { name: 'مرحله بعد' })
+         screen.getByRole('button', { name: nextButtonName('مشخصات و تنوع') })
       )
       expect(
          await screen.findByRole('button', { name: /مشخصهٔ جدید/ })
@@ -294,7 +399,7 @@ describe('ProductForm wizard mechanics', () => {
 
       /* specs → review */
       await user().click(
-         screen.getByRole('button', { name: 'مرحله بعد' })
+         screen.getByRole('button', { name: nextButtonName('بازبینی و انتشار') })
       )
       expect(screen.getByText('بازبینی نهایی')).toBeInTheDocument()
 
@@ -320,6 +425,8 @@ describe('ProductForm required-attributes gate', () => {
    it('blocks publish on 422, names the specs and jumps to the specs step', async () => {
       const { toast } = await import('react-hot-toast')
       const fetch = fetchMock([
+         /* walking through specs fires the definitions fetch */
+         defsJson,
          () =>
             Promise.resolve(
                Response.json(
@@ -330,8 +437,8 @@ describe('ProductForm required-attributes gate', () => {
                   { status: 422 }
                )
             ),
-         /* landing on the specs step fires the definitions fetch */
-         () => Promise.resolve(Response.json([])),
+         /* landing back on the specs step fires it again */
+         defsJson,
       ])
 
       renderEdit()
@@ -349,16 +456,15 @@ describe('ProductForm required-attributes gate', () => {
          await screen.findByRole('button', { name: /مشخصهٔ جدید/ })
       ).toBeInTheDocument()
       expect(routerMock.push).not.toHaveBeenCalled()
-      expect(fetch).toHaveBeenCalledTimes(2)
+      /* one definitions fetch walking in, the 422, one more landing back */
+      expect(fetch).toHaveBeenCalledTimes(3)
    })
 
    it('falls back to the generic error on a 422 without details', async () => {
       const { toast } = await import('react-hot-toast')
       const fetch = fetchMock([
-         () =>
-            Promise.resolve(
-               new Response('not json', { status: 422 })
-            ),
+         defsJson,
+         () => Promise.resolve(new Response('not json', { status: 422 })),
       ])
 
       renderEdit()
@@ -373,7 +479,8 @@ describe('ProductForm required-attributes gate', () => {
          )
       })
       expect(routerMock.push).not.toHaveBeenCalled()
-      expect(fetch).toHaveBeenCalledTimes(1)
+      /* the walk's definitions fetch, then the save that 422'd */
+      expect(fetch).toHaveBeenCalledTimes(2)
    })
 })
 
@@ -459,9 +566,11 @@ describe('ProductForm specs hydration', () => {
          />
       )
 
-      await user().click(
-         screen.getByRole('button', { name: 'مشخصات و تنوع' })
-      )
+      /* «مشخصات و تنوع» is gated, so earn the step by walking the wizard:
+         basic → media → pricing → organization → specs. */
+      for (const label of STEP_LABELS.slice(1, 5)) {
+            await advanceTo(label)
+      }
 
       expect(await screen.findByLabelText('جنس')).toHaveValue('ABS')
       expect(
@@ -480,50 +589,309 @@ describe('ProductForm specs hydration', () => {
 })
 
 describe('ProductForm draft jump targets', () => {
+   /* Both tests break exactly one step after reaching review, then return
+      through the review pill (still reachable) and press publish. Gating means
+      the break has to happen from inside the wizard, not by skipping to the
+      end of an empty form. */
+
    it('jumps to the pricing step when only pricing is invalid', async () => {
-      const fetch = fetchMock([])
+      const fetch = fetchMock([defsJson, defsJson])
 
-      renderCreate()
-
-      await user().type(screen.getByPlaceholderText('عنوان محصول'), 'Runner')
-      await user().click(screen.getAllByRole('combobox')[0])
-      await user().click(
-         await screen.findByRole('option', { name: 'Acme' })
-      )
+      renderEdit()
       await goToReview()
+      await user().click(screen.getAllByRole('button', { name: 'ویرایش' })[2])
+      await user().clear(screen.getByPlaceholderText('۲۵۰۰۰۰'))
       await user().click(
-         screen.getByRole('button', { name: 'ذخیره و انتشار' })
+         screen.getByRole('button', { name: 'بازبینی و انتشار' })
+      )
+      await user().click(
+         screen.getByRole('button', { name: 'ذخیره تغییرات' })
       )
 
-      /* Brand and title are valid, so the wizard lands on pricing. */
+      /* Everything else is valid, so the wizard lands on pricing. */
       expect(
          await screen.findByPlaceholderText('۲۵۰۰۰۰')
       ).toBeInTheDocument()
-      expect(fetch).not.toHaveBeenCalled()
+      expect(
+         fetch.mock.calls.every((call: unknown[]) => call[0] === DEFS_URL)
+      ).toBe(true)
    })
 
    it('jumps to organization when only categories are missing', async () => {
-      renderCreate()
+      fetchMock([defsJson, defsJson])
 
-      await user().type(screen.getByPlaceholderText('عنوان محصول'), 'Runner')
-      await user().click(screen.getAllByRole('combobox')[0])
-      await user().click(
-         await screen.findByRole('option', { name: 'Acme' })
-      )
-      await user().click(
-         screen.getByRole('button', { name: 'مرحله بعد' })
-      )
-      await user().click(
-         screen.getByRole('button', { name: 'مرحله بعد' })
-      )
-      await user().clear(screen.getByPlaceholderText('۲۵۰۰۰۰'))
-      await user().type(screen.getByPlaceholderText('۲۵۰۰۰۰'), '20')
-
+      renderEdit()
       await goToReview()
+      await user().click(screen.getAllByRole('button', { name: 'ویرایش' })[3])
+      await user().click(screen.getByRole('checkbox', { name: 'Shoes' }))
       await user().click(
-         screen.getByRole('button', { name: 'ذخیره و انتشار' })
+         screen.getByRole('button', { name: 'بازبینی و انتشار' })
+      )
+      await user().click(
+         screen.getByRole('button', { name: 'ذخیره تغییرات' })
       )
 
       expect(await screen.findByText('Shoes')).toBeInTheDocument()
+   })
+})
+
+describe('ProductForm companion column', () => {
+   it('mirrors the typed title, price and discount in the storefront preview', async () => {
+      fetchMock([defsJson])
+
+      renderEdit()
+
+      /* The seed product: 20,000 with a 1,000 discount → 19,000 struck. */
+      expect(
+         screen.getByRole('heading', { name: 'پیش‌نمایش در فروشگاه' })
+      ).toBeInTheDocument()
+
+      const preview = screen.getByRole('article')
+
+      expect(preview).toHaveTextContent('Runner')
+      /* `formatter` renders Persian digits with the unit already appended. */
+      expect(preview).toHaveTextContent('۱۹٬۰۰۰ تومان')
+      expect(preview).toHaveTextContent('۲۰٬۰۰۰ تومان')
+      expect(preview).toHaveTextContent('Acme')
+      /* The status chip is the section header, not part of the card. */
+      expect(screen.getByText('منتشرشده')).toBeInTheDocument()
+
+      await user().clear(screen.getByPlaceholderText('عنوان محصول'))
+      await user().type(screen.getByPlaceholderText('عنوان محصول'), 'کفش تازه')
+
+      /* The preview reads the live form value, not a snapshot. */
+      expect(screen.getByRole('article')).toHaveTextContent('کفش تازه')
+   })
+
+   it('marks the preview as a draft until the product is published', () => {
+      renderCreate()
+
+      const preview = screen.getByRole('article')
+
+      expect(screen.getByText('پیش‌نویس')).toBeInTheDocument()
+      expect(preview).toHaveTextContent('بدون عنوان')
+      expect(preview).toHaveTextContent('بدون تصویر')
+      /* No discount on an empty form → a single price line, no strike. */
+      expect(preview).toHaveTextContent('۰ تومان')
+   })
+
+   it('counts readiness, strikes the done rows and jumps from a pending one', async () => {
+      renderCreate()
+
+      const heading = screen.getByRole('heading', { name: 'آمادگی انتشار' })
+      const checklist = heading.closest('section')
+
+      if (!checklist) throw new Error('expected the readiness section')
+
+      expect(checklist).toHaveTextContent('۰ از ۵')
+
+      /* Rows are buttons so a phone can tap them; the done state is spoken. */
+      const title = screen.getByRole('button', { name: /عنوان محصول/ })
+
+      expect(title).toHaveTextContent('باقی مانده')
+
+      await user().type(screen.getByPlaceholderText('عنوان محصول'), 'Runner')
+
+      expect(checklist).toHaveTextContent('۱ از ۵')
+      expect(screen.getByRole('button', { name: /عنوان محصول/ })).toHaveTextContent(
+         'انجام شد'
+      )
+
+      /* A pending row is a shortcut to the step that fixes it. */
+      await user().click(screen.getByRole('button', { name: /دست‌کم یک تصویر/ }))
+      expect(screen.getByText('تصاویر محصول')).toBeInTheDocument()
+   })
+
+   it('says everything is ready once every row is done', () => {
+      renderEdit()
+
+      const heading = screen.getByRole('heading', { name: 'آمادگی انتشار' })
+      const checklist = heading.closest('section')
+
+      expect(checklist).toHaveTextContent('همه‌چیز آماده است')
+   })
+})
+
+describe('ProductForm header actions', () => {
+   it('deletes the product from the ⋯ menu after a confirm', async () => {
+      const fetch = fetchMock([() => Promise.resolve(Response.json({}))])
+
+      renderEdit()
+
+      await user().click(screen.getByRole('button', { name: 'عملیات بیشتر' }))
+      await user().click(screen.getByRole('menuitem', { name: /حذف محصول/ }))
+
+      /* The dialog names the product so the admin knows what will go. */
+      expect(
+         screen.getByRole('heading', { name: 'حذف محصول' })
+      ).toBeInTheDocument()
+      expect(screen.getByText(/«Runner» برای همیشه حذف می‌شود/)).toBeInTheDocument()
+
+      await user().click(
+         screen.getByRole('button', { name: 'حذف محصول', hidden: true })
+      )
+
+      await waitFor(() => {
+         expect(fetch).toHaveBeenCalled()
+      })
+      expect(fetch.mock.calls[0][0]).toEqual('/api/admin/products/p1')
+      expect(fetch.mock.calls[0][1]?.method).toEqual('DELETE')
+      expect(routerMock.push).toHaveBeenCalledWith('/admin/products')
+   })
+
+   it('toasts «بایگانی» when the API archived instead of deleting', async () => {
+      const { toast } = await import('react-hot-toast')
+
+      fetchMock([() => Promise.resolve(Response.json({ archived: true }))])
+
+      renderEdit()
+      await user().click(screen.getByRole('button', { name: 'عملیات بیشتر' }))
+      await user().click(screen.getByRole('menuitem', { name: /حذف محصول/ }))
+      await user().click(
+         screen.getByRole('button', { name: 'حذف محصول', hidden: true })
+      )
+
+      await waitFor(() => {
+         expect(toast.success).toHaveBeenCalledWith(
+            'محصول برای حفظ سوابق سفارش‌ها بایگانی شد.'
+         )
+      })
+   })
+
+   it('toasts the plain delete message when nothing was archived', async () => {
+      const { toast } = await import('react-hot-toast')
+
+      fetchMock([() => Promise.resolve(Response.json({ archived: false }))])
+
+      renderEdit()
+      await user().click(screen.getByRole('button', { name: 'عملیات بیشتر' }))
+      await user().click(screen.getByRole('menuitem', { name: /حذف محصول/ }))
+      await user().click(
+         screen.getByRole('button', { name: 'حذف محصول', hidden: true })
+      )
+
+      await waitFor(() => {
+         expect(toast.success).toHaveBeenCalledWith('محصول حذف شد.')
+      })
+   })
+
+   it('closes the menu on Escape without opening the dialog', async () => {
+      renderEdit()
+
+      await user().click(screen.getByRole('button', { name: 'عملیات بیشتر' }))
+      expect(screen.getByRole('menu')).toBeInTheDocument()
+
+      /* Dispatch on `document` so this exercises the keydown listener, not the
+         outside-click one that a click on `body` would fire. */
+      fireEvent.keyDown(document, { key: 'Escape' })
+
+      await waitFor(() => {
+         expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+      })
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+   })
+
+   it('leaves the menu open on an unrelated key', async () => {
+      renderEdit()
+
+      await user().click(screen.getByRole('button', { name: 'عملیات بیشتر' }))
+      fireEvent.keyDown(document, { key: 'ArrowDown' })
+
+      expect(screen.getByRole('menu')).toBeInTheDocument()
+   })
+
+   it('offers no delete menu on the create form', () => {
+      renderCreate()
+
+      expect(
+         screen.queryByRole('button', { name: 'عملیات بیشتر' })
+      ).not.toBeInTheDocument()
+   })
+})
+
+describe('ProductForm keyboard and menu edges', () => {
+   it('substitutes a default when a watched field is undefined', () => {
+      /* A half-set draft (no images, no price, no categories) must still render
+         the preview and the checklist instead of crashing on `.length`. The
+         watch values are `undefined`, which the memo cannot paper over — this
+         exercises the sidebar's own `?? ''` / `?? 0` / `?? []` fallbacks. */
+      render(
+         <ProductForm
+            categories={categories}
+            brands={brands}
+            initialData={
+               {
+                  id: 'p1',
+                  title: undefined,
+                  description: null,
+                  keywords: null,
+                  images: undefined,
+                  price: undefined,
+                  discount: undefined,
+                  stock: 0,
+                  categories: [],
+                  brandId: 'br1',
+                  isAvailable: false,
+               }
+            }
+         />
+      )
+
+      /* A missing title falls back to the placeholder, not to "undefined". */
+      expect(screen.getByRole('article')).toHaveTextContent('بدون عنوان')
+      expect(screen.getByRole('article')).toHaveTextContent('بدون تصویر')
+      expect(screen.getByRole('article')).toHaveTextContent('۰ تومان')
+      expect(
+         screen.getByRole('button', { name: /دسته‌بندیباقی مانده/ })
+      ).toBeInTheDocument()
+   })
+
+   it('closes the ⋯ menu when the pointer goes down outside it', async () => {
+      renderEdit()
+
+      await user().click(screen.getByRole('button', { name: 'عملیات بیشتر' }))
+      expect(screen.getByRole('menu')).toBeInTheDocument()
+
+      fireEvent.mouseDown(document.body)
+
+      await waitFor(() => {
+         expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+      })
+   })
+
+   it('submits from the review step on Enter', async () => {
+      const fetch = fetchMock([defsJson, okJson])
+
+      const { container } = renderEdit()
+      await goToReview()
+
+      const form = container.querySelector('form')
+
+      if (!form) throw new Error('expected the form to be rendered')
+      fireEvent.submit(form)
+
+      await waitFor(() => {
+         expect(fetch).toHaveBeenCalledTimes(2)
+      })
+      expect(saveCall(fetch)[0]).toEqual('/api/admin/products/p1')
+   })
+
+   it('refreshes the route after a brand is quick-created', async () => {
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() =>
+            Promise.resolve(Response.json({ id: 'br2', title: 'Nova' }))
+         )
+      )
+      routerMock.refresh.mockClear()
+
+      renderCreate()
+      await user().click(screen.getByRole('button', { name: /برند جدید/ }))
+      await user().type(await screen.findByLabelText('عنوان'), 'Nova')
+      await user().click(screen.getByRole('button', { name: 'ایجاد' }))
+
+      await waitFor(() => {
+         expect(routerMock.refresh).toHaveBeenCalled()
+      })
    })
 })

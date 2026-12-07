@@ -128,9 +128,22 @@ describe('category form delete confirmation', () => {
    it('closes the confirmation without deleting', async () => {
       render(
          <CategoryForm
-            initialData={
-               { id: 'c1', title: 'Shoes', description: 'b1' } as never
-            }
+            initialData={{ id: 'c1', title: 'Shoes', description: 'b1' }}
+         />
+      )
+
+      await openDeleteModal()
+      await closeDeleteModal()
+
+      expect(routerMock.push).not.toHaveBeenCalled()
+   })
+})
+
+describe('category form delete confirmation', () => {
+   it('closes the confirmation without deleting', async () => {
+      render(
+         <CategoryForm
+            initialData={{ id: 'c1', title: 'Shoes', description: 'b1' }}
          />
       )
 
@@ -159,13 +172,19 @@ describe('product form delete confirmation', () => {
                   isAvailable: true,
                   brandId: 'b1',
                   categories: [{ id: 'c1' }],
-               } as never
+               }
             }
          />
       )
 
-      await openDeleteModal()
-      await closeDeleteModal()
+      /* The product's delete action lives in the header's ⋯ menu. */
+      await user().click(screen.getByRole('button', { name: 'عملیات بیشتر' }))
+      await user().click(screen.getByRole('menuitem', { name: /حذف محصول/ }))
+      await user().click(screen.getByRole('button', { name: 'انصراف' }))
+
+      await waitFor(() => {
+         expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+      })
 
       expect(routerMock.push).not.toHaveBeenCalled()
    })

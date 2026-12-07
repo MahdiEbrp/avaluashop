@@ -167,18 +167,16 @@ describe('admin BannerForm', () => {
          />
       )
 
-      const destructive = present(
-         screen
-            .getAllByRole('button')
-            .find((button) => button.className.includes('destructive'))
+      await user().click(
+         present(
+            screen
+               .getAllByRole('button')
+               .find((button) => button.className.includes('destructive'))
+         )
       )
-      await user().click(destructive)
-      await waitFor(() => {
-         expect(
-            screen.getByRole('button', { name: 'تأیید و ادامه' })
-         ).toBeInTheDocument()
-      })
-      await user().click(screen.getByRole('button', { name: 'تأیید و ادامه' }))
+      await user().click(
+         screen.getByRole('button', { name: 'تأیید و ادامه' })
+      )
 
       await waitFor(() => {
          expect(toast.error).toHaveBeenCalledWith(
@@ -298,18 +296,16 @@ describe('admin BrandForm', () => {
          />
       )
 
-      const destructive = present(
-         screen
-            .getAllByRole('button')
-            .find((button) => button.className.includes('destructive'))
+      await user().click(
+         present(
+            screen
+               .getAllByRole('button')
+               .find((button) => button.className.includes('destructive'))
+         )
       )
-      await user().click(destructive)
-      await waitFor(() => {
-         expect(
-            screen.getByRole('button', { name: 'تأیید و ادامه' })
-         ).toBeInTheDocument()
-      })
-      await user().click(screen.getByRole('button', { name: 'تأیید و ادامه' }))
+      await user().click(
+         screen.getByRole('button', { name: 'تأیید و ادامه' })
+      )
 
       await waitFor(() => {
          expect(fetchMock).toHaveBeenCalledWith(
@@ -682,18 +678,16 @@ describe('admin CategoryForm', () => {
          />
       )
 
-      const destructive = present(
-         screen
-            .getAllByRole('button')
-            .find((button) => button.className.includes('destructive'))
+      await user().click(
+         present(
+            screen
+               .getAllByRole('button')
+               .find((button) => button.className.includes('destructive'))
+         )
       )
-      await user().click(destructive)
-      await waitFor(() => {
-         expect(
-            screen.getByRole('button', { name: 'تأیید و ادامه' })
-         ).toBeInTheDocument()
-      })
-      await user().click(screen.getByRole('button', { name: 'تأیید و ادامه' }))
+      await user().click(
+         screen.getByRole('button', { name: 'تأیید و ادامه' })
+      )
 
       await waitFor(() => {
          expect(fetchMock).toHaveBeenCalledWith(
@@ -731,17 +725,17 @@ describe('admin ProductForm', () => {
       await user().click(screen.getAllByRole('combobox')[0])
       await user().click(last(screen.getAllByText('Acme')))
 
-      await user().click(screen.getByRole('button', { name: 'مرحله بعد' }))
-      await user().click(screen.getByRole('button', { name: 'مرحله بعد' }))
+      await user().click(screen.getByRole('button', { name: /^بعدی: / }))
+      await user().click(screen.getByRole('button', { name: /^بعدی: / }))
       await user().clear(screen.getByPlaceholderText('۲۵۰۰۰۰'))
       await user().type(screen.getByPlaceholderText('۲۵۰۰۰۰'), '20')
 
-      await user().click(screen.getByRole('button', { name: 'مرحله بعد' }))
+      await user().click(screen.getByRole('button', { name: /^بعدی: / }))
       await user().click(screen.getByRole('checkbox', { name: 'Shoes' }))
 
-      await user().click(screen.getByRole('button', { name: 'مرحله بعد' }))
+      await user().click(screen.getByRole('button', { name: /^بعدی: / }))
       /* organization → specs: the definitions fetch fires here. */
-      await user().click(screen.getByRole('button', { name: 'مرحله بعد' }))
+      await user().click(screen.getByRole('button', { name: /^بعدی: / }))
       await user().click(
          screen.getByRole('button', { name: 'ذخیره و انتشار' })
       )
@@ -809,7 +803,12 @@ describe('admin ProductForm', () => {
 
       /* Walk the wizard to the review step; the save button lives there. */
       for (let index = 0; index < 5; index += 1) {
-         await user().click(screen.getByRole('button', { name: 'مرحله بعد' }))
+         await user().click(screen.getByRole('button', { name: /^بعدی: / }))
+         await waitFor(() => {
+            expect(screen.queryAllByRole('button', { name: /^بعدی: / })).toHaveLength(
+               index === 4 ? 0 : 1
+            )
+         })
       }
       await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
 
@@ -883,7 +882,7 @@ describe('admin ProductForm', () => {
       })
 
       for (let index = 0; index < 3; index += 1) {
-         await user().click(screen.getByRole('button', { name: 'مرحله بعد' }))
+         await user().click(screen.getByRole('button', { name: /^بعدی: / }))
       }
       /* The organisation step requires one category before review unlocks. */
       await user().click(screen.getByRole('checkbox', { name: 'Shoes' }))
@@ -909,9 +908,9 @@ describe('admin ProductForm', () => {
          )
       })
       /* organization → specs (the definitions fetch eats the first 500) */
-      await user().click(screen.getByRole('button', { name: 'مرحله بعد' }))
+      await user().click(screen.getByRole('button', { name: /^بعدی: / }))
       /* specs → review */
-      await user().click(screen.getByRole('button', { name: 'مرحله بعد' }))
+      await user().click(screen.getByRole('button', { name: /^بعدی: / }))
       await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
       await waitFor(() => {
          expect(toast.error).toHaveBeenCalledWith(
@@ -919,15 +918,23 @@ describe('admin ProductForm', () => {
          )
       })
 
-      const destructive = present(
-         screen
-            .getAllByRole('button')
-            .find((button) => button.className.includes('destructive'))
-      )
-      /* A rejected delete stays on the page with the generic error. */
-      await user().click(destructive)
+      /* Delete sits behind the header's ⋯ menu; the confirm button names the
+         action. A rejected delete stays on the page with the generic error. */
+      const openDelete = async () => {
+         await user().click(
+            screen.getByRole('button', { name: 'عملیات بیشتر' })
+         )
+         await user().click(
+            screen.getByRole('menuitem', { name: /حذف محصول/ })
+         )
+      }
+
+      await openDelete()
       await user().click(
-         await screen.findByRole('button', { name: 'تأیید و ادامه' })
+         await screen.findByRole('button', {
+            name: 'حذف محصول',
+            hidden: true,
+         })
       )
       await waitFor(() => {
          expect(toast.error).toHaveBeenCalledWith(
@@ -935,9 +942,12 @@ describe('admin ProductForm', () => {
          )
       })
 
-      await user().click(destructive)
+      await openDelete()
       await user().click(
-         await screen.findByRole('button', { name: 'تأیید و ادامه' })
+         await screen.findByRole('button', {
+            name: 'حذف محصول',
+            hidden: true,
+         })
       )
       await waitFor(() => {
          expect(toast.success).toHaveBeenCalledWith(
@@ -974,18 +984,15 @@ describe('admin ProductForm', () => {
          />
       )
 
-      const destructive = present(
-         screen
-            .getAllByRole('button')
-            .find((button) => button.className.includes('destructive'))
+      /* Delete lives behind the header's ⋯ menu now, and the confirm button
+         names the action instead of saying «تأیید و ادامه». */
+      await user().click(
+         screen.getByRole('button', { name: 'عملیات بیشتر' })
       )
-      await user().click(destructive)
-      await waitFor(() => {
-         expect(
-            screen.getByRole('button', { name: 'تأیید و ادامه' })
-         ).toBeInTheDocument()
-      })
-      await user().click(screen.getByRole('button', { name: 'تأیید و ادامه' }))
+      await user().click(screen.getByRole('menuitem', { name: /حذف محصول/ }))
+      await user().click(
+         screen.getByRole('button', { name: 'حذف محصول', hidden: true })
+      )
 
       await waitFor(() => {
          expect(fetchMock).toHaveBeenCalledWith(
