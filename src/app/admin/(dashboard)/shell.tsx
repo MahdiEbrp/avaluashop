@@ -7,7 +7,7 @@ import * as React from 'react'
 interface AdminShellProps {
    children: React.ReactNode
    sidebar: React.ReactNode
-   user: { name?: string | null; email?: string | null }
+   user: { name: string | null; email: string | null }
 }
 
 /**

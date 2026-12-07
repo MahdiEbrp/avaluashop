@@ -646,3 +646,26 @@ describe('shipping filters and pagination', () => {
       )
    })
 })
+
+describe('disable dialog dismissal', () => {
+   it('clears the pending method when the dialog is dismissed with Escape', async () => {
+      stubFetch(jsonResponse([flat]))
+
+      render(<ShippingPage />)
+
+      fireEvent.click(await screen.findByRole('button', { name: 'حذف / توقف' }))
+      const dialog = await screen.findByRole('dialog')
+
+      fireEvent.keyDown(dialog, { key: 'Escape' })
+
+      await waitFor(() => {
+         expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      })
+
+      /* Reopening starts clean: the next confirm targets the method the user
+         picked now, not the one from the dismissed dialog. */
+      fireEvent.click(screen.getByRole('button', { name: 'حذف / توقف' }))
+      expect(await screen.findByRole('dialog')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'انصراف' }))
+   })
+})

@@ -43,7 +43,6 @@ const productsT = createTranslator({
    messages,
    namespace: 'adminProducts',
 })
-const commonT = createTranslator({ locale: 'fa', messages, namespace: 'common' })
 
 interface ProductsTableProps {
    data: ProductColumn[]
@@ -89,10 +88,15 @@ function stockTone(stock: number): string {
    return 'bg-tone-success'
 }
 
+/**
+ * Width of the stock bar, as a percentage of a 50-unit shelf.
+ *
+ * The bar is measured against 50 because a warehouse and a single pair should
+ * not look equally full; it floors at 8% so «one left» is still a visible dot,
+ * and caps at 100% so nothing overflows the track. Stock 0 never reaches here
+ * — it renders the red «ناموجود» badge instead.
+ */
 function stockWidth(stock: number): string {
-   /* A zero-stock bar is drawn full and red rather than empty: an empty track
-      reads as "no data", a full red one reads as "nothing left". */
-   if (stock === 0) return '100%'
    return `${Math.max(Math.min(stock / 50, 1) * 100, 8)}%`
 }
 
@@ -415,9 +419,11 @@ export function ProductsTable({
                            value={item.isAvailable}
                            stock={item.stock}
                         />
-                        <Badge tone="neutral" dot={false}>
-                           {commonT('delete') === '' ? '' : formatter.format(item.stock)}
-                        </Badge>
+                        {/* The number behind the availability chip: on the
+                            card there is no column to separate them. */}
+                        <span className="text-muted-foreground text-xs tabular-nums">
+                           {formatter.format(item.stock)}
+                        </span>
                      </div>
                      <PriceCell item={item} />
                   </div>

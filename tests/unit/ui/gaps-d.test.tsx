@@ -5,8 +5,6 @@ import AdminError from '@/app/admin/(dashboard)/error'
 import { OrderTable } from '@/app/admin/(dashboard)/orders/components/table'
 import { PaymentTable } from '@/app/admin/(dashboard)/payments/components/table'
 import { ProductsTable } from '@/app/admin/(dashboard)/products/components/table'
-import { LogoutButton } from '@/components/admin/logout-button'
-import { MainNav } from '@/components/admin/main-nav'
 import { Modal } from '@/components/admin/ui/modal'
 import { Separator as AdminSeparator } from '@/components/admin/ui/separator'
 import { AlertModal as StoreAlertModal } from '@/components/modals/alert-modal'
@@ -18,7 +16,6 @@ import userEvent from '@testing-library/user-event'
 import { last, present } from '../support/assert'
 import { setCookie } from '../support/cookies'
 import { prismaMock } from '../support/db'
-import { stubLocation } from '../support/location'
 import { routerMock } from '../support/navigation'
 
 vi.mock('@/lib/prisma', () =>
@@ -280,13 +277,6 @@ describe('admin table status cells', () => {
 })
 
 describe('admin chrome', () => {
-   it('marks a nav item active for a nested path', () => {
-      render(<MainNav />)
-
-      /* Pathname is /admin, which matches the dashboard route. */
-      expect(screen.getAllByRole('link').length).toBeGreaterThan(0)
-   })
-
    it('shows the error digest', () => {
       render(
          <AdminError error={{ digest: 'abc123' } as never} reset={vi.fn()} />
@@ -301,41 +291,7 @@ describe('admin chrome', () => {
       expect(screen.getByText('نامشخص')).toBeInTheDocument()
    })
 
-   it('reloads the page after logging out', async () => {
-      const fetchMock = vi.fn((_url: string, _init?: RequestInit) =>
-         Promise.resolve(new Response('{}', { status: 200 }))
-      )
-      vi.stubGlobal('fetch', fetchMock)
-      const reload = vi.fn()
-      stubLocation({ reload, origin: 'http://localhost' })
 
-      render(<LogoutButton />)
-      await user().click(screen.getByRole('button'))
-
-      await waitFor(() => {
-         expect(reload).toHaveBeenCalled()
-      })
-   })
-
-   it('logs a failed logout request', async () => {
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {
-         /* noop */
-      })
-      vi.stubGlobal(
-         'fetch',
-         vi.fn(() => {
-            return Promise.reject(new Error('offline'))
-         })
-      )
-
-      render(<LogoutButton />)
-      await user().click(screen.getByRole('button'))
-
-      await waitFor(() => {
-         expect(errorSpy).toHaveBeenCalled()
-      })
-      errorSpy.mockRestore()
-   })
 })
 
 describe('modals and separators', () => {

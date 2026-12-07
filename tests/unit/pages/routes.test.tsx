@@ -361,6 +361,19 @@ describe('dashboard shell', () => {
       expect(screen.getByText('cookie admin child')).toBeInTheDocument()
    })
 
+   it('does not trust a role header without a subject', async () => {
+      /* `x-user-role: admin` on its own is not a session: the proxy always
+         forwards the id, so a missing one means the request did not come
+         through it. It must fall through to the token path. */
+      setHeaders({ 'x-user-role': 'admin' })
+
+      await expect(
+         AdminDashboardLayout({ children: <p>blocked</p> })
+      ).rejects.toThrow(RedirectError)
+
+      setHeaders({})
+   })
+
    it('redirects anonymous, non-admin, broken, refresh, or revoked sessions to /admin/login', async () => {
       setHeaders({})
       setCookies({})

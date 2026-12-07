@@ -80,9 +80,11 @@ export function KpiCard({
 function Sparkline({ points }: Readonly<{ points: number[] }>) {
    const width = 72
    const height = 28
+   /* `max` is at least 1 and `min` at most 0, so the span is always positive:
+      no divide-by-zero guard is needed for a flat series. */
    const max = Math.max(...points, 1)
    const min = Math.min(...points, 0)
-   const span = max - min || 1
+   const span = max - min
 
    const path = points
       .map((value, index) => {

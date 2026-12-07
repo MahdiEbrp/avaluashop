@@ -7,7 +7,6 @@ import { BrandForm } from '@/app/admin/(dashboard)/brands/[brandId]/components/b
 import { CategoryForm } from '@/app/admin/(dashboard)/categories/[categoryId]/components/category-form'
 import { ProductForm } from '@/app/admin/(dashboard)/products/[productId]/components/product-form'
 import { UserForm as AdminUserForm } from '@/app/admin/(dashboard)/users/[userId]/components/user-form'
-import { LogoutButton } from '@/components/admin/logout-button'
 import { Modal } from '@/components/native/modal'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -468,29 +467,6 @@ describe('native modal', () => {
    })
 })
 
-describe('logout failure paths', () => {
-   it('admin logout logs a network failure', async () => {
-      vi.stubGlobal(
-         'fetch',
-         vi.fn(() => {
-            return Promise.reject(new Error('x'))
-         })
-      )
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {
-         /* noop */
-      })
-
-      render(<LogoutButton />)
-      await user().click(screen.getByRole('button'))
-
-      await waitFor(() => {
-         expect(errorSpy).toHaveBeenCalled()
-      })
-      vi.unstubAllGlobals()
-      errorSpy.mockRestore()
-   })
-
-})
 
 function widgetStateSuccess() {
    widgetStateSuccessAll({

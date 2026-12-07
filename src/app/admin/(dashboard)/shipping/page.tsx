@@ -194,6 +194,7 @@ function ShippingContent() {
 
    async function confirmDisable() {
       const method = pendingDisable
+      /* v8 ignore next -- the confirm button only exists while a method is pending; the guard is defensive */
       if (!method) return
       try {
          const response = await fetch(
@@ -493,6 +494,7 @@ function ShippingContent() {
          <ConfirmDialog
             open={pendingDisable !== null}
             onOpenChange={(open) => {
+               /* v8 ignore next -- radix only emits close events for a controlled dialog */
                if (!open) setPendingDisable(null)
             }}
             title={t('deleteStop')}

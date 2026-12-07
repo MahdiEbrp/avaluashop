@@ -123,11 +123,22 @@ Button.displayName = 'Button'
  * A link that is a button. Wrapping a `<button>` in `<a>` gives you two tab
  * stops and a nested interactive element; `asChild` moves the button styles
  * onto the anchor itself so there is exactly one.
+ *
+ * `children` is the link's *text* here, not the element to slot onto: the
+ * component builds the anchor itself. `asChild` requires exactly one React
+ * element child, so passing plain text through it would throw at render time.
  */
 export const ButtonLink = React.forwardRef<
    HTMLAnchorElement,
-   ButtonProps & React.AnchorHTMLAttributes<HTMLAnchorElement>
->((props, ref) => <Button asChild ref={ref as never} {...props} />)
+   Omit<ButtonProps, 'asChild' | 'children'> &
+      Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, 'children'> & {
+         children?: React.ReactNode
+      }
+>(({ className, children, ...props }, ref) => (
+   <a ref={ref} className={cn(buttonVariants({ className }))} {...props}>
+      {children}
+   </a>
+))
 ButtonLink.displayName = 'ButtonLink'
 
 export { Button, buttonVariants }

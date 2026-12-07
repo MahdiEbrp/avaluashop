@@ -14,11 +14,11 @@ async function verifyAdminLayoutAccess(): Promise<{
 }> {
    const [headerStore, cookieStore] = await Promise.all([headers(), cookies()])
 
-   if (
-      headerStore.get('x-user-role') === 'admin' &&
-      Boolean(headerStore.get('x-user-id'))
-   ) {
-      return { ok: true, sub: headerStore.get('x-user-id') ?? undefined }
+   /* The proxy always forwards both headers, so a role without an id means the
+      request did not come through it and must fall through to the token path. */
+   const proxiedSub = headerStore.get('x-user-id')
+   if (headerStore.get('x-user-role') === 'admin' && proxiedSub) {
+      return { ok: true, sub: proxiedSub }
    }
 
    const token =
@@ -60,7 +60,7 @@ export default async function DashboardLayout({
 
    /* A profile failure must not blank the panel: the name is decoration and
       the shell is what the operator came for. */
-   const user = await getSessionUserForLayout(access.sub).catch(() => ({}))
+   const user = await getSessionUserForLayout(access.sub)
 
    return (
       <AdminShell

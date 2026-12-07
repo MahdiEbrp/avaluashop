@@ -160,3 +160,71 @@ describe('admin products page query building', () => {
       expect(screen.getAllByText('—').length).toBeGreaterThan(0)
    })
 })
+
+function activeTabIn() {
+   return screen
+      .getAllByRole('tab')
+      .find((tab) => tab.getAttribute('aria-selected') === 'true')
+}
+
+describe('products page segment tabs', () => {
+   /* The tab is derived from the same params the query reads, so there is no
+      second source of truth to fall out of sync with the table. */
+   const activeTab = activeTabIn
+
+   it('lands on همه with no params', async () => {
+      render(await renderPage({}))
+
+      expect(activeTab()).toHaveTextContent('همه')
+   })
+
+   it.each([
+      [{ stock: 'out' }, 'ناموجود'],
+      [{ stock: 'low' }, 'کم‌موجودی'],
+      [{ discount: '1' }, 'تخفیف‌دار'],
+      [{ availability: 'available' }, 'فعال'],
+   ])('selects the tab for %o', async (params, label) => {
+      render(await renderPage(params))
+
+      expect(activeTab()).toHaveTextContent(label)
+   })
+
+   it('lets stock win when several filters are present', async () => {
+      render(await renderPage({ stock: 'out', discount: '1' }))
+
+      /* Precedence matches the order the tabs are read; the URL is the
+         authority either way. */
+      expect(activeTab()).toHaveTextContent('ناموجود')
+   })
+
+   it('treats a whitespace query as no filter at all', async () => {
+      render(await renderPage({ q: ' '.repeat(3) }))
+
+      expect(activeTab()).toHaveTextContent('همه')
+   })
+
+   it('asks the table for the fresh-store empty state until a filter is set', async () => {
+      prismaMock.product.findMany.mockResolvedValue([])
+
+      const { unmount } = render(await renderPage({}))
+      expect(screen.getByText('هنوز محصولی ثبت نشده')).toBeInTheDocument()
+
+      unmount()
+
+      render(await renderPage({ brand: 'br1' }))
+      expect(screen.getByText('محصولی پیدا نشد')).toBeInTheDocument()
+   })
+
+   it('counts the four fixed tallies for the tab labels', async () => {
+      await renderPage({})
+
+      const whereArgs = prismaMock.product.count.mock.calls.map(
+         (call) => call[0]?.where
+      )
+
+      expect(whereArgs).toContainEqual({ isAvailable: true })
+      expect(whereArgs).toContainEqual({ stock: { lte: 5 } })
+      expect(whereArgs).toContainEqual({ stock: 0 })
+      expect(whereArgs).toContainEqual({ discount: { gt: 0 } })
+   })
+})

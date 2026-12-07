@@ -29,7 +29,7 @@ const SIDEBAR_COLLAPSED = 'w-18'
 interface AdminSidebarProps {
    /** Pending order count, rendered as a small pill on the orders item. */
    pendingOrders?: number
-   user?: { name?: string | null; email?: string | null }
+   user?: { name: string | null; email: string | null }
 }
 
 function readStoredCollapsed(): boolean {
@@ -215,7 +215,7 @@ function AccountMenu({
    user,
    collapsed,
 }: Readonly<{
-   user?: { name?: string | null; email?: string | null }
+   user?: { name: string | null; email: string | null }
    collapsed: boolean
 }>) {
    const t = useTranslations('adminNav')

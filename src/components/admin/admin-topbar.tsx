@@ -31,10 +31,14 @@ function useCrumbs(pathname: string) {
          crumbs.push({ href: section.href, label: t(section.key as never) })
       }
 
-      if (segments.length <= 2 && section === undefined && segments.length > 1) {
+      /* A one-level route under `/admin` that the nav does not know about:
+         `/admin/reports` shows «گزارش‌ها» as the second crumb. Deeper paths
+         belong to a section and stop at it. */
+      const onlySegment = segments.length === 2 ? segments[1] : undefined
+      if (section === undefined && onlySegment !== undefined) {
          crumbs.push({
             href: pathname,
-            label: decodeURIComponent(segments.at(-1) ?? ''),
+            label: decodeURIComponent(onlySegment),
          })
       }
 
