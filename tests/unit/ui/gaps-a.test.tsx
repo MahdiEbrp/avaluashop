@@ -234,7 +234,7 @@ describe('product form image field', () => {
                   brandId: 'b1',
                   isAvailable: true,
                   isFeatured: false,
-               }
+               } as never
             }
          />
       )

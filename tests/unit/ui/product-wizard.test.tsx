@@ -815,25 +815,29 @@ describe('ProductForm keyboard and menu edges', () => {
          the preview and the checklist instead of crashing on `.length`. The
          watch values are `undefined`, which the memo cannot paper over — this
          exercises the sidebar's own `?? ''` / `?? 0` / `?? []` fallbacks. */
+      /* Deliberately malformed: the schema wants a number for `price`, and
+         this fixture exists to prove the sidebar tolerates what a partial
+         draft hands it at runtime. Asserted at the declaration to match the
+         `existing` fixture above. */
+      const partialDraft = {
+         id: 'p1',
+         title: undefined,
+         description: null,
+         keywords: null,
+         images: undefined,
+         price: undefined,
+         discount: undefined,
+         stock: 0,
+         categories: [],
+         brandId: 'br1',
+         isAvailable: false,
+      } as never
+
       render(
          <ProductForm
             categories={categories}
             brands={brands}
-            initialData={
-               {
-                  id: 'p1',
-                  title: undefined,
-                  description: null,
-                  keywords: null,
-                  images: undefined,
-                  price: undefined,
-                  discount: undefined,
-                  stock: 0,
-                  categories: [],
-                  brandId: 'br1',
-                  isAvailable: false,
-               }
-            }
+            initialData={partialDraft}
          />
       )
 
