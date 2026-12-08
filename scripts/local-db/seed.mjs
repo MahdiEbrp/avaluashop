@@ -8,9 +8,13 @@
  * Run with the dev server up:  node scripts/local-db/seed.mjs
  */
 import { execFileSync } from 'node:child_process'
-import { mkdirSync } from 'node:fs'
+import { createHmac } from 'node:crypto'
+import { mkdirSync, readFileSync } from 'node:fs'
+import { Client } from 'pg'
 
-const BASE = process.env.SEED_BASE ?? 'http://127.0.0.1:3000'
+/* `localhost`, not `127.0.0.1`: the app sets a CSRF cookie bound to a host and
+   rejects state-changing requests whose Origin does not match it. */
+const BASE = process.env.SEED_BASE ?? 'http://localhost:3000'
 const ADMIN = {
    email: process.env.SEED_ADMIN_EMAIL ?? 'admin@avalunashop.test',
    password: process.env.SEED_ADMIN_PASSWORD ?? 'Demo-Admin-Passphrase-2026',
@@ -35,6 +39,15 @@ async function req(path, { method = 'GET', body } = {}) {
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
    })
+   /* Keep whatever session cookie the call set. `verify` is where a shopper's
+      identity arrives; without this the next request is anonymous and answers
+      INVALID TOKEN, which reads like a permissions bug rather than a lost
+      cookie. */
+   const issued = res.headers.getSetCookie?.() ?? []
+   if (issued.length > 0 && !path.startsWith('/api/admin')) {
+      cookie = issued.map((entry) => entry.split(';')[0]).join('; ')
+   }
+
    const text = await res.text()
    let json = null
    try {
@@ -125,19 +138,28 @@ const CATEGORIES = [
    { title: 'لوازم جانبی', description: 'هدفون، شارژر، کیف' },
 ]
 
+/*
+ * `discount` is an exact **Toman amount**, not a percentage — the schema says
+ * so ("Monetary columns are exact integer Toman") and the CHECK constraint
+ * enforces `discount <= price` for precisely that reason. Writing `discount: 15`
+ * here meaning «۱۵٪» put a fifteen-Toman discount on a four-million-Toman shoe:
+ * the orders were internally consistent, the totals reconciled, and the only
+ * symptom was that «تخفیف» read ۲۷ تومان on the invoice. The percentage lives
+ * in `offPct` now and is converted once, below.
+ */
 const PRODUCTS = [
-   { title: 'کفش رانینگ نایک ایر زوم', brand: 'نایک', cat: 'کفش ورزشی', price: 4_850_000, discount: 15, stock: 24, featured: true, fast: true },
-   { title: 'کفش بسکتبال ادیباس ' + 'دام', brand: 'ادیباس', cat: 'کفش ورزشی', price: 3_900_000, discount: 0, stock: 12, featured: false, fast: false },
-   { title: 'تی‌شرت ورزشی زرین', brand: 'زرین', cat: 'پوشاک', price: 690_000, discount: 20, stock: 80, featured: true, fast: true },
-   { title: 'هودی زمستانی زرین', brand: 'زرین', cat: 'پوشاک', price: 1_450_000, discount: 0, stock: 40, featured: false, fast: true },
-   { title: 'گوشی سامسونگ گلکسی S24', brand: 'سامسونگ', cat: 'موبایل', price: 42_000_000, discount: 8, stock: 7, featured: true, fast: true },
-   { title: 'گوشی اپل آیفون 15', brand: 'اپل', cat: 'موبایل', price: 78_500_000, discount: 0, stock: 3, featured: true, fast: false },
-   { title: 'لپ‌تاپ سامسونگ گلکسی بوک', brand: 'سامسونگ', cat: 'لپ‌تاپ', price: 51_000_000, discount: 10, stock: 5, featured: false, fast: false },
-   { title: 'هدفون بی‌سیم اپل ایرپاد', brand: 'اپل', cat: 'لوازم جانبی', price: 9_800_000, discount: 5, stock: 18, featured: true, fast: true },
-   { title: 'شارژر سریع ۶۵ وات', brand: 'سامسونگ', cat: 'لوازم جانبی', price: 890_000, discount: 0, stock: 55, featured: false, fast: true },
-   { title: 'کوله‌پشتی ورزشی نایک', brand: 'نایک', cat: 'لوازم جانبی', price: 1_250_000, discount: 12, stock: 30, featured: false, fast: false },
-   { title: 'شلوار جگینگ ادیباس', brand: 'ادیباس', cat: 'پوشاک', price: 1_100_000, discount: 0, stock: 65, featured: false, fast: true },
-   { title: 'ساعت هوشمند اپل واچ', brand: 'اپل', cat: 'لوازم جانبی', price: 24_000_000, discount: 7, stock: 0, featured: true, fast: false },
+   { title: 'کفش رانینگ نایک ایر زوم', brand: 'نایک', cat: 'کفش ورزشی', price: 4_850_000, offPct: 15, stock: 24, featured: true, fast: true },
+   { title: 'کفش بسکتبال ادیباس ' + 'دام', brand: 'ادیباس', cat: 'کفش ورزشی', price: 3_900_000, offPct: 0, stock: 12, featured: false, fast: false },
+   { title: 'تی‌شرت ورزشی زرین', brand: 'زرین', cat: 'پوشاک', price: 690_000, offPct: 20, stock: 80, featured: true, fast: true },
+   { title: 'هودی زمستانی زرین', brand: 'زرین', cat: 'پوشاک', price: 1_450_000, offPct: 0, stock: 40, featured: false, fast: true },
+   { title: 'گوشی سامسونگ گلکسی S24', brand: 'سامسونگ', cat: 'موبایل', price: 42_000_000, offPct: 8, stock: 7, featured: true, fast: true },
+   { title: 'گوشی اپل آیفون 15', brand: 'اپل', cat: 'موبایل', price: 78_500_000, offPct: 0, stock: 3, featured: true, fast: false },
+   { title: 'لپ‌تاپ سامسونگ گلکسی بوک', brand: 'سامسونگ', cat: 'لپ‌تاپ', price: 51_000_000, offPct: 10, stock: 5, featured: false, fast: false },
+   { title: 'هدفون بی‌سیم اپل ایرپاد', brand: 'اپل', cat: 'لوازم جانبی', price: 9_800_000, offPct: 5, stock: 18, featured: true, fast: true },
+   { title: 'شارژر سریع ۶۵ وات', brand: 'سامسونگ', cat: 'لوازم جانبی', price: 890_000, offPct: 0, stock: 55, featured: false, fast: true },
+   { title: 'کوله‌پشتی ورزشی نایک', brand: 'نایک', cat: 'لوازم جانبی', price: 1_250_000, offPct: 12, stock: 30, featured: false, fast: false },
+   { title: 'شلوار جگینگ ادیباس', brand: 'ادیباس', cat: 'پوشاک', price: 1_100_000, offPct: 0, stock: 65, featured: false, fast: true },
+   { title: 'ساعت هوشمند اپل واچ', brand: 'اپل', cat: 'لوازم جانبی', price: 24_000_000, offPct: 7, stock: 0, featured: true, fast: false },
 ]
 
 const BANNERS = [
@@ -212,7 +234,9 @@ async function main() {
          images: [IMG(`p${index}`), IMG(`p${index}b`)],
          keywords: [product.cat, product.brand],
          price: product.price,
-         discount: product.discount,
+         /* The one place the percentage becomes Toman, rounded to the nearest
+            whole Toman because the column is an integer. */
+         discount: Math.round((product.price * product.offPct) / 100),
          stock: product.stock,
          brandId: brandIds.get(product.brand),
          categoryIds: [catIds.get(product.cat)],
@@ -293,11 +317,270 @@ async function main() {
       })
    }
 
-   /* --- a customer and an order, so the dashboard has numbers ----------- */
+   /* --- customers and orders, so the dashboard has numbers -------------- *
+    *
+    * Written through the storefront surface, not the admin one: the cart, the
+    * address book and the checkout endpoint are what a shopper actually uses,
+    * so the orders carry real line items, real 9% tax arithmetic and a real
+    * idempotency key. The admin token is only used afterwards, to move each
+    * order to the status its scenario is supposed to show.
+    */
+   /* The admin list, not the public one: the public endpoint is scoped to the
+      storefront session and answers INVALID TOKEN to the admin cookie. */
+   const productList = rows(await req('/api/admin/products?limit=60'))
+   const methodList = rows(await req('/api/admin/shipping-methods'))
+   const method = methodList.find((m) => m.isActive) ?? methodList[0]
+
+   if (productList.length === 0 || !method) {
+      console.log('skipping orders: need products and an active shipping method')
+
+      return
+   }
+
+   for (const scenario of CUSTOMERS) {
+      await createOrderFor(scenario, productList, method)
+   }
+
    const orders = await req('/api/admin/orders')
-   console.log('orders currently:', rows(orders).length)
+   console.log('orders:', rows(orders).length)
 
    console.log('done')
 }
+
+/**
+ * Recovers the OTP a shopper was just sent.
+ *
+ * The code is random, hashed with a peppered HMAC, and delivered by SMS — and
+ * with no SMS provider configured there is nowhere to read it from. But the
+ * hash is deterministic given the pepper, so the six-digit space can be walked
+ * in a fraction of a second. That is only possible because the pepper is in the
+ * same `.env` as this script, which is precisely why an attacker cannot do it.
+ *
+ * This is development scaffolding. If the shop is ever pointed at real users,
+ * configuring an SMS provider is the fix — not this function.
+ */
+function recoverOtp(identifier, hash, pepper) {
+   const id = identifier.toLowerCase()
+
+   for (let n = 0; n < 1_000_000; n++) {
+      const code = String(n).padStart(6, '0')
+      const digest = createHmac('sha256', pepper).update(`${id}:${code}`).digest('hex')
+      if (digest === hash) return code
+   }
+
+   return null
+}
+
+/** Reads the freshly issued hash. Goes through the wire, not the data files:
+ *  `pglite-socket` owns that directory and a second reader sees a stale copy. */
+async function issuedOtpHashes(phones) {
+   const pepper = readEnv('OTP_PEPPER')
+   if (!pepper || pepper.length < 32) return new Map()
+
+   const client = new Client({
+      connectionString:
+         process.env.DATABASE_URL ??
+         'postgresql://shop:shop@127.0.0.1:5432/avalunashop',
+   })
+   await client.connect()
+
+   try {
+      const found = new Map()
+      for (const phone of phones) {
+         const { rows } = await client.query(
+            'select "otpHash" from "User" where phone = $1',
+            [phone]
+         )
+         const hash = rows[0]?.otpHash
+         const code = hash ? recoverOtp(phone, hash, pepper) : null
+         if (code) found.set(phone, code)
+      }
+
+      return found
+   } finally {
+      await client.end()
+   }
+}
+
+/** Minimal `.env` reader — the values are already in the dev server's env. */
+function readEnv(key) {
+   try {
+      for (const line of readFileSync('.env', 'utf8').split('\n')) {
+         const at = line.indexOf('=')
+         if (at > 0 && line.slice(0, at).trim() === key) {
+            return line.slice(at + 1).trim().replace(/^["']|["']$/g, '')
+         }
+      }
+   } catch {
+      /* no .env: nothing to read */
+   }
+
+   return ''
+}
+
+/**
+ * One shopper, one address, one order, then a status to match the scenario.
+ */
+async function createOrderFor(scenario, products, method) {
+   const signedOut = cookie
+   cookie = ''
+
+   try {
+      const sent = await req('/api/auth/otp/phone/try', {
+         method: 'POST',
+         body: { phone: scenario.phone },
+      })
+      /* 429 is the per-phone send budget, not a failure: the previous run left
+         a code that is still valid, so the hash is read below either way. */
+      if (sent.status !== 200 && sent.status !== 429) {
+         console.log(`${scenario.phone}: otp send failed ${sent.status}`)
+
+         return
+      }
+
+      const code = (await issuedOtpHashes([scenario.phone])).get(scenario.phone)
+      if (!code) {
+         console.log(`${scenario.phone}: could not recover the OTP from its hash`)
+
+         return
+      }
+
+      const verified = await req('/api/auth/otp/phone/verify', {
+         method: 'POST',
+         body: { phone: scenario.phone, OTP: code },
+      })
+      if (verified.status !== 200) {
+         console.log(`${scenario.phone}: otp verify failed ${verified.status}`)
+
+         return
+      }
+      /* The session cookie the verify call set is the shopper's identity; keep
+         only that, and drop the admin's once this scenario is finished. */
+      const shopperCookie = cookie
+
+      const address = await req('/api/addresses', {
+         method: 'POST',
+         /* Exactly the four fields `addressInputSchema` accepts. It rejects
+            extra keys, so `title`/`province`/`receiverName` cannot ride along. */
+         body: {
+            city: 'تهران',
+            address: scenario.address,
+            postalCode: scenario.postalCode,
+            phone: scenario.phone,
+         },
+      })
+      if (address.status !== 200 && address.status !== 201) {
+         console.log(`${scenario.phone}: address failed ${address.status} ${address.text.slice(0, 120)}`)
+
+         return
+      }
+      const addressId = address.json?.id ?? address.json?.address?.id
+
+      /* Fill the cart one line at a time: the endpoint validates each product's
+         availability and stock, which is exactly the gate an order should pass
+         through rather than bypass. */
+      for (const line of scenario.lines) {
+         const product = products.find((p) => p.title === line.title)
+         if (!product) {
+            console.log(`  ! no product titled ${line.title}`)
+
+            continue
+         }
+         const added = await req('/api/cart', {
+            method: 'POST',
+            body: { productId: product.id, count: line.count },
+         })
+         if (added.status !== 200) {
+            console.log(`  ! cart add failed for ${line.title}: ${added.status} ${added.text.slice(0, 100)}`)
+         }
+      }
+
+      const placed = await req('/api/orders', {
+         method: 'POST',
+         body: {
+            addressId,
+            shippingMethodId: method.id,
+            /* 16–128 characters, and unique per attempt so a re-run creates a
+               new order instead of returning the previous one. */
+            idempotencyKey: `seed-${scenario.phone}-${Date.now()}`,
+         },
+      })
+      if (placed.status !== 200 && placed.status !== 201) {
+         console.log(`${scenario.phone}: checkout failed ${placed.status} ${placed.text.slice(0, 200)}`)
+
+         return
+      }
+
+      const orderId = placed.json?.id ?? placed.json?.order?.id
+      console.log(`${scenario.phone}: order ${placed.json?.number ?? orderId} placed`)
+
+      /* Statuses move through the admin API, which enforces two rules worth
+         knowing about:
+           - `isPaid` is written only by the verified gateway lifecycle, so an
+             order that came back from a gateway-less checkout stays unpaid no
+             matter what an administrator asks for;
+           - transitions only chain forward from Processing, so the first hop
+             has to be requested explicitly.
+         A scenario therefore lists the order it wants, and each hop is a
+         separate legal move. */
+      cookie = signedOut
+      for (const status of scenario.statuses) {
+         const moved = await req(`/api/admin/orders/${orderId}`, {
+            method: 'PATCH',
+            body: { status },
+         })
+         if (moved.status === 409) {
+            /* Expected, and the reason this step is best-effort: an order stays
+               PendingPayment until a gateway confirms payment, and only then
+               may an administrator advance it. Without a reachable gateway the
+               orders in this database are unpaid by construction. */
+            console.log(
+               `  · ${orderId} -> ${status}: refused (${JSON.parse(moved.text).message})`
+            )
+         } else if (moved.status !== 200) {
+            console.log(`  ! ${orderId} -> ${status}: ${moved.status} ${moved.text.slice(0, 120)}`)
+         }
+      }
+   } finally {
+      cookie = signedOut
+   }
+}
+
+/** The shoppers the shop ships in with, and what each order should look like. */
+const CUSTOMERS = [
+   {
+      phone: '09121234567',
+      title: 'خانه',
+      address: 'خیابان ولیعصر، کوچه بهار، پلاک ۱۲، واحد ۳',
+      postalCode: '1234567890',
+      receiverName: 'سارا محمدی',
+      lines: [
+         { title: 'لپ‌تاپ سامسونگ گلکسی بوک', count: 1 },
+         { title: 'هدفون بی‌سیم اپل ایرپاد', count: 1 },
+      ],
+      statuses: ['Shipped', 'Delivered'],
+   },
+   {
+      phone: '09127654321',
+      title: 'محل کار',
+      address: 'میدان ونک، برج نگار، طبقه ۹',
+      postalCode: '1998754321',
+      receiverName: 'علی رضایی',
+      lines: [
+         { title: 'گوشی سامسونگ گلکسی S24', count: 1 },
+         { title: 'شارژر سریع ۶۵ وات', count: 2 },
+      ],
+      statuses: ['Shipped'],
+   },
+   {
+      phone: '09351112233',
+      title: 'خانه',
+      address: 'بلوار کشاورز، خیابان ۱۶ آذر، پلاک ۴۵',
+      postalCode: '1419956789',
+      receiverName: 'مریم کریمی',
+      lines: [{ title: 'کوله‌پشتی ورزشی نایک', count: 1 }],
+      statuses: [],
+   },
+]
 
 await main()

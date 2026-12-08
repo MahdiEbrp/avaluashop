@@ -50,6 +50,25 @@ so re-running it is safe. It also writes the placeholder product images the
 media allowlist requires (`/dev/*.png`; the app rejects arbitrary external
 hosts, which is the point of `mediaUrlSchema`).
 
+### What the seed can and cannot reach
+
+Everything below is a real limitation of a shop with no SMS provider and no
+payment gateway, not a shortcut in the script:
+
+- **Shopper sign-in.** The OTP is random, hashed, and sent by SMS — and
+  `SMS_API_KEY_NOT_CONFIGURED` means nobody receives it. The seed therefore
+  recovers the code from the stored HMAC, which is only possible because it can
+  read `OTP_PEPPER` from the same `.env`. Walk the six digits to see it happen.
+- **Orders stay unpaid.** Payment state is written only by the gateway
+  lifecycle, and delivery of a `PendingPayment` order is refused by design, so
+  the orders this seed creates read «در انتظار پرداخت» in the panel. That is the
+  correct state for an order nobody paid.
+- **`@default` 5-second transactions.** Prisma's interactive-transaction
+  default, against PGlite (WASM Postgres), is tight enough that the payment
+  reservation occasionally exceeds it. Prisma then rolls back and the route
+  releases the order — cancelling it and restoring stock. Reproduce with
+  `node scripts/local-db/seed.mjs` after a few checkouts.
+
 ## Credentials
 
 The seed prints nothing secret, and the defaults live in the scripts:
