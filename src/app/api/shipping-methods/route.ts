@@ -1,6 +1,26 @@
 import prisma from '@/lib/prisma'
-import { canOfferCarrierRate, quoteShipping } from '@/lib/shipping'
+import { resolveShippingCarrierProvider } from '@/lib/providers/shipping-carrier'
+import { canOfferCarrierRate, quoteShippingWithCarrier } from '@/lib/shipping'
 import { NextResponse } from 'next/server'
+
+/**
+ * The adapter for one carrier row, or `null` when the row is not usable.
+ *
+ * Kept here rather than inline in the map so the `mode` and `settings` read
+ * happens once per method instead of twice — the conditional spread below would
+ * otherwise call it four times for one row.
+ */
+function carrierProviderFor(
+   carrier: {
+      code: 'Post' | 'Tipax' | 'Chapar'
+      mode: 'Live' | 'Fake'
+      settings: unknown
+   } | null
+) {
+   if (!carrier) return null
+
+   return resolveShippingCarrierProvider(carrier.code, carrier.mode, carrier.settings)
+}
 
 export async function GET(req: Request) {
    try {
@@ -10,13 +30,37 @@ export async function GET(req: Request) {
          orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
          include: {
             carrier: {
-               select: { id: true, code: true, title: true, isActive: true },
+               select: {
+                  id: true,
+                  code: true,
+                  title: true,
+                  isActive: true,
+                  mode: true,
+                  settings: true,
+               },
             },
          },
       })
 
-      const result = methods.map((method) => {
-         const quote = quoteShipping(method, city, 0)
+      /* A carrier method is priced by its adapter, which may be asynchronous.
+         `Promise.all` keeps the endpoint answering once rather than making the
+         caller guess which methods are cheap. */
+      const quotes = await Promise.all(
+         methods.map((method) => {
+            /* Bound to a local first: `method.carrier` appears in both the
+               condition and the value, and narrowing does not survive into the
+               object literal otherwise. */
+            const row = method.carrier
+            const provider = carrierProviderFor(row)
+            const carrier =
+               provider && row ? { code: row.code, provider } : null
+
+            return quoteShippingWithCarrier({ ...method, carrier }, city, 0)
+         })
+      )
+
+      const result = methods.map((method, index) => {
+         const quote = quotes[index]
          /* Stated explicitly so the checkout can explain *why* a carrier method
             is disabled instead of silently omitting the option. */
          const carrierRateAvailable = canOfferCarrierRate({

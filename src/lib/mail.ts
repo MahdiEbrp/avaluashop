@@ -1,88 +1,70 @@
 import {
    type MailConfiguration,
-   loadMailConfiguration,
 } from '@/lib/mail-settings'
+import {
+   FakeEmailProvider,
+   LiveEmailProvider,
+   type EmailProvider,
+   type OutboundMail,
+   resolveMailConfig,
+   transportFor,
+} from '@/lib/providers/email'
+import { isFakeAllowed, type ProviderMode } from '@/lib/providers/mode'
 import prisma from '@/lib/prisma'
-import nodemailer from 'nodemailer'
 
-export interface OutboundMail {
-   name: string
-   to: string
-   subject: string
-   html: string
-}
-
-/* A stalled SMTP server must not hold a request (or a cron run) open until the
-   platform kills it. */
-const CONNECTION_TIMEOUT_MS = 10_000
-const GREETING_TIMEOUT_MS = 10_000
-const SOCKET_TIMEOUT_MS = 20_000
+export type { OutboundMail } from '@/lib/providers/email'
+export { readCapturedEmail } from '@/lib/providers/email'
+export { transportFor } from '@/lib/providers/email'
 
 /**
- * The one place where a Nodemailer transport is built. Every send in the
- * application — transactional mail, OTP codes, the install wizard's delivery
- * test — goes through it, so TLS and timeout behaviour cannot drift apart.
+ * The effective configuration: stored row first, then `MAIL_SMTP_*`.
+ *
+ * Kept exported from here because the install wizard and the settings screen
+ * both call it, and neither should reach through the provider layer for a
+ * configuration read that has nothing to do with which adapter sends.
  */
-function transportFor(configuration: MailConfiguration) {
-   return nodemailer.createTransport({
-      ...(configuration.service ? { service: configuration.service } : {}),
-      ...(configuration.host ? { host: configuration.host } : {}),
-      ...(configuration.port ? { port: configuration.port } : {}),
-      secure: configuration.secure,
-      requireTLS: true,
-      auth: { user: configuration.user, pass: configuration.pass },
-      tls: {
-         rejectUnauthorized: configuration.rejectUnauthorized,
-         ...(configuration.cipher ? { ciphers: configuration.cipher } : {}),
-      },
-      connectionTimeout: CONNECTION_TIMEOUT_MS,
-      greetingTimeout: GREETING_TIMEOUT_MS,
-      socketTimeout: SOCKET_TIMEOUT_MS,
-   })
-}
-
-/**
- * Reads the stored SMTP row. A database failure propagates into
- * `loadMailConfiguration`, which logs it and still applies the environment
- * fallback, so mail keeps working during a settings-table outage.
- */
-async function readStoredMailSetting() {
-   return await prisma.mailSetting.findUnique({
-      where: { id: 'default' },
-      select: {
-         service: true,
-         host: true,
-         port: true,
-         secure: true,
-         user: true,
-         passwordEncrypted: true,
-      },
-   })
-}
-
-/** The effective configuration: stored row first, then `MAIL_SMTP_*`. */
 export async function resolveMailConfiguration(): Promise<MailConfiguration | null> {
-   return await loadMailConfiguration(readStoredMailSetting)
+   return await resolveMailConfig()
 }
 
 /**
- * Sends transactional email via Nodemailer with strict TLS verification by
- * default and zero credential logging.
+ * Which adapter `sendMail` must use.
+ *
+ * The mode lives on the same row that holds the SMTP credentials, so an
+ * operator switching to the fake sees the credentials sitting right there
+ * unused — which is the honest presentation of what `Fake` means.
  */
-export async function sendMail({ name, to, subject, html }: OutboundMail) {
-   const configuration = await resolveMailConfiguration()
+export async function resolveEmailProvider(
+   nodeEnv: string | undefined = process.env.NODE_ENV
+): Promise<EmailProvider> {
+   let mode: ProviderMode = 'Live'
 
-   if (!configuration) {
-      throw new Error('MAIL_SMTP_CREDENTIALS_NOT_CONFIGURED')
+   try {
+      const row = await prisma.mailSetting.findUnique({
+         where: { id: 'default' },
+         select: { mode: true },
+      })
+      mode = row?.mode ?? 'Live'
+   } catch {
+      /* An unreadable settings row must not silently switch channel: the live
+        adapter raises its own "not configured" error, which is truthful. */
    }
 
-   return await transportFor(configuration).sendMail({
-      from: { name, address: configuration.user },
-      to,
-      subject,
-      text: subject,
-      html,
-   })
+   isFakeAllowed('email', mode, nodeEnv)
+
+   return mode === 'Fake' ? new FakeEmailProvider() : new LiveEmailProvider()
+}
+
+/**
+ * Sends transactional email through the resolved adapter.
+ *
+ * With `Live` this is Nodemailer with strict TLS verification and zero
+ * credential logging, exactly as before. With `Fake` it records the message.
+ */
+export async function sendMail(message: OutboundMail) {
+   const provider = await resolveEmailProvider()
+
+   return provider.send(message)
 }
 
 export type MailDeliveryFailure =

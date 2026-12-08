@@ -1,4 +1,8 @@
 import { roundToman } from '@/lib/money'
+import type {
+   CarrierCode as ShippingCarrierCodeName,
+   ShippingCarrierProvider,
+} from '@/lib/providers/shipping-carrier'
 
 export type ShippingMethodType =
    'FlatRate' | 'Free' | 'FreeAbove' | 'CarrierCalculated'
@@ -95,12 +99,15 @@ export function parseAllowedCities(value: string) {
 /**
  * Whether the admin may offer live carrier pricing.
  *
- * No Iranian carrier adapter is registered yet (`shippingCarrierRegistry` is
- * empty), so a `CarrierCalculated` method can never produce a price: checkout
- * would show it as unavailable and the customer could not finish the order.
- * Until a real adapter exists, such a row is only allowed when the carrier row
- * itself is known, active and configured. The check is shared by the admin API
- * and the storefront quote so the two cannot disagree.
+ * A `CarrierCalculated` method is only usable when the carrier row it points at
+ * is active and configured. A `Fake` carrier satisfies that by construction —
+ * it prices locally from its own `settings` — which is what finally makes the
+ * `CarrierCalculated` branch reachable in a development shop. A `Live` carrier
+ * still has no rates integration, so it keeps refusing; see
+ * `src/lib/providers/shipping-carrier.ts`.
+ *
+ * The check is shared by the admin API and the storefront quote so the two
+ * cannot disagree.
  */
 export function canOfferCarrierRate(input: {
    carrierIsActive: boolean
@@ -126,6 +133,9 @@ export function quoteShipping(
    }
 
    if (method.type === 'CarrierCalculated') {
+      /* The synchronous quote cannot await a carrier. Callers that can await
+         use `quoteShippingWithCarrier`; this branch stays for the ones that
+         cannot, and it refuses rather than guessing a price. */
       return {
          available: false,
          amount: 0,
@@ -206,5 +216,69 @@ export function calculateOrderTotals(
       shipping: safeShipping,
       payable: roundToman(payable),
       taxRateSnapshot: taxRate,
+   }
+}
+
+/**
+ * A shipping quote that can price a carrier method.
+ *
+ * `quoteShipping` is synchronous because every hand-priced type is arithmetic.
+ * A carrier quote is not: it may call an API. Rather than make every caller
+ * await a promise that is already resolved, this function handles the one type
+ * that needs it and delegates everything else unchanged — so the flat-rate,
+ * free and free-above behaviour is literally the tested function, not a copy
+ * that can drift from it.
+ */
+export async function quoteShippingWithCarrier(
+   method: ShippingMethodQuoteInput & {
+      carrier?: { code: ShippingCarrierCodeName; provider: ShippingCarrierProvider } | null
+      weightGrams?: number
+   },
+   city: string,
+   discountedSubtotal: number
+): Promise<ShippingQuote> {
+   /* A carrier method is priced *only* by its adapter, so the synchronous
+      `quoteShipping` must not be consulted for availability — it refuses that
+      type by design, and checking it first made this whole function a no-op that
+      returned `CARRIER_QUOTE_UNAVAILABLE` on every call. City and subtotal rules
+      still apply, so they are evaluated here rather than through
+      `quoteShipping`. */
+   if (method.type !== 'CarrierCalculated') {
+      return quoteShipping(method, city, discountedSubtotal)
+   }
+
+   if (
+      method.allowedCities.length > 0 &&
+      !method.allowedCities.some(
+         (allowed) => normalizeCity(allowed) === normalizeCity(city)
+      )
+   ) {
+      return { available: false, amount: 0, reason: 'CITY_NOT_SUPPORTED' }
+   }
+
+   /* A carrier method with no carrier is a row nothing can price. Refusing is
+      the only honest answer; quoting zero would ship for free. */
+   if (!method.carrier) {
+      return {
+         available: false,
+         amount: 0,
+         reason: 'CARRIER_QUOTE_UNAVAILABLE',
+      }
+   }
+
+   try {
+      const quote = await method.carrier.provider.quote({
+         city,
+         weightGrams: method.weightGrams ?? 0,
+         subtotal: discountedSubtotal,
+      })
+
+      return { available: true, amount: roundToman(quote.amount) }
+   } catch {
+      return {
+         available: false,
+         amount: 0,
+         reason: 'CARRIER_QUOTE_UNAVAILABLE',
+      }
    }
 }

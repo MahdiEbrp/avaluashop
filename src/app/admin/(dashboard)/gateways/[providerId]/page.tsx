@@ -19,6 +19,9 @@ export default async function EditGatewayPage({
          description: true,
          websiteUrl: true,
          isActive: true,
+         /* Read by `serializeProvider`, which the form uses to know whether the
+            row is a fake. */
+         mode: true,
          settings: true,
          credentialsEncrypted: true,
          credentialsUpdatedAt: true,

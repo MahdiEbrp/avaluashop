@@ -898,6 +898,82 @@ describe('POST /api/orders', () => {
       })
    })
 
+   it('prices a carrier method from its adapter at checkout', async () => {
+      /* The one path that needs the carrier adapter: a `Carrier` method has no
+         hand-entered amount, and its price comes from `quoteShippingWithCarrier`
+         with the fake carrier in `Fake` mode — 45,000 Toman plus 12,000 per
+         kilogram. The cart here is 2 units of a 500 g product, so 1 kg, and the
+         quote is 57,000. */
+      stubSuccess()
+      prismaMock.address.findFirst.mockResolvedValue({ id: 'ad1', city: 'تهران' })
+      prismaMock.shippingMethod.count.mockResolvedValue(1)
+      prismaMock.shippingMethod.findFirst.mockResolvedValue({
+         id: 'sm1',
+         title: 'پست پیشتاز',
+         type: 'CarrierCalculated',
+         amount: 0,
+         freeAbove: null,
+         allowedCities: ['تهران'],
+         carrierId: 'c1',
+         carrier: {
+            id: 'c1',
+            code: 'Post',
+            title: 'پست',
+            isActive: true,
+            mode: 'Fake',
+            settings: {},
+         },
+      })
+
+      const response = await ordersPOST(
+         json({ addressId: 'ad1', shippingMethodId: 'sm1' }, USER)
+      )
+
+      expect(response.status).toBe(201)
+      expect(prismaMock.order.create).toHaveBeenCalledWith({
+         data: expect.objectContaining({
+            shippingMethodId: 'sm1',
+            shipping: 57_000,
+         }),
+      })
+   })
+
+   it('refuses a carrier method whose carrier is not usable', async () => {
+      /* A live carrier with no rate integration cannot quote, and the order must
+         not be created at the hand-entered amount of zero — that would ship for
+         free. */
+      stubSuccess()
+      prismaMock.address.findFirst.mockResolvedValue({ id: 'ad1', city: 'تهران' })
+      prismaMock.shippingMethod.count.mockResolvedValue(1)
+      prismaMock.shippingMethod.findFirst.mockResolvedValue({
+         id: 'sm1',
+         title: 'پست پیشتاز',
+         type: 'CarrierCalculated',
+         amount: 0,
+         freeAbove: null,
+         allowedCities: ['تهران'],
+         carrierId: 'c1',
+         carrier: {
+            id: 'c1',
+            code: 'Post',
+            title: 'پست',
+            isActive: true,
+            mode: 'Live',
+            settings: {},
+         },
+      })
+
+      const response = await ordersPOST(
+         json({ addressId: 'ad1', shippingMethodId: 'sm1' }, USER)
+      )
+
+      expect(response.status).toBe(409)
+      await expect(response.json()).resolves.toEqual({
+         message: 'SHIPPING_METHOD_UNAVAILABLE',
+      })
+      expect(prismaMock.order.create).not.toHaveBeenCalled()
+   })
+
    it('rejects a shipping method not serving the selected city', async () => {
       stubSuccess()
       prismaMock.address.findFirst.mockResolvedValue({ id: 'ad1', city: 'کرج' })

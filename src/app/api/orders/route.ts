@@ -12,7 +12,9 @@ import {
    calculateDiscountedSubtotal,
    calculateOrderTotals,
    quoteShipping,
+   quoteShippingWithCarrier,
 } from '@/lib/shipping'
+import { resolveShippingCarrierProvider } from '@/lib/providers/shipping-carrier'
 import { rejectBannedUser } from '@/lib/user-guard'
 import { isProductSellable, variantTitleOf } from '@/lib/variants'
 import { NextResponse } from 'next/server'
@@ -372,6 +374,12 @@ async function reserveInventory(tx: Tx, items: CartLine[]) {
 /* Distinguish "you forgot to pick one" from "we do not deliver to this city",
    which is a dead end the customer must be told about. */
 async function shippingSelectionError(tx: Tx, city: string) {
+   /* Carrier methods are excluded on purpose. This probe answers "did the shop
+      have any deliverable option at all", and a carrier's deliverability is
+      whatever its adapter says — an adapter call per city, inside a transaction,
+      to choose between two error messages. A carrier-only shop therefore reads
+      `SHIPPING_NOT_AVAILABLE_FOR_CITY`; the checkout already shows the real
+      reason from `/api/shipping-methods`, which does call the adapters. */
    const candidates = await tx.shippingMethod.findMany({
       where: { isActive: true, type: { not: 'CarrierCalculated' } },
       select: {
@@ -413,7 +421,11 @@ async function resolveShipping(
 
    const shippingMethod = await tx.shippingMethod.findFirst({
       where: { id: input.shippingMethodId, isActive: true },
-      include: { carrier: { select: { title: true } } },
+      include: {
+         carrier: {
+            select: { title: true, code: true, mode: true, settings: true },
+         },
+      },
    })
    if (!shippingMethod) throw new Error('SHIPPING_METHOD_UNAVAILABLE')
 
@@ -421,8 +433,24 @@ async function resolveShipping(
       input.items,
       input.coupon
    )
-   const quote = quoteShipping(
-      shippingMethod,
+   /* `quoteShippingWithCarrier` prices hand-priced methods with the same tested
+      arithmetic as before, and adds the one type that needs an adapter. The
+      weight is a parameter of the request because a per-kilogram carrier cannot
+      quote without it. */
+   const quote = await quoteShippingWithCarrier(
+      {
+         ...shippingMethod,
+         carrier: shippingMethod.carrier
+            ? {
+                 code: shippingMethod.carrier.code,
+                 provider: resolveShippingCarrierProvider(
+                    shippingMethod.carrier.code,
+                    shippingMethod.carrier.mode,
+                    shippingMethod.carrier.settings
+                 ),
+              }
+            : null,
+      },
       input.city,
       discountedSubtotal.subtotalAfterDiscount
    )

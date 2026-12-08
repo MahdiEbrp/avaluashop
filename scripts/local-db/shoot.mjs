@@ -36,6 +36,15 @@ const PAGES = [
    { name: 'admin-tax', path: '/admin/tax', ready: 'body' },
    { name: 'admin-gateways', path: '/admin/gateways', ready: 'body' },
    { name: 'admin-shipping', path: '/admin/shipping', ready: 'body' },
+   /* The screens this task added: the captured inbox the fakes write to, and the
+      fake gateway a customer is sent to. */
+   { name: 'admin-notifications', path: '/admin/notifications', ready: 'body' },
+   /* Split by channel: a dozen order confirmations push the one login code out of
+      view, and the code is the thing the fake SMS adapter exists to make
+      readable. Also splits the two channels in the screenshots, so a reader can
+      see that each one is actually recording. */
+   { name: 'admin-notifications-sms', path: '/admin/notifications?channel=sms', ready: 'body' },
+   { name: 'admin-notifications-email', path: '/admin/notifications?channel=email', ready: 'body' },
 ]
 
 async function prepareLibraries() {
@@ -153,6 +162,32 @@ async function main() {
                url,
             })
          }
+      }
+
+      /* A full-page capture of the captured-messages screen. The fake-adapter
+         inbox is a long list by nature and the two rows that matter most — the
+         OTP and the one email — are the oldest, so a viewport-sized shot shows
+         four order confirmations and proves nothing about the fakes. */
+      try {
+         await page.goto(`${BASE}/admin/notifications`, { waitUntil: 'networkidle2' })
+         await page.waitForSelector('body')
+         await new Promise((resolve) => setTimeout(resolve, 300))
+         await page.screenshot({
+            path: `${OUT}/${viewport.label}-admin-notifications-full.png`,
+            fullPage: true,
+         })
+         results.push({
+            page: 'admin-notifications-full',
+            viewport: viewport.label,
+            status: 'ok',
+         })
+      } catch (error) {
+         results.push({
+            page: 'admin-notifications-full',
+            viewport: viewport.label,
+            status: 'error',
+            message: String(error).slice(0, 120),
+         })
       }
 
       /* A full-page mobile capture of the admin products table, where the

@@ -1,10 +1,16 @@
 import {
+   FAKE_CARRIER_DEFAULTS,
+   FakeShippingCarrierProvider,
+   LiveShippingCarrierProvider,
+} from '@/lib/providers/shipping-carrier'
+import {
    calculateDiscountedSubtotal,
    calculateOrderTotals,
    editableMethodType,
    normalizeCity,
    parseAllowedCities,
    quoteShipping,
+   quoteShippingWithCarrier,
 } from '@/lib/shipping'
 
 describe('quoteShipping', () => {
@@ -277,5 +283,125 @@ describe('editableMethodType', () => {
             editableMethodType(type as 'Free')
          )
       ).toEqual(['FlatRate', 'Free', 'FreeAbove'])
+   })
+})
+
+/**
+ * The carrier-aware quote.
+ *
+ * This exists because of a real bug: the first version called `quoteShipping`
+ * first and bailed when it came back unavailable — and `quoteShipping` refuses
+ * `CarrierCalculated` by design, so the carrier branch below it was unreachable
+ * and every carrier method quoted unavailable. The test that would have caught it
+ * is the first one here.
+ */
+describe('quoteShippingWithCarrier', () => {
+   const carrier = {
+      code: 'Post' as const,
+      provider: new FakeShippingCarrierProvider(FAKE_CARRIER_DEFAULTS),
+   }
+   /* Local to this block: `flat` lives inside the `quoteShipping` describe above
+      and is not in scope here. */
+   const flatMethod = {
+      type: 'FlatRate' as const,
+      amount: 35,
+      freeAbove: null,
+      allowedCities: [] as string[],
+   }
+   const method = {
+      ...flatMethod,
+      type: 'CarrierCalculated' as const,
+      amount: 0,
+      carrier,
+   }
+
+   it('prices a carrier method from its adapter', async () => {
+      /* The regression this file was missing: with the old ordering this returned
+         `{ available: false, reason: 'CARRIER_QUOTE_UNAVAILABLE' }`. */
+      const quote = await quoteShippingWithCarrier(method, 'تهران', 0)
+
+      expect(quote).toEqual({
+         available: true,
+         amount:
+            FAKE_CARRIER_DEFAULTS.baseToman + FAKE_CARRIER_DEFAULTS.perKgToman,
+      })
+   })
+
+   it('adds the per-kilogram rate for the declared weight', async () => {
+      const quote = await quoteShippingWithCarrier(
+         { ...method, weightGrams: 4500 },
+         'تهران',
+         0
+      )
+
+      expect(quote.amount).toBe(
+         FAKE_CARRIER_DEFAULTS.baseToman + 5 * FAKE_CARRIER_DEFAULTS.perKgToman
+      )
+   })
+
+   it('refuses a carrier method with no carrier attached', async () => {
+      /* Quoting zero would ship for free; a row with no carrier is a
+         configuration error, and the checkout has to say so. */
+      const quote = await quoteShippingWithCarrier(
+         { ...method, carrier: null },
+         'تهران',
+         0
+      )
+
+      expect(quote).toEqual({
+         available: false,
+         amount: 0,
+         reason: 'CARRIER_QUOTE_UNAVAILABLE',
+      })
+   })
+
+   it('keeps a carrier method out of a city it does not serve', async () => {
+      /* City rules are checked before the adapter is called: asking a carrier for
+         a rate to a city it will not serve is a wasted round-trip that can fail for
+         its own reasons and mask the real answer. */
+      const quote = await quoteShippingWithCarrier(
+         { ...method, allowedCities: ['شیراز'] },
+         'تهران',
+         0
+      )
+
+      expect(quote).toEqual({
+         available: false,
+         amount: 0,
+         reason: 'CITY_NOT_SUPPORTED',
+      })
+   })
+
+   it('turns an adapter refusal into the same unavailable reason', async () => {
+      /* A live carrier is what a production row points at, and it refuses. The
+         customer must not see a stack trace or a zero. */
+      const quote = await quoteShippingWithCarrier(
+         {
+            ...method,
+            carrier: {
+               code: 'Tipax' as const,
+               provider: new LiveShippingCarrierProvider('Tipax'),
+            },
+         },
+         'تهران',
+         0
+      )
+
+      expect(quote).toEqual({
+         available: false,
+         amount: 0,
+         reason: 'CARRIER_QUOTE_UNAVAILABLE',
+      })
+   })
+
+   it('delegates every hand-priced type to the synchronous quote', async () => {
+      /* Unchanged behaviour for the three types that need no adapter — this
+         function must not become a second implementation of them. */
+      for (const type of ['FlatRate', 'Free', 'FreeAbove'] as const) {
+         const one = { ...flatMethod, type }
+         await expect(
+            quoteShippingWithCarrier(one, 'تهران', 0)
+         ).resolves.toEqual(quoteShipping(one, 'تهران', 0))
+      }
    })
 })

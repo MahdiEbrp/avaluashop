@@ -33,10 +33,12 @@ Node `>=20` is required (`engines` in `package.json`).
 npm install            # runs `prisma generate` on postinstall
 npm run dev            # next dev on 0.0.0.0:3000
 npm run build          # next build
-npm run lint           # eslint . --max-warnings 0   <- warnings fail the build
+npm run lint           # eslint . --max-warnings 0, cached  <- warnings fail the build
 npm run typecheck      # tsc --noEmit
 npm run format         # prettier over src/**/*.{ts,tsx,md,json}
 
+npm run lint:changed src/lib/foo.ts      # lint just what you touched (same cache)
+npm run lint:clean                       # wipe the cache and re-lint everything
 npm run test:unit            # Vitest unit + component tests (hermetic, no DB)
 npm run test:unit:coverage   # same, gated at 100% lines/branches/functions/statements
 npm run typecheck:tests      # tsc over the tests project
@@ -255,8 +257,17 @@ The rule that makes it trustworthy, and the one to preserve when adding a route:
   idempotent re-apply against real PostgreSQL; `tests/unit/api/admin-audit-trail.test.ts` proves
   each route calls the writer inside its transaction and writes nothing when it changes nothing.
 
-Always finish with `npm run lint && npm run typecheck`. Both are cheap and gated in CI;
-`lint` treats every warning as an error.
+Always finish with `npm run lint && npm run typecheck`. Both are gated in CI; `lint` treats
+every warning as an error.
+
+`lint` is **type-aware**, so its cost is dominated by building the TypeScript program, not by
+the rules. Two things keep that bearable, and both are load-bearing:
+
+- **One program.** `tsconfig.lint.json` includes `src` *and* `tests`, and every lintable file
+  points at it. Splitting them into a `projectService` program plus a second `project` built
+  the same ~3,000 files twice, and the full run went from 3 minutes to half an hour.
+- **The cache.** `.eslintcache` lives under `node_modules/.cache/eslint/`, keyed by file
+  content and the config, so a warm full run is seconds and a cold one is minutes.
 
 The e2e and stress suites expect a **running server and a PostgreSQL database**; they are not unit
 tests. They are also not seeded — there is no seed script — but instead build their own fixtures

@@ -53,6 +53,8 @@ export interface PrismaMock {
    taxRate: TableMock
    installationState: TableMock
    mailSetting: TableMock
+   smsSetting: TableMock
+   capturedMessage: TableMock
    auditLog: TableMock
    $queryRaw: MockFn
    $executeRaw: MockFn
@@ -98,6 +100,8 @@ const TABLES = [
    'taxRate',
    'installationState',
    'mailSetting',
+   'smsSetting',
+   'capturedMessage',
    'auditLog',
 ]
 

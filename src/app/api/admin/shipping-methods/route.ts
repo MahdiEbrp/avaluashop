@@ -25,7 +25,10 @@ const methodSchema = z
          .refine(isValidMethodCode, apiT('invalidShippingMethodCode')),
       title: z.string().trim().min(2).max(100),
       description: z.string().trim().max(500).optional().nullable(),
-      type: z.enum(['FlatRate', 'Free', 'FreeAbove']),
+      /* `CarrierCalculated` became creatable when the carrier adapters landed:
+         before that the type existed in the schema and every row using it was
+         unquotable, so the API refused to make one. */
+      type: z.enum(['FlatRate', 'Free', 'FreeAbove', 'CarrierCalculated']),
       amount: z.number().int().min(0).max(MAX_TOMAN),
       freeAbove: z.number().int().min(0).max(MAX_TOMAN).nullable().optional(),
       isActive: z.boolean().default(true),
@@ -34,6 +37,10 @@ const methodSchema = z
          .array(z.string().trim().min(1).max(80))
          .max(200)
          .default([]),
+      /* Which carrier prices this method. Only meaningful for
+         `CarrierCalculated`, and required for it — a carrier method that names
+         no carrier is a row nothing can quote. */
+      carrierId: z.string().trim().min(1).max(40).nullable().optional(),
    })
    .superRefine((value, ctx) => {
       if (value.type === 'FreeAbove' && value.freeAbove == null) {
@@ -41,6 +48,20 @@ const methodSchema = z
             code: 'custom',
             path: ['freeAbove'],
             message: 'FREE_THRESHOLD_REQUIRED',
+         })
+      }
+      if (value.type === 'CarrierCalculated' && !value.carrierId) {
+         ctx.addIssue({
+            code: 'custom',
+            path: ['carrierId'],
+            message: 'CARRIER_REQUIRED',
+         })
+      }
+      if (value.type !== 'CarrierCalculated' && value.carrierId) {
+         ctx.addIssue({
+            code: 'custom',
+            path: ['carrierId'],
+            message: 'CARRIER_NOT_APPLICABLE',
          })
       }
    })
@@ -58,7 +79,13 @@ export async function GET(req: Request) {
          orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
          include: {
             carrier: {
-               select: { id: true, code: true, title: true, isActive: true },
+               select: {
+                  id: true,
+                  code: true,
+                  title: true,
+                  isActive: true,
+                  mode: true,
+               },
             },
             _count: { select: { orders: true } },
          },
@@ -88,14 +115,20 @@ export async function POST(req: Request) {
          )
       }
 
-      /* The schema only accepts hand-priced types on purpose: no Iranian
-         carrier adapter is registered yet, so a carrier-calculated row could
-         never be quoted and would block checkout. */
-
+      /* A carrier method's price is whatever the adapter quotes at checkout;
+         the stored `amount` is ignored for that type and is written as zero so
+         nobody reading the row mistakes it for a quote. */
       const method = await prisma.shippingMethod.create({
          data: {
             ...input,
-            amount: input.type === 'Free' ? 0 : input.amount,
+            carrierId: input.type === 'CarrierCalculated' ? input.carrierId : null,
+            amount:
+               input.type === 'Free' || input.type === 'CarrierCalculated'
+                  ? 0
+                  : input.amount,
+            /* Absent, `null` and a blank string all mean "this method has no
+               description", and the column stores `null` for that rather than an
+               empty string. */
             description: input.description || null,
             freeAbove: input.type === 'FreeAbove' ? input.freeAbove : null,
             allowedCities: [

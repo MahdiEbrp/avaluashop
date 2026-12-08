@@ -126,7 +126,10 @@ model InstallationState {
 /// `MAIL_SMTP_*` environment variables remain the fallback so an existing
 /// deployment keeps sending without touching this table.
 model MailSetting {
-  id                String    @id @default("default")
+  id                String       @id @default("default")
+  /// Which mail transport `sendMail` builds. `Fake` records the message
+  /// instead of delivering it; see `src/lib/email`.
+  mode              ProviderMode @default(Live)
   service           String?
   host              String?
   port              Int?
@@ -137,6 +140,40 @@ model MailSetting {
   passwordUpdatedAt DateTime?
 
   updatedAt DateTime @updatedAt
+}
+
+model SmsSetting {
+  id String @id @default("default")
+  /// `Fake` records the message in `CapturedMessage` instead of calling sms.ir.
+  mode ProviderMode @default(Live)
+
+  updatedAt DateTime @updatedAt
+}
+
+/// A message a `Fake` adapter accepted instead of delivering.
+///
+/// This is the whole point of the fake adapters: a login code that was "sent"
+/// can be read back, which is what makes an end-to-end sign-in demonstrable
+/// without an SMS account or an SMTP server. It is deliberately one table for
+/// both channels — the reader is one screen, and splitting it would duplicate
+/// the retention and redaction rules.
+model CapturedMessage {
+  id String @id @default(cuid())
+  /// `sms` or `email`; a string, not an enum, because a third channel should
+  /// not require a migration that rewrites rows.
+  channel String
+  recipient String
+  /// Null for SMS, which has no subject line.
+  subject String?
+  /// The rendered text. For `sms` this includes the template parameters, so the
+  /// code that was sent is genuinely recoverable.
+  body String @db.Text
+  /// Which template produced it (`otp`, `order_paid`, …), for filtering.
+  template String?
+
+  createdAt DateTime @default(now())
+
+  @@index([channel, createdAt])
 }
 
 model Author {
@@ -170,6 +207,18 @@ model Brand {
 /// the product is live subject to `isAvailable`; `ARCHIVED` is reserved for
 /// retired products that must stay queryable for history. The storefront only
 /// ever lists `PUBLISHED` products.
+/// Which implementation serves an outbound integration.
+///
+/// The distinction is stored, not derived from `NODE_ENV`, so a staging box can
+/// run fakes while production runs real ones on the same build — and so switching
+/// is a row update an operator can make, not a redeploy. `Live` is the default
+/// everywhere: a database that has never been touched must behave exactly as it
+/// did before the fakes existed.
+enum ProviderMode {
+  Live
+  Fake
+}
+
 enum ProductStatus {
   DRAFT
   PUBLISHED
@@ -653,9 +702,17 @@ enum PaymentStatusEnum {
 }
 
 model PaymentProvider {
-  id                   String    @id @default(cuid())
-  title                String    @unique
-  code                 String?   @unique
+  id                   String       @id @default(cuid())
+  title                String       @unique
+  /// The registered adapter's stable identity (`tabapay`, `fake`). Null only
+  /// for a provider row an operator added by hand that no adapter can serve.
+  code                 String?      @unique
+  /// Whether `code`'s adapter talks to the real gateway or settles locally.
+  /// A row with `mode = Fake` and `isActive = true` takes real orders for real
+  /// money in the database and no money at the gateway — which is the point in
+  /// development and a free-order bug in production, so `resolvePaymentAdapter`
+  /// refuses `Fake` when `NODE_ENV=production`.
+  mode                 ProviderMode @default(Live)
   description          String?
   websiteUrl           String?
   isActive             Boolean   @default(false)
@@ -721,6 +778,9 @@ model ShippingCarrier {
   code                 ShippingCarrierCode @unique
   title                String
   isActive             Boolean             @default(false)
+  /// `Fake` prices the carrier locally from `settings` instead of calling an
+  /// API that does not exist yet; see `src/lib/shipping-carriers`.
+  mode                 ProviderMode        @default(Live)
   settings             Json?
   /// Encrypted server-side API credentials. Never return this field in API responses.
   credentialsEncrypted String?             @db.Text

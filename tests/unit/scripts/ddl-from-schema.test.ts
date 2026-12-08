@@ -25,8 +25,8 @@ describe('ddl from schema', () => {
 
       /* A regression here would silently drop a table from the local database
          rather than fail loudly, so the counts are pinned to the schema. */
-      expect(models.size).toBe(36)
-      expect(enums.size).toBe(6)
+      expect(models.size).toBe(38)
+      expect(enums.size).toBe(7)
    })
 
    it('reads a nested default without stopping at the inner parenthesis', () => {
