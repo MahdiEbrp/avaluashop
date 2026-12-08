@@ -44,6 +44,7 @@ export function AdminShell({
          {sidebar}
          <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
             <AdminTopbar
+               user={user}
                onOpenSearch={() => {
                   setOpen(true)
                }}
