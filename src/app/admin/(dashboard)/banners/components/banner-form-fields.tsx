@@ -12,8 +12,8 @@ import {
 } from '@/components/admin/ui/form'
 import ImageUpload from '@/components/admin/ui/image-upload'
 import { Input } from '@/components/admin/ui/input'
-import messages from '@/message/fa.json'
 import { cn } from '@/lib/utils'
+import messages from '@/message/fa.json'
 import { createTranslator } from 'next-intl'
 import Image from 'next/image'
 import { useState } from 'react'
@@ -211,7 +211,7 @@ export function BannerFormFields({
                control={form.control}
                name="isActive"
                render={({ field }) => (
-                  <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
+                  <FormItem className="flex flex-row items-start gap-3 rounded-md border p-4">
                      <FormControl>
                         <Checkbox
                            checked={field.value}

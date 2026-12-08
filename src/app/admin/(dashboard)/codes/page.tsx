@@ -3,15 +3,16 @@ import { AdminStats } from '@/components/admin/shared/stats'
 import { Button } from '@/components/admin/ui/button'
 import {
    CODES_PAGE_SIZE,
+   type CodesSearchParams,
    buildCodeWhere,
    buildCodesPageUrl,
    getCodeOrderBy,
    getCodeStatus,
    hasActiveCodesFilters,
    parseCodesQuery,
-   type CodesSearchParams,
 } from '@/lib/admin/codes'
 import prisma from '@/lib/prisma'
+import { format } from 'date-fns-jalali'
 import {
    BadgePercentIcon,
    CalendarClockIcon,
@@ -19,12 +20,11 @@ import {
    PlusIcon,
    TagsIcon,
 } from 'lucide-react'
-import { format } from 'date-fns-jalali'
 import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 
 import { CodeFilters } from './components/filters'
-import { CodesTable, type CodeColumn } from './components/table'
+import { type CodeColumn, CodesTable } from './components/table'
 
 export const dynamic = 'force-dynamic'
 
@@ -105,12 +105,12 @@ export default async function DiscountCodesPage({
             title={t('pageTitle', { count: nf.format(filteredCount) })}
             description={t('pageDescription')}
             actions={
-               <Link href="/admin/codes/new">
-                  <Button type="button">
+               <Button type="button" asChild>
+                  <Link href="/admin/codes/new">
                      <PlusIcon className="me-2 h-4 w-4" aria-hidden="true" />
                      {t('addNew')}
-                  </Button>
-               </Link>
+                  </Link>
+               </Button>
             }
          />
 

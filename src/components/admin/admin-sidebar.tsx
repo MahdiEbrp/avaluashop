@@ -172,9 +172,14 @@ export function AdminSidebar({
                                        className="bg-brand absolute inset-y-1.5 start-0 w-0.75 rounded-full"
                                     />
                                  ) : null}
-                                 <Icon className="size-4.5 shrink-0" aria-hidden />
+                                 <Icon
+                                    className="size-4.5 shrink-0"
+                                    aria-hidden
+                                 />
                                  {collapsed ? null : (
-                                    <span className="truncate">{item.label}</span>
+                                    <span className="truncate">
+                                       {item.label}
+                                    </span>
                                  )}
                                  {!collapsed &&
                                  item.href === '/admin/orders' &&
@@ -209,11 +214,20 @@ export function AdminSidebar({
                   collapsed ? t('expandSidebar') : t('collapseSidebar')
                }
             >
+               {/* Mirrored in RTL: `PanelLeft*` points at the sidebar on an
+                  LTR page, and the sidebar is on the right here, so the arrow
+                  has to point the other way. */}
                {collapsed ? (
-                  <PanelLeftOpen className="size-4" aria-hidden />
+                  <PanelLeftOpen
+                     className="size-4 rtl:-scale-x-100"
+                     aria-hidden
+                  />
                ) : (
                   <>
-                     <PanelLeftClose className="size-4" aria-hidden />
+                     <PanelLeftClose
+                        className="size-4 rtl:-scale-x-100"
+                        aria-hidden
+                     />
                      <span>{t('collapseSidebar')}</span>
                   </>
                )}
@@ -236,7 +250,7 @@ function AccountMenu({
    collapsed: boolean
 }>) {
    const t = useTranslations('adminNav')
-   const { resolvedTheme, setTheme } = useTheme()
+   const { theme, setTheme } = useTheme()
    const [open, setOpen] = React.useState(false)
    const [logoutOpen, setLogoutOpen] = React.useState(false)
    const [pending, setPending] = React.useState(false)
@@ -331,9 +345,7 @@ function AccountMenu({
                      buttons down to icons with nowhere to put their labels.
                      Anchor it to the sidebar's inner edge and give it a usable
                      width instead. */
-                  collapsed
-                     ? 'start-0 w-56'
-                     : 'inset-x-0'
+                  collapsed ? 'start-0 w-56' : 'inset-x-0'
                )}
             >
                <Link
@@ -363,7 +375,11 @@ function AccountMenu({
                         key={value}
                         type="button"
                         role="menuitemradio"
-                        aria-checked={resolvedTheme === value}
+                        /* `theme`, not `resolvedTheme`: the latter is only
+                           ever 'light' or 'dark', so choosing «سیستم» left
+                           every option unchecked and the menu appeared to have
+                           no selection at all. */
+                        aria-checked={theme === value}
                         onClick={() => {
                            setTheme(value)
                         }}
@@ -371,7 +387,7 @@ function AccountMenu({
                            forcing the column wider than its third. */
                         className={cn(
                            'flex min-w-0 flex-col items-center gap-1.5 rounded-sm px-1 py-2 text-xs transition-colors',
-                           resolvedTheme === value
+                           theme === value
                               ? 'bg-accent text-accent-foreground font-semibold'
                               : 'hover:bg-secondary text-muted-foreground'
                         )}
@@ -411,4 +427,3 @@ function AccountMenu({
       </div>
    )
 }
-

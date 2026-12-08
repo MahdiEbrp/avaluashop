@@ -85,7 +85,8 @@ const SelectItem = React.forwardRef<
       )}
       {...props}
    >
-      <span className="absolute right-2 flex h-3.5 items-center justify-center">
+      {/* `end-2`, not `right-2`: in RTL the check belongs on the left. */}
+      <span className="absolute end-2 flex h-3.5 items-center justify-center">
          <SelectPrimitive.ItemIndicator>
             <CheckIcon className="h-4" />
          </SelectPrimitive.ItemIndicator>

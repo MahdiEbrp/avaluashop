@@ -1,7 +1,11 @@
 'use client'
 
 import { AdminTopbar } from '@/components/admin/admin-topbar'
-import { CommandPalette, useCommandPalette } from '@/components/admin/command-palette'
+import {
+   CommandPalette,
+   useCommandPalette,
+} from '@/components/admin/command-palette'
+import { AdminPage } from '@/components/admin/shared/page-shell'
 import * as React from 'react'
 
 interface AdminShellProps {
@@ -20,7 +24,11 @@ interface AdminShellProps {
  * the sidebar itself is passed in from the server layout so its markup still
  * renders on the server.
  */
-export function AdminShell({ children, sidebar, user }: Readonly<AdminShellProps>) {
+export function AdminShell({
+   children,
+   sidebar,
+   user,
+}: Readonly<AdminShellProps>) {
    const { open, setOpen } = useCommandPalette()
 
    return (
@@ -35,20 +43,31 @@ export function AdminShell({ children, sidebar, user }: Readonly<AdminShellProps
       >
          {sidebar}
          <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
-            <AdminTopbar onOpenSearch={() => {
+            <AdminTopbar
+               onOpenSearch={() => {
                   setOpen(true)
-               }} />
+               }}
+            />
             {/* The one scroller. The stepper and the wizard's sticky bars
                 inside it stick against this element, not the window.
                 Horizontal padding lives here rather than in `AdminPage`:
                 ten older pages never wrapped themselves in it, so their
                 content ran flush into the sidebar and the viewport edge. */}
+            {/* `AdminPage` wraps the children here rather than in each page.
+                It used to be opt-in: three screens never wrapped themselves, so
+                they had no `max-w`, no bottom spacing, and — on `/admin/products`
+                — a second `py-6` on top of this `pt-6` that doubled the gap under
+                the topbar and swallowed the `pb-12`. One place, one gutter. */}
             <main className="admin-scrollbar flex-1 overflow-y-auto px-4 pb-0 pt-6 sm:px-6 lg:px-8">
-               {children}
+               <AdminPage>{children}</AdminPage>
             </main>
          </div>
          {/* Remount on each open so query/highlight reset without an effect. */}
-         <CommandPalette key={String(open)} open={open} onOpenChange={setOpen} />
+         <CommandPalette
+            key={String(open)}
+            open={open}
+            onOpenChange={setOpen}
+         />
       </div>
    )
 }

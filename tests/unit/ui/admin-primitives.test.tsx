@@ -1,12 +1,18 @@
 import { AdminShell } from '@/app/admin/(dashboard)/shell'
 import { AdminSidebar } from '@/components/admin/admin-sidebar'
+import { AdminTopbar } from '@/components/admin/admin-topbar'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { KpiCard } from '@/components/admin/kpi-card'
-import { AdminPage, AdminPageSection } from '@/components/admin/shared/page-shell'
+import {
+   AdminPage,
+   AdminPageSection,
+} from '@/components/admin/shared/page-shell'
 import { Badge } from '@/components/admin/ui/badge'
-import { AdminTopbar } from '@/components/admin/admin-topbar'
-import { Button, ButtonLink } from '@/components/admin/ui/button'
-import { StatusBadge, orderStatusTone } from '@/components/admin/ui/status-badge'
+import { Button } from '@/components/admin/ui/button'
+import {
+   StatusBadge,
+   orderStatusTone,
+} from '@/components/admin/ui/status-badge'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { LayoutDashboard } from 'lucide-react'
@@ -174,12 +180,47 @@ describe('status badge', () => {
       expect(container.querySelector('.bg-tone-warning')).toBeNull()
    })
 
-   it('maps every order status, defaulting to neutral', () => {
-      expect(orderStatusTone('paid')).toBe('success')
-      expect(orderStatusTone('awaiting_payment')).toBe('warning')
-      expect(orderStatusTone('shipped')).toBe('info')
-      expect(orderStatusTone('refunded')).toBe('neutral')
-      expect(orderStatusTone('failed')).toBe('danger')
+   it('maps every real order status to a tone', () => {
+      /* The keys are the `OrderStatusEnum` values. The old test asserted
+         `'paid'` / `'awaiting_payment'`, which is exactly why the bug survived:
+         the test and the map agreed with each other and both disagreed with the
+         database, so every order row rendered in grey. */
+      expect(orderStatusTone('PendingPayment')).toBe('warning')
+      expect(orderStatusTone('Processing')).toBe('info')
+      expect(orderStatusTone('Shipped')).toBe('info')
+      expect(orderStatusTone('Delivered')).toBe('success')
+      expect(orderStatusTone('Cancelled')).toBe('neutral')
+      expect(orderStatusTone('Denied')).toBe('danger')
+   })
+
+   it('covers all ten members of OrderStatusEnum', () => {
+      /* A new enum member must not arrive colourless; `satisfies` in the source
+         makes that a compile error, and this makes it a test failure too. */
+      /* The two `…Completed` terminal states are neutral on purpose — they need
+         no attention — so the assertion is "mapped", not "coloured". */
+      const expected: [string, string][] = [
+         ['PendingPayment', 'warning'],
+         ['Processing', 'info'],
+         ['Shipped', 'info'],
+         ['Delivered', 'success'],
+         ['ReturnProcessing', 'warning'],
+         ['ReturnCompleted', 'neutral'],
+         ['Cancelled', 'neutral'],
+         ['RefundProcessing', 'warning'],
+         ['RefundCompleted', 'neutral'],
+         ['Denied', 'danger'],
+      ]
+
+      for (const [status, tone] of expected) {
+         expect(orderStatusTone(status)).toBe(tone)
+      }
+
+      /* Seven of the ten carry a non-neutral tone; the three terminal ones are
+         neutral because a finished return needs no attention. */
+      expect(expected.filter(([, tone]) => tone !== 'neutral')).toHaveLength(7)
+   })
+
+   it('falls back to neutral for an unknown status', () => {
       expect(orderStatusTone('something-new')).toBe('neutral')
    })
 })
@@ -285,9 +326,7 @@ describe('confirm dialog', () => {
       expect(
          within(dialog).getByRole('button', { name: 'انصراف' })
       ).toBeDisabled()
-      expect(
-         within(dialog).getByRole('button', { name: /حذف/ })
-      ).toBeDisabled()
+      expect(within(dialog).getByRole('button', { name: /حذف/ })).toBeDisabled()
    })
 
    it('uses a soft button for a non-destructive confirm', async () => {
@@ -396,10 +435,16 @@ describe('kpi card', () => {
    })
 })
 
-describe('button link', () => {
-   it('renders an anchor with the button styles and no nested button', () => {
+describe('button as a link', () => {
+   it('renders one anchor, not a button inside a link', () => {
+      /* `asChild` moves the button styles onto the link element itself. Wrapping
+         a `<button>` in an `<a>` produced two tab stops and a nested interactive
+         element, which is invalid and reads as a double tab-stop to a screen
+         reader. */
       render(
-         <ButtonLink href="/admin/products">محصولات</ButtonLink>
+         <Button asChild>
+            <a href="/admin/products">محصولات</a>
+         </Button>
       )
 
       const link = screen.getByRole('link', { name: 'محصولات' })

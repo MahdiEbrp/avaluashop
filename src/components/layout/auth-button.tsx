@@ -10,16 +10,16 @@ import {
    DropdownMenuSeparator,
    DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { useAuthenticated } from '@/hooks/useAuthentication'
 import config from '@/config/site'
+import { useAuthenticated } from '@/hooks/useAuthentication'
 import {
    ChevronDownIcon,
+   CircleUserRoundIcon,
    HeartIcon,
+   ListOrderedIcon,
    LogInIcon,
    LogOutIcon,
    MapPinIcon,
-   ListOrderedIcon,
-   CircleUserRoundIcon,
 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
@@ -48,14 +48,18 @@ export function AuthButton() {
 
    if (!authenticated) {
       return (
-         <Link href="/login" aria-label={t('loginRegister')}>
-            <Button variant="outline" className="h-10 gap-1.5 px-3 md:px-4">
+         <Button
+            variant="outline"
+            className="h-10 gap-1.5 px-3 md:px-4"
+            asChild
+         >
+            <Link href="/login" aria-label={t('loginRegister')}>
                <LogInIcon className="h-5 w-5" aria-hidden="true" />
                <span className="hidden text-xs font-medium sm:inline">
                   {t('loginRegister')}
                </span>
-            </Button>
-         </Link>
+            </Link>
+         </Button>
       )
    }
 
@@ -71,30 +75,40 @@ export function AuthButton() {
                <span className="hidden text-xs font-medium sm:inline">
                   {t('account')}
                </span>
-               <ChevronDownIcon className="hidden h-4 w-4 text-muted-foreground sm:inline" aria-hidden="true" />
+               <ChevronDownIcon
+                  className="hidden h-4 w-4 text-muted-foreground sm:inline"
+                  aria-hidden="true"
+               />
             </Button>
          </DropdownMenuTrigger>
          <DropdownMenuContent className="w-60" align="end" sideOffset={8}>
-            <DropdownMenuLabel variant="muted">
-               {config.name}
-            </DropdownMenuLabel>
+            <DropdownMenuLabel variant="muted">{config.name}</DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
                <Link href="/profile/orders">
                   <DropdownMenuItem className="flex cursor-pointer gap-2">
-                     <ListOrderedIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                     <ListOrderedIcon
+                        className="h-4 w-4 text-muted-foreground"
+                        aria-hidden="true"
+                     />
                      {t('orders')}
                   </DropdownMenuItem>
                </Link>
                <Link href="/wishlist">
                   <DropdownMenuItem className="flex cursor-pointer gap-2">
-                     <HeartIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                     <HeartIcon
+                        className="h-4 w-4 text-muted-foreground"
+                        aria-hidden="true"
+                     />
                      {t('favorites')}
                   </DropdownMenuItem>
                </Link>
                <Link href="/profile/addresses">
                   <DropdownMenuItem className="flex cursor-pointer gap-2">
-                     <MapPinIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                     <MapPinIcon
+                        className="h-4 w-4 text-muted-foreground"
+                        aria-hidden="true"
+                     />
                      {t('addresses')}
                   </DropdownMenuItem>
                </Link>

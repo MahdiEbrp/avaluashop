@@ -1,22 +1,22 @@
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { AdminStats } from '@/components/admin/shared/stats'
-import prisma from '@/lib/prisma'
 import {
    ORDERS_PAGE_SIZE,
+   type OrdersSearchParams,
    buildOrderWhere,
    buildOrdersPageUrl,
    getOrderBy,
    hasActiveOrderFilters,
    parseOrdersQuery,
-   type OrdersSearchParams,
 } from '@/lib/admin/orders'
+import prisma from '@/lib/prisma'
+import { format } from 'date-fns-jalali'
 import {
    CheckCircle2Icon,
    ShoppingCartIcon,
    TriangleAlertIcon,
    WalletIcon,
 } from 'lucide-react'
-import { format } from 'date-fns-jalali'
 import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 
@@ -63,6 +63,7 @@ export default async function OrdersPage({
             createdAt: true,
             payable: true,
             isPaid: true,
+            status: true,
          },
          skip: (query.page - 1) * ORDERS_PAGE_SIZE,
          take: ORDERS_PAGE_SIZE,
@@ -84,6 +85,7 @@ export default async function OrdersPage({
             amount: nf.format(Math.round(order.payable)),
          }),
          isPaid: order.isPaid,
+         status: order.status,
          createdAt: formattedDate,
       }
    })

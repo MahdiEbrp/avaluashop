@@ -1,26 +1,27 @@
-import { PaginationBar } from '@/components/admin/shared/pagination-bar'
-import { AdminPage, AdminPageSection } from '@/components/admin/shared/page-shell'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
+import { AdminPageSection } from '@/components/admin/shared/page-shell'
+import { PaginationBar } from '@/components/admin/shared/pagination-bar'
 import { SegmentTabs } from '@/components/admin/shared/segment-tabs'
 import { Button } from '@/components/admin/ui/button'
 import {
+   type ProductSearchParams,
    activeProductTab,
    buildProductPageHrefTemplate,
    buildProductSizeHrefTemplate,
+   buildProductTabHref,
    buildProductWhere,
    hasProductFilters,
    parseProductPage,
    parseProductPageSize,
-   type ProductSearchParams,
 } from '@/lib/admin/product-filters'
 import prisma from '@/lib/prisma'
 import { PlusIcon } from 'lucide-react'
 import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 
+import { LOW_STOCK_THRESHOLD } from './components/constants'
 import { ExportCsvButton } from './components/export-csv-button'
 import { ProductsFilters } from './components/filters'
-import { LOW_STOCK_THRESHOLD } from './components/constants'
 import { type ProductColumn, ProductsTable } from './components/table'
 
 export const dynamic = 'force-dynamic'
@@ -58,7 +59,11 @@ export default async function ProductsPage({
    ] = await Promise.all([
       prisma.product.count(),
       prisma.product.count({ where: { isAvailable: true } }),
-      prisma.product.count({ where: { stock: { lte: LOW_STOCK_THRESHOLD } } }),
+      /* `gte: 1` to match the `stock=low` filter exactly: counting zero here
+         made the badge say one number and the tab show another. */
+      prisma.product.count({
+         where: { stock: { gte: 1, lte: LOW_STOCK_THRESHOLD } },
+      }),
       prisma.product.count({ where: { stock: 0 } }),
       prisma.product.count({ where: { discount: { gt: 0 } } }),
       prisma.product.count({ where }),
@@ -91,7 +96,6 @@ export default async function ProductsPage({
       }),
    ])
 
-
    const formattedProducts: ProductColumn[] = products.map((product) => ({
       id: product.id,
       title: product.title,
@@ -106,8 +110,7 @@ export default async function ProductsPage({
    }))
 
    return (
-      <AdminPage className="py-6">
-         <AdminPageSection>
+      <AdminPageSection>
          <AdminPageHeader
             title={t('pageTitle', { count: nf.format(filteredCount) })}
             description={t('pageDescription')}
@@ -117,11 +120,12 @@ export default async function ProductsPage({
                      count={filteredCount}
                      params={{ ...params }}
                   />
-                  <Link href="/admin/products/new">
-                     <Button>
-                        <PlusIcon className="me-2 h-4 w-4" aria-hidden="true" /> {t('addNew')}
-                     </Button>
-                  </Link>
+                  <Button asChild>
+                     <Link href="/admin/products/new">
+                        <PlusIcon className="me-2 h-4 w-4" aria-hidden="true" />{' '}
+                        {t('addNew')}
+                     </Link>
+                  </Button>
                </>
             }
          />
@@ -136,41 +140,46 @@ export default async function ProductsPage({
                   id: 'all',
                   label: t('tabAll'),
                   count: nf.format(totalProducts),
-                  href: '/admin/products',
+                  href: buildProductTabHref(params, {}),
                },
                {
                   id: 'active',
                   label: t('tabActive'),
                   count: nf.format(totalAvailable),
                   dot: 'success',
-                  href: '/admin/products?availability=available',
+                  href: buildProductTabHref(params, {
+                     availability: 'available',
+                  }),
                },
                {
                   id: 'low',
                   label: t('tabLow'),
                   count: nf.format(totalLowStock),
                   dot: 'warning',
-                  href: '/admin/products?stock=low',
+                  href: buildProductTabHref(params, { stock: 'low' }),
                },
                {
                   id: 'out',
                   label: t('tabOut'),
                   count: nf.format(totalOut),
                   dot: 'danger',
-                  href: '/admin/products?stock=out',
+                  href: buildProductTabHref(params, { stock: 'out' }),
                },
                {
                   id: 'discounted',
                   label: t('tabDiscounted'),
                   count: nf.format(totalDiscounted),
-                  href: '/admin/products?discount=1',
+                  href: buildProductTabHref(params, { discount: '1' }),
                },
             ]}
          />
 
          <ProductsFilters categories={categories} brands={brands} />
 
-         <ProductsTable data={formattedProducts} hasActiveFilters={filtersActive} />
+         <ProductsTable
+            data={formattedProducts}
+            hasActiveFilters={filtersActive}
+         />
 
          <PaginationBar
             page={page}
@@ -182,7 +191,6 @@ export default async function ProductsPage({
                <ExportCsvButton count={filteredCount} params={{ ...params }} />
             }
          />
-         </AdminPageSection>
-      </AdminPage>
+      </AdminPageSection>
    )
 }

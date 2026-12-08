@@ -21,8 +21,8 @@ import {
    SelectTrigger,
    SelectValue,
 } from '@/components/admin/ui/select'
-import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
 import type { Category } from '@/generated/prisma/client'
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
 import type { CategoryNode } from '@/lib/category-tree'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trash } from 'lucide-react'
@@ -51,7 +51,10 @@ interface CategoryFormProps {
    tree?: CategoryNode[]
 }
 
-function flattenTree(nodes: CategoryNode[], depth = 0): { node: CategoryNode; depth: number }[] {
+function flattenTree(
+   nodes: CategoryNode[],
+   depth = 0
+): { node: CategoryNode; depth: number }[] {
    return nodes.flatMap((node) => [
       { node, depth },
       ...flattenTree(node.children, depth + 1),
@@ -96,7 +99,9 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
    const action = initialData ? commonT('saveChanges') : t('createTitle')
 
    const form = useForm<CategoryFormValues>({
-      resolver: zodResolver(formSchema) as unknown as Resolver<CategoryFormValues>,
+      resolver: zodResolver(
+         formSchema
+      ) as unknown as Resolver<CategoryFormValues>,
       defaultValues: initialData
          ? {
               title: initialData.title,
@@ -115,8 +120,12 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
    })
    useUnsavedChangesGuard(form.formState.isDirty && !loading)
 
-   const blocked = initialData ? collectSubtree(tree, initialData.id) : new Set<string>()
-   const parentOptions = flattenTree(tree).filter(({ node }) => !blocked.has(node.id))
+   const blocked = initialData
+      ? collectSubtree(tree, initialData.id)
+      : new Set<string>()
+   const parentOptions = flattenTree(tree).filter(
+      ({ node }) => !blocked.has(node.id)
+   )
 
    const onSubmit = async (data: CategoryFormValues) => {
       try {
@@ -139,9 +148,9 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
                  cache: 'no-store',
               }))
          if (!response.ok) {
-            const result = (await response.json().catch(() => null)) as
-               | { message?: string }
-               | null
+            const result = (await response.json().catch(() => null)) as {
+               message?: string
+            } | null
             if (result?.message === 'CATEGORY_CYCLE') {
                toast.error(t('cycleToast'))
                return
@@ -250,16 +259,22 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
                               disabled={loading}
                               value={field.value ?? NO_PARENT}
                               onValueChange={(value) => {
-                                 field.onChange(value === NO_PARENT ? null : value)
+                                 field.onChange(
+                                    value === NO_PARENT ? null : value
+                                 )
                               }}
                            >
                               <FormControl>
                                  <SelectTrigger>
-                                    <SelectValue placeholder={t('parentRoot')} />
+                                    <SelectValue
+                                       placeholder={t('parentRoot')}
+                                    />
                                  </SelectTrigger>
                               </FormControl>
                               <SelectContent>
-                                 <SelectItem value={NO_PARENT}>{t('parentRoot')}</SelectItem>
+                                 <SelectItem value={NO_PARENT}>
+                                    {t('parentRoot')}
+                                 </SelectItem>
                                  {parentOptions.map(({ node, depth }) => (
                                     <SelectItem key={node.id} value={node.id}>
                                        {`${'— '.repeat(depth)}${node.title}`}
@@ -297,9 +312,15 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
                         <FormItem>
                            <FormLabel>{t('sortOrderLabel')}</FormLabel>
                            <FormControl>
-                              <Input type="number" disabled={loading} {...field} />
+                              <Input
+                                 type="number"
+                                 disabled={loading}
+                                 {...field}
+                              />
                            </FormControl>
-                           <FormDescription>{t('sortOrderDesc')}</FormDescription>
+                           <FormDescription>
+                              {t('sortOrderDesc')}
+                           </FormDescription>
                            <FormMessage />
                         </FormItem>
                      )}
@@ -308,7 +329,7 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
                      control={form.control}
                      name="isActive"
                      render={({ field }) => (
-                        <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
+                        <FormItem className="flex flex-row items-start gap-3 rounded-md border p-4">
                            <FormControl>
                               <Checkbox
                                  checked={field.value}
@@ -317,7 +338,9 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
                            </FormControl>
                            <div className="space-y-1 leading-none">
                               <FormLabel>{t('activeLabel')}</FormLabel>
-                              <FormDescription>{t('activeDesc')}</FormDescription>
+                              <FormDescription>
+                                 {t('activeDesc')}
+                              </FormDescription>
                            </div>
                         </FormItem>
                      )}

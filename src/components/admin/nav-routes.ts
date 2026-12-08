@@ -8,8 +8,9 @@
  */
 import {
    CreditCard,
+   FolderTree,
    Image,
-   Layers,
+   LayoutDashboard,
    type LucideIcon,
    Mail,
    Package,
@@ -38,7 +39,7 @@ export interface NavGroup {
 export const ADMIN_HOME: NavItem = {
    href: '/admin',
    key: 'dashboard',
-   icon: Layers,
+   icon: LayoutDashboard,
 }
 
 export const ADMIN_NAV_GROUPS: NavGroup[] = [
@@ -53,7 +54,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
       titleKey: 'groupCatalog',
       items: [
          { href: '/admin/products', key: 'products', icon: Package },
-         { href: '/admin/categories', key: 'categories', icon: Layers },
+         { href: '/admin/categories', key: 'categories', icon: FolderTree },
          { href: '/admin/brands', key: 'brands', icon: Tag },
       ],
    },
@@ -83,9 +84,21 @@ export const ADMIN_NAV_ROUTES: NavItem[] = [
    ...ADMIN_NAV_GROUPS.flatMap((group) => group.items),
 ]
 
-export type AdminNavRouteKey = 'dashboard' | 'orders' | 'products' | 'payments'
-   | 'categories' | 'brands' | 'users' | 'codes' | 'shipping' | 'tax' | 'gateways'
-   | 'banners' | 'notifications' | 'settings'
+export type AdminNavRouteKey =
+   | 'dashboard'
+   | 'orders'
+   | 'products'
+   | 'payments'
+   | 'categories'
+   | 'brands'
+   | 'users'
+   | 'codes'
+   | 'shipping'
+   | 'tax'
+   | 'gateways'
+   | 'banners'
+   | 'notifications'
+   | 'settings'
 
 export interface AdminNavRoute {
    href: string

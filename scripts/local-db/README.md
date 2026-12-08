@@ -45,6 +45,17 @@ node scripts/local-db/seed.mjs
 node scripts/local-db/shoot.mjs artifacts/screens
 ```
 
+`verify-design.mjs` is the *assertive* counterpart to `shoot.mjs`: instead of
+photographing pages it measures them, because the things it checks — whether the
+dialog is actually centred, whether the row menu escaped the table's scroll
+wrapper, whether the table or the cards are the visible layout — cannot be
+judged from source. It prints a JSON report and fails loudly when a check does
+not hold.
+
+```bash
+node scripts/local-db/verify-design.mjs artifacts/verify
+```
+
 `seed.mjs` is idempotent: it reads what exists and creates only what does not,
 so re-running it is safe. It also writes the placeholder product images the
 media allowlist requires (`/dev/*.png`; the app rejects arbitrary external

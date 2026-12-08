@@ -2,9 +2,10 @@
 
 import { AlertModal } from '@/components/admin/modals/alert-modal'
 import { Button } from '@/components/admin/ui/button'
+import { useSyncedState } from '@/hooks/use-synced-state'
 import type { CodeStatus } from '@/lib/admin/codes'
-import messages from '@/message/fa.json'
 import { cn } from '@/lib/utils'
+import messages from '@/message/fa.json'
 import {
    CheckIcon,
    CircleSlashIcon,
@@ -17,7 +18,6 @@ import {
 } from 'lucide-react'
 import { createTranslator } from 'next-intl'
 import Link from 'next/link'
-import { useSyncedState } from '@/hooks/use-synced-state'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'react-hot-toast'
@@ -63,14 +63,20 @@ const statusLabelKeys: Record<
    exhausted: 'statusExhausted',
 }
 
-const statusStyles: Record<CodeStatus, { className: string; Icon: typeof CheckIcon }> = {
+const statusStyles: Record<
+   CodeStatus,
+   { className: string; Icon: typeof CheckIcon }
+> = {
    active: { className: 'bg-success/10 text-success', Icon: CheckIcon },
    upcoming: {
       className: 'bg-warning-soft text-warning-foreground',
       Icon: ClockIcon,
    },
    expired: { className: 'bg-muted text-muted-foreground', Icon: XIcon },
-   exhausted: { className: 'bg-destructive/10 text-destructive', Icon: CircleSlashIcon },
+   exhausted: {
+      className: 'bg-destructive/10 text-destructive',
+      Icon: CircleSlashIcon,
+   },
 }
 
 function StatusPill({ status }: Readonly<{ status: CodeStatus }>) {
@@ -90,7 +96,9 @@ function StatusPill({ status }: Readonly<{ status: CodeStatus }>) {
    )
 }
 
-function EmptyState({ hasActiveFilters }: Readonly<{ hasActiveFilters: boolean }>) {
+function EmptyState({
+   hasActiveFilters,
+}: Readonly<{ hasActiveFilters: boolean }>) {
    if (!hasActiveFilters) {
       return (
          <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card px-6 py-14 text-center">
@@ -118,12 +126,12 @@ function EmptyState({ hasActiveFilters }: Readonly<{ hasActiveFilters: boolean }
          <p className="max-w-md text-sm leading-6 text-muted-foreground">
             {codesT('codesEmptyDescription')}
          </p>
-         <Link href="/admin/codes" className="mt-1">
-            <Button size="sm" variant="outline">
+         <Button size="sm" variant="outline" asChild>
+            <Link href="/admin/codes" className="mt-1">
                <XIcon className="me-1.5 h-4 w-4" aria-hidden="true" />
                {codesT('codesEmptyClear')}
-            </Button>
-         </Link>
+            </Link>
+         </Button>
       </div>
    )
 }
@@ -207,7 +215,12 @@ function StockInput({
    )
 }
 
-function RowActions({ item, saving, onSave, onDelete }: Readonly<Omit<RowProps, 'onPatch'>>) {
+function RowActions({
+   item,
+   saving,
+   onSave,
+   onDelete,
+}: Readonly<Omit<RowProps, 'onPatch'>>) {
    const inUse = item.orders > 0
 
    return (
@@ -294,9 +307,9 @@ export function CodesTable({
             method: 'DELETE',
          })
          if (!response.ok) {
-            const result = (await response.json().catch(() => null)) as
-               | { message?: string }
-               | null
+            const result = (await response.json().catch(() => null)) as {
+               message?: string
+            } | null
 
             toast.error(
                result?.message === 'DISCOUNT_CODE_IN_USE'

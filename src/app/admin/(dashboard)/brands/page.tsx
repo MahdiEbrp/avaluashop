@@ -3,12 +3,12 @@ import { AdminStats } from '@/components/admin/shared/stats'
 import { Button } from '@/components/admin/ui/button'
 import {
    BRANDS_PAGE_SIZE,
+   type BrandsSearchParams,
    buildBrandWhere,
    buildBrandsPageUrl,
    getBrandOrderBy,
    hasActiveBrandFilters,
    parseBrandsQuery,
-   type BrandsSearchParams,
 } from '@/lib/admin/brands'
 import prisma from '@/lib/prisma'
 import {
@@ -22,7 +22,7 @@ import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 
 import { BrandFilters } from './components/filters'
-import { BrandTable, type BrandColumn } from './components/table'
+import { type BrandColumn, BrandTable } from './components/table'
 
 export const dynamic = 'force-dynamic'
 
@@ -79,12 +79,12 @@ export default async function BrandsPage({
             title={t('pageTitle', { count: nf.format(filteredCount) })}
             description={t('pageDescription')}
             actions={
-               <Link href="/admin/brands/new">
-                  <Button type="button">
+               <Button type="button" asChild>
+                  <Link href="/admin/brands/new">
                      <PlusIcon className="me-2 h-4 w-4" aria-hidden="true" />
                      {t('addNew')}
-                  </Button>
-               </Link>
+                  </Link>
+               </Button>
             }
          />
 

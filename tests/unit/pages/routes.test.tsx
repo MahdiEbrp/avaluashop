@@ -361,6 +361,37 @@ describe('dashboard shell', () => {
       expect(screen.getByText('cookie admin child')).toBeInTheDocument()
    })
 
+   it('counts pending orders for the sidebar pill', async () => {
+      setHeaders({ 'x-user-role': 'admin', 'x-user-id': 'owner-1' })
+      prismaMock.order.count.mockResolvedValueOnce(7)
+
+      render(
+         await AdminDashboardLayout({ children: <p>pill child</p> })
+      )
+
+      expect(prismaMock.order.count).toHaveBeenCalledWith({
+         where: { status: 'PendingPayment' },
+      })
+      /* The pill is the only place this number surfaces, so it is the
+         assertion. It prints the raw integer — Latin digits — rather than a
+         localised string, which is why this matcher is `7` and not `۷`. */
+      expect(screen.getByText('7')).toBeInTheDocument()
+   })
+
+   it('still renders the shell when the order count fails', async () => {
+      /* A failed count is decoration: the operator asked for the panel, not for
+         a badge. Before the `.catch`, a database hiccup on this query took the
+         whole admin down with it. */
+      setHeaders({ 'x-user-role': 'admin', 'x-user-id': 'owner-1' })
+      prismaMock.order.count.mockRejectedValueOnce(new Error('count unavailable'))
+
+      render(
+         await AdminDashboardLayout({ children: <p>resilient child</p> })
+      )
+
+      expect(screen.getByText('resilient child')).toBeInTheDocument()
+   })
+
    it('does not trust a role header without a subject', async () => {
       /* `x-user-role: admin` on its own is not a session: the proxy always
          forwards the id, so a missing one means the request did not come

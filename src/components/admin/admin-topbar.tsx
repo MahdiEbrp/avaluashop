@@ -59,12 +59,16 @@ export function AdminTopbar({
    const t = useTranslations('adminNav')
    const pathname = usePathname()
    const crumbs = useCrumbs(pathname)
+   const shortcut = useShortcutLabel()
 
    return (
       <div className="bg-background/85 sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border px-4 backdrop-blur-xl sm:px-6 lg:px-8">
          <AdminMobileNav />
 
-         <nav aria-label={t('breadcrumbAria')} className="flex min-w-0 items-center gap-1 text-xs">
+         <nav
+            aria-label={t('breadcrumbAria')}
+            className="flex min-w-0 items-center gap-1 text-xs"
+         >
             {crumbs.map((crumb, index) => {
                const last = index === crumbs.length - 1
                return (
@@ -96,17 +100,49 @@ export function AdminTopbar({
             <button
                type="button"
                onClick={onOpenSearch}
+               /* The label is `hidden` below `sm`, which removes it from the
+                  accessibility tree — so without this the search button was
+                  announced as just "button" on a phone. */
+               aria-label={t('searchEverywhere')}
                className="text-muted-foreground hover:bg-secondary hover:text-foreground flex h-9 w-9 items-center justify-center gap-2 rounded-sm border border-input text-xs transition-colors sm:w-64 sm:justify-start sm:px-3"
             >
                <Search className="size-4 shrink-0" aria-hidden />
                <span className="hidden truncate sm:inline">
                   {t('searchEverywhere')}
                </span>
+               {/* The shortcut adapts to the platform: `⌘K` is meaningless on
+                  Windows, and the palette listens for Ctrl there. */}
                <kbd className="text-muted-foreground bg-secondary ms-auto hidden rounded border border-border px-1.5 py-0.5 font-mono text-xs sm:inline">
-                  ⌘K
+                  {shortcut}
                </kbd>
             </button>
          </div>
       </div>
    )
+}
+
+/**
+ * The palette's shortcut label for this platform.
+ *
+ * The value comes from `navigator`, which the server does not have, so it is
+ * resolved in a `useEffect` and not in render. Reading it during render is a
+ * hydration mismatch: the server emits `⌘K`, a Windows browser renders
+ * `Ctrl K`, React throws the server tree away and re-renders the whole shell.
+ * The first frame is `⌘K` for everyone — one frame of a hint, and then the
+ * platform's own spelling.
+ */
+function useShortcutLabel() {
+   const [label, setLabel] = React.useState('⌘K')
+
+   React.useEffect(() => {
+      /* `startTransition` keeps the correction off the critical path; it is a
+         label, not a layout change, so it must not block a paint. */
+      React.startTransition(() => {
+         setLabel(
+            /Mac|iPhone|iPad|iPod/iu.test(navigator.userAgent) ? '⌘K' : 'Ctrl K'
+         )
+      })
+   }, [])
+
+   return label
 }

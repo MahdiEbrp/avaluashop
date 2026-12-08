@@ -1,5 +1,5 @@
-import { cn } from '@/lib/utils'
 import { Badge, type BadgeTone } from '@/components/admin/ui/badge'
+import { cn } from '@/lib/utils'
 
 /**
  * The five states a thing can be in, rendered the same way everywhere.
@@ -45,22 +45,43 @@ export function StatusBadge({
 }
 
 /**
- * Maps the app's order/payment status strings onto the five states. Kept in
- * one place so adding a status is a one-line change instead of a grep.
+ * Maps the app's order and payment status values onto the five states.
+ *
+ * The keys are the Prisma enum values, not lowercase labels. The map used to be
+ * written the other way round — `pending`, `awaiting_payment`, `completed` — and
+ * since a real status is `PendingPayment`, every lookup missed and *every* order
+ * badge came out grey. A whole column of neutral chips reads as "nothing here
+ * needs attention", which is the opposite of what the status is for.
+ *
+ * `satisfies` is deliberate: adding a member to `OrderStatusEnum` without a tone
+ * becomes a type error here instead of a silently colourless new status.
  */
-const ORDER_STATUS_MAP: Record<string, Status> = {
-   pending: 'warning',
-   awaiting_payment: 'warning',
-   paid: 'success',
-   processing: 'info',
-   shipped: 'info',
-   delivered: 'success',
-   completed: 'success',
-   cancelled: 'neutral',
-   refunded: 'neutral',
-   failed: 'danger',
-}
+const ORDER_STATUS_MAP = {
+   PendingPayment: 'warning',
+   Processing: 'info',
+   Shipped: 'info',
+   Delivered: 'success',
+   ReturnProcessing: 'warning',
+   ReturnCompleted: 'neutral',
+   Cancelled: 'neutral',
+   RefundProcessing: 'warning',
+   RefundCompleted: 'neutral',
+   Denied: 'danger',
+} as const satisfies Record<string, Status>
+
+const PAYMENT_STATUS_MAP = {
+   Processing: 'warning',
+   Paid: 'success',
+   Failed: 'danger',
+   Denied: 'neutral',
+} as const satisfies Record<string, Status>
 
 export function orderStatusTone(status: string): Status {
-   return ORDER_STATUS_MAP[status] ?? 'neutral'
+   return ORDER_STATUS_MAP[status as keyof typeof ORDER_STATUS_MAP] ?? 'neutral'
+}
+
+export function paymentStatusTone(status: string): Status {
+   return (
+      PAYMENT_STATUS_MAP[status as keyof typeof PAYMENT_STATUS_MAP] ?? 'neutral'
+   )
 }

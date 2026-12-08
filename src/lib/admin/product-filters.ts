@@ -41,7 +41,12 @@ export function buildProductWhere(
    if (params.availability === 'available') where.isAvailable = true
    if (params.availability === 'unavailable') where.isAvailable = false
    if (params.discount === '1') where.discount = { gt: 0 }
-   if (params.stock === 'low') where.stock = { lte: LOW_STOCK_THRESHOLD }
+   /* The low-stock tab means "1 to the threshold". `lte` included zero, so a
+      sold-out product counted as low *and* as out, the two tabs disagreed with
+      their own counts, and the low-stock badge overstated the problem. */
+   if (params.stock === 'low') {
+      where.stock = { gte: 1, lte: LOW_STOCK_THRESHOLD }
+   }
    if (params.stock === 'out') where.stock = { equals: 0 }
 
    return where
@@ -73,11 +78,11 @@ export function parseProductPageSize(raw: string | undefined): number {
 export function hasProductFilters(params: ProductSearchParams): boolean {
    return Boolean(
       params.q?.trim() ||
-         params.category ||
-         params.brand ||
-         params.availability ||
-         params.discount === '1' ||
-         params.stock
+      params.category ||
+      params.brand ||
+      params.availability ||
+      params.discount === '1' ||
+      params.stock
    )
 }
 
@@ -114,6 +119,42 @@ export function buildProductPageHrefTemplate(
    query.set('page', '{page}')
 
    return `/admin/products?${query.toString()}`
+}
+
+/**
+ * The href for one of the segment tabs.
+ *
+ * A tab is a *filter change*, not a fresh start: it keeps `q`, `category`,
+ * `brand` and `per` and only swaps the filter it owns. The hardcoded hrefs did
+ * the opposite — clicking «فقط فعال» silently dropped the search box you had
+ * just typed into. `page` is dropped on purpose, because a narrower result set
+ * may not have a page 4.
+ */
+export function buildProductTabHref(
+   params: ProductSearchParams,
+   tab: {
+      availability?: string
+      stock?: string
+      discount?: string
+   }
+): string {
+   const query = new URLSearchParams()
+
+   /* Everything that is not a tab's own filter survives. The three filter keys
+      are removed together: a tab sets at most one of them, and carrying the
+      others would apply two filters at once (an «active» tab that also required
+      `stock=out`, which is empty by construction). */
+   for (const key of ['q', 'category', 'brand', 'per'] as const) {
+      const value = params[key]
+      if (value) query.set(key, value)
+   }
+   for (const [key, value] of Object.entries(tab)) {
+      if (value) query.set(key, value)
+   }
+
+   const qs = query.toString()
+
+   return qs ? `/admin/products?${qs}` : '/admin/products'
 }
 
 /**

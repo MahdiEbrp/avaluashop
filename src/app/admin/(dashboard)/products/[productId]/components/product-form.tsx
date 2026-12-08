@@ -2,15 +2,13 @@
 
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
-import {
-   ProductPreviewCard,
-} from '@/components/admin/shared/product-preview-card'
+import { ProductPreviewCard } from '@/components/admin/shared/product-preview-card'
 import { ReadinessChecklist } from '@/components/admin/shared/readiness-checklist'
 import { WizardStepper } from '@/components/admin/shared/wizard-stepper'
 import { Button } from '@/components/admin/ui/button'
 import { Form } from '@/components/admin/ui/form'
-import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
 import type { Brand, Category } from '@/generated/prisma/client'
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes'
 import {
    attributeDraftsFromRows,
    optionAxesFromOptions,
@@ -164,7 +162,9 @@ export const ProductForm: React.FC<ProductFormProps> = ({
    )
 
    const form = useForm<ProductFormValues>({
-      resolver: zodResolver(formSchema) as unknown as Resolver<ProductFormValues>,
+      resolver: zodResolver(
+         formSchema
+      ) as unknown as Resolver<ProductFormValues>,
       defaultValues,
    })
    useUnsavedChangesGuard(form.formState.isDirty && !loading)
@@ -173,7 +173,8 @@ export const ProductForm: React.FC<ProductFormProps> = ({
    React.useEffect(() => {
       if (!menuOpen) return
       const onPointerDown = (event: MouseEvent) => {
-         if (!menuRef.current?.contains(event.target as Node)) setMenuOpen(false)
+         if (!menuRef.current?.contains(event.target as Node))
+            setMenuOpen(false)
       }
       const onKeyDown = (event: KeyboardEvent) => {
          if (event.key === 'Escape') setMenuOpen(false)
@@ -395,7 +396,10 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                                  setMenuOpen((value) => !value)
                               }}
                            >
-                              <EllipsisVerticalIcon className="size-4" aria-hidden />
+                              <EllipsisVerticalIcon
+                                 className="size-4"
+                                 aria-hidden
+                              />
                            </Button>
                            {menuOpen ? (
                               <div
@@ -411,7 +415,10 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                                        setDeleteOpen(true)
                                     }}
                                  >
-                                    <Trash2Icon className="size-4" aria-hidden />
+                                    <Trash2Icon
+                                       className="size-4"
+                                       aria-hidden
+                                    />
                                     {t('wizardDeleteAction')}
                                  </button>
                               </div>
@@ -501,13 +508,18 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                   {/* Sticky companion: what the shopper will see, and what is
                       still missing. Hidden on a phone, where it would push the
                       form below the fold for no benefit. */}
-                  <aside className="top-32 hidden flex-col gap-5 lg:sticky lg:flex">
+                  {/* `top-20`, not `top-32`: the topbar sits *outside* the
+                     scroll container, so nothing extra needs clearing. 128px of
+                     assumed chrome left the preview card floating below the fold. */}
+                  <aside className="top-20 hidden flex-col gap-5 lg:sticky lg:flex">
                      <ProductPreviewCard
                         title={values.title ?? ''}
                         price={values.price ?? 0}
                         discount={values.discount ?? 0}
                         images={values.images ?? []}
-                        brand={brands.find((b) => b.id === values.brandId)?.title}
+                        brand={
+                           brands.find((b) => b.id === values.brandId)?.title
+                        }
                         published={Boolean(initialData?.isAvailable)}
                      />
                      <ReadinessChecklist
@@ -569,7 +581,10 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                                  label: t(
                                     STEP_LABEL_KEYS[
                                        wizardSteps[
-                                          Math.min(stepIndex + 1, FORM_STEPS - 1)
+                                          Math.min(
+                                             stepIndex + 1,
+                                             FORM_STEPS - 1
+                                          )
                                        ]
                                     ]
                                  ),

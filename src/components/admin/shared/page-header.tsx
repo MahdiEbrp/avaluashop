@@ -56,7 +56,12 @@ export function AdminPageHeader({
                ) : null}
             </div>
             {actions ? (
-               <div className="flex shrink-0 flex-wrap items-center gap-2">
+               /* No `shrink-0`: with two buttons this row is wider than the
+                  title on a phone, and refusing to shrink pushed «افزودن محصول
+                  جدید» past the edge of the viewport where it was clipped and
+                  unreachable. `w-full sm:w-auto` gives it its own line below the
+                  title at 375px instead of fighting it for the same one. */
+               <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                   {actions}
                </div>
             ) : null}

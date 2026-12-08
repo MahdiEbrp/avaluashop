@@ -43,11 +43,11 @@ export const columns: ColumnDef<TableFeatures, AddressColumn>[] = [
    {
       id: 'actions',
       cell: ({ row }) => (
-         <Link href={`/profile/addresses/${row.original.id}`}>
-            <Button size="icon" variant="outline">
+         <Button size="icon" variant="outline" asChild>
+            <Link href={`/profile/addresses/${row.original.id}`}>
                <EditIcon className="h-4" />
-            </Button>
-         </Link>
+            </Link>
+         </Button>
       ),
    },
 ]

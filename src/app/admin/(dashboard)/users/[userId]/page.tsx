@@ -80,6 +80,7 @@ const UserPage = async ({
                amount: nf.format(Math.round(order.payable)),
             }),
             isPaid: order.isPaid,
+            status: order.status,
             createdAt: formattedDate,
          }
       })

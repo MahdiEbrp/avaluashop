@@ -53,12 +53,12 @@ export const columns: ColumnDef<TableFeatures, OrderColumn>[] = [
    {
       id: 'actions',
       cell: ({ row }) => (
-         <Link href={`/profile/orders/${row.original.id}`}>
-            <Button size="sm" variant="outline">
+         <Button size="sm" variant="outline" asChild>
+            <Link href={`/profile/orders/${row.original.id}`}>
                {profileT('viewDetails')}
                <ChevronLeftIcon className="ms-1 h-4 w-4" />
-            </Button>
-         </Link>
+            </Link>
+         </Button>
       ),
    },
 ]

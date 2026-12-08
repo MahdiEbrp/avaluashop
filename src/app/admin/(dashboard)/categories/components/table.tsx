@@ -1,7 +1,7 @@
 'use client'
 
-import { Button } from '@/components/admin/ui/button'
 import { Badge } from '@/components/admin/ui/badge'
+import { Button } from '@/components/admin/ui/button'
 import { Checkbox } from '@/components/admin/ui/checkbox'
 import type { CategorySort } from '@/lib/admin/categories'
 import type { CategoryNode } from '@/lib/category-tree'
@@ -110,7 +110,8 @@ function RowActions({
 }: Readonly<{
    node: CategoryNode
    showReorder: boolean
-}> & Pick<RowHandlers, 'onReorder' | 'onAddChild' | 'onQuickEdit' | 'onDelete'>) {
+}> &
+   Pick<RowHandlers, 'onReorder' | 'onAddChild' | 'onQuickEdit' | 'onDelete'>) {
    return (
       <div className="flex items-center gap-1">
          {showReorder ? (
@@ -165,19 +166,20 @@ function RowActions({
          >
             <PencilIcon className="h-4 w-4" />
          </Button>
-         <Link
-            href={`/admin/categories/${node.id}`}
-            aria-label={categoriesT('viewAction')}
-            title={categoriesT('viewAction')}
+         <Button
+            size="icon"
+            variant="ghost"
+            className="text-muted-foreground hover:text-foreground"
+            asChild
          >
-            <Button
-               size="icon"
-               variant="ghost"
-               className="text-muted-foreground hover:text-foreground"
+            <Link
+               href={`/admin/categories/${node.id}`}
+               aria-label={categoriesT('viewAction')}
+               title={categoriesT('viewAction')}
             >
                <EyeIcon className="h-4 w-4" aria-hidden="true" />
-            </Button>
-         </Link>
+            </Link>
+         </Button>
          <Button
             type="button"
             variant="ghost"
@@ -216,7 +218,9 @@ function TitleCell({
                   toggle(node.id)
                }}
                aria-expanded={isExpanded}
-               aria-label={categoriesT(isExpanded ? 'treeCollapse' : 'treeExpand')}
+               aria-label={categoriesT(
+                  isExpanded ? 'treeCollapse' : 'treeExpand'
+               )}
             >
                {isExpanded ? (
                   <ChevronDownIcon className="h-4 w-4" />
@@ -242,7 +246,9 @@ function TitleCell({
    )
 }
 
-function EmptyState({ hasActiveFilters }: Readonly<{ hasActiveFilters: boolean }>) {
+function EmptyState({
+   hasActiveFilters,
+}: Readonly<{ hasActiveFilters: boolean }>) {
    if (!hasActiveFilters) {
       return (
          <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card px-6 py-14 text-center">
@@ -270,12 +276,12 @@ function EmptyState({ hasActiveFilters }: Readonly<{ hasActiveFilters: boolean }
          <p className="max-w-md text-sm leading-6 text-muted-foreground">
             {categoriesT('categoriesEmptyDescription')}
          </p>
-         <Link href="/admin/categories" className="mt-1">
-            <Button size="sm" variant="outline">
+         <Button size="sm" variant="outline" asChild>
+            <Link href="/admin/categories" className="mt-1">
                <XIcon className="me-1.5 h-4 w-4" aria-hidden="true" />
                {categoriesT('categoriesEmptyClear')}
-            </Button>
-         </Link>
+            </Link>
+         </Button>
       </div>
    )
 }
@@ -358,7 +364,9 @@ export function CategoryTable({
    ): Promise<boolean> => {
       const response = await fetch(url, init)
       if (!response.ok) {
-         toast.error(categoriesT(failureKey as Parameters<typeof categoriesT>[0]))
+         toast.error(
+            categoriesT(failureKey as Parameters<typeof categoriesT>[0])
+         )
          return false
       }
       return true
@@ -373,7 +381,8 @@ export function CategoryTable({
          parent: CategoryNode | null
       ): CategoryNode[] | null => {
          for (const candidate of nodes) {
-            if (candidate.id === node.id) return parent ? parent.children : nodes
+            if (candidate.id === node.id)
+               return parent ? parent.children : nodes
             const found = locate(candidate.children, candidate)
             if (found !== null) return found
          }
@@ -392,7 +401,11 @@ export function CategoryTable({
       /* Swap the sort keys only with the reorder endpoint; everything else is local. */
       const payload = [
          { id: node.id, parentId: node.parentId, sortOrder: target.sortOrder },
-         { id: target.id, parentId: target.parentId, sortOrder: node.sortOrder },
+         {
+            id: target.id,
+            parentId: target.parentId,
+            sortOrder: node.sortOrder,
+         },
       ]
       const ok = await reload(
          '/api/admin/categories/reorder',
@@ -526,7 +539,11 @@ export function CategoryTable({
                      <div className="flex items-start justify-between gap-2">
                         <div
                            className="tree-indent flex min-w-0 items-center gap-1.5"
-                           style={{ '--tree-indent': `${depth * 0.75}rem` } as CSSProperties}
+                           style={
+                              {
+                                 '--tree-indent': `${depth * 0.75}rem`,
+                              } as CSSProperties
+                           }
                         >
                            {hasChildren ? (
                               <button
@@ -547,7 +564,10 @@ export function CategoryTable({
                                  )}
                               </button>
                            ) : (
-                              <span className="h-6 w-6 shrink-0" aria-hidden="true" />
+                              <span
+                                 className="h-6 w-6 shrink-0"
+                                 aria-hidden="true"
+                              />
                            )}
                            <span className="truncate text-sm font-semibold">
                               {node.title}
@@ -559,9 +579,11 @@ export function CategoryTable({
                      {node.description ? (
                         <p
                            className="tree-indent mt-1 truncate text-2xs text-muted-foreground"
-                           style={{
-                              '--tree-indent': `${depth * 0.75 + 1.75}rem`,
-                           } as CSSProperties}
+                           style={
+                              {
+                                 '--tree-indent': `${depth * 0.75 + 1.75}rem`,
+                              } as CSSProperties
+                           }
                         >
                            {node.description}
                         </p>

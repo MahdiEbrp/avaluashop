@@ -14,7 +14,12 @@ describe('PaymentTable', () => {
          <PaymentTable
             data={[
                { ...base, status: 'Paid' },
-               { ...base, id: 'pay2', number: 'پرداخت #۲', status: 'Processing' },
+               {
+                  ...base,
+                  id: 'pay2',
+                  number: 'پرداخت #۲',
+                  status: 'Processing',
+               },
                { ...base, id: 'pay3', number: 'پرداخت #۳', status: 'Failed' },
                { ...base, id: 'pay4', number: 'پرداخت #۴', status: 'Denied' },
             ]}
@@ -30,9 +35,7 @@ describe('PaymentTable', () => {
    })
 
    it('falls back to the raw status label for unknown statuses', () => {
-      render(
-         <PaymentTable data={[{ ...base, status: 'Custom' }]} />
-      )
+      render(<PaymentTable data={[{ ...base, status: 'Custom' }]} />)
 
       expect(screen.getAllByText('Custom').length).toBeGreaterThan(0)
    })
@@ -58,5 +61,30 @@ describe('PaymentTable', () => {
       expect(
          screen.getByRole('link', { name: /پاک‌کردن فیلترها/ })
       ).toHaveAttribute('href', '/admin/payments')
+   })
+
+   it('tones each payment status by meaning, not by a local palette', () => {
+      /* The table used to carry its own map, which gave «Denied» the same red as
+         «Failed» and drew an ✗ next to a payment that was only still processing.
+         The tone now comes from the shared map, so it matches every other screen. */
+      const rows = [
+         ['Paid', 'bg-tone-success'],
+         ['Processing', 'bg-tone-warning'],
+         ['Failed', 'bg-tone-danger'],
+      ] as const
+
+      for (const [status, tone] of rows) {
+         const { container, unmount } = render(
+            <PaymentTable data={[{ ...base, status }]} />
+         )
+         /* Tone classes carry an opacity modifier (`bg-tone-success/12`), so match
+            the prefix rather than an exact class name. */
+         expect(
+            [...container.querySelectorAll('[class*="bg-tone-"]')].some((el) =>
+               el.className.includes(tone)
+            )
+         ).toBe(true)
+         unmount()
+      }
    })
 })

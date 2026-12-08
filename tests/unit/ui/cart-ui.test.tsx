@@ -54,14 +54,15 @@ describe('cart Receipt', () => {
       expect(screen.getByText('۲۰۰ تومان')).toBeInTheDocument()
       expect(screen.getByText('۲۰ تومان')).toBeInTheDocument()
       expect(screen.getByText('۱۸۰ تومان')).toBeInTheDocument()
-      /* A guest is sent to sign in, and comes back to checkout afterwards. */
-      expect(screen.getByRole('link')).toHaveAttribute(
-         'href',
-         '/login?next=%2Fcheckout'
-      )
+      /* A guest is sent to sign in, and comes back to checkout afterwards.
+         One anchor, not a button inside a link: `asChild` puts the button styles
+         on the link itself, so there is a single tab stop and the router
+         navigates instead of the page reloading. */
+      const login = screen.getByRole('link', { name: 'ورود برای ادامه خرید' })
+      expect(login).toHaveAttribute('href', '/login?next=%2Fcheckout')
       expect(
-         screen.getByRole('button', { name: 'ورود برای ادامه خرید' })
-      ).toBeEnabled()
+         screen.queryByRole('button', { name: 'ورود برای ادامه خرید' })
+      ).toBeNull()
       /* The requirement is stated in the cart, not only at payment time. */
       expect(screen.getByRole('note')).toHaveTextContent(
          'برای تکمیل خرید باید وارد حساب کاربری خود شوید'
@@ -141,9 +142,8 @@ describe('cart Item', () => {
       cartValue.cart = {
          items: [{ productId: 'p1', product, count: 1 }],
       } as never
-      const fetchMock = vi.fn(
-         (_url: string, _init?: RequestInit) =>
-            Promise.resolve(Response.json({ items: [] }))
+      const fetchMock = vi.fn((_url: string, _init?: RequestInit) =>
+         Promise.resolve(Response.json({ items: [] }))
       )
       vi.stubGlobal('fetch', fetchMock)
 
@@ -211,8 +211,6 @@ describe('CartSkeleton', () => {
    })
 })
 
-
-
 describe('cart removal request failures', () => {
    it('logs a rejected removal on the cart page', async () => {
       const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {
@@ -242,7 +240,6 @@ describe('cart removal request failures', () => {
       vi.unstubAllGlobals()
       errorSpy.mockRestore()
    })
-
 })
 
 describe('cart — variant lines', () => {
@@ -279,7 +276,13 @@ describe('cart — variant lines', () => {
       cartValue.cart = {
          items: [
             { productId: 'p1', variantId: 'v1', variant, product, count: 5 },
-            { productId: 'p1', variantId: 'v2', variant: { ...variant, id: 'v2' }, product, count: 2 },
+            {
+               productId: 'p1',
+               variantId: 'v2',
+               variant: { ...variant, id: 'v2' },
+               product,
+               count: 2,
+            },
          ],
       } as never
 
@@ -295,13 +298,17 @@ describe('cart — variant lines', () => {
          />
       )
 
-      expect(screen.getByRole('heading', { name: 'Shoe — مشکی' })).toBeInTheDocument()
+      expect(
+         screen.getByRole('heading', { name: 'Shoe — مشکی' })
+      ).toBeInTheDocument()
       expect(screen.getByText('۱۵۰ تومان')).toBeInTheDocument()
       expect(screen.getByText('۱۳۰ تومان')).toBeInTheDocument()
       /* The sibling variant's 5 must not leak into this line's stepper.
          (The count button prints the raw number, not Persian digits.) */
       expect(screen.getByRole('button', { name: '2' })).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: '5' })).not.toBeInTheDocument()
+      expect(
+         screen.queryByRole('button', { name: '5' })
+      ).not.toBeInTheDocument()
    })
 
    it('counts each variant line separately for guests', () => {
@@ -327,17 +334,20 @@ describe('cart — variant lines', () => {
       expect(
          screen.getByRole('button', { name: /افزودن به سبد خرید/i })
       ).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: '3' })).not.toBeInTheDocument()
+      expect(
+         screen.queryByRole('button', { name: '3' })
+      ).not.toBeInTheDocument()
    })
 
    it('posts the variantId for authenticated users', async () => {
       authValue.authenticated = true
       cartValue.cart = {
-         items: [{ productId: 'p1', variantId: 'v1', variant, product, count: 1 }],
+         items: [
+            { productId: 'p1', variantId: 'v1', variant, product, count: 1 },
+         ],
       } as never
-      const fetchMock = vi.fn(
-         (_url: string, _init?: RequestInit) =>
-            Promise.resolve(Response.json({ items: [] }))
+      const fetchMock = vi.fn((_url: string, _init?: RequestInit) =>
+         Promise.resolve(Response.json({ items: [] }))
       )
       vi.stubGlobal('fetch', fetchMock)
 
@@ -420,9 +430,7 @@ describe('cart — variant lines', () => {
          />
       )
 
-      expect(
-         screen.getByRole('heading', { name: 'مشکی' })
-      ).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'مشکی' })).toBeInTheDocument()
       /* No product snapshot: the line total renders as zero. */
       expect(screen.getByText('۱۳۰ تومان')).toBeInTheDocument()
    })
