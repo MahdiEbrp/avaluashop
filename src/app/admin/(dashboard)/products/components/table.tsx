@@ -3,12 +3,16 @@
 import { Badge } from '@/components/admin/ui/badge'
 import { Button } from '@/components/admin/ui/button'
 import { StatusBadge } from '@/components/admin/ui/status-badge'
-import { cn, formatter } from '@/lib/utils'
+import {
+   DropdownMenu,
+   DropdownMenuContent,
+   DropdownMenuItem,
+   DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { getPriceBreakdown } from '@/lib/price'
+import { cn, formatter } from '@/lib/utils'
 import messages from '@/message/fa.json'
 import {
-   ArchiveIcon,
-   CopyIcon,
    EllipsisVerticalIcon,
    ExternalLinkIcon,
    PackageOpenIcon,
@@ -117,8 +121,13 @@ function StockCell({ stock }: Readonly<{ stock: number }>) {
             className="bg-secondary h-1 w-full overflow-hidden rounded-full"
          >
             <span
-               className={cn('block h-full w-(--stock-width) rounded-full', tone)}
-               style={{ '--stock-width': stockWidth(stock) } as React.CSSProperties}
+               className={cn(
+                  'block h-full w-(--stock-width) rounded-full',
+                  tone
+               )}
+               style={
+                  { '--stock-width': stockWidth(stock) } as React.CSSProperties
+               }
             />
          </span>
       </div>
@@ -156,13 +165,22 @@ function PriceCell({ item }: Readonly<{ item: ProductColumn }>) {
 
    return (
       <div className="flex flex-col gap-0.5">
-         {/* `formatter.format` already appends «تومان»; adding the unit again
-            printed «۲٬۴۰۰٬۰۰۰ تومان تومان» under every price. */}
-         <span className="text-xs font-semibold tabular-nums">
-            {formatter.format(item.priceValue)}
+         {/* The bold line is what the customer pays; the struck-through one is
+            the list price it was cut from. This used to print `priceValue` above
+            `breakdown.price` — the same number twice, since `breakdown.price` is
+            the undiscounted price — while `finalPrice` appeared nowhere, so the
+            only place a discounted product showed its real price was the wizard
+            preview. `formatter.format` already appends «تومان»; adding the unit
+            again printed «… تومان تومان». */}
+         {/* `whitespace-nowrap` on both lines. The formatter appends «تومان», and
+            at the table's column width that wrapped «۱٬۸۰۰٬۰۰۰» and «تومان»
+            onto two lines — 48px of text in a 65px row — which pushed the struck
+            price into the row below and read as overlapping numbers. */}
+         <span className="text-sm font-semibold whitespace-nowrap tabular-nums">
+            {formatter.format(breakdown.finalPrice)}
          </span>
          {breakdown.discount > 0 ? (
-            <span className="text-muted-foreground text-xs tabular-nums line-through">
+            <span className="text-muted-foreground text-xs whitespace-nowrap tabular-nums line-through">
                {formatter.format(breakdown.price)}
             </span>
          ) : null}
@@ -170,78 +188,88 @@ function PriceCell({ item }: Readonly<{ item: ProductColumn }>) {
    )
 }
 
+/**
+ * The row's actions.
+ *
+ * The menu is a `Popover` on purpose: it used to be an `absolute` div inside the
+ * table's `overflow-x-auto` wrapper, which clipped it — the wrapper scrolls
+ * horizontally, so it is also a clipping context, and the pinned action column
+ * meant the menu was cut off exactly where you needed it. A popover renders in a
+ * portal, so no ancestor can clip it and no ancestor picks up its scroll.
+ *
+ * "View on site" stays a link in the row (it is the common case) and is *not*
+ * repeated inside the menu; duplication made a two-item menu look like three
+ * actions. "Duplicate" and "Archive" are gone: the first pointed at
+ * `/admin/products/new?from=…`, which the new-product page never read, so it
+ * opened a blank form; the second was a greyed-out `<span>` with no handler.
+ * A dead control is worse than a missing one — it looks like a bug in the app
+ * rather than a feature that was never finished.
+ */
+/**
+ * The row's actions.
+ *
+ * The menu is a `DropdownMenu`, not an `absolute` div inside the table: the
+ * table's `overflow-x-auto` wrapper is a clipping context, so the menu was cut
+ * off exactly where it was needed, and the pinned action column made that worse.
+ * A Radix menu renders in a portal, so nothing clips it, and it comes with the
+ * keyboard behaviour (arrow keys, Escape, focus return) that `role="menu"` on a
+ * div promised but never implemented.
+ *
+ * "View on site" lives only in the menu. It used to be an icon on the row *and*
+ * a menu item, so the same destination appeared twice and a two-action row
+ * looked like three. "Duplicate" and "Archive" are gone: the first pointed at
+ * `/admin/products/new?from=…`, which the new-product page never read, and the
+ * second was muted text with no handler.
+ */
 function RowActions({ id }: Readonly<{ id: string }>) {
-   const [open, setOpen] = React.useState(false)
-   const ref = React.useRef<HTMLDivElement>(null)
-
-   React.useEffect(() => {
-      if (!open) return
-      const onDown = (event: MouseEvent) => {
-         if (!ref.current?.contains(event.target as Node)) setOpen(false)
-      }
-      document.addEventListener('mousedown', onDown)
-      return () => {
-         document.removeEventListener('mousedown', onDown)
-      }
-   }, [open])
-
    return (
-      <div ref={ref} className="relative flex items-center justify-end gap-1">
-         <Button asChild variant="ghost" size="icon-sm" aria-label={productsT('viewOnSite')}>
-            <Link href={`/products/${id}`} target="_blank" rel="noreferrer">
-               <ExternalLinkIcon className="size-4" aria-hidden />
-            </Link>
-         </Button>
-         <Button asChild variant="ghost" size="icon-sm" aria-label={productsT('editProduct')}>
+      <div className="flex items-center justify-end gap-1">
+         <Button
+            asChild
+            variant="ghost"
+            size="icon-sm"
+            aria-label={productsT('editProduct')}
+         >
             <Link href={`/admin/products/${id}`}>
                <PencilIcon className="size-4" aria-hidden />
             </Link>
          </Button>
-         <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={productsT('actions')}
-            aria-expanded={open}
-            onClick={() => {
-               setOpen((v) => !v)
-            }}
-         >
-            <EllipsisVerticalIcon className="size-4" aria-hidden />
-         </Button>
-         {open ? (
-            <div
-               role="menu"
-               className="bg-popover text-popover-foreground shadow-popover absolute end-0 top-full z-30 mt-1 w-44 rounded-sm border border-border p-1"
-            >
-               {[
-                  { key: 'viewOnSite', href: `/products/${id}`, icon: ExternalLinkIcon },
-                  { key: 'duplicate', href: `/admin/products/new?from=${id}`, icon: CopyIcon },
-               ].map(({ key, href, icon: Icon }) => (
-                  <Link
-                     key={key}
-                     href={href}
-                     role="menuitem"
-                     className="hover:bg-secondary flex h-8 items-center gap-2 rounded-sm px-2 text-xs"
-                     onClick={() => {
-                        setOpen(false)
-                     }}
-                  >
-                     <Icon className="size-3.5" aria-hidden />
-                     {productsT(key as never)}
+         <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+               <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={productsT('actions')}
+               >
+                  <EllipsisVerticalIcon className="size-4" aria-hidden />
+               </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-44">
+               <DropdownMenuItem asChild>
+                  <Link href={`/admin/products/${id}`}>
+                     <PencilIcon className="size-3.5" aria-hidden />
+                     {productsT('editProduct')}
                   </Link>
-               ))}
-               <div className="bg-border my-1 h-px" />
-               <span className="text-muted-foreground flex h-8 items-center gap-2 rounded-sm px-2 text-xs opacity-60">
-                  <ArchiveIcon className="size-3.5" aria-hidden />
-                  {productsT('archive')}
-               </span>
-            </div>
-         ) : null}
+               </DropdownMenuItem>
+               <DropdownMenuItem asChild>
+                  <Link
+                     href={`/products/${id}`}
+                     target="_blank"
+                     rel="noreferrer"
+                  >
+                     <ExternalLinkIcon className="size-3.5" aria-hidden />
+                     {productsT('viewOnSite')}
+                  </Link>
+               </DropdownMenuItem>
+            </DropdownMenuContent>
+         </DropdownMenu>
       </div>
    )
 }
 
-function EmptyState({ hasActiveFilters }: Readonly<{ hasActiveFilters: boolean }>) {
+function EmptyState({
+   hasActiveFilters,
+}: Readonly<{ hasActiveFilters: boolean }>) {
    if (!hasActiveFilters) {
       return (
          <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border bg-card px-6 py-14 text-center">
@@ -269,7 +297,9 @@ function EmptyState({ hasActiveFilters }: Readonly<{ hasActiveFilters: boolean }
          <span className="bg-secondary text-muted-foreground grid size-14 place-items-center rounded-lg">
             <SearchXIcon className="size-7" aria-hidden="true" />
          </span>
-         <p className="text-base font-semibold">{productsT('productsEmptyTitle')}</p>
+         <p className="text-base font-semibold">
+            {productsT('productsEmptyTitle')}
+         </p>
          <p className="text-muted-foreground max-w-md text-xs">
             {productsT('productsEmptyDescription')}
          </p>
@@ -307,9 +337,13 @@ export function ProductsTable({
 
    return (
       <>
+         {/* `hidden md:block`: below `md` the cards are the only view. Without
+             it both rendered, the same products appeared twice in the
+             accessibility tree, and the 640px-wide table forced a horizontal
+             scroll on a 375px screen that led nowhere. */}
          <div
             className={cn(
-               'bg-card w-full overflow-x-auto rounded-lg border border-border',
+               'bg-card hidden w-full overflow-x-auto rounded-lg border border-border md:block',
                loading && 'opacity-60 transition-opacity'
             )}
             aria-busy={loading || undefined}
@@ -318,19 +352,27 @@ export function ProductsTable({
                <thead className="bg-card sticky top-0 z-10">
                   <tr className="border-b border-border">
                      {[
-                        { key: 'colProduct', className: 'min-w-56' },
+                        /* No floor on the title cell. `min-w-56` (224px) let
+                           it grow to 263px, which pushed the table to 794px
+                           inside a 718px viewport at 768px: «دسته‌بندی» collapsed
+                           to zero width and the pinned action column was
+                           clipped. The cell's own content truncates instead. */
+                        { key: 'colProduct', className: 'max-w-64' },
                         { key: 'colPrice', className: 'w-32' },
                         {
                            key: 'colCategory',
                            className: 'hidden w-36 min-[900px]:table-cell',
                         },
                         { key: 'colStock', className: 'w-24' },
-                        { key: 'colSales', className: 'hidden w-20 sm:table-cell' },
+                        {
+                           key: 'colSales',
+                           className: 'hidden w-20 sm:table-cell',
+                        },
                         { key: 'colStatus', className: 'w-32' },
                         {
                            key: 'colActions',
                            className:
-                              'bg-card sticky end-0 w-[120px] border-s border-border',
+                              'bg-card sticky end-0 w-22 min-w-22 border-s border-border',
                         },
                      ].map(({ key, className }) => (
                         <th
@@ -352,23 +394,30 @@ export function ProductsTable({
                         key={item.id}
                         className="group hover:bg-secondary/60 h-16 transition-colors"
                      >
+                        {/* Every string in this cell has to be able to shrink,
+                            or the column's min-content is a 26-character cuid and
+                            the whole table overflows. `truncate` sets
+                            `white-space: nowrap`, which makes min-content equal
+                            to the full string — so the id gets `block` + the
+                            container a `w-0` grown by `flex-1`, letting it
+                            truncate against a width it does not define. */}
                         <td className="px-3 py-2">
                            <div className="flex min-w-0 items-center gap-2.5">
                               <Thumb item={item} />
-                              <div className="flex min-w-0 flex-col gap-0.5">
+                              <div className="flex w-0 min-w-0 flex-1 flex-col gap-0.5">
                                  <span
-                                    className="line-clamp-2 text-xs font-medium leading-snug"
+                                    className="line-clamp-2 text-xs font-medium leading-snug wrap-anywhere"
                                     title={item.title}
                                  >
                                     {item.title.trim() || '؟'}
                                  </span>
-                                 <span className="text-muted-foreground truncate font-mono text-xs">
+                                 <span className="text-muted-foreground block truncate font-mono text-xs">
                                     {item.id}
                                  </span>
                               </div>
                            </div>
                         </td>
-                        <td className="px-3 py-2">
+                        <td className="w-32 px-3 py-2">
                            <PriceCell item={item} />
                         </td>
                         <td className="hidden px-3 py-2 min-[900px]:table-cell">
@@ -393,7 +442,7 @@ export function ProductsTable({
                         </td>
                         {/* Pinned so a row is always actionable, however far the
                             table is scrolled sideways. */}
-                        <td className="bg-card group-hover:bg-secondary/60 sticky end-0 border-s border-border px-2 py-2 transition-colors">
+                        <td className="bg-card group-hover:bg-secondary/60 sticky end-0 w-22 min-w-22 border-s border-border px-2 py-2 transition-colors">
                            <RowActions id={item.id} />
                         </td>
                      </tr>

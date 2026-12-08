@@ -1,15 +1,12 @@
 'use client'
 
 import { Button } from '@/components/admin/ui/button'
-import messages from '@/message/fa.json'
-import { cn } from '@/lib/utils'
 import {
-   CheckIcon,
-   EyeIcon,
-   SearchXIcon,
-   CreditCardIcon,
-   XIcon,
-} from 'lucide-react'
+   StatusBadge,
+   paymentStatusTone,
+} from '@/components/admin/ui/status-badge'
+import messages from '@/message/fa.json'
+import { CreditCardIcon, EyeIcon, SearchXIcon, XIcon } from 'lucide-react'
 import { createTranslator } from 'next-intl'
 import Link from 'next/link'
 
@@ -38,13 +35,6 @@ interface PaymentTableProps {
    hasActiveFilters?: boolean
 }
 
-const STATUS_STYLES: Record<string, string> = {
-   Paid: 'bg-success/10 text-success',
-   Processing: 'bg-warning-soft text-warning-foreground',
-   Failed: 'bg-destructive/10 text-destructive',
-   Denied: 'bg-destructive/10 text-destructive',
-}
-
 const STATUS_LABELS: Record<string, string> = {
    Paid: paymentsT('statusPaid'),
    Processing: paymentsT('statusProcessing'),
@@ -52,42 +42,42 @@ const STATUS_LABELS: Record<string, string> = {
    Denied: paymentsT('statusDenied'),
 }
 
+/**
+ * The shared badge, not a local chip with its own palette.
+ *
+ * The hand-rolled version gave «Denied» the same red as «Failed» and drew an ✗
+ * next to anything that was not «Paid» — including a payment that was simply
+ * still processing. The tones now come from one map, so a status means the same
+ * thing on this table, the orders table and the dashboard.
+ */
 function StatusCell({ status }: Readonly<{ status: string }>) {
-   const tone = STATUS_STYLES[status] ?? 'bg-secondary text-secondary-foreground'
    const label = STATUS_LABELS[status] ?? status
 
-   return (
-      <span
-         className={cn(
-            'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-2xs font-semibold',
-            tone
-         )}
-      >
-         {status === 'Paid' ? (
-            <CheckIcon className="h-3.5 w-3.5" aria-hidden="true" />
-         ) : (
-            <XIcon className="h-3.5 w-3.5" aria-hidden="true" />
-         )}
-         <span className="text-2xs">{label}</span>
-      </span>
-   )
+   return <StatusBadge status={paymentStatusTone(status)}>{label}</StatusBadge>
 }
 
 function RowActions({ id }: Readonly<{ id: string }>) {
    return (
-      <Link
-         href={`/admin/payments/${id}`}
-         aria-label={paymentsT('viewAction')}
-         title={paymentsT('viewAction')}
+      <Button
+         size="icon"
+         variant="ghost"
+         className="text-muted-foreground hover:text-foreground"
+         asChild
       >
-         <Button size="icon" variant="ghost" className="text-muted-foreground hover:text-foreground">
+         <Link
+            href={`/admin/payments/${id}`}
+            aria-label={paymentsT('viewAction')}
+            title={paymentsT('viewAction')}
+         >
             <EyeIcon className="h-4 w-4" aria-hidden="true" />
-         </Button>
-      </Link>
+         </Link>
+      </Button>
    )
 }
 
-function EmptyState({ hasActiveFilters }: Readonly<{ hasActiveFilters: boolean }>) {
+function EmptyState({
+   hasActiveFilters,
+}: Readonly<{ hasActiveFilters: boolean }>) {
    if (!hasActiveFilters) {
       return (
          <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card px-6 py-14 text-center">
@@ -115,12 +105,12 @@ function EmptyState({ hasActiveFilters }: Readonly<{ hasActiveFilters: boolean }
          <p className="max-w-md text-sm leading-6 text-muted-foreground">
             {paymentsT('paymentsEmptyDescription')}
          </p>
-         <Link href="/admin/payments" className="mt-1">
-            <Button size="sm" variant="outline">
+         <Button size="sm" variant="outline" asChild>
+            <Link href="/admin/payments" className="mt-1">
                <XIcon className="me-1.5 h-4 w-4" aria-hidden="true" />
                {paymentsT('paymentsEmptyClear')}
-            </Button>
-         </Link>
+            </Link>
+         </Button>
       </div>
    )
 }
@@ -174,8 +164,13 @@ export function PaymentTable({
                </thead>
                <tbody className="divide-y divide-border">
                   {data.map((item) => (
-                     <tr key={item.id} className="align-middle transition-colors hover:bg-muted/40">
-                        <td className="px-3 py-2 font-semibold">{item.number}</td>
+                     <tr
+                        key={item.id}
+                        className="align-middle transition-colors hover:bg-muted/40"
+                     >
+                        <td className="px-3 py-2 font-semibold">
+                           {item.number}
+                        </td>
                         <td className="px-3 py-2 tabular-nums text-muted-foreground">
                            {item.date}
                         </td>
@@ -203,7 +198,9 @@ export function PaymentTable({
                >
                   <div className="min-w-0 flex-1">
                      <div className="flex items-start justify-between gap-2">
-                        <span className="text-sm font-semibold">{item.number}</span>
+                        <span className="text-sm font-semibold">
+                           {item.number}
+                        </span>
                         <span className="text-2xs tabular-nums text-muted-foreground">
                            {item.date}
                         </span>

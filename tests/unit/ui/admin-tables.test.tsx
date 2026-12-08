@@ -1,6 +1,12 @@
 import { ProductsTable } from '@/app/admin/(dashboard)/products/components/table'
 import { AdminMobileNav } from '@/components/admin/mobile-nav'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import {
+   fireEvent,
+   render,
+   screen,
+   waitFor,
+   within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { usePathname } from 'next/navigation'
 
@@ -33,12 +39,15 @@ function desktopActionButton() {
 describe('products table rows', () => {
    it('prints the price unit once, not twice', () => {
       const { container } = render(
-         <ProductsTable data={[{ ...product, priceValue: 2_400_000 }] as never} />
+         <ProductsTable
+            data={[{ ...product, priceValue: 2_400_000 }] as never}
+         />
       )
 
       /* `formatter.format` already appends «تومان». The cell added the unit a
          second time, so every price read «۲٬۴۰۰٬۰۰۰ تومان تومان». */
-      const occurrences = (container.textContent ?? '').split('تومان').length - 1
+      const occurrences =
+         (container.textContent ?? '').split('تومان').length - 1
 
       /* One unit per price cell — the desktop table row and the mobile card.
          With no discount there is no struck-through original, so two is the
@@ -46,10 +55,12 @@ describe('products table rows', () => {
       expect(occurrences).toBe(2)
    })
 
-   it('opens the ⋯ menu and closes it from a row action', async () => {
+   it('opens the row menu from the ⋯ button', async () => {
       const user = userEvent.setup()
       render(<ProductsTable data={[product] as never} />)
 
+      /* The menu is a Popover now, so the trigger carries Radix's
+         `aria-expanded` rather than the hand-rolled one. */
       const trigger = desktopActionButton()
       expect(trigger).toHaveAttribute('aria-expanded', 'false')
 
@@ -58,64 +69,79 @@ describe('products table rows', () => {
 
       const menu = screen.getAllByRole('menu')[0]
       expect(
-         within(menu).getByRole('menuitem', { name: 'تکثیر' })
-      ).toHaveAttribute('href', '/admin/products/new?from=p1')
-
-      await user.click(within(menu).getByRole('menuitem', { name: 'تکثیر' }))
-      expect(screen.queryAllByRole('menu')).toHaveLength(0)
+         within(menu).getByRole('menuitem', { name: 'ویرایش محصول' })
+      ).toHaveAttribute('href', '/admin/products/p1')
    })
 
-   it('marks archive as unavailable rather than a dead link', async () => {
+   it('offers no duplicate or archive control', async () => {
+      /* Both were removed. "Duplicate" pointed at `?from=…`, which the
+         new-product page never read — it opened a blank form; "archive" was
+         muted text with no handler. A control that looks real and does nothing
+         is worse than an absent one. */
       const user = userEvent.setup()
       render(<ProductsTable data={[product] as never} />)
 
       await user.click(desktopActionButton())
 
-      const archive = within(screen.getAllByRole('menu')[0]).getByText('بایگانی')
-      /* No handler yet, so it renders as muted text, not a menuitem that
-         silently does nothing. */
-      expect(archive.closest('[role="menuitem"]')).toBeNull()
+      const menu = screen.getAllByRole('menu')[0]
+      expect(within(menu).queryByRole('menuitem', { name: 'تکثیر' })).toBeNull()
+      expect(within(menu).queryByText('بایگانی')).toBeNull()
    })
 
-   it('closes the menu on an outside click', async () => {
+   it('does not repeat «مشاهده در سایت» inside the menu', async () => {
+      /* It is already an icon on the row; having it twice made a two-item menu
+         look like three actions. */
       const user = userEvent.setup()
-      render(
-         <>
-            <ProductsTable data={[product] as never} />
-            <button type="button">بیرون</button>
-         </>
-      )
+      render(<ProductsTable data={[product] as never} />)
+
+      await user.click(desktopActionButton())
+
+      const menu = screen.getAllByRole('menu')[0]
+      /* Edit and view-on-site: one action each, and «مشاهده در سایت» appears
+         exactly once — it used to be an icon on the row *and* a menu item. */
+      expect(within(menu).getAllByRole('menuitem')).toHaveLength(2)
+      expect(
+         within(menu).getAllByRole('menuitem', { name: 'مشاهده در سایت' })
+      ).toHaveLength(1)
+   })
+
+   it('closes the menu on Escape', async () => {
+      /* Radix owns this now, which is the point: the hand-rolled version closed
+         on an outside mousedown and nothing else. */
+      const user = userEvent.setup()
+      render(<ProductsTable data={[product] as never} />)
 
       await user.click(desktopActionButton())
       expect(screen.getAllByRole('menu')[0]).toBeInTheDocument()
 
-      await user.click(screen.getByRole('button', { name: 'بیرون' }))
+      await user.keyboard('{Escape}')
       expect(screen.queryAllByRole('menu')).toHaveLength(0)
    })
 
-   it('points the eye icon at the storefront in a new tab', () => {
+   it('links the row to the edit screen and the menu to the storefront', async () => {
+      const user = userEvent.setup()
       render(<ProductsTable data={[product] as never} />)
 
       const table = screen.getAllByRole('table')[0]
       expect(
-         within(table).getByRole('link', { name: 'مشاهده در سایت' })
-      ).toHaveAttribute('href', '/products/p1')
-      expect(
          within(table).getByRole('link', { name: 'ویرایش محصول' })
       ).toHaveAttribute('href', '/admin/products/p1')
+
+      await user.click(desktopActionButton())
+      expect(
+         within(screen.getAllByRole('menu')[0]).getByRole('menuitem', {
+            name: 'مشاهده در سایت',
+         })
+      ).toHaveAttribute('href', '/products/p1')
    })
 
    it('draws a full red bar for an empty shelf and a short green one below the threshold', () => {
       const { container, rerender } = render(
-         <ProductsTable
-            data={[{ ...product, stock: 0 }] as never}
-         />
+         <ProductsTable data={[{ ...product, stock: 0 }] as never} />
       )
 
       const bar = () =>
-         container.querySelector<HTMLElement>(
-            'table [style*="--stock-width"]'
-         )
+         container.querySelector<HTMLElement>('table [style*="--stock-width"]')
 
       /* Stock 0 has no bar at all — it is a red «ناموجود» badge instead, so a
          full red track can never be mistaken for "plenty left". */
@@ -157,9 +183,7 @@ describe('products table rows', () => {
 
    it('shows the struck compare-at price on the second line', () => {
       const { container } = render(
-         <ProductsTable
-            data={[{ ...product, discountValue: 20 }] as never}
-         />
+         <ProductsTable data={[{ ...product, discountValue: 20 }] as never} />
       )
 
       const struck = container.querySelector('s, del, .line-through')
@@ -167,9 +191,7 @@ describe('products table rows', () => {
    })
 
    it('renders the mobile card list beside the desktop table', () => {
-      const { container } = render(
-         <ProductsTable data={[product] as never} />
-      )
+      const { container } = render(<ProductsTable data={[product] as never} />)
 
       /* One row per product in the table, one card in the list. */
       const mobileList = container.querySelector('ul')
@@ -179,10 +201,7 @@ describe('products table rows', () => {
    it('keeps a repeated title readable', () => {
       render(
          <ProductsTable
-            data={[
-               product,
-               { ...product, id: 'p2', title: 'کفش دو' },
-            ] as never}
+            data={[product, { ...product, id: 'p2', title: 'کفش دو' }] as never}
          />
       )
 
@@ -297,7 +316,9 @@ describe('remaining edge branches', () => {
          <ProductsTable data={[{ ...product, stock: 0 }] as never} />
       )
 
-      expect(container.querySelector('table [style*="--stock-width"]')).toBeNull()
+      expect(
+         container.querySelector('table [style*="--stock-width"]')
+      ).toBeNull()
    })
 
    it('prints a plain stock number in the mobile card', () => {

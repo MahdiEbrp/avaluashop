@@ -61,34 +61,34 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
    return (
       <div>
          {showGallery ? (
-         <div className="mb-4 flex flex-wrap items-center gap-4">
-            {value.map((url) => (
-               <div
-                  key={url}
-                  className="relative w-50 h-50 rounded-md overflow-hidden"
-               >
-                  <div className="z-10 absolute top-2 right-2">
-                     <Button
-                        type="button"
-                        onClick={() => {
-                           onRemove(url)
-                        }}
-                        variant="destructive"
-                        size="sm"
-                     >
-                        <Trash className="h-4" />
-                     </Button>
+            <div className="mb-4 flex flex-wrap items-center gap-4">
+               {value.map((url) => (
+                  <div
+                     key={url}
+                     className="relative w-50 h-50 rounded-md overflow-hidden"
+                  >
+                     <div className="absolute end-2 top-2 z-10">
+                        <Button
+                           type="button"
+                           onClick={() => {
+                              onRemove(url)
+                           }}
+                           variant="destructive"
+                           size="sm"
+                        >
+                           <Trash className="h-4" />
+                        </Button>
+                     </div>
+                     <Image
+                        fill
+                        sizes="(min-width: 1000px) 30vw, 50vw"
+                        className="object-cover"
+                        alt={t('uploadedImageAlt')}
+                        src={url}
+                     />
                   </div>
-                  <Image
-                     fill
-                     sizes="(min-width: 1000px) 30vw, 50vw"
-                     className="object-cover"
-                     alt={t('uploadedImageAlt')}
-                     src={url}
-                  />
-               </div>
-            ))}
-         </div>
+               ))}
+            </div>
          ) : null}
          {cloudinaryReady ? (
             <CldUploadWidget

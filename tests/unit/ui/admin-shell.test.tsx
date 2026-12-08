@@ -29,7 +29,13 @@ vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
 )
 
-const themeMock = { resolvedTheme: 'light', setTheme: vi.fn() }
+/* `theme` is the user's *choice* and can be `system`; `resolvedTheme` is only
+   ever `light` or `dark`. The menu has to read the first one. */
+const themeMock = {
+   theme: 'light',
+   resolvedTheme: 'light',
+   setTheme: vi.fn(),
+}
 
 vi.mock('next-themes', () => ({
    useTheme: () => themeMock,
@@ -37,6 +43,7 @@ vi.mock('next-themes', () => ({
 
 beforeEach(() => {
    themeMock.setTheme.mockClear()
+   themeMock.theme = 'light'
    themeMock.resolvedTheme = 'light'
    routerMock.push.mockClear()
 })
@@ -230,6 +237,25 @@ describe('sidebar account menu', () => {
       expect(themeMock.setTheme).toHaveBeenCalledWith('dark')
       expect(
          screen.getByRole('menuitemradio', { name: 'سیستم' })
+      ).toHaveAttribute('aria-checked', 'false')
+   })
+
+   it('marks «سیستم» as chosen when that is the stored preference', async () => {
+      /* The bug this pins: `aria-checked` was compared against `resolvedTheme`,
+         which is never `system` — so choosing «سیستم» left every option
+         unchecked and the menu looked like it had lost the selection. */
+      const user = userEvent.setup()
+      themeMock.theme = 'system'
+      themeMock.resolvedTheme = 'dark'
+      render(<AdminSidebar user={owner} />)
+
+      await user.click(screen.getByRole('button', { name: 'منوی حساب کاربری' }))
+
+      expect(
+         screen.getByRole('menuitemradio', { name: 'سیستم' })
+      ).toHaveAttribute('aria-checked', 'true')
+      expect(
+         screen.getByRole('menuitemradio', { name: 'تیره' })
       ).toHaveAttribute('aria-checked', 'false')
    })
 
@@ -434,17 +460,40 @@ describe('admin topbar', () => {
       expect(within(nav).getByText('unknown-thing')).toBeInTheDocument()
    })
 
-   it('offers search with the shortcut hint and calls back', async () => {
+   it('offers search, calls back, and labels the shortcut for the platform', async () => {
       const user = userEvent.setup()
       const onOpenSearch = vi.fn()
 
       render(<AdminTopbar onOpenSearch={onOpenSearch} />)
 
       const search = screen.getByRole('button', { name: /جستجو/ })
-      expect(search).toHaveTextContent('⌘K')
+      /* jsdom's user agent is not a Mac, so the label is `Ctrl K`. Printing `⌘`
+         on a Windows machine was the bug: the palette listens for Ctrl there. */
+      expect(search).toHaveTextContent('Ctrl K')
 
       await user.click(search)
       expect(onOpenSearch).toHaveBeenCalledOnce()
+   })
+
+   it('keeps the ⌘ glyph on an Apple device', () => {
+      const original = navigator.userAgent
+      Object.defineProperty(navigator, 'userAgent', {
+         value:
+            'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15',
+         configurable: true,
+      })
+
+      try {
+         render(<AdminTopbar />)
+         expect(
+            screen.getByRole('button', { name: /جستجو/ })
+         ).toHaveTextContent('⌘K')
+      } finally {
+         Object.defineProperty(navigator, 'userAgent', {
+            value: original,
+            configurable: true,
+         })
+      }
    })
 
    it('renders a search button that works without a callback', async () => {

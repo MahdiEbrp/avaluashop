@@ -93,19 +93,29 @@ export function StepPricing({ form, disabled }: Readonly<StepPricingProps>) {
             className="grid gap-3 rounded-xl border border-border bg-secondary/50 p-4 sm:grid-cols-3"
          >
             <div>
-               <dt className="text-2xs text-muted-foreground">{t('finalPriceLabel')}</dt>
+               <dt className="text-2xs text-muted-foreground">
+                  {t('finalPriceLabel')}
+               </dt>
                <dd className="mt-0.5 text-lg font-bold tabular-nums">
-                  {t('finalPriceToman', { amount: formatter.number(breakdown.finalPrice) })}
+                  {t('finalPriceToman', {
+                     amount: formatter.number(breakdown.finalPrice),
+                  })}
                </dd>
             </div>
             <div>
-               <dt className="text-2xs text-muted-foreground">{t('savingsLabel')}</dt>
+               <dt className="text-2xs text-muted-foreground">
+                  {t('savingsLabel')}
+               </dt>
                <dd className="mt-0.5 text-lg font-bold tabular-nums text-digikala">
-                  {t('savingsToman', { amount: formatter.number(breakdown.discount) })}
+                  {t('savingsToman', {
+                     amount: formatter.number(breakdown.discount),
+                  })}
                </dd>
             </div>
             <div>
-               <dt className="text-2xs text-muted-foreground">{t('stockStatus')}</dt>
+               <dt className="text-2xs text-muted-foreground">
+                  {t('stockStatus')}
+               </dt>
                <dd className="mt-0.5 text-lg font-bold">
                   {stock > 0 ? t('stockStatusInStock') : t('stockStatusOut')}
                </dd>
@@ -117,7 +127,7 @@ export function StepPricing({ form, disabled }: Readonly<StepPricingProps>) {
                control={form.control}
                name="isFeatured"
                render={({ field }) => (
-                  <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
+                  <FormItem className="flex flex-row items-start gap-3 rounded-md border p-4">
                      <FormControl>
                         <Checkbox
                            checked={field.value}
@@ -135,7 +145,7 @@ export function StepPricing({ form, disabled }: Readonly<StepPricingProps>) {
                control={form.control}
                name="isFastDelivery"
                render={({ field }) => (
-                  <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
+                  <FormItem className="flex flex-row items-start gap-3 rounded-md border p-4">
                      <FormControl>
                         <Checkbox
                            checked={field.value}
@@ -144,7 +154,9 @@ export function StepPricing({ form, disabled }: Readonly<StepPricingProps>) {
                      </FormControl>
                      <div className="space-y-1 leading-none">
                         <FormLabel>{t('fastDeliveryLabel')}</FormLabel>
-                        <FormDescription>{t('fastDeliveryDesc')}</FormDescription>
+                        <FormDescription>
+                           {t('fastDeliveryDesc')}
+                        </FormDescription>
                      </div>
                   </FormItem>
                )}
@@ -153,7 +165,7 @@ export function StepPricing({ form, disabled }: Readonly<StepPricingProps>) {
                control={form.control}
                name="isPhysical"
                render={({ field }) => (
-                  <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
+                  <FormItem className="flex flex-row items-start gap-3 rounded-md border p-4">
                      <FormControl>
                         <Checkbox
                            checked={field.value}

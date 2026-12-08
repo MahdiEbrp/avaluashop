@@ -2,12 +2,7 @@
 
 import { Button } from '@/components/admin/ui/button'
 import messages from '@/message/fa.json'
-import {
-   PencilIcon,
-   SearchXIcon,
-   TagIcon,
-   XIcon,
-} from 'lucide-react'
+import { PencilIcon, SearchXIcon, TagIcon, XIcon } from 'lucide-react'
 import { createTranslator } from 'next-intl'
 import Link from 'next/link'
 
@@ -36,23 +31,26 @@ interface BrandTableProps {
 
 function RowActions({ id }: Readonly<{ id: string }>) {
    return (
-      <Link
-         href={`/admin/brands/${id}`}
-         aria-label={brandsT('viewAction')}
-         title={brandsT('viewAction')}
+      <Button
+         size="icon"
+         variant="ghost"
+         className="text-muted-foreground hover:text-foreground"
+         asChild
       >
-         <Button
-            size="icon"
-            variant="ghost"
-            className="text-muted-foreground hover:text-foreground"
+         <Link
+            href={`/admin/brands/${id}`}
+            aria-label={brandsT('viewAction')}
+            title={brandsT('viewAction')}
          >
             <PencilIcon className="h-4 w-4" aria-hidden="true" />
-         </Button>
-      </Link>
+         </Link>
+      </Button>
    )
 }
 
-function EmptyState({ hasActiveFilters }: Readonly<{ hasActiveFilters: boolean }>) {
+function EmptyState({
+   hasActiveFilters,
+}: Readonly<{ hasActiveFilters: boolean }>) {
    if (!hasActiveFilters) {
       return (
          <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card px-6 py-14 text-center">
@@ -80,12 +78,12 @@ function EmptyState({ hasActiveFilters }: Readonly<{ hasActiveFilters: boolean }
          <p className="max-w-md text-sm leading-6 text-muted-foreground">
             {brandsT('brandsEmptyDescription')}
          </p>
-         <Link href="/admin/brands" className="mt-1">
-            <Button size="sm" variant="outline">
+         <Button size="sm" variant="outline" asChild>
+            <Link href="/admin/brands" className="mt-1">
                <XIcon className="me-1.5 h-4 w-4" aria-hidden="true" />
                {brandsT('brandsEmptyClear')}
-            </Button>
-         </Link>
+            </Link>
+         </Button>
       </div>
    )
 }
@@ -127,8 +125,13 @@ export function BrandTable({
                </thead>
                <tbody className="divide-y divide-border">
                   {data.map((item) => (
-                     <tr key={item.id} className="align-middle transition-colors hover:bg-muted/40">
-                        <td className="px-3 py-2 font-semibold">{item.title}</td>
+                     <tr
+                        key={item.id}
+                        className="align-middle transition-colors hover:bg-muted/40"
+                     >
+                        <td className="px-3 py-2 font-semibold">
+                           {item.title}
+                        </td>
                         <td className="px-3 py-2 tabular-nums text-muted-foreground">
                            {nf.format(item.products)}
                         </td>
@@ -154,7 +157,9 @@ export function BrandTable({
                            {item.title}
                         </span>
                         <span className="whitespace-nowrap text-2xs tabular-nums text-muted-foreground">
-                           {brandsT('productsCount', { count: nf.format(item.products) })}
+                           {brandsT('productsCount', {
+                              count: nf.format(item.products),
+                           })}
                         </span>
                      </div>
                   </div>

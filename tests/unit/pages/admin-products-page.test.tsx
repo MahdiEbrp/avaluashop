@@ -238,7 +238,9 @@ describe('products page segment tabs', () => {
       )
 
       expect(whereArgs).toContainEqual({ isAvailable: true })
-      expect(whereArgs).toContainEqual({ stock: { lte: 5 } })
+      /* `gte: 1` — «کم‌موجود» must not include sold-out products, or the tab
+         count and the tab's own rows disagree. */
+      expect(whereArgs).toContainEqual({ stock: { gte: 1, lte: 5 } })
       expect(whereArgs).toContainEqual({ stock: 0 })
       expect(whereArgs).toContainEqual({ discount: { gt: 0 } })
    })

@@ -42,11 +42,11 @@ export default function AddressesPage() {
          <div className="flex-1 ">
             <div className="flex items-center justify-between">
                <UserCombobox initialValue={pathname} />
-               <Link href="/profile/addresses/new">
-                  <Button>
+               <Button asChild>
+                  <Link href="/profile/addresses/new">
                      <PlusIcon className="me-2 h-4" /> {t('addNewAddress')}
-                  </Button>
-               </Link>
+                  </Link>
+               </Button>
             </div>
             {addresses ? (
                <AddressSection addresses={addresses} />

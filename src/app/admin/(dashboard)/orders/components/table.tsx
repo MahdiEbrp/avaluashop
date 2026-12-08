@@ -1,8 +1,12 @@
 'use client'
 
 import { Button } from '@/components/admin/ui/button'
-import messages from '@/message/fa.json'
+import {
+   StatusBadge,
+   orderStatusTone,
+} from '@/components/admin/ui/status-badge'
 import { cn } from '@/lib/utils'
+import messages from '@/message/fa.json'
 import {
    CheckIcon,
    EyeIcon,
@@ -16,6 +20,8 @@ import Link from 'next/link'
 export interface OrderColumn {
    id: string
    isPaid: boolean
+   /** The `OrderStatusEnum` value — what the order is actually doing. */
+   status: string
    payable: string
    number: string
    date: string
@@ -62,21 +68,55 @@ function PaymentCell({ isPaid }: Readonly<{ isPaid: boolean }>) {
    )
 }
 
+/**
+ * The order's actual state, not just whether money arrived.
+ *
+ * The table used to show a paid/unpaid chip and nothing else, so a delivered
+ * order and a cancelled one looked identical. `orderStatusTone` existed but no
+ * screen called it — and it would have returned `neutral` for everything
+ * anyway, because its keys were lowercase against a PascalCase enum.
+ */
+function StatusCell({ status }: Readonly<{ status: string }>) {
+   const label = ORDER_STATUS_LABELS[status] ?? status
+
+   return <StatusBadge status={orderStatusTone(status)}>{label}</StatusBadge>
+}
+
+const ORDER_STATUS_LABELS: Record<string, string> = {
+   PendingPayment: ordersT('statusPending'),
+   Processing: ordersT('statusProcessing'),
+   Shipped: ordersT('statusShipped'),
+   Delivered: ordersT('statusDelivered'),
+   ReturnProcessing: ordersT('statusReturnProcessing'),
+   ReturnCompleted: ordersT('statusReturnCompleted'),
+   Cancelled: ordersT('statusCancelled'),
+   RefundProcessing: ordersT('statusRefundProcessing'),
+   RefundCompleted: ordersT('statusRefundCompleted'),
+   Denied: ordersT('statusDenied'),
+}
+
 function RowActions({ id }: Readonly<{ id: string }>) {
    return (
-      <Link
-         href={`/admin/orders/${id}`}
-         aria-label={ordersT('viewAction')}
-         title={ordersT('viewAction')}
+      <Button
+         size="icon"
+         variant="ghost"
+         className="text-muted-foreground hover:text-foreground"
+         asChild
       >
-         <Button size="icon" variant="ghost" className="text-muted-foreground hover:text-foreground">
+         <Link
+            href={`/admin/orders/${id}`}
+            aria-label={ordersT('viewAction')}
+            title={ordersT('viewAction')}
+         >
             <EyeIcon className="h-4 w-4" aria-hidden="true" />
-         </Button>
-      </Link>
+         </Link>
+      </Button>
    )
 }
 
-function EmptyState({ hasActiveFilters }: Readonly<{ hasActiveFilters: boolean }>) {
+function EmptyState({
+   hasActiveFilters,
+}: Readonly<{ hasActiveFilters: boolean }>) {
    if (!hasActiveFilters) {
       return (
          <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card px-6 py-14 text-center">
@@ -104,12 +144,12 @@ function EmptyState({ hasActiveFilters }: Readonly<{ hasActiveFilters: boolean }
          <p className="max-w-md text-sm leading-6 text-muted-foreground">
             {ordersT('ordersEmptyDescription')}
          </p>
-         <Link href="/admin/orders" className="mt-1">
-            <Button size="sm" variant="outline">
+         <Button size="sm" variant="outline" asChild>
+            <Link href="/admin/orders" className="mt-1">
                <XIcon className="me-1.5 h-4 w-4" aria-hidden="true" />
                {ordersT('ordersEmptyClear')}
-            </Button>
-         </Link>
+            </Link>
+         </Button>
       </div>
    )
 }
@@ -126,7 +166,7 @@ export function OrderTable({
       <>
          {/* Desktop / tablet table */}
          <div className="bg-card hidden overflow-x-auto rounded-lg border border-border md:block">
-            <table className="w-full min-w-160 text-sm">
+            <table className="w-full min-w-180 text-sm">
                <thead className="bg-secondary/50">
                   <tr>
                      <th
@@ -157,14 +197,25 @@ export function OrderTable({
                         scope="col"
                         className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
                      >
+                        {ordersT('colStatus')}
+                     </th>
+                     <th
+                        scope="col"
+                        className="px-3 py-2.5 text-start text-2xs font-semibold text-muted-foreground"
+                     >
                         {ordersT('colActions')}
                      </th>
                   </tr>
                </thead>
                <tbody className="divide-y divide-border">
                   {data.map((item) => (
-                     <tr key={item.id} className="align-middle transition-colors hover:bg-muted/40">
-                        <td className="px-3 py-2 font-semibold">{item.number}</td>
+                     <tr
+                        key={item.id}
+                        className="align-middle transition-colors hover:bg-muted/40"
+                     >
+                        <td className="px-3 py-2 font-semibold">
+                           {item.number}
+                        </td>
                         <td className="px-3 py-2 tabular-nums text-muted-foreground">
                            {item.date}
                         </td>
@@ -175,6 +226,9 @@ export function OrderTable({
                            <PaymentCell isPaid={item.isPaid} />
                         </td>
                         <td className="px-3 py-2">
+                           <StatusCell status={item.status} />
+                        </td>
+                        <td className="w-16 px-3 py-2">
                            <RowActions id={item.id} />
                         </td>
                      </tr>
@@ -192,7 +246,9 @@ export function OrderTable({
                >
                   <div className="min-w-0 flex-1">
                      <div className="flex items-start justify-between gap-2">
-                        <span className="text-sm font-semibold">{item.number}</span>
+                        <span className="text-sm font-semibold">
+                           {item.number}
+                        </span>
                         <span className="text-2xs tabular-nums text-muted-foreground">
                            {item.date}
                         </span>
@@ -201,7 +257,10 @@ export function OrderTable({
                         <span className="whitespace-nowrap tabular-nums text-sm font-semibold">
                            {item.payable}
                         </span>
-                        <PaymentCell isPaid={item.isPaid} />
+                        <div className="flex flex-wrap items-center gap-1.5">
+                           <PaymentCell isPaid={item.isPaid} />
+                           <StatusCell status={item.status} />
+                        </div>
                      </div>
                   </div>
                   <RowActions id={item.id} />

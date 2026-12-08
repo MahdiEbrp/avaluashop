@@ -599,9 +599,9 @@ function CheckoutContent() {
             <Card>
                <CardContent className="space-y-4 p-6 text-center">
                   <h1 className="text-xl font-bold">{t('loginPrompt')}</h1>
-                  <Link href="/login">
-                     <Button className="w-full">{t('loginButton')}</Button>
-                  </Link>
+                  <Button className="w-full" asChild>
+                     <Link href="/login">{t('loginButton')}</Link>
+                  </Button>
                </CardContent>
             </Card>
          </div>
@@ -620,9 +620,9 @@ function CheckoutContent() {
                   <p className="text-sm text-muted-foreground">
                      {t('paymentConfirmedDesc')}
                   </p>
-                  <Link href="/">
-                     <Button className="w-full">{t('backToShop')}</Button>
-                  </Link>
+                  <Button className="w-full" asChild>
+                     <Link href="/">{t('backToShop')}</Link>
+                  </Button>
                </CardContent>
             </Card>
          </div>
@@ -635,9 +635,9 @@ function CheckoutContent() {
             <Card>
                <CardContent className="space-y-4 p-6 text-center">
                   <h1 className="text-xl font-bold">{t('emptyCartHeading')}</h1>
-                  <Link href="/products">
-                     <Button>{t('browseProducts')}</Button>
-                  </Link>
+                  <Button asChild>
+                     <Link href="/products">{t('browseProducts')}</Link>
+                  </Button>
                </CardContent>
             </Card>
          </div>
@@ -868,26 +868,24 @@ function CheckoutContent() {
                </CardHeader>
                <CardContent className="space-y-4">
                   <div className="space-y-3">
-                      {(cart.items as readonly CartLine[]).map((item) => (
-                         <div
-                            /* Two variants of one product are two summary
+                     {(cart.items as readonly CartLine[]).map((item) => (
+                        <div
+                           /* Two variants of one product are two summary
                                lines — key by product+variant. */
-                            key={`${item.productId}:${item.variantId ?? ''}`}
-                            className="flex justify-between gap-3 text-sm"
-                         >
-                            <span>
-                               {item.variant?.title
-                                  ? `${item.product.title} — ${item.variant.title}`
-                                  : item.product.title}{' '}
-                               × {money.format(item.count)}
-                            </span>
-                            <span className="whitespace-nowrap">
-                               {toman(
-                                  item.count * lineUnitSale(item).price
-                               )}
-                            </span>
-                         </div>
-                      ))}
+                           key={`${item.productId}:${item.variantId ?? ''}`}
+                           className="flex justify-between gap-3 text-sm"
+                        >
+                           <span>
+                              {item.variant?.title
+                                 ? `${item.product.title} — ${item.variant.title}`
+                                 : item.product.title}{' '}
+                              × {money.format(item.count)}
+                           </span>
+                           <span className="whitespace-nowrap">
+                              {toman(item.count * lineUnitSale(item).price)}
+                           </span>
+                        </div>
+                     ))}
                   </div>
                   <div className="space-y-2 border-t pt-3 text-sm">
                      <div className="space-y-1">

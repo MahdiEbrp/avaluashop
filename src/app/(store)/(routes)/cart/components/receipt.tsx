@@ -19,9 +19,7 @@ export function Receipt() {
    const { authenticated } = useAuthenticated()
    const { loading, cart } = useCartContext()
    const items: readonly LocalCartItem[] =
-      isVariableValid(cart) && isVariableValid(cart.items)
-         ? cart.items
-         : []
+      isVariableValid(cart) && isVariableValid(cart.items) ? cart.items : []
 
    const formatPrice = (value: number) =>
       commonT('toman', { amount: toman.format(Math.round(value)) })
@@ -74,17 +72,16 @@ export function Receipt() {
          </CardContent>
          <Separator />
          <CardFooter className="p-4">
-            <Link
-               /* Return the shopper straight to checkout after signing in. */
-               href={authenticated ? '/checkout' : '/login?next=%2Fcheckout'}
-               className="w-full"
-            >
-               <Button disabled={loading || !hasItems} className="w-full">
+            <Button disabled={loading || !hasItems} className="w-full" asChild>
+               <Link /* Return the shopper straight to checkout after signing in. */
+                  href={authenticated ? '/checkout' : '/login?next=%2Fcheckout'}
+                  className="w-full"
+               >
                   {authenticated
                      ? t('continueToShipping')
                      : t('loginToContinue')}
-               </Button>
-            </Link>
+               </Link>
+            </Button>
          </CardFooter>
       </Card>
    )

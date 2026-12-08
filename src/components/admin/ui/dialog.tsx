@@ -44,7 +44,13 @@ const DialogContent = React.forwardRef<
                It used to slide in from the left, which is wrong in RTL and
                also wrong in a centred modal: the motion fought the position. */
             className={cn(
-               'bg-popover text-popover-foreground shadow-popover fixed start-1/2 top-1/2 z-50 grid w-full max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-3xl border border-border p-6',
+               /* `left-1/2` + `-translate-x-1/2`, not the logical pair: in RTL
+                  `start-1/2` resolves to `right: 50%`, while `-translate-x-1/2`
+                  stays physical, so the two pushed in the same direction and the
+                  dialog sat half a width past centre. Physical centring is
+                  direction-agnostic, which is exactly what a centred modal
+                  wants. */
+               'bg-popover text-popover-foreground shadow-popover fixed left-1/2 top-1/2 z-50 grid w-full max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-3xl border border-border p-6',
                'mx-4 sm:mx-0',
                'max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:mx-0 max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none',
                'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
@@ -72,10 +78,7 @@ const DialogHeader = ({
    ...props
 }: React.HTMLAttributes<HTMLDivElement>) => (
    <div
-      className={cn(
-         'flex flex-col gap-1.5 text-start',
-         className
-      )}
+      className={cn('flex flex-col gap-1.5 text-start', className)}
       {...props}
    />
 )
@@ -101,10 +104,7 @@ const DialogTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
    <DialogPrimitive.Title
       ref={ref}
-      className={cn(
-         'text-lg font-semibold',
-         className
-      )}
+      className={cn('text-lg font-semibold', className)}
       {...props}
    />
 ))
