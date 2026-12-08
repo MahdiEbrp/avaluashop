@@ -22,6 +22,9 @@ export const PROVIDER_SELECT = {
    description: true,
    websiteUrl: true,
    isActive: true,
+   /* The panel has to show which adapter is serving a row, and the write paths
+      need it to know whether a key is required at all — a fake has none. */
+   mode: true,
    settings: true,
    credentialsEncrypted: true,
    credentialsUpdatedAt: true,
@@ -75,6 +78,9 @@ export interface ProviderRow {
    description: string | null
    websiteUrl: string | null
    isActive: boolean
+   /* Optional because a form test builds a row by hand and `mode` is only read by
+      the write paths that need it; every real query selects it. */
+   mode?: string
    settings: unknown
    credentialsEncrypted: string | null
    credentialsUpdatedAt: Date | null
@@ -90,6 +96,7 @@ export function serializeProvider(row: ProviderRow) {
       description: row.description,
       websiteUrl: row.websiteUrl,
       isActive: row.isActive,
+      mode: row.mode,
       sandbox: isSandboxEnabled(providerSettings(row.settings)),
       credentialsConfigured: credentialsReadable(row.credentialsEncrypted),
       credentialsUpdatedAt: row.credentialsUpdatedAt,

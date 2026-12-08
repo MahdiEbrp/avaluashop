@@ -220,15 +220,17 @@ async function signInAdmin() {
 async function enableFakeProviders() {
    console.log('\nproviders')
 
-   const email = await req('/api/admin/mail-settings', {
-      method: 'PUT',
-      body: { mode: 'Fake' },
-   })
-   /* The endpoint may not exist yet in this build; the direct write below is the
-     fallback and is a state change the admin UI makes too. */
-   if (email.status >= 400) {
-      await query(`update "MailSetting" set mode = 'Fake' where id = 'default'`)
-   }
+   /* An upsert, not an update. A fresh install has **no** `MailSetting` row — the
+      wizard only writes one if the operator configured SMTP — and `update` on a
+      missing row changes nothing and reports success. The screen then showed
+      «smtp» next to a fake SMS adapter, which read as the feature being broken.
+      `mode` is the only column that matters here; the address fields stay null
+      because a fake never dials one. */
+   await query(
+      `insert into "MailSetting" (id, mode, secure, "updatedAt")
+       values ('default', 'Fake', true, now())
+       on conflict (id) do update set mode = 'Fake', "updatedAt" = now()`
+   )
    report(true, 'email adapter → fake')
 
    await query(
@@ -1408,6 +1410,15 @@ async function seedOtpCapture() {
          'the stored OTP is readable from its captured message'
       )
 
+      /* Refreshed to now, so it sits at the top of the inbox on this run too. The
+         message is the same one the app sent; only its position in the log
+         changes, and the position is what makes it findable. */
+      await query(
+         `update "CapturedMessage" set "createdAt" = now()
+           where channel = 'sms' and recipient = $1 and template = '100000'`,
+         [phone]
+      )
+
       return
    }
 
@@ -1461,6 +1472,13 @@ async function seedEmailCapture() {
       return
    }
 
+   /* `createdAt` is refreshed on a re-run rather than the row being duplicated:
+      the screen is a log, but a fixture that appends the same sample mail every
+      run would slowly bury the real ones it is meant to demonstrate. */
+   await query(
+      `delete from "CapturedMessage" where channel = 'email' and template = 'order' and recipient = $1`,
+      ['customer@example.test']
+   )
    await query(
       `insert into "CapturedMessage" (id, channel, recipient, subject, body, template, "createdAt")
        values ($1, 'email', $2, $3, $4, 'order', now())`,
@@ -1490,8 +1508,6 @@ async function main() {
 
    await enableFakeProviders()
    await seedCatalogue()
-   await seedOtpCapture()
-   await seedEmailCapture()
    const customers = await seedCustomers()
    await seedCoupons()
    await seedContent()
@@ -1504,6 +1520,13 @@ async function main() {
    await seedFulfilment()
    await seedEdgeState()
    await seedStatusCoverage(customers)
+
+   /* Last, on purpose. The inbox sorts newest first and the seed has just written
+      a dozen order confirmations; capturing the login code and the one email
+      before them buried both below the fold of a screen whose only reason to exist
+      is that they be findable. */
+   await seedOtpCapture()
+   await seedEmailCapture()
 
    const summary = await query(
       `select

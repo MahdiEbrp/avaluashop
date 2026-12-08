@@ -20,6 +20,9 @@ test('the menu is grouped by intent, with the dashboard standing alone first', (
       'shipping',
       'tax',
       'gateways',
+      /* Sits beside the gateways it configures: the captured-messages screen is
+         where a fake SMS or email adapter's output is read. */
+      'notifications',
       'settings',
    ])
 

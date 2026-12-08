@@ -61,9 +61,15 @@ export async function PATCH(req: Request, { params }: Context) {
       }
 
       const nextActive = input.isActive ?? existing.isActive
-      /* Switching a gateway on requires a key the server can actually
-         decrypt; switching it off never does. */
-      if (nextActive && !credentialsReadable(credentialsEncrypted)) {
+      /* Switching a live gateway on requires a key the server can actually
+         decrypt; switching it off never does. A fake has no key by design, so it
+         is exempt — the same rule `POST` applies, for the same reason: without it
+         the local gateway cannot be switched on at all. */
+      if (
+         nextActive &&
+         existing.mode === 'Live' &&
+         !credentialsReadable(credentialsEncrypted)
+      ) {
          return credentialRejection()
       }
 

@@ -20,6 +20,9 @@ function providerRow(over: Record<string, unknown> = {}) {
       description: 'درگاه پرداخت',
       websiteUrl: 'https://tabapay.ir',
       isActive: false,
+      /* Which adapter serves the row. The write paths read it to decide whether a
+         merchant key is required at all — a fake has none. */
+      mode: 'Live',
       settings: { sandbox: true },
       credentialsEncrypted: null as string | null,
       credentialsUpdatedAt: null,
@@ -27,9 +30,21 @@ function providerRow(over: Record<string, unknown> = {}) {
    }
 }
 
+/**
+ * A valid create.
+ *
+ * `code` became **required** in this task: a row without one is a row no adapter
+ * can serve, and the admin panel used to be able to write exactly that — which is
+ * the `code: null` bug. `mode` defaults to Live, so a live gateway needs nothing
+ * extra.
+ */
 const validBody = {
    title: 'زرین‌پال',
    sandbox: true,
+   code: 'tabapay',
+   /* A Live provider needs a key to seal. `mode` defaults to Live, so this is
+      the minimum a real create carries. */
+   merchantKey: 'merchant-secret',
 }
 
 beforeEach(() => {
@@ -114,21 +129,59 @@ describe('POST /api/admin/payment-providers', () => {
       expect(response.status).toBe(401)
    })
 
-   it('creates an inactive provider without claiming the stable code', async () => {
+   it('claims the stable code the operator chose, and the mode', async () => {
+      /* This test used to assert `code: null` — it was pinning the bug. A row
+         with no code is invisible to `resolvePaymentAdapter`, so a shop created
+         through the panel could list a provider and still be unable to take a
+         payment. `code` is required now, and the write path stores it. */
       const response = await POST(json(validBody, ADMIN))
 
       expect(response.status).toBe(201)
       const call = prismaMock.paymentProvider.create.mock.calls[0]?.[0] as {
          data: Record<string, unknown>
       }
-      /* Only a provider with a registered adapter may carry `code`; a custom
-         row with `tabapay` would hijack settings resolution. */
       expect(call.data).toMatchObject({
          title: 'زرین‌پال',
          isActive: false,
-         code: null,
+         code: 'tabapay',
+         /* Defaulted, not required from the client: creating a provider should
+            not force a decision about fakes. */
+         mode: 'Live',
          settings: { sandbox: true },
       })
+   })
+
+   it('rejects a create with no code at all', async () => {
+      /* The refusal that closes the gap at the write path rather than relying on
+         a later resolver to notice. */
+      const noCode = { ...validBody } as Record<string, unknown>
+      delete noCode.code
+
+      const response = await POST(json(noCode, ADMIN))
+
+      expect(response.status).toBe(400)
+      expect(prismaMock.paymentProvider.create).not.toHaveBeenCalled()
+   })
+
+   it('rejects a code with no registered adapter', async () => {
+      const response = await POST(json({ ...validBody, code: 'zarinpal' }, ADMIN))
+
+      expect(response.status).toBe(400)
+      expect(prismaMock.paymentProvider.create).not.toHaveBeenCalled()
+   })
+
+   it('accepts the fake code with no merchant key', async () => {
+      /* The fake has no credentials to seal, so demanding one would make the
+         local gateway impossible to configure through the panel. */
+      const response = await POST(
+         json({ ...validBody, code: 'fake', mode: 'Fake', sandbox: true }, ADMIN)
+      )
+
+      expect(response.status).toBe(201)
+      const call = prismaMock.paymentProvider.create.mock.calls[0]?.[0] as {
+         data: Record<string, unknown>
+      }
+      expect(call.data).toMatchObject({ code: 'fake', mode: 'Fake' })
    })
 
    it('seals a typed merchant key', async () => {
@@ -142,14 +195,50 @@ describe('POST /api/admin/payment-providers', () => {
       expect(call.data.credentialsUpdatedAt).toBeInstanceOf(Date)
    })
 
-   it('refuses to activate a provider with no key', async () => {
-      const response = await POST(json({ ...validBody, isActive: true }, ADMIN))
+   it('refuses to activate a live provider with no key', async () => {
+      /* `validBody` now carries a key (a Live provider needs one), so the fixture
+         has to drop the field entirely — `merchantKey` is `.optional()`, not
+         nullable, and `null` is a schema failure rather than the refusal under
+         test. */
+      const noKey = { ...validBody } as Record<string, unknown>
+      delete noKey.merchantKey
+      const response = await POST(json({ ...noKey, isActive: true }, ADMIN))
 
       expect(response.status).toBe(400)
       await expect(response.json()).resolves.toEqual({
          message: 'GATEWAY_CREDENTIALS_REQUIRED_OR_ENCRYPTION_KEY_INVALID',
       })
       expect(prismaMock.paymentProvider.create).not.toHaveBeenCalled()
+   })
+
+   it('activates the fake with no key at all', async () => {
+      /* The refusal above is for a *live* gateway. A fake never leaves the
+         process, so it has nothing to seal — and requiring a key would make the
+         local gateway impossible to switch on from the panel, which is the one
+         thing this row exists to do. */
+      const response = await POST(
+         json(
+            {
+               title: 'درگاه آزمایشی',
+               sandbox: true,
+               code: 'fake',
+               mode: 'Fake',
+               isActive: true,
+            },
+            ADMIN
+         )
+      )
+
+      expect(response.status).toBe(201)
+      const call = prismaMock.paymentProvider.create.mock.calls[0]?.[0] as {
+         data: Record<string, unknown>
+      }
+      expect(call.data).toMatchObject({
+         code: 'fake',
+         mode: 'Fake',
+         isActive: true,
+         credentialsEncrypted: null,
+      })
    })
 
    it('refuses to seal a key when the server has no encryption key', async () => {
@@ -319,6 +408,27 @@ describe('PATCH /api/admin/payment-providers/[providerId]', () => {
       }
       expect(call_.data.credentialsEncrypted).toBe(stored)
     })
+
+   it('activates the fake with no stored key', async () => {
+      /* The panel's own switch for the local gateway. Without the exemption it
+         answers 400 here, and a development install cannot turn the fake on at
+         all — the one flow this whole feature exists for. */
+      prismaMock.paymentProvider.findUnique.mockResolvedValue(
+         providerRow({ code: 'fake', mode: 'Fake', credentialsEncrypted: null })
+      )
+
+      const response = await PATCH(
+         json({ isActive: true }, ADMIN),
+         call({ providerId: 'gw1' })
+      )
+
+      expect(response.status).toBe(200)
+      expect(prismaMock.paymentProvider.update).toHaveBeenCalledWith(
+         expect.objectContaining({
+            data: expect.objectContaining({ isActive: true }),
+         })
+      )
+   })
 
    it('refuses to activate a provider whose stored key is unreadable', async () => {
       prismaMock.paymentProvider.findUnique.mockResolvedValue(

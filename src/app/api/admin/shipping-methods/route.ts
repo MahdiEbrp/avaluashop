@@ -126,6 +126,9 @@ export async function POST(req: Request) {
                input.type === 'Free' || input.type === 'CarrierCalculated'
                   ? 0
                   : input.amount,
+            /* Absent, `null` and a blank string all mean "this method has no
+               description", and the column stores `null` for that rather than an
+               empty string. */
             description: input.description || null,
             freeAbove: input.type === 'FreeAbove' ? input.freeAbove : null,
             allowedCities: [

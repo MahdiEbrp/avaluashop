@@ -37,9 +37,11 @@ export interface EmailProvider {
 
 /* A stalled SMTP server must not hold a request (or a cron run) open until the
    platform kills it. */
-const CONNECTION_TIMEOUT_MS = 10_000
-const GREETING_TIMEOUT_MS = 10_000
-const SOCKET_TIMEOUT_MS = 20_000
+/* Exported so a test can assert the bounds without restating them — a test that
+   hard-codes 10_000 only proves the number was typed twice. */
+export const CONNECTION_TIMEOUT_MS = 10_000
+export const GREETING_TIMEOUT_MS = 10_000
+export const SOCKET_TIMEOUT_MS = 20_000
 
 /**
  * The one place where a Nodemailer transport is built. Every send in the

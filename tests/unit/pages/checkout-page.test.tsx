@@ -82,6 +82,23 @@ const address = {
    postalCode: '1234567890',
 }
 
+/* The minimum the checkout's `isShippingMethod` guard accepts, plus the fields
+   the option renders. */
+const shippingMethod = {
+   id: 'sm1',
+   code: 'flat',
+   title: 'پیک',
+   description: null,
+   type: 'FlatRate',
+   amount: 30_000,
+   freeAbove: null,
+   allowedCities: [],
+   carrier: null,
+   carrierRateAvailable: false,
+   available: true,
+   unavailableReason: null,
+}
+
 const jsonResponse = (body: unknown, status = 200) =>
    Response.json(body, {
       status,
@@ -1096,6 +1113,41 @@ describe('checkout — defensive branches', () => {
       await act(async () => {
          release(jsonResponse([address]))
          await pending
+      })
+
+      expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+   })
+
+   it('cancels a shipping-methods lookup that resolves after unmount', async () => {
+      /* The shipping fetch is the last awaited thing before two pieces of state
+         are written. A customer who navigates away while it is in flight must not
+         have those writes land on an unmounted tree. */
+      let releaseShipping: (value: Response) => void = noop
+      const pendingShipping = new Promise<Response>((resolve) => {
+         releaseShipping = resolve
+      })
+
+      vi.stubGlobal(
+         'fetch',
+         vi.fn((url: string) => {
+            if (url.startsWith('/api/shipping-methods')) return pendingShipping
+            if (url === '/api/store-settings')
+               return Promise.resolve(jsonResponse({ taxEnabled: false }))
+
+            return Promise.resolve(jsonResponse([address]))
+         })
+      )
+
+      const { unmount } = render(<CheckoutPage />)
+      await act(async () => {
+         await Promise.resolve()
+      })
+      unmount()
+
+      /* Resolving after unmount must not warn or throw. */
+      await act(async () => {
+         releaseShipping(jsonResponse([shippingMethod]))
+         await pendingShipping
       })
 
       expect(screen.queryByRole('radio')).not.toBeInTheDocument()

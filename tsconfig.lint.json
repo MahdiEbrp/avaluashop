@@ -1,15 +1,22 @@
 {
+   /* The one project typed linting reads.
+    *
+    * It is not the root `tsconfig.json` because `next build` must not typecheck
+    * `tests`, and it is not a second project beside it because two programs over
+    * the same ~3,000 files was the reason linting was unusably slow. `src` is
+    * included so a test can be checked against the code it imports without
+    * building that code twice.
+    */
    "extends": "./tsconfig.json",
    "compilerOptions": {
       "types": ["vitest/globals"]
    },
    "include": [
       "next-env.d.ts",
-      "vitest.config.mts",
-      "tests/**/*.ts",
-      "tests/**/*.tsx",
       "src/**/*.ts",
-      "src/**/*.tsx"
+      "src/**/*.tsx",
+      "tests/**/*.ts",
+      "tests/**/*.tsx"
    ],
    "exclude": ["node_modules"]
 }

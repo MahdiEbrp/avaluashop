@@ -25,19 +25,15 @@ import tseslint from 'typescript-eslint'
    tsconfig at the repo root automatically. */
 const TS_FILES = ['**/*.{ts,tsx}']
 const typed = [
+   /* One program for the whole repository, `tests` included.
+      `tsconfig.lint.json` already listed `src/**` alongside `tests/**`, so the
+      old split — `projectService` for the app and a second `project` for the
+      tests — built two overlapping programs over ~3,000 files each and paid for
+      the generated Prisma types twice. Pointing every lintable file at the one
+      config halves that, and it is why `npm run lint` no longer takes half an
+      hour on a two-core box. */
    {
       files: TS_FILES,
-      languageOptions: {
-         parserOptions: {
-            projectService: true,
-            tsconfigRootDir: import.meta.dirname,
-         },
-      },
-   },
-   /* `tests` is excluded from the root tsconfig so `next build` does not
-      typecheck it; typed linting still needs a project that includes them. */
-   {
-      files: ['tests/**/*.{ts,tsx}'],
       languageOptions: {
          parserOptions: {
             projectService: false,

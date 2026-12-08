@@ -5,7 +5,10 @@ import {
    isTabapayAmountValid,
    validateTabapayConfiguration,
 } from '@/lib/payments/tabapay'
-import { resolvePaymentAdapter } from '@/lib/providers/payment'
+import {
+   resolvePaymentAdapter,
+   type PaymentAdapter,
+} from '@/lib/providers/payment'
 import prisma from '@/lib/prisma'
 import {
    CHECKOUT_POLICY,
@@ -190,6 +193,77 @@ async function handleCreateFailure(
    )
 }
 
+/**
+ * Decide which adapter serves this shop, and whether it is usable right now.
+ *
+ * An unusable gateway is answered here rather than inside `POST` for two reasons:
+ * it keeps the handler readable, and it puts the one interesting rule — a
+ * customer who already has a redirect still gets it, even after the merchant key
+ * broke — next to the code that applies it instead of buried in a `catch`.
+ */
+async function prepareAdapter(
+   orderId: string,
+   userId: string
+): Promise<
+   | {
+        kind: 'ready'
+        resolved: { adapter: PaymentAdapter; providerId: string }
+     }
+   | { kind: 'rejected'; response: NextResponse }
+> {
+   /* Which adapter serves this shop is a stored row. `null` means no active
+      provider with a registered adapter — a configuration error, not a reason to
+      create one (creating by title once produced a second, credential-less
+      provider that shadowed the configured one). */
+   const resolved = await resolvePaymentAdapter()
+   if (!resolved) {
+      return {
+         kind: 'rejected',
+         response: NextResponse.json(
+            { message: 'PAYMENT_NOT_CONFIGURED' },
+            { status: 503 }
+         ),
+      }
+   }
+
+   /* The gateway's own configuration check still runs for `tabapay`, so a missing
+      or unreadable merchant key keeps answering the same code it always did. The
+      fake has no credentials to validate. */
+   if (resolved.adapter.code !== 'tabapay') return { kind: 'ready', resolved }
+
+   try {
+      await validateTabapayConfiguration()
+
+      return { kind: 'ready', resolved }
+   } catch {
+      /* A redirect created before the configuration broke is still good.
+         Returning it means a reload does not fail on a fault that only affects
+         *new* transactions. */
+      const reusable = await prisma.payment.findFirst({
+         where: { orderId, userId, isSuccessful: false, status: 'Processing' },
+         select: { paymentUrl: true, refId: true },
+      })
+
+      if (reusable?.paymentUrl && !reusable.refId.startsWith('pending:')) {
+         return {
+            kind: 'rejected',
+            response: NextResponse.json({ paymentUrl: reusable.paymentUrl }),
+         }
+      }
+
+      /* The existing code and message, unchanged: a client already branches on
+         `TABAPAY_NOT_CONFIGURED`, and a generic replacement would be a silent API
+         break for a fault that has nothing to do with fakes. */
+      return {
+         kind: 'rejected',
+         response: NextResponse.json(
+            { message: 'TABAPAY_NOT_CONFIGURED' },
+            { status: 503 }
+         ),
+      }
+   }
+}
+
 export async function POST(req: Request) {
    let orderId: string | undefined
    let paymentId: string | undefined
@@ -250,23 +324,9 @@ export async function POST(req: Request) {
          )
       }
 
-      /* Which adapter serves this shop is a stored row. `null` means no active
-         provider with a registered adapter — a configuration error, not a
-         reason to create one (creating by title once produced a second,
-         credential-less provider that shadowed the configured one). */
-      const resolved = await resolvePaymentAdapter()
-      if (!resolved) return NextResponse.json({ message: 'PAYMENT_NOT_CONFIGURED' }, { status: 503 })
-
-      /* The gateway's own configuration check still runs for `tabapay`, so a
-         missing or unreadable merchant key keeps answering the same code it
-         always did. The fake has no credentials to validate. */
-      if (resolved.adapter.code === 'tabapay') {
-         try {
-            await validateTabapayConfiguration()
-         } catch {
-            return NextResponse.json({ message: 'PAYMENT_NOT_CONFIGURED' }, { status: 503 })
-         }
-      }
+      const prepared = await prepareAdapter(orderId, userId)
+      if (prepared.kind !== 'ready') return prepared.response
+      const resolved = prepared.resolved
 
       const reservation = await reservePayment(orderId, userId, resolved.providerId)
       if (reservation.kind !== 'created') {

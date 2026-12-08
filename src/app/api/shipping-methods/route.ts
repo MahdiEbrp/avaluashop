@@ -47,14 +47,13 @@ export async function GET(req: Request) {
          caller guess which methods are cheap. */
       const quotes = await Promise.all(
          methods.map((method) => {
-            /* Resolved once into a local: calling the helper in the condition and
-               again in the value means two adapter constructions and a non-null
-               assertion to convince the compiler they agree. */
-            const provider = carrierProviderFor(method.carrier)
+            /* Bound to a local first: `method.carrier` appears in both the
+               condition and the value, and narrowing does not survive into the
+               object literal otherwise. */
+            const row = method.carrier
+            const provider = carrierProviderFor(row)
             const carrier =
-               provider && method.carrier
-                  ? { code: method.carrier.code, provider }
-                  : null
+               provider && row ? { code: row.code, provider } : null
 
             return quoteShippingWithCarrier({ ...method, carrier }, city, 0)
          })

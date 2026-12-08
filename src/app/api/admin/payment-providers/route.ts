@@ -2,7 +2,6 @@ import {
    PROVIDER_SELECT,
    type ProviderRow,
    credentialRejection,
-   credentialsReadable,
    sealMerchantKey,
    serializeProvider,
 } from '@/lib/admin/payment-providers'
@@ -80,13 +79,12 @@ export async function POST(req: Request) {
       if (input.merchantKey && credentialsEncrypted === null) {
          return credentialRejection()
       }
-      if (
-         input.isActive &&
-         needsCredentials &&
-         !credentialsReadable(credentialsEncrypted)
-      ) {
-         return credentialRejection()
-      }
+      /* No third check here. A key that sealed is a key that reads: both go
+         through the same `encryptionKey()`, so "sealed but unreadable" cannot
+         happen on the create path — the earlier `credentialsEncrypted === null`
+         check is what catches a missing or broken server key. Re-asking the
+         question produced an unreachable branch, and an active *fake* row (which
+         has no key by design) must not be refused by it. */
 
       const provider = await prisma.paymentProvider.create({
          data: {

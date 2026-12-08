@@ -6,6 +6,7 @@ import messages from '@/message/fa.json'
 import { format } from 'date-fns-jalali'
 import { faIR } from 'date-fns-jalali/locale'
 import { createTranslator } from 'next-intl'
+import Link from 'next/link'
 
 const t = createTranslator({
    locale: 'fa',
@@ -27,7 +28,44 @@ export const dynamic = 'force-dynamic'
  * "what did the customer actually receive?". The channel is a badge, not a
  * filter, until the list is long enough to need one.
  */
-export default async function AdminNotificationsPage() {
+/**
+ * The readable text of a message body.
+ *
+ * The email fake stores the whole HTML document — that is what a real send
+ * carries, and truncating it at the adapter would hide the layout bugs this screen
+ * exists to reveal. Rendering it raw shows `<div dir="rtl" style=…>` in the list,
+ * which reads as a bug in the screen rather than as an HTML body.
+ *
+ * Stripped without a regex on purpose: a pattern like `/<[^>]+>/` against a body
+ * an operator does not control is super-linear backtracking waiting to happen, and
+ * the linter is right to refuse it. Splitting on `<` is linear and does the job.
+ */
+function plainText(body: string) {
+   if (!body.includes('<')) return body
+
+   const text = body
+      .split('<')
+      /* The first fragment is any text before the first tag; every later one
+         starts inside a tag, so the tag name and attributes are dropped. */
+      .map((fragment, index) => (index === 0 ? fragment : fragment.slice(fragment.indexOf('>') + 1)))
+      .join(' ')
+      /* An entity-encoded angle bracket is text, not markup. */
+      .replaceAll('&nbsp;', ' ')
+      .replaceAll('&amp;', '&')
+
+   return text.split(/\s+/).filter(Boolean).join(' ')
+}
+
+interface AdminNotificationsPageProps {
+   readonly searchParams: Promise<{ channel?: string }>
+}
+
+export default async function AdminNotificationsPage({
+   searchParams,
+}: Readonly<AdminNotificationsPageProps>) {
+   const { channel } = await searchParams
+   const shown = channel === 'sms' || channel === 'email' ? channel : null
+
    const [smsProvider, emailProvider, sms, email] = await Promise.all([
       resolveSmsProvider(),
       resolveEmailProvider(),
@@ -41,7 +79,9 @@ export default async function AdminNotificationsPage() {
          access a narrowing problem for no benefit. */
       ...sms.map((row) => ({ ...row, channel: 'sms' as const, subject: null })),
       ...email.map((row) => ({ ...row, channel: 'email' as const })),
-   ].toSorted((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+   ]
+      .filter((message) => shown === null || message.channel === shown)
+      .toSorted((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
 
    const bothFake = smsProvider.name === 'fake' && emailProvider.name === 'fake'
 
@@ -70,6 +110,32 @@ export default async function AdminNotificationsPage() {
                <p className="text-muted-foreground mt-3">{t('liveNote')}</p>
             )}
          </div>
+
+         {/* Two channels, one list until it outgrew a screen: a shop that has
+            just placed a dozen orders has a dozen confirmation SMS and one
+            login code, and the code is the thing being looked for. */}
+         <nav className="flex flex-wrap gap-2" aria-label={t('filterAria')}>
+            {(
+               [
+                  [null, t('all')],
+                  ['sms', t('onlySms')],
+                  ['email', t('onlyEmail')],
+               ] as const
+            ).map(([value, label]) => (
+               <Link
+                  key={label}
+                  href={value ? `?channel=${value}` : '?'}
+                  aria-current={shown === value ? 'page' : undefined}
+                  className={
+                     shown === value
+                        ? 'bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm'
+                        : 'border-border hover:bg-secondary rounded-md border px-3 py-1.5 text-sm'
+                  }
+               >
+                  {label}
+               </Link>
+            ))}
+         </nav>
 
          {messagesAll.length === 0 ? (
             <div className="text-muted-foreground rounded-lg border border-dashed p-10 text-center text-sm">
@@ -108,7 +174,11 @@ export default async function AdminNotificationsPage() {
                            )}
                         </time>
                      </div>
-                     <p className="text-sm break-words">{message.body}</p>
+                     <p className="text-sm break-words">
+                        {message.channel === 'email'
+                           ? plainText(message.body)
+                           : message.body}
+                     </p>
                   </li>
                ))}
             </ul>

@@ -50,6 +50,13 @@ beforeEach(() => {
    silenceConsole()
    prismaMock.order.findFirst.mockResolvedValue(order)
    prismaMock.payment.findFirst.mockResolvedValue(null)
+   /* Resolution goes through `resolvePaymentAdapter`, which reads the whole
+      active list and picks by `code` — not `findUnique` by a hard-coded code.
+      The fixture is the row that resolver returns, plus the same row again for
+      the in-transaction re-check. */
+   prismaMock.paymentProvider.findMany.mockResolvedValue([
+      { id: 'provider-1', code: 'tabapay', mode: 'Live' },
+   ])
    prismaMock.paymentProvider.findUnique.mockResolvedValue({
       id: 'provider-1',
       isActive: true,
@@ -168,9 +175,13 @@ describe('POST /api/payments/tabapay', () => {
       expect(prismaMock.payment.create).not.toHaveBeenCalled()
    })
 
-   it('answers 503 and releases when the gateway loses its configuration mid-request', async () => {
-      /* Configuration can disappear between the pre-check and the locked
-         section; the row is not created yet, so only the order is released. */
+   it('answers 503 before reserving anything when the gateway is not configured', async () => {
+      /* The configuration check moved *out* of the reservation transaction on
+         purpose: it reads settings over a second connection, and doing that
+         inside an open interactive transaction waits on the connection the
+         transaction itself holds until the timeout kills it.
+         The consequence is visible here — nothing is reserved, so there is
+         nothing to release. The caller sees the same 503 and the same code. */
       vi.mocked(validateTabapayConfiguration).mockImplementation(() => {
          throw new Error('TABAPAY_NOT_CONFIGURED')
       })
@@ -181,7 +192,7 @@ describe('POST /api/payments/tabapay', () => {
       await expect(response.json()).resolves.toEqual({
          message: 'TABAPAY_NOT_CONFIGURED',
       })
-      expect(releasePendingOrder).toHaveBeenCalledWith('order-1')
+      expect(releasePendingOrder).not.toHaveBeenCalled()
       expect(prismaMock.payment.create).not.toHaveBeenCalled()
       expect(createTabapayPayment).not.toHaveBeenCalled()
    })
@@ -218,6 +229,22 @@ describe('POST /api/payments/tabapay', () => {
       })
    })
 
+   it('answers 503 when no active provider has a registered adapter', async () => {
+      /* The resolver skipping every row — unknown codes, or all of them switched
+         off — is a configuration error, and the customer gets the same 503 as a
+         missing merchant key. Anything else would either take a payment through a
+         gateway nobody configured or create a provider row on the fly. */
+      prismaMock.paymentProvider.findMany.mockResolvedValue([])
+
+      const response = await tabapayPOST(json({ orderId: 'order-1' }, USER))
+
+      expect(response.status).toBe(503)
+      await expect(response.json()).resolves.toEqual({
+         message: 'PAYMENT_NOT_CONFIGURED',
+      })
+      expect(prismaMock.payment.create).not.toHaveBeenCalled()
+   })
+
    it('answers 503 when no provider row matches the gateway code', async () => {
       prismaMock.paymentProvider.findUnique.mockResolvedValue(null)
 
@@ -230,12 +257,50 @@ describe('POST /api/payments/tabapay', () => {
    })
 
    it('resolves the provider by its stable code, never by title', async () => {
+      /* The lookup used to be `findUnique({ where: { code: 'tabapay' } })` with a
+         hard-coded constant. It is now `resolvePaymentAdapter`, which reads the
+         active rows and picks by code — but the property this test protects is
+         unchanged: the row is *found*, never created, and never matched on a
+         display title that drifts between "TabaPay" and "Tabapay". */
       await tabapayPOST(json({ orderId: 'order-1' }, USER))
 
-      expect(prismaMock.paymentProvider.findUnique).toHaveBeenCalledWith(
-         expect.objectContaining({ where: { code: 'tabapay' } })
+      expect(prismaMock.paymentProvider.findMany).toHaveBeenCalledWith(
+         expect.objectContaining({
+            where: { isActive: true, code: { not: null } },
+         })
       )
       expect(prismaMock.paymentProvider.upsert).not.toHaveBeenCalled()
+      expect(prismaMock.paymentProvider.create).not.toHaveBeenCalled()
+   })
+
+   it('skips the gateway configuration check for the fake adapter', async () => {
+      /* The fake has no credentials to validate, so `validateTabapayConfiguration`
+         must not be consulted — on a local install it would throw and turn every
+         test payment into a 503. */
+      prismaMock.paymentProvider.findMany.mockResolvedValue([
+         { id: 'provider-1', code: 'fake', mode: 'Fake' },
+      ])
+      vi.mocked(validateTabapayConfiguration).mockImplementation(() => {
+         throw new Error('TABAPAY_NOT_CONFIGURED')
+      })
+      vi.mocked(createTabapayPayment).mockResolvedValue({
+         token: 'fake_token',
+         paymentUrl: 'https://avalunashop.vercel.app/payments/fake?token=fake_token',
+      })
+
+      const response = await tabapayPOST(json({ orderId: 'order-1' }, USER))
+
+      expect(response.status).toBe(200)
+      /* The route builds the fake's URL itself and keeps the token the adapter
+         returned as the `RefId`; the customer still lands on the fake page with
+         the order and the Rial amount it has to display. */
+      const body = (await response.json()) as { paymentUrl: string }
+      const url = new URL(body.paymentUrl)
+
+      expect(url.pathname).toBe('/payments/fake')
+      expect(url.searchParams.get('order')).toBe('42')
+      expect(url.searchParams.get('amount')).toBe('120000')
+      expect(url.searchParams.get('token')).toMatch(/^fake_/)
    })
 
    it('answers 503 when the provider is switched off', async () => {
@@ -400,7 +465,7 @@ describe('POST /api/payments/tabapay', () => {
       expect(createTabapayPayment).not.toHaveBeenCalled()
    })
 
-   it('reuses an existing redirect even if gateway configuration is now missing', async () => {
+   it('reuses an existing redirect rather than re-checking configuration', async () => {
       prismaMock.payment.findFirst.mockResolvedValue({
          id: 'payment-1',
          refId: 'existing-token',
