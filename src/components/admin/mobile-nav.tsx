@@ -1,7 +1,7 @@
 'use client'
 
 import { cn } from '@/lib/utils'
-import { Menu, X } from 'lucide-react'
+import { LogOut, Menu, X } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -9,6 +9,9 @@ import * as React from 'react'
 import { createPortal } from 'react-dom'
 
 import { buildAdminNavGroups } from './nav-routes'
+import { ConfirmDialog } from './confirm-dialog'
+import { ThemePicker } from './theme-picker'
+import { useAdminLogout } from './use-admin-logout'
 import { Button } from './ui/button'
 
 const SWIPE_CLOSE_PX = 64
@@ -28,11 +31,15 @@ const SIDEBAR_PX = 280
  * its own row. Portalling to `document.body` is the fix; removing the blur would
  * trade a working panel for a worse topbar.
  */
-export function AdminMobileNav() {
+export function AdminMobileNav({
+   user,
+}: Readonly<{ user?: { name: string | null; email: string | null } }> = {}) {
    const t = useTranslations('adminNav')
    const pathname = usePathname()
    const [open, setOpen] = React.useState(false)
    const [dragX, setDragX] = React.useState(0)
+   const [logoutOpen, setLogoutOpen] = React.useState(false)
+   const { logOut, pending } = useAdminLogout()
    const startX = React.useRef<number | null>(null)
    const panelRef = React.useRef<HTMLDivElement>(null)
    const groups = buildAdminNavGroups((key) => t(key as never), pathname)
@@ -210,7 +217,59 @@ export function AdminMobileNav() {
                              </div>
                           ))}
                        </nav>
+
+                       {/* The footer the desktop sidebar has and this drawer
+                           did not: the theme picker and the way out. Both
+                           existed only in `AccountMenu`, which lives in the
+                           rail — and the rail is `max-lg:hidden`, so on a phone
+                           there was no way to change the theme or sign out at
+                           all. */}
+                       <div className="bg-card shrink-0 border-t border-border p-3">
+                          <div className="mb-1 flex items-center gap-2.5 px-1 pb-2">
+                             <span className="bg-secondary text-secondary-foreground grid size-8 shrink-0 place-items-center rounded-full text-xs font-semibold">
+                                {(user?.name ?? user?.email ?? '?')
+                                   .trim()
+                                   .charAt(0)}
+                             </span>
+                             <span className="flex min-w-0 flex-col leading-tight">
+                                <span className="truncate text-xs font-semibold">
+                                   {user?.name ?? t('panelTitle')}
+                                </span>
+                                <span className="text-muted-foreground truncate text-xs">
+                                   {user?.email ?? ''}
+                                </span>
+                             </span>
+                          </div>
+
+                          <p className="text-muted-foreground px-1 text-xs">
+                             {t('theme')}
+                          </p>
+                          <ThemePicker className="px-0 pb-0" />
+
+                          <div className="bg-border my-2 h-px" />
+
+                          <button
+                             type="button"
+                             onClick={() => {
+                                setLogoutOpen(true)
+                             }}
+                             className="text-destructive hover:bg-destructive/10 flex h-10 w-full items-center gap-2 rounded-sm px-2.5 text-xs"
+                          >
+                             <LogOut className="size-4" aria-hidden />
+                             {t('logout')}
+                          </button>
+                       </div>
                     </div>
+
+                    <ConfirmDialog
+                       open={logoutOpen}
+                       onOpenChange={setLogoutOpen}
+                       title={t('logoutConfirmTitle')}
+                       description={t('logoutConfirmDescription')}
+                       confirmLabel={t('logoutConfirmAction')}
+                       loading={pending}
+                       onConfirm={() => void logOut()}
+                    />
                  </div>,
                  document.body
               )

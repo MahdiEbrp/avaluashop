@@ -1,7 +1,17 @@
 import { AdminMobileNav } from '@/components/admin/mobile-nav'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { usePathname } from 'next/navigation'
+
+import { stubLocation } from '../support/location'
+
+const themeMock = {
+   theme: 'light',
+   resolvedTheme: 'light',
+   setTheme: vi.fn(),
+}
+
+vi.mock('next-themes', () => ({ useTheme: () => themeMock }))
 
 vi.mock('next/navigation', async (importOriginal) => {
    const actual = await importOriginal<typeof import('next/navigation')>()
@@ -20,6 +30,8 @@ describe('admin mobile navigation', () => {
    afterEach(() => {
       vi.mocked(usePathname).mockReturnValue('/')
       document.body.style.overflow = ''
+      themeMock.setTheme.mockClear()
+      themeMock.theme = 'light'
    })
 
    it('opens a modal drawer and closes it again from its own close button', async () => {
@@ -92,6 +104,115 @@ describe('admin mobile navigation', () => {
       expect(panel?.className).not.toContain('border-s')
    })
 
+   it('offers the theme picker on a phone, where the rail is hidden', async () => {
+      /* The picker lived only in the sidebar's account menu, and the sidebar is
+         `max-lg:hidden`. On a phone there was no way to change the theme at
+         all — the control did not exist, so no test could fail for it. */
+      const user = userEvent.setup()
+      render(<AdminMobileNav />)
+
+      await user.click(screen.getByRole('button', { name: 'باز کردن منو' }))
+
+      const drawer = screen.getByRole('dialog')
+      const theme = within(drawer).getByRole('group', { name: 'تغییر پوسته' })
+
+      expect(
+         within(theme).getByRole('menuitemradio', { name: 'روشن' })
+      ).toHaveAttribute('aria-checked', 'true')
+
+      await user.click(within(theme).getByRole('menuitemradio', { name: 'تیره' }))
+      expect(themeMock.setTheme).toHaveBeenCalledWith('dark')
+   })
+
+   it('marks «سیستم» when the stored choice is system, not the resolved one', async () => {
+      /* `resolvedTheme` is only ever light or dark, so comparing against it
+         left every option unchecked — the bug the sidebar had. */
+      themeMock.theme = 'system'
+      themeMock.resolvedTheme = 'dark'
+      const user = userEvent.setup()
+      render(<AdminMobileNav />)
+
+      await user.click(screen.getByRole('button', { name: 'باز کردن منو' }))
+
+      const theme = within(screen.getByRole('dialog')).getByRole('group', {
+         name: 'تغییر پوسته',
+      })
+      expect(
+         within(theme).getByRole('menuitemradio', { name: 'سیستم' })
+      ).toHaveAttribute('aria-checked', 'true')
+      expect(
+         within(theme).getByRole('menuitemradio', { name: 'تیره' })
+      ).toHaveAttribute('aria-checked', 'false')
+   })
+
+   it('shows who is signed in and asks before signing out', async () => {
+      const user = userEvent.setup()
+      render(
+         <AdminMobileNav
+            user={{ name: 'مدیر فروشگاه', email: 'admin@avalunashop.test' }}
+         />
+      )
+
+      await user.click(screen.getByRole('button', { name: 'باز کردن منو' }))
+
+      const drawer = screen.getByRole('dialog')
+      expect(within(drawer).getByText('مدیر فروشگاه')).toBeInTheDocument()
+      expect(within(drawer).getByText('admin@avalunashop.test')).toBeInTheDocument()
+
+      /* Signing out is destructive and irreversible from this screen, so it
+         goes through the same confirmation the desktop menu uses — the two must
+         not drift apart. */
+      await user.click(within(drawer).getByRole('button', { name: 'خروج' }))
+
+      expect(
+         screen.getByRole('dialog', { name: 'خروج از پنل' })
+      ).toBeInTheDocument()
+   })
+
+   it('signs out from the drawer and reloads', async () => {
+      /* The whole point of putting «خروج» here: before it, a phone had no way
+         out of the panel at all. This drives the confirmation through to the
+         request, so the shared logout hook is exercised from this surface too. */
+      const user = userEvent.setup()
+      const fetchMock = vi.fn(() =>
+         Promise.resolve(new Response('{}', { status: 200 }))
+      )
+      vi.stubGlobal('fetch', fetchMock)
+      const reload = vi.fn()
+      stubLocation({ reload })
+
+      try {
+         render(<AdminMobileNav user={{ name: 'مدیر', email: 'a@b.test' }} />)
+         await user.click(screen.getByRole('button', { name: 'باز کردن منو' }))
+         await user.click(
+            within(screen.getByRole('dialog')).getByRole('button', {
+               name: 'خروج',
+            })
+         )
+
+         const confirm = await screen.findByRole('dialog', {
+            name: 'خروج از پنل',
+         })
+         await user.click(
+            within(confirm).getByRole('button', { name: 'خروج' })
+         )
+
+         await waitFor(() => {
+            expect(fetchMock).toHaveBeenCalledWith('/api/admin/auth/logout', {
+               method: 'POST',
+               headers: { 'Content-Type': 'application/json' },
+               body: '{}',
+               cache: 'no-store',
+            })
+         })
+         await waitFor(() => {
+            expect(reload).toHaveBeenCalled()
+         })
+      } finally {
+         vi.unstubAllGlobals()
+      }
+   })
+
    it('closes on Escape and restores page scrolling', async () => {
       const user = userEvent.setup()
 
@@ -132,11 +253,14 @@ describe('admin mobile navigation', () => {
          within(drawer).getByRole('link', { name: 'محصولات' })
       ).not.toHaveAttribute('aria-current')
 
-      /* Groups are labelled, so ten items are not one undifferentiated list. */
-      expect(within(drawer).getByText('فروش')).toBeInTheDocument()
-      expect(within(drawer).getByText('کاتالوگ')).toBeInTheDocument()
-      expect(within(drawer).getByText('بازاریابی')).toBeInTheDocument()
-      expect(within(drawer).getByText('سیستم')).toBeInTheDocument()
+      /* Groups are labelled, so ten items are not one undifferentiated list.
+         Scoped to the <nav>: «سیستم» is both a group heading and a theme
+         option, and an unscoped query matches both. */
+      const nav = within(drawer).getByRole('navigation')
+      expect(within(nav).getByText('فروش')).toBeInTheDocument()
+      expect(within(nav).getByText('کاتالوگ')).toBeInTheDocument()
+      expect(within(nav).getByText('بازاریابی')).toBeInTheDocument()
+      expect(within(nav).getByText('سیستم')).toBeInTheDocument()
 
       await user.click(ordersLink)
 

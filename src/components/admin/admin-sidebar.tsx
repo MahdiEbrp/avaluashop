@@ -6,20 +6,18 @@ import {
    ChevronLeft,
    ExternalLink,
    LogOut,
-   Monitor,
-   Moon,
    PanelLeftClose,
    PanelLeftOpen,
    Store,
-   Sun,
 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useTheme } from 'next-themes'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import * as React from 'react'
 
 import { ConfirmDialog } from './confirm-dialog'
+import { ThemePicker } from './theme-picker'
+import { useAdminLogout } from './use-admin-logout'
 import { buildAdminNavGroups } from './nav-routes'
 import { Badge } from './ui/badge'
 
@@ -250,10 +248,8 @@ function AccountMenu({
    collapsed: boolean
 }>) {
    const t = useTranslations('adminNav')
-   const { theme, setTheme } = useTheme()
    const [open, setOpen] = React.useState(false)
    const [logoutOpen, setLogoutOpen] = React.useState(false)
-   const [pending, setPending] = React.useState(false)
    const containerRef = React.useRef<HTMLDivElement>(null)
 
    React.useEffect(() => {
@@ -275,26 +271,7 @@ function AccountMenu({
    }, [open])
 
    const initials = (user?.name ?? user?.email ?? '?').trim().charAt(0)
-
-   const logOut = async () => {
-      setPending(true)
-      try {
-         const response = await fetch('/api/admin/auth/logout', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: '{}',
-            cache: 'no-store',
-         })
-         if (response.status === 200) globalThis.location.reload()
-      } catch {
-         /* A dead network must not leave the confirm button spinning, and it
-            must not surface as an unhandled rejection either: the session is
-            still live, the user is still on the page, and the only sensible
-            recovery is to try again. */
-      } finally {
-         setPending(false)
-      }
-   }
+   const { logOut, pending } = useAdminLogout()
 
    return (
       <div ref={containerRef} className="relative">
@@ -365,40 +342,7 @@ function AccountMenu({
                <p className="text-muted-foreground px-2.5 py-1 text-xs">
                   {t('theme')}
                </p>
-               <div className="grid grid-cols-3 gap-1 px-1 pb-1">
-                  {[
-                     { key: 'themeLight', value: 'light', Icon: Sun },
-                     { key: 'themeDark', value: 'dark', Icon: Moon },
-                     { key: 'themeSystem', value: 'system', Icon: Monitor },
-                  ].map(({ key, value, Icon }) => (
-                     <button
-                        key={value}
-                        type="button"
-                        role="menuitemradio"
-                        /* `theme`, not `resolvedTheme`: the latter is only
-                           ever 'light' or 'dark', so choosing «سیستم» left
-                           every option unchecked and the menu appeared to have
-                           no selection at all. */
-                        aria-checked={theme === value}
-                        onClick={() => {
-                           setTheme(value)
-                        }}
-                        /* `min-w-0` lets the label truncate instead of
-                           forcing the column wider than its third. */
-                        className={cn(
-                           'flex min-w-0 flex-col items-center gap-1.5 rounded-sm px-1 py-2 text-xs transition-colors',
-                           theme === value
-                              ? 'bg-accent text-accent-foreground font-semibold'
-                              : 'hover:bg-secondary text-muted-foreground'
-                        )}
-                     >
-                        <Icon className="size-4 shrink-0" aria-hidden />
-                        <span className="w-full truncate text-center">
-                           {t(key as never)}
-                        </span>
-                     </button>
-                  ))}
-               </div>
+               <ThemePicker />
                <div className="bg-border my-1 h-px" />
                <button
                   type="button"

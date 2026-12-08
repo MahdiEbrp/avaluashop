@@ -55,7 +55,11 @@ function useCrumbs(pathname: string) {
  */
 export function AdminTopbar({
    onOpenSearch,
-}: Readonly<{ onOpenSearch?: () => void }>) {
+   user,
+}: Readonly<{
+   onOpenSearch?: () => void
+   user?: { name: string | null; email: string | null }
+}>) {
    const t = useTranslations('adminNav')
    const pathname = usePathname()
    const crumbs = useCrumbs(pathname)
@@ -63,7 +67,7 @@ export function AdminTopbar({
 
    return (
       <div className="bg-background/85 sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border px-4 backdrop-blur-xl sm:px-6 lg:px-8">
-         <AdminMobileNav />
+         <AdminMobileNav user={user} />
 
          <nav
             aria-label={t('breadcrumbAria')}
