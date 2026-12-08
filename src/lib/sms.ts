@@ -1,41 +1,59 @@
-export interface TransactionalSmsInput {
-   Mobile: string
-   TemplateId: number
-   Parameters: { name: string; value: string }[]
-}
+/**
+ * SMS delivery, behind the provider seam.
+ *
+ * `sendTransactionalSMS` keeps its exact signature, because two call sites (the
+ * OTP route and the order-paid notification) depend on it and neither should
+ * have to know which adapter is live. What changed is that it is now a
+ * dispatch: it reads the stored mode and hands off to `LiveSmsProvider`
+ * (sms.ir, unchanged) or `FakeSmsProvider` (records the message).
+ *
+ * Errors propagate unchanged from either adapter. `deliverNotification` already
+ * decides whether a failure is retryable, and swallowing here would hide a real
+ * outage behind a fake that always answers.
+ */
+import { isFakeAllowed, type ProviderMode } from '@/lib/providers/mode'
+import {
+   FakeSmsProvider,
+   LiveSmsProvider,
+   type SmsProvider,
+   type TransactionalSmsInput,
+} from '@/lib/providers/sms'
+import prisma from '@/lib/prisma'
+
+export type { SmsMessage, TransactionalSmsInput } from '@/lib/providers/sms'
+export { readCapturedSms } from '@/lib/providers/sms'
 
 /**
- * Sends a transactional verification SMS with explicit API-key checks, bounded
- * timeout, and HTTP status validation.
+ * Which adapter `sendTransactionalSMS` must use.
+ *
+ * A missing row means an install that never touched notifications, and that
+ * must behave exactly as it did before this seam existed: sms.ir.
  */
-export async function sendTransactionalSMS({
-   Mobile,
-   TemplateId,
-   Parameters,
-}: TransactionalSmsInput): Promise<unknown> {
-   const apiKey = process.env.SMS_API_KEY
-   if (!apiKey) {
-      throw new Error('SMS_API_KEY_NOT_CONFIGURED')
+export async function resolveSmsProvider(
+   nodeEnv: string | undefined = process.env.NODE_ENV
+): Promise<SmsProvider> {
+   let mode: ProviderMode = 'Live'
+
+   try {
+      const row = await prisma.smsSetting.findUnique({
+         where: { id: 'default' },
+         select: { mode: true },
+      })
+      mode = row?.mode ?? 'Live'
+   } catch {
+      /* A database that cannot be read must not silently switch channel; the
+        live adapter will raise its own configuration error, which is the
+        truthful outcome. */
    }
 
-   const response = await fetch('https://api.sms.ir/v1/send/verify', {
-      method: 'POST',
-      signal: AbortSignal.timeout(10_000),
-      headers: {
-         'X-API-KEY': apiKey,
-         'Content-Type': 'application/json',
-         Accept: 'application/json',
-      },
-      body: JSON.stringify({
-         TemplateId,
-         Mobile,
-         Parameters,
-      }),
-   })
+   isFakeAllowed('sms', mode, nodeEnv)
 
-   if (!response.ok) {
-      throw new Error(`SMS_DELIVERY_FAILED:${response.status}`)
-   }
+   return mode === 'Fake' ? new FakeSmsProvider() : new LiveSmsProvider()
+}
 
-   return await response.json()
+/** Send one transactional SMS through the resolved provider. */
+export async function sendTransactionalSMS(input: TransactionalSmsInput) {
+   const provider = await resolveSmsProvider()
+
+   return provider.send(input)
 }

@@ -11,6 +11,7 @@ import {
    Image,
    Layers,
    type LucideIcon,
+   Mail,
    Package,
    Percent,
    Receipt,
@@ -70,6 +71,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
          { href: '/admin/shipping', key: 'shipping', icon: Truck },
          { href: '/admin/tax', key: 'tax', icon: Receipt },
          { href: '/admin/gateways', key: 'gateways', icon: Wallet },
+         { href: '/admin/notifications', key: 'notifications', icon: Mail },
          { href: '/admin/settings', key: 'settings', icon: Settings },
       ],
    },
@@ -83,7 +85,7 @@ export const ADMIN_NAV_ROUTES: NavItem[] = [
 
 export type AdminNavRouteKey = 'dashboard' | 'orders' | 'products' | 'payments'
    | 'categories' | 'brands' | 'users' | 'codes' | 'shipping' | 'tax' | 'gateways'
-   | 'banners' | 'settings'
+   | 'banners' | 'notifications' | 'settings'
 
 export interface AdminNavRoute {
    href: string
