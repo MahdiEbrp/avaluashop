@@ -95,13 +95,13 @@ export function StepPricing({ form, disabled }: Readonly<StepPricingProps>) {
             <div>
                <dt className="text-2xs text-muted-foreground">{t('finalPriceLabel')}</dt>
                <dd className="mt-0.5 text-lg font-bold tabular-nums">
-                  {t('finalPriceToman', { amount: formatter.format(breakdown.finalPrice) })}
+                  {t('finalPriceToman', { amount: formatter.number(breakdown.finalPrice) })}
                </dd>
             </div>
             <div>
                <dt className="text-2xs text-muted-foreground">{t('savingsLabel')}</dt>
                <dd className="mt-0.5 text-lg font-bold tabular-nums text-digikala">
-                  {t('savingsToman', { amount: formatter.format(breakdown.discount) })}
+                  {t('savingsToman', { amount: formatter.number(breakdown.discount) })}
                </dd>
             </div>
             <div>

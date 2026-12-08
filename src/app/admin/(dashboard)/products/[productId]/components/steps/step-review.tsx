@@ -124,15 +124,15 @@ export function StepReview({
          >
             <div className="flex flex-wrap items-baseline gap-3">
                <span className="text-lg font-bold tabular-nums">
-                  {t('finalPriceToman', { amount: formatter.format(breakdown.finalPrice) })}
+                  {t('finalPriceToman', { amount: formatter.number(breakdown.finalPrice) })}
                </span>
                {breakdown.discount > 0 ? (
                   <span className="tabular-nums text-muted-foreground line-through">
-                     {t('finalPriceToman', { amount: formatter.format(breakdown.price) })}
+                     {t('finalPriceToman', { amount: formatter.number(breakdown.price) })}
                   </span>
                ) : null}
                <span className="text-xs text-muted-foreground">
-                  {t('stockLabel')}: {formatter.format(values.stock || 0)}
+                  {t('stockLabel')}: {formatter.number(values.stock || 0)}
                </span>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">

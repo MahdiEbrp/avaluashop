@@ -26,6 +26,16 @@ import { Badge } from './ui/badge'
 const SIDEBAR_WIDTH = 'w-62'
 const SIDEBAR_COLLAPSED = 'w-18'
 
+/*
+ * Hidden below `lg`, where `AdminMobileNav` in the top bar is the navigation.
+ *
+ * Both rails visible at once was the original defect: on a 390px phone this
+ * 248px column left 142px for the table, so every admin page was a sliver of
+ * content beside a full-height menu. Two navigations for two viewports is
+ * cheaper than making one rail behave like a drawer.
+ */
+const SIDEBAR_DESKTOP_ONLY = 'max-lg:hidden'
+
 interface AdminSidebarProps {
    /** Pending order count, rendered as a small pill on the orders item. */
    pendingOrders?: number
@@ -86,7 +96,8 @@ export function AdminSidebar({
                *outside* the collapsed rail, so the aside must not clip it. The
                nav below owns its own overflow instead. */
             'bg-card flex h-full shrink-0 flex-col border-e border-border transition-all duration-200',
-            collapsed ? SIDEBAR_COLLAPSED : SIDEBAR_WIDTH
+            collapsed ? SIDEBAR_COLLAPSED : SIDEBAR_WIDTH,
+            SIDEBAR_DESKTOP_ONLY
          )}
       >
          {/* Logo + store name */}

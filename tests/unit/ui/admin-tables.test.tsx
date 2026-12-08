@@ -31,6 +31,21 @@ function desktopActionButton() {
 }
 
 describe('products table rows', () => {
+   it('prints the price unit once, not twice', () => {
+      const { container } = render(
+         <ProductsTable data={[{ ...product, priceValue: 2_400_000 }] as never} />
+      )
+
+      /* `formatter.format` already appends «تومان». The cell added the unit a
+         second time, so every price read «۲٬۴۰۰٬۰۰۰ تومان تومان». */
+      const occurrences = (container.textContent ?? '').split('تومان').length - 1
+
+      /* One unit per price cell — the desktop table row and the mobile card.
+         With no discount there is no struck-through original, so two is the
+         complete count; the bug printed four. */
+      expect(occurrences).toBe(2)
+   })
+
    it('opens the ⋯ menu and closes it from a row action', async () => {
       const user = userEvent.setup()
       render(<ProductsTable data={[product] as never} />)

@@ -12,7 +12,9 @@ interface AdminShellProps {
 
 /**
  * The frame: a fixed 248px sidebar (72px collapsed) and a scrolling content
- * column with a 56px top bar.
+ * column with a 56px top bar. Below `lg` the rail is hidden and the top bar's
+ * `AdminMobileNav` is the navigation instead — a 248px column beside a 390px
+ * viewport leaves too little for the content to be usable.
  *
  * It is a client component only because the ⌘K palette needs a key listener;
  * the sidebar itself is passed in from the server layout so its markup still

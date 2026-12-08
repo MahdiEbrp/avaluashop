@@ -42,6 +42,17 @@ beforeEach(() => {
 })
 
 describe('admin sidebar', () => {
+   it('is hidden below lg, where the top bar owns navigation', () => {
+      const { container } = render(<AdminSidebar />)
+      const aside = container.querySelector('aside')
+
+      /* Two rails at once was the mobile defect: this 248px column stayed
+         visible on a 390px phone and left ~142px for the table, so every admin
+         page was a sliver of content beside a full-height menu. Below `lg` the
+         rail is gone and `AdminMobileNav` is the navigation instead. */
+      expect(aside?.className).toContain('max-lg:hidden')
+   })
+
    it('renders the grouped navigation and marks the current page', () => {
       vi.mocked(usePathname).mockReturnValue('/admin/products')
 

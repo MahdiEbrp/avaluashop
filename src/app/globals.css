@@ -9,6 +9,28 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Persian text needs a webfont, not just a family name: a machine with no
+   Arabic-script font installed renders Persian through whatever fallback the
+   browser picks, and the shapes and metrics change. `public/fonts/Yekan` was
+   committed for this but never referenced, so the only Persian-capable face
+   was `next/font/google`'s Baloo — which is fetched at build time and fails
+   outright when Google Fonts is unreachable.
+
+   Declaring Yekan locally means the stylesheet still has a real Persian face
+   when the Google font cannot load. It is listed after Baloo and before the
+   generic families, so a working build uses Baloo and an offline one degrades
+   to Yekan instead of to the browser default.
+
+   `swap` matches how `next/font` is configured: Persian text paints
+   immediately in the fallback rather than staying invisible during the fetch. */
+@font-face {
+   font-family: 'Yekan Local';
+   src: url('/fonts/Yekan/Yekan.woff') format('woff');
+   font-weight: 400;
+   font-style: normal;
+   font-display: swap;
+}
+
 @theme inline {
    --color-border: hsl(var(--border));
    --color-input: hsl(var(--input));
@@ -157,7 +179,7 @@
    --spacing-control: 40px;
    --spacing-control-lg: 48px;
 
-   --font-sans: var(--font-baloo), ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+   --font-sans: var(--font-baloo), 'Yekan Local', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
    --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, monospace;
    --animate-accordion-down: accordion-down 0.2s ease-out;
    --animate-accordion-up: accordion-up 0.2s ease-out;

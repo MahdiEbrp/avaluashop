@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { ArrowUpLeft, type LucideIcon } from 'lucide-react'
 
 import { DeltaBadge } from '@/components/admin/kpi-delta-badge'
+import { cn } from '@/lib/utils'
 
 export interface KpiCardProps {
    href: string
@@ -14,6 +15,8 @@ export interface KpiCardProps {
    deltaLabel?: string
    /** Seven-day series for the sparkline. Omitted when there is no history. */
    spark?: number[]
+   /** Layout classes for the tile itself, e.g. a column span. */
+   className?: string
 }
 
 /**
@@ -33,11 +36,16 @@ export function KpiCard({
    deltaPct,
    deltaLabel,
    spark,
+   className,
 }: Readonly<KpiCardProps>) {
    return (
       <Link
+         data-kpi
          href={href}
-         className="group border-border bg-card shadow-card hover:shadow-card-hover relative flex h-full flex-col gap-3 rounded-lg border p-5 transition-all hover:-translate-y-px"
+         className={cn(
+            'group border-border bg-card shadow-card hover:shadow-card-hover relative flex h-full flex-col gap-3 rounded-lg border p-5 transition-all hover:-translate-y-px',
+            className
+         )}
       >
          <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2">

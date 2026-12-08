@@ -110,7 +110,7 @@ function StockCell({ stock }: Readonly<{ stock: number }>) {
    return (
       <div className="flex min-w-16 flex-col gap-1">
          <span className="text-xs font-medium tabular-nums">
-            {formatter.format(stock)}
+            {formatter.number(stock)}
          </span>
          <span
             aria-hidden
@@ -156,9 +156,10 @@ function PriceCell({ item }: Readonly<{ item: ProductColumn }>) {
 
    return (
       <div className="flex flex-col gap-0.5">
+         {/* `formatter.format` already appends «تومان»; adding the unit again
+            printed «۲٬۴۰۰٬۰۰۰ تومان تومان» under every price. */}
          <span className="text-xs font-semibold tabular-nums">
             {formatter.format(item.priceValue)}
-            <span className="text-muted-foreground ms-1 font-normal">تومان</span>
          </span>
          {breakdown.discount > 0 ? (
             <span className="text-muted-foreground text-xs tabular-nums line-through">
@@ -382,7 +383,7 @@ export function ProductsTable({
                            <StockCell stock={item.stock} />
                         </td>
                         <td className="text-muted-foreground hidden px-3 py-2 text-xs tabular-nums sm:table-cell">
-                           {formatter.format(item.sales)}
+                           {formatter.number(item.sales)}
                         </td>
                         <td className="px-3 py-2">
                            <AvailabilityCell
@@ -422,7 +423,7 @@ export function ProductsTable({
                         {/* The number behind the availability chip: on the
                             card there is no column to separate them. */}
                         <span className="text-muted-foreground text-xs tabular-nums">
-                           {formatter.format(item.stock)}
+                           {formatter.number(item.stock)}
                         </span>
                      </div>
                      <PriceCell item={item} />

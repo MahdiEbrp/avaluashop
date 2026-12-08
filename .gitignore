@@ -46,3 +46,8 @@ sw.json
 
 # Arena: local design previews, not part of the app
 /.arena
+
+# Local development artifacts: generated demo media and captured screenshots.
+# Both are produced by `scripts/local-db/*` and are not part of the app.
+/public/dev/
+/artifacts/

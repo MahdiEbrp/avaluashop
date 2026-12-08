@@ -1,5 +1,5 @@
 import ProductsPage from '@/app/admin/(dashboard)/products/page'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 
 import { prismaMock } from '../support/db'
 import { stubLocation } from '../support/location'
@@ -121,8 +121,14 @@ describe('admin products page query building', () => {
          expect.stringContaining('q=Runner')
       )
 
-      /* The current page is a span, not a link to itself. */
-      expect(screen.getByText('۲')).toHaveAttribute('aria-current', 'page')
+      /* The current page is a span, not a link to itself. Scoped to the nav:
+         a "۲" also appears in the stock column, and an unscoped lookup would
+         match whichever came first in the document. */
+      const pager = screen.getByRole('navigation', { name: 'صفحه‌بندی' })
+      expect(within(pager).getByText('۲')).toHaveAttribute(
+         'aria-current',
+         'page'
+      )
    })
 
    it('disables the next control on the last page', async () => {
