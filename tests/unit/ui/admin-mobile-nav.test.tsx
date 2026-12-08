@@ -50,6 +50,26 @@ describe('admin mobile navigation', () => {
       expect(trigger).toHaveAttribute('aria-expanded', 'false')
    })
 
+   it('portals the drawer to the body, out of the topbar', async () => {
+      /* This is the regression guard for a bug no behavioural test could catch:
+         the topbar carries `backdrop-blur-xl`, and `backdrop-filter` establishes
+         a containing block for fixed descendants. The drawer stayed `fixed
+         inset-0` but resolved its inset against the 56px header, so it rendered
+         390x55 — a strip of links under the topbar — while every jsdom assertion
+         still passed, because jsdom has no layout. The portal is the fix, and
+         "the dialog is not inside the component's own container" is what can be
+         asserted without a renderer. */
+      const user = userEvent.setup()
+      const { container } = render(<AdminMobileNav />)
+
+      await user.click(screen.getByRole('button', { name: 'باز کردن منو' }))
+
+      const drawer = screen.getByRole('dialog')
+      expect(drawer.parentElement).toBe(document.body)
+      /* And specifically not inside the tree that mounts the trigger. */
+      expect(container.contains(drawer)).toBe(false)
+   })
+
    it('closes on Escape and restores page scrolling', async () => {
       const user = userEvent.setup()
 
