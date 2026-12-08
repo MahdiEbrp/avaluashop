@@ -232,8 +232,11 @@ describe('mobile drawer swipe', () => {
       await user.click(screen.getByRole('button', { name: 'باز کردن منو' }))
       const panel = mobileDrawerPanel()
 
-      fireEvent.pointerDown(panel, { clientX: 200 })
-      fireEvent.pointerMove(panel, { clientX: 320 })
+      /* The drawer is pinned to the right, so dismissing it is a leftward
+         drag. It used to be the other way round, because `end-0` put it on the
+         left in RTL. */
+      fireEvent.pointerDown(panel, { clientX: 320 })
+      fireEvent.pointerMove(panel, { clientX: 200 })
       fireEvent.pointerUp(panel)
 
       await waitFor(() => {
@@ -248,26 +251,26 @@ describe('mobile drawer swipe', () => {
       await user.click(screen.getByRole('button', { name: 'باز کردن منو' }))
       const panel = mobileDrawerPanel()
 
-      fireEvent.pointerDown(panel, { clientX: 200 })
-      fireEvent.pointerMove(panel, { clientX: 220 })
+      fireEvent.pointerDown(panel, { clientX: 220 })
+      fireEvent.pointerMove(panel, { clientX: 200 })
       fireEvent.pointerUp(panel)
 
       /* 20px is a nudge, not a dismissal. */
       expect(screen.getByRole('dialog')).toBeInTheDocument()
    })
 
-   it('clamps a leftward drag to zero instead of opening further', async () => {
+   it('clamps a rightward drag to zero instead of opening further', async () => {
       const user = userEvent.setup()
       render(<AdminMobileNav />)
 
       await user.click(screen.getByRole('button', { name: 'باز کردن منو' }))
       const panel = mobileDrawerPanel()
 
-      fireEvent.pointerDown(panel, { clientX: 200 })
-      fireEvent.pointerMove(panel, { clientX: 100 })
+      fireEvent.pointerDown(panel, { clientX: 100 })
+      fireEvent.pointerMove(panel, { clientX: 200 })
 
-      /* RTL: the drawer is at the right edge, so pulling it left does nothing
-         — it never moves, and it never closes on the release either. */
+      /* RTL: the drawer is at the right edge, so pulling it further right does
+         nothing — it never moves, and it never closes on the release either. */
       expect(panel.style.getPropertyValue('--drag')).toBe('')
 
       fireEvent.pointerUp(panel)

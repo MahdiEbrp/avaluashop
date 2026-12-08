@@ -210,6 +210,58 @@ async function main() {
       }
    }
 
+   /* The mobile drawer must open against the *right* edge: this is an RTL
+      interface, and the drawer was pinned with `end-0`, which in RTL is the
+      left. Nothing about the trigger, the dialog or its links differs, so only
+      a measurement catches it. */
+   await page.setViewport(WIDTHS[0])
+   await page.goto(`${BASE}/admin/products`, { waitUntil: 'networkidle2' })
+   await page.waitForSelector('table, article, ul', { timeout: 30_000 })
+   await new Promise((resolve) => setTimeout(resolve, 500))
+
+   const drawerTrigger = await page.evaluateHandle(() =>
+      [...document.querySelectorAll('button')].find(
+         (el) => el.getAttribute('aria-label') === 'باز کردن منو'
+      ) ?? null
+   )
+
+   if (await drawerTrigger.evaluate((el) => Boolean(el))) {
+      await drawerTrigger.asElement().click()
+      await new Promise((resolve) => setTimeout(resolve, 800))
+
+      notes.push({
+         check: `drawer at ${WIDTHS[0].label}px`,
+         value: JSON.stringify(
+            await page.evaluate(() => {
+               const panel = document.getElementById('admin-mobile-nav')
+               if (!panel) return { found: false }
+
+               const rect = panel.getBoundingClientRect()
+
+               return {
+                  found: true,
+                  gapRight: Math.round(window.innerWidth - rect.right),
+                  gapLeft: Math.round(rect.left),
+                  /* RTL: inline-start is the right edge. */
+                  side:
+                     rect.right >= window.innerWidth - 1
+                        ? 'right'
+                        : rect.left <= 1
+                          ? 'left'
+                          : 'middle',
+                  fullHeight: Math.round(rect.height) === window.innerHeight,
+               }
+            })
+         ),
+      })
+
+      await page.screenshot({ path: `${OUT}/drawer-${WIDTHS[0].label}.png` })
+
+      /* Escape must leave the page usable for the rest of the run. */
+      await page.keyboard.press('Escape')
+      await new Promise((resolve) => setTimeout(resolve, 300))
+   }
+
    /* The sidebar must not exist below `lg`, and must exist above it. */
    for (const viewport of WIDTHS) {
       await page.setViewport(viewport)
@@ -257,6 +309,19 @@ async function main() {
             `start`/`end` property is resolving to a physical side again. */
          if (!box.found || box.offByPx > 2) {
             failures.push(`${note.check}: ${note.value}`)
+         }
+      }
+
+      if (note.check.startsWith('drawer at')) {
+         const drawer = JSON.parse(note.value)
+         if (!drawer.found) {
+            failures.push(`${note.check}: did not open`)
+         } else if (drawer.side !== 'right') {
+            failures.push(
+               `${note.check}: opened on the ${drawer.side} (RTL expects right)`
+            )
+         } else if (!drawer.fullHeight) {
+            failures.push(`${note.check}: not full height`)
          }
       }
 

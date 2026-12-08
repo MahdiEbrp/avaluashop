@@ -70,6 +70,28 @@ describe('admin mobile navigation', () => {
       expect(container.contains(drawer)).toBe(false)
    })
 
+   it('pins the drawer to the inline-start edge, which is the right in RTL', async () => {
+      /* This is the assertion jsdom *can* make about a physical side: the class
+         list. It was `end-0`, and in RTL `end` is the left — so the drawer slid
+         in from the wrong side of the screen. Nothing measured it, because the
+         button, the dialog and its links all behaved identically either way.
+         `border-e` follows the same edge: the border sits on the inner side,
+         facing the page, not on the outer edge against the screen. */
+      const user = userEvent.setup()
+      render(<AdminMobileNav />)
+
+      await user.click(screen.getByRole('button', { name: 'باز کردن منو' }))
+
+      const drawer = screen.getByRole('dialog')
+      const panel = drawer.querySelector('#admin-mobile-nav')
+      expect(panel).not.toBeNull()
+
+      expect(panel?.className).toContain('start-0')
+      expect(panel?.className).not.toContain('end-0')
+      expect(panel?.className).toContain('border-e')
+      expect(panel?.className).not.toContain('border-s')
+   })
+
    it('closes on Escape and restores page scrolling', async () => {
       const user = userEvent.setup()
 

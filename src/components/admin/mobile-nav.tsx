@@ -73,9 +73,11 @@ export function AdminMobileNav() {
    const onPointerMove = (event: React.PointerEvent) => {
       if (startX.current === null) return
       const delta = event.clientX - startX.current
-      /* In RTL the drawer sits on the right, so a rightward drag pushes it
-         further in and a leftward drag dismisses it. */
-      setDragX(Math.min(Math.max(delta, 0), SIDEBAR_PX))
+      /* The drawer is pinned to the inline-start edge, which is the *right* in
+         RTL. A rightward drag therefore pushes it further off-screen and pulls
+         it back open; a leftward drag is the dismissing gesture. `dragX` is
+         always the distance it has been pushed back towards closed. */
+      setDragX(Math.min(Math.max(-delta, 0), SIDEBAR_PX))
    }
    const onPointerUp = () => {
       if (dragX > SWIPE_CLOSE_PX) close()
@@ -134,10 +136,10 @@ export function AdminMobileNav() {
                              : undefined
                        }
                        className={cn(
-                          'bg-card absolute inset-y-0 end-0 flex w-70 flex-col border-s border-border shadow-popover',
+                          'bg-card absolute inset-y-0 start-0 flex w-70 flex-col border-e border-border shadow-popover',
                           dragX ? 'translate-x-(--drag)' : '',
                           'transition-transform',
-                          dragX === 0 && 'animate-in slide-in-from-right'
+                          dragX === 0 && 'animate-in slide-in-from-start'
                        )}
                     >
                        <div className="flex h-14 shrink-0 items-center justify-between border-b border-border px-4">
@@ -190,7 +192,7 @@ export function AdminMobileNav() {
                                                {item.active ? (
                                                   <span
                                                      aria-hidden
-                                                     className="bg-brand absolute inset-y-2 start-0 w-0.75 rounded-full"
+                                                     className="bg-brand absolute inset-y-2 end-0 w-0.75 rounded-full"
                                                   />
                                                ) : null}
                                                <Icon
