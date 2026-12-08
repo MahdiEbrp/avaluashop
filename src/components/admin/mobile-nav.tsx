@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import * as React from 'react'
+import { createPortal } from 'react-dom'
 
 import { buildAdminNavGroups } from './nav-routes'
 import { Button } from './ui/button'
@@ -19,7 +20,13 @@ const SIDEBAR_PX = 280
  *
  * It used to be an absolutely-positioned panel inside the 56px header, which
  * meant it could not cover the page, could not trap focus, and let the body
- * scroll underneath it.
+ * scroll underneath it. It is `fixed`, but that alone was still not enough: the
+ * topbar carries `backdrop-blur-xl`, and an element with `backdrop-filter` other
+ * than `none` *establishes a containing block for its fixed descendants* — so
+ * `inset-0` resolved against the 56px header, not the viewport. The drawer grew
+ * to 390x55: a strip of nav links under the topbar with the scrim covering only
+ * its own row. Portalling to `document.body` is the fix; removing the blur would
+ * trade a working panel for a worse topbar.
  */
 export function AdminMobileNav() {
    const t = useTranslations('adminNav')
@@ -96,89 +103,116 @@ export function AdminMobileNav() {
             )}
          </Button>
 
-         {open ? (
-            <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label={t('sectionsAria')}>
-               {/* Scrim — 40% black, no blur: the page should recede, not
+         {open
+            ? createPortal(
+                 <div
+                    className="fixed inset-0 z-50 lg:hidden"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label={t('sectionsAria')}
+                 >
+                    {/* Scrim — 40% black, no blur: the page should recede, not
                    dissolve. */}
-               <button
-                  type="button"
-                  aria-label={t('dismiss')}
-                  onClick={close}
-                  className="absolute inset-0 bg-black/40"
-               />
+                    <button
+                       type="button"
+                       aria-label={t('dismiss')}
+                       onClick={close}
+                       className="absolute inset-0 bg-black/40"
+                    />
 
-               <div
-                  ref={panelRef}
-                  id="admin-mobile-nav"
-                  onPointerDown={onPointerDown}
-                  onPointerMove={onPointerMove}
-                  onPointerUp={onPointerUp}
-                  style={
-                     dragX
-                        ? ({ '--drag': `${dragX}px` } as React.CSSProperties)
-                        : undefined
-                  }
-                  className={cn(
-                     'bg-card absolute inset-y-0 end-0 flex w-70 flex-col border-s border-border shadow-popover',
-                     dragX ? 'translate-x-(--drag)' : '',
-                     'transition-transform',
-                     dragX === 0 && 'animate-in slide-in-from-right'
-                  )}
-               >
-                  <div className="flex h-14 shrink-0 items-center justify-between border-b border-border px-4">
-                     <span className="text-sm font-semibold">{t('panelSubtitle')}</span>
-                     <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={t('closeMenu')}
-                        onClick={close}
-                     >
-                        <X className="size-4" aria-hidden />
-                     </Button>
-                  </div>
-                  <nav aria-label={t('sectionsAria')} className="flex-1 overflow-y-auto p-3">
-                     {groups.map((group, index) => (
-                        <div key={group.titleKey ?? `group-${index}`} className="mb-1">
-                           {group.titleKey ? (
-                              <p className="text-muted-foreground px-3 pt-4 pb-1.5 text-xs font-medium">
-                                 {t(group.titleKey as never)}
-                              </p>
-                           ) : null}
-                           <ul className="flex flex-col gap-0.5">
-                              {group.items.map((item) => {
-                                 const Icon = item.icon
-                                 return (
-                                    <li key={item.href}>
-                                       <Link
-                                          href={item.href}
-                                          aria-current={item.active ? 'page' : undefined}
-                                          onClick={close}
-                                          className={cn(
-                                             'relative flex h-11 items-center gap-2.5 rounded-sm px-3 text-sm',
-                                             item.active
-                                                ? 'bg-accent text-accent-foreground font-semibold'
-                                                : 'text-muted-foreground hover:bg-secondary'
-                                          )}
-                                       >
-                                          {item.active ? (
-                                             <span
-                                                aria-hidden
-                                                className="bg-brand absolute inset-y-2 start-0 w-0.75 rounded-full"
-                                             />
-                                          ) : null}
-                                          <Icon className="size-4.5 shrink-0" aria-hidden />
-                                          <span className="truncate">{item.label}</span>
-                                       </Link>
-                                    </li>
-                                 )
-                              })}
-                           </ul>
-                        </div>
-                     ))}
-                  </nav>
-               </div>
-            </div>
-         ) : null}
+                    <div
+                       ref={panelRef}
+                       id="admin-mobile-nav"
+                       onPointerDown={onPointerDown}
+                       onPointerMove={onPointerMove}
+                       onPointerUp={onPointerUp}
+                       style={
+                          dragX
+                             ? ({
+                                  '--drag': `${dragX}px`,
+                               } as React.CSSProperties)
+                             : undefined
+                       }
+                       className={cn(
+                          'bg-card absolute inset-y-0 end-0 flex w-70 flex-col border-s border-border shadow-popover',
+                          dragX ? 'translate-x-(--drag)' : '',
+                          'transition-transform',
+                          dragX === 0 && 'animate-in slide-in-from-right'
+                       )}
+                    >
+                       <div className="flex h-14 shrink-0 items-center justify-between border-b border-border px-4">
+                          <span className="text-sm font-semibold">
+                             {t('panelSubtitle')}
+                          </span>
+                          <Button
+                             variant="ghost"
+                             size="icon-sm"
+                             aria-label={t('closeMenu')}
+                             onClick={close}
+                          >
+                             <X className="size-4" aria-hidden />
+                          </Button>
+                       </div>
+                       <nav
+                          aria-label={t('sectionsAria')}
+                          className="flex-1 overflow-y-auto p-3"
+                       >
+                          {groups.map((group, index) => (
+                             <div
+                                key={group.titleKey ?? `group-${index}`}
+                                className="mb-1"
+                             >
+                                {group.titleKey ? (
+                                   <p className="text-muted-foreground px-3 pt-4 pb-1.5 text-xs font-medium">
+                                      {t(group.titleKey as never)}
+                                   </p>
+                                ) : null}
+                                <ul className="flex flex-col gap-0.5">
+                                   {group.items.map((item) => {
+                                      const Icon = item.icon
+                                      return (
+                                         <li key={item.href}>
+                                            <Link
+                                               href={item.href}
+                                               aria-current={
+                                                  item.active
+                                                     ? 'page'
+                                                     : undefined
+                                               }
+                                               onClick={close}
+                                               className={cn(
+                                                  'relative flex h-11 items-center gap-2.5 rounded-sm px-3 text-sm',
+                                                  item.active
+                                                     ? 'bg-accent text-accent-foreground font-semibold'
+                                                     : 'text-muted-foreground hover:bg-secondary'
+                                               )}
+                                            >
+                                               {item.active ? (
+                                                  <span
+                                                     aria-hidden
+                                                     className="bg-brand absolute inset-y-2 start-0 w-0.75 rounded-full"
+                                                  />
+                                               ) : null}
+                                               <Icon
+                                                  className="size-4.5 shrink-0"
+                                                  aria-hidden
+                                               />
+                                               <span className="truncate">
+                                                  {item.label}
+                                               </span>
+                                            </Link>
+                                         </li>
+                                      )
+                                   })}
+                                </ul>
+                             </div>
+                          ))}
+                       </nav>
+                    </div>
+                 </div>,
+                 document.body
+              )
+            : null}
       </>
    )
 }
