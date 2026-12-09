@@ -372,6 +372,62 @@ describe('StepSpecs — attribute value editing', () => {
       ])
    })
 
+describe('StepSpecs — values from a previous category', () => {
+   it('names a value whose attribute is no longer in scope', async () => {
+      /* The admin moved the product to a category where «حافظه» does not
+         apply. The value is still in the form, invisible, and the next save
+         would write it — so the step has to say so. */
+      allTypes()
+      renderAll({
+         categoryIds: ['c1'],
+         /* `d-date` is in `allTypes`, `d-gone` is not. */
+         attributes: [
+            { definitionId: 'd-gone', text: '8GB' },
+            { definitionId: 'd-text', text: 'ABS' },
+         ],
+      })
+
+      expect(
+         await screen.findByText(/۱ مقدار مربوط به دستهٔ قبلی/)
+      ).toBeInTheDocument()
+      expect(
+         screen.getByRole('checkbox', { name: 'این مقدارها را نگه دار' })
+      ).toBeChecked()
+   })
+
+   it('stays quiet when every value still applies', async () => {
+      allTypes()
+      renderAll({ attributes: [{ definitionId: 'd-text', text: 'ABS' }] })
+
+      await screen.findByText('متن')
+
+      expect(
+         screen.queryByText(/مقدار مربوط به دستهٔ قبلی/)
+      ).not.toBeInTheDocument()
+   })
+
+   it('drops the orphans when the admin unticks «keep»', async () => {
+      const user = userEvent.setup()
+      allTypes()
+      renderAll({
+         attributes: [
+            { definitionId: 'd-gone', text: '8GB' },
+            { definitionId: 'd-text', text: 'ABS' },
+         ],
+      })
+
+      const keep = await screen.findByRole('checkbox', {
+         name: 'این مقدارها را نگه دار',
+      })
+      await user.click(keep)
+
+      /* Only the in-scope draft is left to be submitted. */
+      expect(probeOf('attributes')).toEqual([
+         { definitionId: 'd-text', text: 'ABS' },
+      ])
+   })
+})
+
    it('clears the single select when its chip is pressed again', async () => {
       allTypes()
       renderAll()

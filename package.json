@@ -38,7 +38,9 @@
       "test:stress": "node tests/stress.mjs",
       "test:unit": "vitest run",
       "test:unit:watch": "vitest",
-      "test:unit:coverage": "vitest run --coverage"
+      "test:unit:coverage": "vitest run --coverage",
+      "db:migrate-metadata": "tsx scripts/run-migrate-product-metadata.ts --dry-run",
+      "db:migrate-metadata:apply": "tsx scripts/run-migrate-product-metadata.ts --apply"
    },
    "dependencies": {
       "@hookform/resolvers": "^7.0.6",

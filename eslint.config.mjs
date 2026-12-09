@@ -334,6 +334,17 @@ const config = [
          'security/detect-object-injection': 'off',
       },
    },
+   /* `scripts/*.ts` run through `tsx`, which compiles them to CJS because this
+      project is not `"type": "module"`. Top-level `await` is therefore a
+      TransformError, so the one form this rule insists on is the one form that
+      cannot run. The IIFE in `run-migrate-product-metadata.ts` is the
+      workaround, and the rule flags that too. */
+   {
+      files: ['scripts/**/*.ts'],
+      rules: {
+         'unicorn/prefer-top-level-await': 'off',
+      },
+   },
 ]
 
 export default config

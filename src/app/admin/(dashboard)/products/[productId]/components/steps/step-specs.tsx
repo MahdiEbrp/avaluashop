@@ -16,6 +16,7 @@ import { AttributeCreateDialog } from "./attribute-create-dialog"
 import type { ProductFormValues } from '../wizard-schema'
 import { AttributeValueInput } from './attribute-fields'
 import { isDraftFilled, requiredProgress } from '@/lib/attribute-inputs'
+import { draftsToSubmit, orphanDrafts } from '@/lib/orphan-attribute-drafts'
 import { applyDraftPatch } from './lib/attribute-form-logic'
 
 interface StepSpecsProps {
@@ -177,6 +178,24 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
    const progress = requiredProgress(definitions, attributes)
    const nf = new Intl.NumberFormat('fa-IR')
 
+   /**
+    * Values left over from a category the admin moved away from.
+    *
+    * They used to vanish from the form but stay in `attributes[]`, so the next
+    * save wrote a value for an attribute the product's own category says does
+    * not apply — invisible here, visible on the storefront. Now they are named,
+    * and the admin chooses whether to keep them.
+    */
+   const orphans = orphanDrafts(definitions, attributes)
+
+   const keepOrphans = (keep: boolean) => {
+      form.setValue(
+         'attributes',
+         draftsToSubmit(definitions, attributes, keep),
+         { shouldDirty: true }
+      )
+   }
+
    return (
       <div className="space-y-6">
          <div>
@@ -196,6 +215,30 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
                   })}
                </p>
             ) : null}
+            {orphans.length > 0 ? (
+               <div
+                  role="status"
+                  className="mt-2 rounded-lg border border-tone-warning/40 bg-tone-warning/10 p-2 text-xs text-tone-warning-text"
+               >
+                  <p>
+                     {t('orphanDraftsNotice', {
+                        count: nf.format(orphans.length),
+                     })}
+                  </p>
+                  <label className="mt-1 flex items-center gap-1.5">
+                     <input
+                        type="checkbox"
+                        defaultChecked
+                        disabled={disabled}
+                        onChange={(event) => {
+                           keepOrphans(event.target.checked)
+                        }}
+                     />
+                     {t('orphanDraftsKeep')}
+                  </label>
+               </div>
+            ) : null}
+
             {clashingAxisName ? (
                <p role="alert" className="mt-2 text-sm text-tone-warning-text">
                   {t('variantsDuplicateWithSpec', { name: clashingAxisName })}

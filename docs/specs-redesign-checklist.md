@@ -309,11 +309,47 @@
 
 ## T7 — یکپارچگی داده
 
-- [ ] T7.1 `scripts/migrate-product-metadata.ts` با `--dry-run`
-- [ ] T7.2 حذف/پرچم‌گذاری fallback `metadataSpecs`
-- [ ] T7.3 نمایش فقط مقدارهای مؤثر و `isActive`
-- [ ] T7.4 «مقدارهای دسته‌های قبلی» در ویزارد
-- [ ] T7.5 تست تغییر دسته
+- [x] T7.1 `scripts/migrate-product-metadata.ts` با `--dry-run`
+
+  **شواهد:** `scripts/migrate-product-metadata.ts` + منطق خالص در
+  `scripts/product-metadata-rules.ts`، اجرا با
+  `npm run db:migrate-metadata` (dry) و `…:apply`. **واقعاً اجرا و تأیید شد**
+  روی دیتابیس زنده با یک محصول نمونه: dry-run سه تعریف و سه مقدار را پیش‌بینی
+  کرد، apply نوشت، و اجرای دوباره `definitions created 0 / values created 0 /
+  values already present 3` داد (idempotent). نوع‌ها درست نشستند:
+  `جنس [TEXT] text=چرم`، `وزن [NUMBER] num=250`، `ضدآب [BOOLEAN] bool=true`.
+  جفت تودرتو (`رنگ‌بندی`) رد شد. تست: ۲۱ تست در
+  `tests/unit/lib/migrate-product-metadata.test.ts`.
+
+- [x] T7.2 حذف/پرچم‌گذاری fallback `metadataSpecs`
+
+  **شواهد:** **پرچم‌گذاری، نه حذف** — حذف یعنی محصولی که فقط `metadata` دارد
+  مشخصاتش را کامل از دست می‌دهد. `legacySpecsFor()` در
+  `(store)/products/[productId]/page.tsx` با `console.warn` نام محصول و تعداد
+  ردیف‌ها را گزارش می‌کند تا معلوم شود مهاجرت کدام محصول‌ها را هنوز نگرفته.
+  منطق از کامپوننت خارج شد تا بودجهٔ پیچیدگی صفحه حفظ شود.
+
+- [x] T7.3 نمایش فقط مقدارهای مؤثر و `isActive`
+
+  **شواهد:** کوئری PDP حالا `where: { definition: { isActive: true,
+  showOnProductPage: true } }` دارد — پیش از این یک ویژگی که در پنل خاموش شده
+  بود هنوز روی صفحهٔ محصول دیده می‌شد. در سمت ویزارد `resolveEffectiveAttributes`
+  از قبل `isActive` را دور می‌ریزد (`!link.attribute.isActive → continue`).
+
+- [x] T7.4 «مقدارهای دسته‌های قبلی» در ویزارد
+
+  **شواهد:** `src/lib/orphan-attribute-drafts.ts` (`orphanDrafts`,
+  `draftsToSubmit`, `orphanCount`) و بنر `orphanDraftsNotice` در `step-specs`
+  با چک‌باکس «این مقدارها را نگه دار» (پیش‌فرض: نگه دار). تست: ۱۴ تست در
+  `tests/unit/lib/orphan-attribute-drafts.test.ts`.
+
+- [x] T7.5 تست تغییر دسته
+
+  **شواهد:** سه تست در `tests/unit/ui/step-specs.test.tsx` زیر
+  «StepSpecs — values from a previous category»: نام‌بردن مقدار یتیم، سکوت وقتی
+  همه در محدوده‌اند، و حذف یتیم‌ها با برداشتن تیک. رفتار پیش از این: مقدار در
+  فرم می‌ماند ولی رندر نمی‌شد و ذخیرهٔ بعدی آن را می‌نوشت — نامرئی در پنل،
+  پیدار در فروشگاه.
 
 ## T8 — فیلترهای ویترین
 
