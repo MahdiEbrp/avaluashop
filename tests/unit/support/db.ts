@@ -22,6 +22,7 @@ export interface PrismaMock {
    cartItem: TableMock
    product: TableMock
    attributeDefinition: TableMock
+   attributeGroup: TableMock
    attributeOption: TableMock
    categoryAttribute: TableMock
    productAttributeValue: TableMock
@@ -69,6 +70,7 @@ const TABLES = [
    'cartItem',
    'product',
    'attributeDefinition',
+   'attributeGroup',
    'attributeOption',
    'categoryAttribute',
    'productAttributeValue',

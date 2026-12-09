@@ -1,6 +1,7 @@
 import { CATALOG_TAG } from '@/lib/catalog'
 import { attributeDefinitionCreateSchema } from '@/lib/catalog-schemas'
 import { normalizeAttributeKey } from '@/lib/attributes'
+import { verifyGroupExists } from '@/lib/attribute-groups'
 import prisma from '@/lib/prisma'
 import { adminId } from '@/lib/require-admin'
 import { revalidateTag } from 'next/cache'
@@ -55,6 +56,7 @@ export async function GET(req: Request) {
          include: {
             options: { orderBy: [{ sortOrder: 'asc' }, { label: 'asc' }] },
             categories: { select: { categoryId: true, isRequired: true } },
+            group: { select: { id: true, name: true, sortOrder: true } },
          },
          orderBy: [{ name: 'asc' }],
       })
@@ -96,6 +98,9 @@ export async function POST(req: Request) {
          }
       }
 
+      const groupError = await verifyGroupExists(input.groupId)
+      if (groupError) return groupError
+
       const taken = await prisma.attributeDefinition.findMany({
          select: { key: true },
       })
@@ -111,6 +116,8 @@ export async function POST(req: Request) {
             isFilterable: input.isFilterable ?? false,
             isRequired: input.isRequired ?? false,
             showOnProductPage: input.showOnProductPage ?? true,
+            groupId: input.groupId ?? null,
+            isGlobal: input.isGlobal ?? false,
             ...(input.options && input.options.length > 0
                ? {
                     options: {
@@ -134,6 +141,7 @@ export async function POST(req: Request) {
          include: {
             options: { orderBy: [{ sortOrder: 'asc' }, { label: 'asc' }] },
             categories: { select: { categoryId: true, isRequired: true } },
+            group: { select: { id: true, name: true, sortOrder: true } },
          },
       })
 

@@ -80,14 +80,65 @@
 
 ## T2 — صفحه‌ی مدیریت ویژگی‌ها در ادمین (`/admin/attributes`)
 
-- [ ] T2.1 صفحه‌ی لیست با `AdminPageHeader`، جستجو، فیلتر، جدول
-- [ ] T2.2 ایجاد/ویرایش: نام، نوع، کلید، واحد، گروه، سه سوییچ
-- [ ] T2.3 مدیریت گزینه‌ها: افزودن/ویرایش/حذف/ترتیب/رنگ، حذف با `ConfirmDialog`
-- [ ] T2.4 حذف ویژگی: آرشیو (`isActive=false`) وقتی مقدار دارد
-- [ ] T2.5 مدیریت گروه‌ها (CRUD و ترتیب)
-- [ ] T2.6 آیتم nav زیر «کاتالوگ» + پالت فرمان
-- [ ] T2.7 اتصال API، پیام فارسی 409/422، toast
-- [ ] T2.8 تست API و UI
+- [x] T2.1 صفحه‌ی لیست با `AdminPageHeader`، جستجو، فیلتر، جدول
+
+  **شواهد:** `src/app/admin/(dashboard)/attributes/page.tsx`،
+  `components/filters.tsx` (جستجو، نوع، بخش، وضعیت، ترتیب، پاک‌کردن)،
+  `components/table.tsx`، منطق در `src/lib/admin/attributes.ts`.
+  تست: `tests/unit/lib/admin-attributes.test.ts` (۲۶ تست)،
+  `tests/unit/ui/attributes-table.test.tsx` (۸ تست).
+
+- [x] T2.2 ایجاد/ویرایش: نام، نوع، کلید، واحد، گروه، سه سوییچ
+
+  **شواهد:** `attributes/components/attribute-form.tsx`،
+  `attributes/new/page.tsx`، `attributes/[attributeId]/page.tsx`.
+  کلید در حالت ویرایش `disabled` است و نوع وقتی `usage > 0` قفل می‌شود، با
+  دلیلِ نوشته‌شده زیر فیلد (`typeLockedHint`) نه ۴۰۹ بعد از کلیک.
+
+- [x] T2.3 مدیریت گزینه‌ها: افزودن/ویرایش/حذف/ترتیب/رنگ، حذف با `ConfirmDialog`
+
+  **شواهد:** `attributes/components/option-editor.tsx` (+`OptionDeleteGuard`)،
+  `PUT /api/admin/attributes/[attributeId]/options` (تراکنشی، ترتیب = ترتیب آرایه).
+  دکمه‌های بالا/پایین با نام دسترس‌پذیرِ موقعیت‌دار («بالا بردن ۲»)،
+  `ColorPicker` موجود از PR #121 برای نوع COLOR.
+  تست: `tests/unit/ui/attribute-option-editor.test.tsx` (۱۳ تست).
+
+- [x] T2.4 حذف ویژگی: آرشیو (`isActive=false`) وقتی مقدار دارد
+
+  **شواهد:** همان مسیر موجود در `[attributeId]/route.ts` که وقتی `values > 0`
+  آرشیو می‌کند؛ فرم پاسخ را می‌خواند و `archivedToast` را نشان می‌دهد.
+  تست: `tests/unit/api/admin-attribute-groups.test.ts` (پوشش مسیر گروه‌ها) و
+  تست‌های پیشین حذف ویژگی در `admin-catalog-routes.test.ts`.
+
+- [x] T2.5 مدیریت گروه‌ها (CRUD و ترتیب)
+
+  **شواهد:** `attributes/groups/page.tsx`، `groups/components/group-manager.tsx`،
+  `src/app/api/admin/attribute-groups/route.ts` و `[groupId]/route.ts`.
+  حذف گروه ویژگی‌ها را حذف نمی‌کند: `updateMany({groupId: null})` سپس delete.
+
+- [x] T2.6 آیتم nav زیر «کاتالوگ» + پالت فرمان
+
+  **شواهد:** `src/components/admin/nav-routes.ts` — `{href:'/admin/attributes',
+  key:'attributes', icon: Shapes}` داخل `groupCatalog`؛ پالت فرمان از همین
+  `ADMIN_NAV_ROUTES` می‌خواند پس خودکار اضافه شد.
+  تست: `tests/unit/lib/admin-nav-priority.test.ts` (ترتیب + یکتایی آیکون‌ها).
+
+- [x] T2.7 اتصال API، پیام فارسی 409/422، toast
+
+  **شواهد:** `src/lib/admin/attribute-errors.ts` (`attributeErrorKey`,
+  `readErrorCode`) — جدول کد→کلید ترجمه؛ ۱۲۷ کلید در `adminAttributes` داخل
+  `src/message/fa.json`؛ `src/lib/attribute-groups.ts` (`verifyGroupExists` →
+  ۴۲۲ به‌جای ۵۰۰ در کلید خارجیِ ناموجود).
+  تست: `tests/unit/lib/attribute-errors.test.ts` (۹ تست).
+
+- [x] T2.8 تست API و UI
+
+  **شواهد:** `tests/unit/api/admin-attribute-groups.test.ts` (۲۴ تست:
+  CRUD گروه، ۴۰۹ نام تکراری، ۴۰۹ در مسابقهٔ ایندکس، ۴۲۲ گروه ناموجود،
+  PUT گزینه‌ها: ترتیب/حذفِ در حال استفاده/مقدار تکراری)؛
+  `tests/unit/ui/attribute-option-editor.test.tsx`؛
+  `tests/unit/ui/attributes-table.test.tsx`؛
+  `tests/unit/lib/admin-attributes.test.ts`.
 
 ## T3 — لینک ویژگی به دسته از UI
 

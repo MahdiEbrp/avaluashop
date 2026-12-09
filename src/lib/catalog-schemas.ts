@@ -43,6 +43,10 @@ export const attributeDefinitionCreateSchema = z.object({
    isFilterable: z.boolean().optional(),
    isRequired: z.boolean().optional(),
    showOnProductPage: z.boolean().optional(),
+   /** The «مشخصات فنی» section; `null` leaves the attribute ungrouped. */
+   groupId: z.string().min(1).nullish(),
+   /** Applies to every category — set in T4, stored from the start. */
+   isGlobal: z.boolean().optional(),
    /** Categories this attribute applies to; links are created with it. */
    categoryIds: z.array(z.string().min(1)).max(20).optional(),
    /** Initial permitted values for SELECT/COLOR types. */

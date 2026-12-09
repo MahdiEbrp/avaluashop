@@ -1,0 +1,88 @@
+import { AdminPageHeader } from '@/components/admin/shared/page-header'
+import prisma from '@/lib/prisma'
+import { getTranslations } from 'next-intl/server'
+import { notFound } from 'next/navigation'
+
+import { AttributeForm } from '../components/attribute-form'
+
+export const dynamic = 'force-dynamic'
+
+const AttributePage = async ({
+   params,
+}: {
+   params: Promise<{ attributeId: string }>
+}) => {
+   const { attributeId } = await params
+   const t = await getTranslations('adminAttributes')
+
+   const [attribute, groups] = await Promise.all([
+      prisma.attributeDefinition.findUnique({
+         where: { id: attributeId },
+         select: {
+            id: true,
+            name: true,
+            key: true,
+            type: true,
+            unit: true,
+            groupId: true,
+            isFilterable: true,
+            isRequired: true,
+            showOnProductPage: true,
+            isActive: true,
+            options: {
+               orderBy: [{ sortOrder: 'asc' }, { label: 'asc' }],
+               select: {
+                  id: true,
+                  label: true,
+                  value: true,
+                  colorCode: true,
+                  _count: { select: { values: true } },
+               },
+            },
+            _count: { select: { values: true } },
+         },
+      }),
+      prisma.attributeGroup.findMany({
+         select: { id: true, name: true },
+         orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      }),
+   ])
+
+   if (!attribute) notFound()
+
+   return (
+      <div className="space-y-4 py-5 sm:py-6">
+         <AdminPageHeader
+            title={t('editTitle')}
+            description={t('editDesc')}
+            backHref="/admin/attributes"
+            backLabel={t('backToAttributes')}
+         />
+         <AttributeForm
+            groups={groups}
+            initialData={{
+               id: attribute.id,
+               name: attribute.name,
+               key: attribute.key,
+               type: attribute.type,
+               unit: attribute.unit ?? '',
+               groupId: attribute.groupId,
+               isFilterable: attribute.isFilterable,
+               isRequired: attribute.isRequired,
+               showOnProductPage: attribute.showOnProductPage,
+               isActive: attribute.isActive,
+               usage: attribute._count.values,
+               options: attribute.options.map((option) => ({
+                  id: option.id,
+                  label: option.label,
+                  value: option.value,
+                  colorCode: option.colorCode,
+                  usage: option._count.values,
+               })),
+            }}
+         />
+      </div>
+   )
+}
+
+export default AttributePage

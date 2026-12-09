@@ -14,6 +14,7 @@ test('the menu is grouped by intent, with the dashboard standing alone first', (
       'products',
       'categories',
       'brands',
+      'attributes',
       'codes',
       'banners',
       'users',
@@ -41,6 +42,18 @@ test('every destination appears exactly once across the groups', () => {
 
    expect(new Set(grouped).size).toBe(grouped.length)
    expect(grouped).toEqual(ADMIN_NAV_ROUTES.slice(1).map((route) => route.href))
+})
+
+test('the attributes entry is not the Layers icon and adds its own route', () => {
+   const attributes = ADMIN_NAV_ROUTES.find(
+      (route) => route.key === 'attributes'
+   )
+
+   expect(attributes?.href).toBe('/admin/attributes')
+   /* «Layers» reads as a generic stack and is already used elsewhere in the
+      product; the section icon has to be distinct from every other entry. */
+   const icons = ADMIN_NAV_ROUTES.map((route) => route.icon)
+   expect(new Set(icons).size).toBe(icons.length)
 })
 
 test('the dashboard is active only on its own route, sections on their subtree', () => {

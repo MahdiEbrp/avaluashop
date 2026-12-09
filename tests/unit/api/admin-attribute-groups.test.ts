@@ -1,0 +1,357 @@
+import {
+   DELETE as groupDELETE,
+   GET as groupGET,
+   PATCH as groupPATCH,
+} from '@/app/api/admin/attribute-groups/[groupId]/route'
+import {
+   GET as groupsGET,
+   POST as groupsPOST,
+} from '@/app/api/admin/attribute-groups/route'
+import { PUT as optionsPUT } from '@/app/api/admin/attributes/[attributeId]/options/route'
+import { POST as attributesPOST } from '@/app/api/admin/attributes/route'
+
+import {
+   ADMIN,
+   call,
+   get,
+   json,
+   prismaMock,
+   silenceConsole,
+   statusOf,
+} from './helpers'
+
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
+vi.mock('next/cache', () => import('../support/cache'))
+
+const groupContext = (groupId = 'g1') => call({ groupId })
+const attributeContext = (attributeId = 'a1') => call({ attributeId })
+
+const uniqueViolation = () =>
+   Object.assign(new Error('Unique constraint'), { code: 'P2002' })
+const notFound = () =>
+   Object.assign(new Error('Record not found'), { code: 'P2025' })
+
+beforeEach(() => {
+   silenceConsole()
+})
+
+describe('GET /api/admin/attribute-groups', () => {
+   it('requires an admin', async () => {
+      expect(await statusOf(groupsGET(get()))).toBe(401)
+   })
+
+   it('lists the sections in render order with their counts', async () => {
+      prismaMock.attributeGroup.findMany.mockResolvedValue([
+         { id: 'g1', name: 'مشخصات کلی', sortOrder: 0, _count: { definitions: 3 } },
+      ])
+
+      const response = await groupsGET(get(ADMIN))
+
+      expect(response.status).toBe(200)
+      expect(prismaMock.attributeGroup.findMany).toHaveBeenCalledWith(
+         expect.objectContaining({
+            orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+         })
+      )
+      expect(await response.json()).toEqual([
+         { id: 'g1', name: 'مشخصات کلی', sortOrder: 0, _count: { definitions: 3 } },
+      ])
+   })
+
+   it('answers 500 when the read throws', async () => {
+      prismaMock.attributeGroup.findMany.mockRejectedValue(new Error('db down'))
+
+      expect(await statusOf(groupsGET(get(ADMIN)))).toBe(500)
+   })
+})
+
+describe('POST /api/admin/attribute-groups', () => {
+   it('requires an admin', async () => {
+      expect(await statusOf(groupsPOST(json({ name: 'نمایش' })))).toBe(401)
+   })
+
+   it('creates a section after the last one', async () => {
+      prismaMock.attributeGroup.findUnique.mockResolvedValue(null)
+      prismaMock.attributeGroup.aggregate.mockResolvedValue({
+         _max: { sortOrder: 4 },
+      })
+      prismaMock.attributeGroup.create.mockResolvedValue({
+         id: 'g9',
+         name: 'صفحه‌نمایش',
+         sortOrder: 5,
+         isActive: true,
+      })
+
+      const response = await groupsPOST(
+         json({ name: 'صفحه‌نمایش' }, ADMIN)
+      )
+
+      expect(response.status).toBe(201)
+      /* Appending beats inserting at 0: a new section should not silently
+         become the first table on every product page. */
+      expect(prismaMock.attributeGroup.create).toHaveBeenCalledWith(
+         expect.objectContaining({
+            data: expect.objectContaining({ sortOrder: 5 }),
+         })
+      )
+   })
+
+   it('starts at 0 on an empty table instead of NaN', async () => {
+      prismaMock.attributeGroup.findUnique.mockResolvedValue(null)
+      prismaMock.attributeGroup.aggregate.mockResolvedValue({
+         _max: { sortOrder: null },
+      })
+      prismaMock.attributeGroup.create.mockResolvedValue({
+         id: 'g1',
+         name: 'اول',
+         sortOrder: 0,
+         isActive: true,
+      })
+
+      await groupsPOST(json({ name: 'اول' }, ADMIN))
+
+      expect(prismaMock.attributeGroup.create).toHaveBeenCalledWith(
+         expect.objectContaining({
+            data: expect.objectContaining({ sortOrder: 0 }),
+         })
+      )
+   })
+
+   it('answers 409 for a duplicate name', async () => {
+      prismaMock.attributeGroup.findUnique.mockResolvedValue({ id: 'g1' })
+
+      const response = await groupsPOST(json({ name: 'تکراری' }, ADMIN))
+
+      expect(response.status).toBe(409)
+      expect(await response.json()).toEqual({
+         message: 'ATTRIBUTE_GROUP_NAME_EXISTS',
+      })
+   })
+
+   it('answers 409 when the unique index wins a race', async () => {
+      /* Two admins creating «نمایش» at the same moment: the pre-check passes
+         for both, and the index is what actually decides. */
+      prismaMock.attributeGroup.findUnique.mockResolvedValue(null)
+      prismaMock.attributeGroup.aggregate.mockResolvedValue({
+         _max: { sortOrder: null },
+      })
+      prismaMock.attributeGroup.create.mockRejectedValue(uniqueViolation())
+
+      expect(await statusOf(groupsPOST(json({ name: 'نمایش' }, ADMIN)))).toBe(409)
+   })
+
+   it('answers 422 for a too-short name', async () => {
+      expect(await statusOf(groupsPOST(json({ name: 'x' }, ADMIN)))).toBe(422)
+   })
+})
+
+describe('/api/admin/attribute-groups/[groupId]', () => {
+   it('answers 400 without an id', async () => {
+      expect(await statusOf(groupGET(get(ADMIN), call({})))).toBe(400)
+   })
+
+   it('returns one section with its attributes', async () => {
+      prismaMock.attributeGroup.findUnique.mockResolvedValue({
+         id: 'g1',
+         name: 'مشخصات کلی',
+         definitions: [],
+      })
+
+      expect(await statusOf(groupGET(get(ADMIN), groupContext()))).toBe(200)
+   })
+
+   it('answers 404 for a missing section', async () => {
+      prismaMock.attributeGroup.findUnique.mockResolvedValue(null)
+
+      expect(await statusOf(groupGET(get(ADMIN), groupContext()))).toBe(404)
+   })
+
+   it('renames a section', async () => {
+      prismaMock.attributeGroup.update.mockResolvedValue({
+         id: 'g1',
+         name: 'نام تازه',
+      })
+
+      const response = await groupPATCH(
+         json({ name: 'نام تازه' }, ADMIN),
+         groupContext()
+      )
+
+      expect(response.status).toBe(200)
+   })
+
+   it('rejects an empty patch', async () => {
+      expect(
+         await statusOf(groupPATCH(json({}, ADMIN), groupContext()))
+      ).toBe(422)
+   })
+
+   it('answers 409 when renaming onto an existing name', async () => {
+      prismaMock.attributeGroup.update.mockRejectedValue(uniqueViolation())
+
+      expect(
+         await statusOf(groupPATCH(json({ name: 'تکراری' }, ADMIN), groupContext()))
+      ).toBe(409)
+   })
+
+   it('answers 404 when patching a missing section', async () => {
+      prismaMock.attributeGroup.update.mockRejectedValue(notFound())
+
+      expect(
+         await statusOf(groupPATCH(json({ name: 'x۲' }, ADMIN), groupContext()))
+      ).toBe(404)
+   })
+
+   it('ungroups the attributes before deleting the section', async () => {
+      prismaMock.attributeDefinition.updateMany.mockResolvedValue({ count: 3 })
+      prismaMock.attributeGroup.delete.mockResolvedValue({ id: 'g1' })
+
+      const response = await groupDELETE(get(ADMIN), groupContext())
+
+      /* The attributes survive; only the section goes. */
+      expect(prismaMock.attributeDefinition.updateMany).toHaveBeenCalledWith({
+         where: { groupId: 'g1' },
+         data: { groupId: null },
+      })
+      expect(prismaMock.attributeDefinition.delete).not.toHaveBeenCalled()
+      expect(await response.json()).toEqual({ deleted: true, ungrouped: 3 })
+   })
+
+   it('answers 404 when deleting a missing section', async () => {
+      prismaMock.attributeDefinition.updateMany.mockResolvedValue({ count: 0 })
+      prismaMock.attributeGroup.delete.mockRejectedValue(notFound())
+
+      expect(await statusOf(groupDELETE(get(ADMIN), groupContext()))).toBe(404)
+   })
+})
+
+describe('POST /api/admin/attributes with a group', () => {
+   it('stores the group and the global flag', async () => {
+      prismaMock.attributeGroup.findUnique.mockResolvedValue({ id: 'g1' })
+      prismaMock.attributeDefinition.findMany.mockResolvedValue([])
+      prismaMock.attributeDefinition.create.mockResolvedValue({ id: 'a1' })
+
+      await attributesPOST(
+         json(
+            { name: 'اندازه', type: 'TEXT', groupId: 'g1', isGlobal: true },
+            ADMIN
+         )
+      )
+
+      expect(prismaMock.attributeDefinition.create).toHaveBeenCalledWith(
+         expect.objectContaining({
+            data: expect.objectContaining({ groupId: 'g1', isGlobal: true }),
+         })
+      )
+   })
+
+   it('answers 422 for a group that does not exist', async () => {
+      prismaMock.attributeGroup.findUnique.mockResolvedValue(null)
+
+      const response = await attributesPOST(
+         json({ name: 'اندازه', type: 'TEXT', groupId: 'ghost' }, ADMIN)
+      )
+
+      /* A dangling id would reach Prisma as a foreign-key violation and come
+         back as a 500; refusing it here names the actual problem. */
+      expect(response.status).toBe(422)
+      expect(await response.json()).toEqual({
+         message: 'ATTRIBUTE_GROUP_NOT_FOUND',
+      })
+   })
+})
+
+describe('PUT /api/admin/attributes/:id/options', () => {
+   const definition = { id: 'a1', type: 'COLOR', isActive: true }
+
+   it('replaces the list in the given order', async () => {
+      prismaMock.attributeDefinition.findUnique.mockResolvedValue(definition)
+      prismaMock.attributeOption.findMany
+         .mockResolvedValueOnce([
+            { id: 'o1', _count: { values: 0 } },
+            { id: 'o2', _count: { values: 0 } },
+         ])
+         .mockResolvedValueOnce([])
+      prismaMock.attributeOption.update.mockResolvedValue({})
+      prismaMock.$transaction.mockImplementation(
+         (callback: (tx: unknown) => Promise<unknown>) =>
+            callback({
+               attributeOption: prismaMock.attributeOption,
+            })
+      )
+
+      const response = await optionsPUT(
+         json(
+            {
+               options: [
+                  { id: 'o2', label: 'سفید', value: 'white' },
+                  { id: 'o1', label: 'مشکی', value: 'black' },
+               ],
+            },
+            ADMIN
+         ),
+         attributeContext()
+      )
+
+      expect(response.status).toBe(200)
+      /* The order is the array's order, not the previous `sortOrder`. */
+      expect(prismaMock.attributeOption.update).toHaveBeenCalledWith({
+         where: { id: 'o2' },
+         data: expect.objectContaining({ sortOrder: 0 }),
+      })
+      expect(prismaMock.attributeOption.update).toHaveBeenCalledWith({
+         where: { id: 'o1' },
+         data: expect.objectContaining({ sortOrder: 1 }),
+      })
+   })
+
+   it('refuses to drop an option products still reference', async () => {
+      prismaMock.attributeDefinition.findUnique.mockResolvedValue(definition)
+      prismaMock.attributeOption.findMany.mockResolvedValueOnce([
+         { id: 'o1', _count: { values: 4 } },
+      ])
+
+      const response = await optionsPUT(
+         json({ options: [] }, ADMIN),
+         attributeContext()
+      )
+
+      expect(response.status).toBe(409)
+      expect(await response.json()).toEqual({ message: 'OPTION_IN_USE' })
+      /* Nothing was written: the transaction never opened. */
+      expect(prismaMock.$transaction).not.toHaveBeenCalled()
+   })
+
+   it('rejects duplicate values in one list', async () => {
+      const response = await optionsPUT(
+         json(
+            {
+               options: [
+                  { label: 'الف', value: 'dup' },
+                  { label: 'ب', value: 'dup' },
+               ],
+            },
+            ADMIN
+         ),
+         attributeContext()
+      )
+
+      expect(response.status).toBe(422)
+   })
+
+   it('answers 404 for an archived or missing attribute', async () => {
+      prismaMock.attributeDefinition.findUnique.mockResolvedValue({
+         id: 'a1',
+         type: 'COLOR',
+         isActive: false,
+      })
+
+      expect(
+         await statusOf(
+            optionsPUT(json({ options: [] }, ADMIN), attributeContext())
+         )
+      ).toBe(404)
+   })
+})
