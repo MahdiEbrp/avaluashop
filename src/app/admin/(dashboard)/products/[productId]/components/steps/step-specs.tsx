@@ -15,6 +15,7 @@ import type { UseFormReturn } from 'react-hook-form'
 import { AttributeCreateDialog } from "./attribute-create-dialog"
 import type { ProductFormValues } from '../wizard-schema'
 import { AttributeValueInput } from './attribute-fields'
+import { isDraftFilled, requiredProgress } from '@/lib/attribute-inputs'
 import { applyDraftPatch } from './lib/attribute-form-logic'
 
 interface StepSpecsProps {
@@ -170,11 +171,31 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
       ),
    ][0]
 
+   /* «۳ از ۵» over the *required* attributes, because those are the ones that
+      block publishing; counting all eight told the admin nothing about whether
+      they could move on. */
+   const progress = requiredProgress(definitions, attributes)
+   const nf = new Intl.NumberFormat('fa-IR')
+
    return (
       <div className="space-y-6">
          <div>
             <h2 className="text-lg font-bold">{t('specsTitle')}</h2>
             <p className="text-sm text-muted-foreground">{t('specsHint')}</p>
+            {progress.total > 0 ? (
+               <p
+                  className="mt-1 text-xs text-muted-foreground tabular-nums"
+                  /* `polite`, not `assertive`: the tally changes on every
+                     keystroke in a required field, and interrupting the screen
+                     reader each time would make the form unusable. */
+                  aria-live="polite"
+               >
+                  {t('requiredProgress', {
+                     filled: nf.format(progress.filled),
+                     total: nf.format(progress.total),
+                  })}
+               </p>
+            ) : null}
             {clashingAxisName ? (
                <p role="alert" className="mt-2 text-sm text-tone-warning-text">
                   {t('variantsDuplicateWithSpec', { name: clashingAxisName })}
@@ -249,6 +270,22 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
                         otherwise look like it was added by mistake: it is not
                         in this category's own list, yet the server requires
                         it. Naming the category is the whole explanation. */}
+                     {isDraftFilled(
+                        attributes.find(
+                           (draft) => draft.definitionId === definition.id
+                        )
+                     ) ? (
+                        <span
+                           className="text-xs text-digikala"
+                           title={t('filledBadge')}
+                        >
+                           {/* Decorative: the row's own aria-label carries the
+                              same fact, so a screen reader reading «✓» as
+                              «check mark» adds nothing. */}
+                           <span aria-hidden="true">✓</span>
+                           <span className="sr-only">{t('filledBadge')}</span>
+                        </span>
+                     ) : null}
                      {inheritedFrom(definition, categoryIds) ? (
                         <span className="rounded-full bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
                            {t('inheritedFromBadge', {

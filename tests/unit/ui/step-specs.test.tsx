@@ -254,9 +254,12 @@ describe('StepSpecs — attribute loading', () => {
 })
 
 describe('StepSpecs — attribute value editing', () => {
-   const renderAll = () =>
+   const renderAll = (defaults: Partial<ProductFormValues> = {}) =>
       render(
-         <Harness defaults={{ categoryIds: ['c1'] }} probes={['attributes']} />
+         <Harness
+            defaults={{ categoryIds: ['c1'], ...defaults }}
+            probes={['attributes']}
+         />
       )
 
    it('writes a text draft', async () => {
@@ -310,18 +313,47 @@ describe('StepSpecs — attribute value editing', () => {
       ])
    })
 
-   it('writes a date draft', async () => {
+   it('writes a date draft given as a Hijri-Shamsi day', async () => {
       allTypes()
       renderAll()
       await screen.findByText('تاریخ')
 
-      fireEvent.change(screen.getByLabelText('تاریخ'), {
-         target: { value: '2026-01-02' },
-      })
+      /* 12 Dey 1404 is 2 January 2026. The form stores ISO; only the picker
+         speaks Jalali. */
+      fireEvent.change(screen.getByLabelText('سال'), { target: { value: '1404' } })
+      fireEvent.change(screen.getByLabelText('ماه'), { target: { value: '10' } })
+      fireEvent.change(screen.getByLabelText('روز'), { target: { value: '12' } })
 
       expect(probeOf('attributes')).toEqual([
          { definitionId: 'd-date', date: '2026-01-02' },
       ])
+   })
+
+   it('shows a stored ISO date as a Hijri-Shamsi one', async () => {
+      allTypes()
+      renderAll({
+         attributes: [{ definitionId: 'd-date', date: '2026-01-02' }],
+      })
+      await screen.findByText('تاریخ')
+
+      expect(screen.getByText(/۱۲ دی ۱۴۰۴/)).toBeInTheDocument()
+      expect(screen.getByLabelText('سال')).toHaveValue('1404')
+   })
+
+   it('refuses a day the month does not have', async () => {
+      allTypes()
+      renderAll()
+      await screen.findByText('تاریخ')
+
+      fireEvent.change(screen.getByLabelText('سال'), { target: { value: '1404' } })
+      fireEvent.change(screen.getByLabelText('ماه'), { target: { value: '10' } })
+      /* Dey has 30 days, so 31 must not commit. */
+      expect(screen.getByLabelText('روز')).toBeInTheDocument()
+
+      const day = screen.getByLabelText('روز')
+      expect(
+         [...(day as HTMLSelectElement).options].map((o) => o.value)
+      ).not.toContain('31')
    })
 
    it('replaces the single select choice', async () => {
@@ -338,6 +370,36 @@ describe('StepSpecs — attribute value editing', () => {
       expect(probeOf('attributes')).toEqual([
          { definitionId: 'd-single', optionIds: ['o2'] },
       ])
+   })
+
+   it('clears the single select when its chip is pressed again', async () => {
+      allTypes()
+      renderAll()
+      await screen.findByText('رنگ')
+
+      await user().click(screen.getByRole('button', { name: 'مشکی' }))
+      expect(probeOf('attributes')).toEqual([
+         { definitionId: 'd-single', optionIds: ['o1'] },
+      ])
+
+      /* Second press: the value goes away. It used to stay set forever, so a
+         colour that did not apply still counted as answered. */
+      await user().click(screen.getByRole('button', { name: 'مشکی' }))
+      expect(probeOf('attributes')).toEqual([])
+   })
+
+   it('clears a boolean answer on a second press', async () => {
+      allTypes()
+      renderAll()
+      await screen.findByText('گارانتی')
+
+      await user().click(screen.getByRole('button', { name: 'بله' }))
+      expect(probeOf('attributes')).toEqual([
+         { definitionId: 'd-bool', boolean: true },
+      ])
+
+      await user().click(screen.getByRole('button', { name: 'بله' }))
+      expect(probeOf('attributes')).toEqual([])
    })
 
    it('selects a color chip with its swatch', async () => {

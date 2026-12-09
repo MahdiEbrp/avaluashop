@@ -10,6 +10,7 @@ import {
    FormMessage,
 } from '@/components/admin/ui/form'
 import { Input } from '@/components/admin/ui/input'
+import { parseNumberInput } from '@/lib/attribute-inputs'
 import { getPriceBreakdown } from '@/lib/price'
 import { formatter } from '@/lib/utils'
 import { useTranslations } from 'next-intl'
@@ -40,10 +41,20 @@ export function StepPricing({ form, disabled }: Readonly<StepPricingProps>) {
                      <FormLabel>{t('priceLabel')}</FormLabel>
                      <FormControl>
                         <Input
-                           type="number"
+                           /* Text, not `type="number"`: the number box throws
+                              away Persian digits, so «۲۵۰۰۰۰» typed on a
+                              Persian layout left the field empty. */
+                           inputMode="decimal"
+                           dir="ltr"
                            disabled={disabled}
                            placeholder={t('pricePlaceholder')}
                            {...field}
+                           value={field.value ?? ''}
+                           onChange={(event) => {
+                              field.onChange(
+                                 parseNumberInput(event.target.value) ?? 0
+                              )
+                           }}
                         />
                      </FormControl>
                      <FormMessage />
@@ -58,10 +69,20 @@ export function StepPricing({ form, disabled }: Readonly<StepPricingProps>) {
                      <FormLabel>{t('discountLabel')}</FormLabel>
                      <FormControl>
                         <Input
-                           type="number"
+                           /* Text, not `type="number"`: the number box throws
+                              away Persian digits, so «۲۵۰۰۰۰» typed on a
+                              Persian layout left the field empty. */
+                           inputMode="decimal"
+                           dir="ltr"
                            disabled={disabled}
                            placeholder={t('zeroPlaceholder')}
                            {...field}
+                           value={field.value ?? ''}
+                           onChange={(event) => {
+                              field.onChange(
+                                 parseNumberInput(event.target.value) ?? 0
+                              )
+                           }}
                         />
                      </FormControl>
                      <FormMessage />
@@ -76,10 +97,20 @@ export function StepPricing({ form, disabled }: Readonly<StepPricingProps>) {
                      <FormLabel>{t('stockLabel')}</FormLabel>
                      <FormControl>
                         <Input
-                           type="number"
+                           /* Text, not `type="number"`: the number box throws
+                              away Persian digits, so «۲۵۰۰۰۰» typed on a
+                              Persian layout left the field empty. */
+                           inputMode="decimal"
+                           dir="ltr"
                            disabled={disabled}
                            placeholder={t('stockPlaceholder')}
                            {...field}
+                           value={field.value ?? ''}
+                           onChange={(event) => {
+                              field.onChange(
+                                 parseNumberInput(event.target.value) ?? 0
+                              )
+                           }}
                         />
                      </FormControl>
                      <FormMessage />

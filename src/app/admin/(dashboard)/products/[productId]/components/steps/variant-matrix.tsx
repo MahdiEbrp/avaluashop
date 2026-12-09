@@ -101,6 +101,13 @@ export function VariantMatrix({
                      className="border-b border-border last:border-b-0"
                   >
                      <td className="py-2 font-medium">
+                        {/* Row numbers, so a support call can say «row 7»
+                           instead of «the black one, but the second». */}
+                        <span className="me-1.5 text-xs text-muted-foreground tabular-nums">
+                           {new Intl.NumberFormat('fa-IR').format(
+                              rowIndex + 1
+                           )}
+                        </span>
                         {row.values.join(' / ') || '—'}
                      </td>
                      <td className="py-2">
@@ -116,7 +123,8 @@ export function VariantMatrix({
                      </td>
                      <td className="py-2">
                         <Input
-                           type="number"
+                           inputMode="decimal"
+                           dir="ltr"
                            aria-label={t('variantPriceLabel')}
                            disabled={disabled}
                            className="h-8 w-32 text-xs"
@@ -130,7 +138,8 @@ export function VariantMatrix({
                      </td>
                      <td className="py-2">
                         <Input
-                           type="number"
+                           inputMode="decimal"
+                           dir="ltr"
                            aria-label={t('variantDiscountLabel')}
                            disabled={disabled}
                            className="h-8 w-28 text-xs"
@@ -146,7 +155,8 @@ export function VariantMatrix({
                      </td>
                      <td className="py-2">
                         <Input
-                           type="number"
+                           inputMode="decimal"
+                           dir="ltr"
                            aria-label={t('stockLabel')}
                            disabled={disabled}
                            className="h-8 w-24 text-xs"

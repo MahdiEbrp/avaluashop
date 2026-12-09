@@ -290,6 +290,35 @@ describe('ProductForm wizard mechanics', () => {
       ).toBeInTheDocument()
    })
 
+   it('saves a price typed in Persian digits', async () => {
+      /* The number box used to drop these characters outright, so the field
+         looked empty and the save carried whatever was there before. */
+      const fetch = fetchMock([defsJson, okJson])
+      renderEdit()
+
+      await advanceTo('تصاویر')
+      await advanceTo('قیمت و موجودی')
+
+      const price = screen.getByLabelText('قیمت (تومان)')
+      await user().clear(price)
+      await user().type(price, '۳۵۰۰۰')
+
+      for (const label of STEP_LABELS.slice(3)) {
+         await advanceTo(label)
+      }
+
+      await user().click(
+         screen.getByRole('button', { name: 'ذخیره تغییرات' })
+      )
+
+      await waitFor(() => {
+         expect(fetch).toHaveBeenCalled()
+      })
+      expect(bodyOf(saveCall(fetch)[1] as RequestInit)).toMatchObject({
+         price: 35_000,
+      })
+   })
+
    it('publishes an existing product from the review step', async () => {
       const fetch = fetchMock([defsJson, okJson])
       const { toast } = await import('react-hot-toast')
@@ -597,10 +626,9 @@ describe('ProductForm specs hydration', () => {
          screen.getByLabelText('مقدار، مثل مشکی')
       ).toHaveValue('مشکی')
       expect(screen.getByLabelText('کد محصول')).toHaveValue('SKU-1')
-      expect(screen.getByLabelText('قیمت')).toHaveValue(25_000)
-      expect(
-         screen.getByLabelText('موجودی انبار')
-      ).toHaveValue(4)
+      /* A text field now (Persian digits), so the value is the string. */
+      expect(screen.getByLabelText('قیمت')).toHaveValue('25000')
+      expect(screen.getByLabelText('موجودی انبار')).toHaveValue('4')
       expect(screen.getByRole('table')).toBeInTheDocument()
    })
 })

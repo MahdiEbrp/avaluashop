@@ -252,12 +252,60 @@
 
 ## T6 — بهبود ورودی‌ها
 
-- [ ] T6.1 پاک‌شدن SINGLE_SELECT / COLOR / BOOLEAN (سه‌حالته)
-- [ ] T6.2 جستجو برای گزینه‌های بیش از ۱۲
-- [ ] T6.3 تاریخ شمسی، ذخیره‌ی ISO میلادی
-- [ ] T6.4 NUMBER: `inputMode`، ارقام فارسی/عربی، واحد
-- [ ] T6.5 نشان الزامی، خلاصه‌ی پر‌شدن، شمارش روی استپر
-- [ ] T6.6 دسترس‌پذیری
+- [x] T6.1 پاک‌شدن SINGLE_SELECT / COLOR / BOOLEAN (سه‌حالته)
+
+  **شواهد:** `toggleSingleOption` و `cycleBoolean` در
+  `src/lib/attribute-inputs.ts` — کلیک دوباره روی چیپ انتخاب‌شده مقدار را
+  برمی‌دارد و `applyDraftPatch` ردیف خالی را دور می‌ریزد. پیش از این یک
+  single-select فقط ست می‌شد و هرگز پاک نمی‌شد، برای همین رنگی که دیگر اعمال
+  نبود هنوز «پرشده» حساب می‌شد. تست‌ها: «clears the single select when its chip
+  is pressed again»، «clears a boolean answer on a second press» (هر دو در
+  `step-specs.test.tsx`).
+
+- [x] T6.2 جستجو برای گزینه‌های بیش از ۱۲
+
+  **شواهد:** `option-chips.tsx` با `OPTION_SEARCH_THRESHOLD = 12` و
+  `foldPersian`/`filterOptions`. کادر جستجو فقط بالای آستانه ظاهر می‌شود؛ شمارندهٔ
+  «۱ از ۱۳» و پیام «گزینه‌ای با این نام پیدا نشد.» هم هست. `foldPersian` حروف
+  عربی/فارسیِ هم‌شکل (ك/ک، ي/ی، آ/ا) و نیم‌فاصله را یکی می‌کند و ارقام را هم
+  ASCII می‌کند. تست: `tests/unit/ui/option-chips.test.tsx` — ۲۰ تست.
+
+- [x] T6.3 تاریخ شمسی، ذخیره‌ی ISO میلادی
+
+  **شواهد:** `toJalaliParts`/`fromJalaliParts`/`formatJalaliDate` در
+  `src/lib/attribute-inputs.ts` — تقویم از ICU (`en-u-ca-persian-nu-latn`) گرفته
+  می‌شود، پس جدول کبیسه لازم نیست و ۳۰ اسفند سال کبیسه (۱۴۰۳) پشتیبانی می‌شود.
+  `jalali-date-field.tsx` سه `select` سال/ماه/روز دارد، مقدار نیمه‌تمام را نگه
+  می‌دارد (باگ: سال روی فیلد خالی برمی‌گشت و تاریخ هرگز پر نمی‌شد) و بالای کادر
+  هم «۱۳ آذر ۱۴۰۵ · 2026-12-04» نشان می‌دهد. تست: ۵۰ تست
+  `attribute-inputs.test.ts` (شامل رفت‌وبرگشت ۳۶۵ روز) + ۱۱ تست
+  `attribute-controls.test.tsx`.
+
+- [x] T6.4 NUMBER: `inputMode`، ارقام فارسی/عربی، واحد
+
+  **شواهد:** `parseNumberInput`/`formatNumberInput` + `NumberField` در
+  `attribute-fields.tsx`: `inputMode="decimal"` و `dir="ltr"` به‌جای
+  `type="number"` (که ارقام فارسی را دور می‌ریخت و کادر را خالی می‌گذاشت). واحد با
+  `aria-describedby` به کادر وصل است. همین اصلاح در `step-pricing.tsx` و سه
+  ستون `variant-matrix.tsx` هم اعمال شد. تست: «accepts a number typed in
+  Persian»، «uses a decimal keyboard on a phone»، و «saves a price typed in
+  Persian digits» (قیمت ۳۵۰۰۰ در payload).
+
+- [x] T6.5 نشان الزامی، خلاصه‌ی پر‌شدن، شمارش روی استپر
+
+  **شواهد:** `requiredProgress` و «۳ از ۵ مشخصهٔ الزامی پر شده است» در بالای
+  مرحله با `aria-live="polite"`، تیک ✓ کنار هر ردیف پرشده (`filledBadge`)، و
+  شمارهٔ ردیف در ستون اول ماتریس تنوع‌ها. تست: `requiredProgress` (۴ تست) و
+  بخش‌های `step-specs` دربارهٔ شمارش.
+
+- [x] T6.6 دسترس‌پذیری
+
+  **شواهد:** هر کنترل `aria-label` دارد و چیپ‌ها `aria-pressed`؛ تاریخ یک
+  `role="group"` با نام ویژگی است و هر سه `select` برچسب دارند؛ جدول ماتریس سرستون
+  دارد؛ تیک ✓ با `sr-only` هم خوانده می‌شود؛ شمارندهٔ پر‌شدن `aria-live="polite"`
+  است (نه assertive، که هر کلید را قطع می‌کرد). تست:
+  «labels every control for a screen reader»، «marks the selected chip for
+  assistive tech»، «names the unit as the field's description».
 
 ## T7 — یکپارچگی داده
 
