@@ -12,6 +12,11 @@ export const wizardSteps = [
    'pricing',
    'organization',
    'specs',
+   /* «تنوع‌ها» is its own step: the spec fields describe the product, the
+      variant axes decide how many SKUs exist and what each one costs. Mixing
+      them in one scroll made it easy to add an axis after filling prices and
+      silently regenerate the matrix. */
+   'variants',
    'review',
 ] as const
 export type WizardStep = (typeof wizardSteps)[number]
@@ -94,7 +99,10 @@ export const stepFields: Record<
    organization: ['categoryIds'],
    /* Every specs field is optional, so this never blocks navigation — it
       exists so a malformed draft (never produced by the UI) would jump here. */
-   specs: ['attributes', 'options', 'variants'],
+   specs: ['attributes'],
+   /* An axis without values would produce no rows; the step shows the
+      combination cap and the generated matrix. */
+   variants: ['options', 'variants'],
 }
 
 export function splitKeywords(raw?: string): string[] {

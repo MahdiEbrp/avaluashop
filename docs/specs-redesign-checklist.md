@@ -212,10 +212,43 @@
 
 ## T5 — جداکردن «تنوع‌ها» از مرحله‌ی مشخصات
 
-- [ ] T5.1 مرحله‌ی `variants` بین «مشخصات» و «مرور»
-- [ ] T5.2 شکستن فایل به ماژول‌های < ۳۰۰ خط
-- [ ] T5.3 متن راهنما + هشدار نام تکراری ویژگی/محور
-- [ ] T5.4 رفتار و تست‌های موجود بدون تغییر
+- [x] T5.1 مرحله‌ی `variants` بین «مشخصات» و «مرور»
+
+  **شواهد:** `wizardSteps` و `stepFields` در
+  `.../components/wizard-schema.ts` (`specs: ['attributes']`,
+  `variants: ['options','variants']`)؛ `STEP_LABEL_KEYS` و رندر
+  `StepVariants` در `product-form.tsx`؛ برچسب «مشخصات محصول» جای
+  «مشخصات و تنوع». تست: «puts «تنوع‌ها» between the specs and the review» و
+  «moves the variant fields out of the specs step» در
+  `tests/unit/ui/step-variants.test.tsx`.
+
+- [x] T5.2 شکستن فایل به ماژول‌های < ۳۰۰ خط
+
+  **شواهد:** `step-specs.tsx` از ۸۳۱ → **۲۹۴** خط؛ و:
+  `variant-axes.tsx` ۱۴۱، `variant-matrix.tsx` ۲۰۱،
+  `attribute-fields.tsx` ۱۹۸، `step-variants.tsx` ۱۳۲،
+  `lib/attribute-form-logic.ts` ۱۱۴ (منطق خالص: `applyDraftPatch`,
+  `structureKeyOf` و ویرایش‌های محور). تست: ۱۹ تست جدید در
+  `tests/unit/lib/attribute-form-logic.test.ts`.
+
+- [x] T5.3 متن راهنما + هشدار نام تکراری ویژگی/محور
+
+  **شواهد:** `variantsIntro` («ویژگی = توصیف محصول… تنوع = انتخابی که خریدار
+  می‌کند و کالای جداگانه (SKU) می‌سازد») در `step-variants.tsx`؛
+  `variantsDuplicateAxis` برای دو محور هم‌نام و
+  `variantsDuplicateWithSpec` (««{name}» هم ویژگی است و هم محور تنوع») در
+  `step-specs.tsx` — چون فقط آن مرحله نام تعریف‌ها را در دست دارد.
+  تست: «warns when an axis repeats a spec attribute’s name»،
+  «stays quiet when the names differ»، «warns when two axes share a name».
+
+- [x] T5.4 رفتار و تست‌های موجود بدون تغییر
+
+  **شواهد:** همه‌ی رفتارهای پیشین حفظ شد — سقف ترکیب‌ها **پیش از** ساخت ماتریس
+  بررسی می‌شود، تغییر متن یک محور `refreshVariantRowValues` را نگه می‌دارد و
+  بازسازی فقط با تغییر ساختار رخ می‌دهد. ۳۶ تست قدیمی `step-specs.test.tsx`
+  با یک سوئیچ `step` به مرحلهٔ جدید منتقل شد و **همه پاس**؛
+  `tests/unit/ui` → **۵۰ فایل / ۷۹۰ تست، همه پاس**.
+  `step-review` کارت جدا برای «تنوع‌ها» دارد که به `onEditStep('variants')` می‌رود.
 
 ## T6 — بهبود ورودی‌ها
 

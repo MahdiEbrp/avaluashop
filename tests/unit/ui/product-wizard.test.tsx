@@ -87,7 +87,8 @@ const STEP_LABELS: readonly string[] = [
    'تصاویر',
    'قیمت و موجودی',
    'دسته‌بندی و نمایش',
-   'مشخصات و تنوع',
+   'مشخصات محصول',
+   'تنوع‌ها',
    'بازبینی و انتشار',
 ]
 
@@ -254,10 +255,11 @@ describe('ProductForm wizard mechanics', () => {
       renderEdit()
       await goToReview()
 
-      const labels = ['ویرایش', 'ویرایش', 'ویرایش', 'ویرایش', 'ویرایش']
+      /* Six sections: specs and variants are separate steps, so separate
+         cards — each with its own «ویرایش». */
       const buttons = screen.getAllByRole('button', { name: 'ویرایش' })
 
-      expect(buttons).toHaveLength(labels.length)
+      expect(buttons).toHaveLength(6)
 
       await user().click(buttons[0])
       expect(screen.getByPlaceholderText('عنوان محصول')).toBeInTheDocument()
@@ -278,6 +280,13 @@ describe('ProductForm wizard mechanics', () => {
       await user().click(screen.getAllByRole('button', { name: 'ویرایش' })[4])
       expect(
          screen.getByRole('button', { name: /مشخصهٔ جدید/ })
+      ).toBeInTheDocument()
+
+      await walkToReview()
+      await user().click(screen.getAllByRole('button', { name: 'ویرایش' })[5])
+      /* The variants step, not the specs step. */
+      expect(
+         screen.getByRole('button', { name: /افزودن محور تنوع/ })
       ).toBeInTheDocument()
    })
 
@@ -393,13 +402,16 @@ describe('ProductForm wizard mechanics', () => {
 
       /* organization → specs: the step mounts and loads definitions. */
       await user().click(
-         screen.getByRole('button', { name: nextButtonName('مشخصات و تنوع') })
+         screen.getByRole('button', { name: nextButtonName('مشخصات محصول') })
       )
       expect(
          await screen.findByRole('button', { name: /مشخصهٔ جدید/ })
       ).toBeInTheDocument()
 
-      /* specs → review */
+      /* specs → variants → review */
+      await user().click(
+         screen.getByRole('button', { name: nextButtonName('تنوع‌ها') })
+      )
       await user().click(
          screen.getByRole('button', { name: nextButtonName('بازبینی و انتشار') })
       )
@@ -568,13 +580,16 @@ describe('ProductForm specs hydration', () => {
          />
       )
 
-      /* «مشخصات و تنوع» is gated, so earn the step by walking the wizard:
+      /* Every step is gated, so earn «مشخصات محصول» by walking:
          basic → media → pricing → organization → specs. */
       for (const label of STEP_LABELS.slice(1, 5)) {
             await advanceTo(label)
       }
 
       expect(await screen.findByLabelText('جنس')).toHaveValue('ABS')
+
+      /* The axes and the matrix live on «تنوع‌ها» now, one step further. */
+      await advanceTo(STEP_LABELS[5])
       expect(
          screen.getByLabelText('عنوان محور، مثل رنگ')
       ).toHaveValue('رنگ')

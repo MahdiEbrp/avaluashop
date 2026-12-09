@@ -1,4 +1,5 @@
 import { StepSpecs } from '@/app/admin/(dashboard)/products/[productId]/components/steps/step-specs'
+import { StepVariants } from '@/app/admin/(dashboard)/products/[productId]/components/steps/step-variants'
 import type { ProductFormValues } from '@/app/admin/(dashboard)/products/[productId]/components/wizard-schema'
 import { Form } from '@/components/admin/ui/form'
 import {
@@ -22,10 +23,13 @@ function Harness({
    defaults,
    probes = [],
    disabled = false,
+   step = 'specs',
 }: Readonly<{
    defaults?: Partial<ProductFormValues>
    probes?: (keyof ProductFormValues)[]
    disabled?: boolean
+   /** Which step to mount; the axes moved to «تنوع‌ها» in T5. */
+   step?: 'specs' | 'variants'
 }>) {
    const form = useForm<ProductFormValues>({
       defaultValues: {
@@ -47,7 +51,11 @@ function Harness({
 
    return (
       <Form {...form}>
-         <StepSpecs form={form} disabled={disabled} />
+         {step === 'variants' ? (
+            <StepVariants form={form} disabled={disabled} />
+         ) : (
+            <StepSpecs form={form} disabled={disabled} />
+         )}
          {probes.map((name) => (
             <Probe key={name} form={form} name={name} />
          ))}
@@ -791,6 +799,7 @@ describe('StepSpecs — variant axes and matrix', () => {
             defaults={{ categoryIds: ['c1'], ...defaults }}
             probes={['options', 'variants']}
             disabled={disabled}
+            step="variants"
          />
       )
 
@@ -1048,18 +1057,68 @@ describe('StepSpecs — variant axes and matrix', () => {
       )
    })
 
-   it('disables every control when loading', () => {
+   it('disables every control on the variants step when loading', () => {
       stubAttributes([])
       renderMatrix(
          { options: [{ title: 'رنگ', values: [{ value: 'مشکی' }] }] },
          true
       )
 
-      expect(screen.getByRole('button', { name: /مشخصهٔ جدید/ })).toBeDisabled()
+      /* The quick-create button belongs to the specs step now, so it is
+         asserted there — this one covers the controls that moved. */
       expect(screen.getByLabelText('عنوان محور، مثل رنگ')).toBeDisabled()
       expect(screen.getByLabelText('مقدار، مثل مشکی')).toBeDisabled()
       expect(
          screen.getByRole('button', { name: /افزودن محور تنوع/ })
+      ).toBeDisabled()
+   })
+})
+
+describe('StepSpecs — duplicate axis name', () => {
+   it('warns when an axis repeats a spec attribute’s name', async () => {
+      /* Two controls both labelled «رنگ» — one describing the product, one
+         choosing a SKU — is a product page the shopper cannot read. The
+         variant step cannot detect this: it only has definition ids. */
+      stubAttributes([definition({ id: 'd-color', name: 'رنگ', type: 'TEXT' })])
+      render(
+         <Harness
+            defaults={{
+               categoryIds: ['c1'],
+               options: [{ title: 'رنگ', values: [{ value: 'مشکی' }] }],
+            }}
+         />
+      )
+
+      expect(
+         await screen.findByText(/هم ویژگی است و هم محور تنوع/)
+      ).toBeInTheDocument()
+   })
+
+   it('stays quiet when the names differ', async () => {
+      stubAttributes([definition({ id: 'd-color', name: 'رنگ', type: 'TEXT' })])
+      render(
+         <Harness
+            defaults={{
+               categoryIds: ['c1'],
+               options: [{ title: 'جنس', values: [{ value: 'چرم' }] }],
+            }}
+         />
+      )
+
+      await screen.findByText('رنگ')
+      expect(
+         screen.queryByText(/هم ویژگی است و هم محور تنوع/)
+      ).not.toBeInTheDocument()
+   })
+})
+
+describe('StepSpecs — disabled state', () => {
+   it('disables the quick-create control when loading', async () => {
+      stubAttributes([])
+      render(<Harness defaults={{ categoryIds: ['c1'] }} disabled />)
+
+      expect(
+         await screen.findByRole('button', { name: /مشخصهٔ جدید/ })
       ).toBeDisabled()
    })
 })
