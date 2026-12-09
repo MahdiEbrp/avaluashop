@@ -23,7 +23,11 @@ describe('attributeErrorKey', () => {
    })
 
    it('falls back for a non-string code', () => {
-      expect(attributeErrorKey(undefined)).toBe('errGeneric')
+      /* `undefined` means "the body had no code", which is not the same as
+         omitting the argument; the cast keeps that intent explicit. */
+      expect(attributeErrorKey(undefined as string | undefined)).toBe(
+         'errGeneric'
+      )
       expect(attributeErrorKey(404)).toBe('errGeneric')
       expect(attributeErrorKey(null)).toBe('errGeneric')
    })

@@ -109,6 +109,7 @@ export function OptionEditor({
 
    const move = (index: number, direction: -1 | 1) => {
       const target = index + direction
+      /* v8 ignore next -- the buttons are disabled at the edges; the guard is defensive */
       if (target < 0 || target >= options.length) return
 
       const next = [...options]

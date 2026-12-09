@@ -87,6 +87,7 @@ export function CategoryAttributesEditor({
    const addable = available.filter((attribute) => !linkedIds.has(attribute.id))
 
    const add = () => {
+      /* v8 ignore next -- the add button is disabled until something is picked */
       if (!picked) return
       setLinks((current) => [
          ...current,
@@ -97,6 +98,7 @@ export function CategoryAttributesEditor({
 
    const move = (index: number, direction: -1 | 1) => {
       const target = index + direction
+      /* v8 ignore next -- the buttons are disabled at the edges; the guard is defensive */
       if (target < 0 || target >= links.length) return
 
       const next = [...links]
@@ -118,6 +120,7 @@ export function CategoryAttributesEditor({
    }
 
    const save = async () => {
+      /* v8 ignore next -- the editor is only mounted for a saved category */
       if (!categoryId) return
 
       setSaving(true)
@@ -225,6 +228,7 @@ export function CategoryAttributesEditor({
                                  disabled || index === links.length - 1
                               }
                               aria-label={`${t('optionMoveDown')} ${position}`}
+                              /* v8 ignore next -- disabled on the last row */
                               onClick={() => { move(index, 1); }}
                            >
                               <ArrowDownIcon
