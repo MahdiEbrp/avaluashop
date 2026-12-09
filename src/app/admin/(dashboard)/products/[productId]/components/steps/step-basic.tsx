@@ -19,6 +19,7 @@ import {
    SelectValue,
 } from '@/components/admin/ui/select'
 import type { Brand } from '@/generated/prisma/client'
+import { Plus } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { toast } from 'react-hot-toast'
@@ -110,9 +111,12 @@ export function StepBasic({
                         ))}
                      </SelectContent>
                   </Select>
+                  <FormDescription>
+                     {t('quickCreateBrandDesc')}
+                  </FormDescription>
                   <Button
                      type="button"
-                     variant="ghost"
+                     variant="outline"
                      size="sm"
                      className="justify-self-start"
                      disabled={disabled}
@@ -120,6 +124,7 @@ export function StepBasic({
                         setQuickOpen(true)
                      }}
                   >
+                     <Plus className="me-1.5 size-4" aria-hidden="true" />
                      {t('quickCreateBrand')}
                   </Button>
                   <FormMessage />
@@ -127,8 +132,12 @@ export function StepBasic({
             )}
          />
          <QuickCreateModal
-            title={t('quickCreateBrand')}
-            description={t('quickCreateBrandDesc')}
+            title={t('brandQuickCreateTitle')}
+            description={t('brandQuickCreateDesc')}
+            fieldLabel={t('brandQuickCreateTitleLabel')}
+            fieldPlaceholder={t('brandQuickCreateTitlePlaceholder')}
+            submitLabel={t('brandQuickCreateSubmit')}
+            minLength={2}
             isOpen={quickOpen}
             onClose={() => {
                setQuickOpen(false)

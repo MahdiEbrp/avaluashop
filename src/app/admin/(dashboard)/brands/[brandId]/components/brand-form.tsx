@@ -5,6 +5,7 @@ import { Button } from '@/components/admin/ui/button'
 import {
    Form,
    FormControl,
+   FormDescription,
    FormField,
    FormItem,
    FormLabel,
@@ -24,7 +25,9 @@ import { toast } from 'react-hot-toast'
 import * as z from 'zod'
 
 const formSchema = z.object({
-   title: z.string().min(2),
+   /* `trim()` runs before `min(2)`, so a title of two spaces is rejected
+      rather than saved and then rejected by the API. */
+   title: z.string().trim().min(2),
    description: z.string().max(500).nullable().optional(),
    logo: z
       .union([z.url(), z.literal('')])
@@ -161,6 +164,7 @@ export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
                                  {...field}
                               />
                            </FormControl>
+                           <FormDescription>{t('titleHint')}</FormDescription>
                            <FormMessage />
                         </FormItem>
                      )}
@@ -180,6 +184,9 @@ export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
                                  value={field.value ?? ''}
                               />
                            </FormControl>
+                           <FormDescription>
+                              {t('descriptionHint')}
+                           </FormDescription>
                            <FormMessage />
                         </FormItem>
                      )}
@@ -193,12 +200,14 @@ export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
                            <FormControl>
                               <Input
                                  disabled={loading}
+                                 dir="ltr"
                                  placeholder="https://example.com/logo.png"
                                  {...field}
                                  /* the schema allows null; the input does not */
                                  value={field.value ?? ''}
                               />
                            </FormControl>
+                           <FormDescription>{t('logoHint')}</FormDescription>
                            <FormMessage />
                         </FormItem>
                      )}

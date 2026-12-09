@@ -3,20 +3,7 @@
 import { Button } from '@/components/admin/ui/button'
 import { Checkbox } from '@/components/admin/ui/checkbox'
 import { Input } from '@/components/admin/ui/input'
-import { Modal } from '@/components/admin/ui/modal'
-import {
-   Select,
-   SelectContent,
-   SelectItem,
-   SelectTrigger,
-   SelectValue,
-} from '@/components/admin/ui/select'
-import {
-   ATTRIBUTE_TYPES,
-   type AttributeTypeName,
-   isOptionBasedAttribute,
-   missingRequiredAttributeNames,
-} from '@/lib/attributes'
+import { missingRequiredAttributeNames } from '@/lib/attributes'
 import {
    type AdminAttributeDefinition,
    type AttributeDraft,
@@ -34,24 +21,15 @@ import { Plus, Trash, XIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { type CSSProperties, useEffect, useState } from 'react'
 import type { UseFormReturn } from 'react-hook-form'
-import { toast } from 'react-hot-toast'
 
 import type { ProductFormValues } from '../wizard-schema'
+
+import { AttributeCreateDialog } from './attribute-create-dialog'
 
 interface StepSpecsProps {
    form: UseFormReturn<ProductFormValues>
    disabled: boolean
 }
-
-const TYPE_LABEL_KEYS = {
-   TEXT: 'typeText',
-   NUMBER: 'typeNumber',
-   BOOLEAN: 'typeBoolean',
-   SINGLE_SELECT: 'typeSingleSelect',
-   MULTI_SELECT: 'typeMultiSelect',
-   COLOR: 'typeColor',
-   DATE: 'typeDate',
-} as const
 
 interface FetchState {
    /** `<categoryIds>#<reloadKey>` — stale keys render as "loading" again. */
@@ -313,6 +291,52 @@ function AttributeValueInput({
    }
 }
 
+/**
+ * Merges one patch into the draft list, dropping values that no longer carry
+ * anything — clearing the last value of a definition removes its draft rather
+ * than leaving an empty row behind.
+ *
+ * Pure, and outside the component: the per-column validation below is most of
+ * `StepSpecs`'s branching, and none of it needs React.
+ */
+export function applyDraftPatch(
+   attributes: AttributeDraft[],
+   definitionId: string,
+   patch: Partial<AttributeDraft>
+): AttributeDraft[] {
+   const existing = attributes.find(
+      (draft) => draft.definitionId === definitionId
+   )
+   const merged = { ...(existing ?? { definitionId }), ...patch }
+   const cleaned: AttributeDraft = { definitionId }
+   const text = merged.text?.trim()
+   if (text) cleaned.text = merged.text
+   if (typeof merged.number === 'number' && Number.isFinite(merged.number)) {
+      cleaned.number = merged.number
+   }
+   if (typeof merged.boolean === 'boolean') cleaned.boolean = merged.boolean
+   if (merged.date) cleaned.date = merged.date
+   if (merged.optionIds && merged.optionIds.length > 0) {
+      cleaned.optionIds = merged.optionIds
+   }
+
+   const hasValue =
+      cleaned.text !== undefined ||
+      cleaned.number !== undefined ||
+      cleaned.boolean !== undefined ||
+      cleaned.date !== undefined ||
+      (cleaned.optionIds?.length ?? 0) > 0
+
+   if (!hasValue) {
+      return attributes.filter((draft) => draft.definitionId !== definitionId)
+   }
+   return existing
+      ? attributes.map((draft) =>
+           draft.definitionId === definitionId ? cleaned : draft
+        )
+      : [...attributes, cleaned]
+}
+
 export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
    const t = useTranslations('adminProducts')
    const commonT = useTranslations('common')
@@ -325,15 +349,8 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
       definitions: [],
    })
 
-   /* Quick-create attribute dialog state. */
+   /* The dialog owns its own draft; this step only tracks whether it is up. */
    const [dialogOpen, setDialogOpen] = useState(false)
-   const [name, setName] = useState('')
-   const [type, setType] = useState<AttributeTypeName>('TEXT')
-   const [unit, setUnit] = useState('')
-   const [optionLabels, setOptionLabels] = useState<string[]>([''])
-   const [isFilterable, setIsFilterable] = useState(false)
-   const [isRequired, setIsRequired] = useState(false)
-   const [creating, setCreating] = useState(false)
 
    useEffect(() => {
       if (!categoryKey) return
@@ -377,45 +394,9 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
       definitionId: string,
       patch: Partial<AttributeDraft>
    ) => {
-      const existing = attributes.find(
-         (draft) => draft.definitionId === definitionId
-      )
-      const merged = { ...(existing ?? { definitionId }), ...patch }
-      const cleaned: AttributeDraft = { definitionId }
-      const text = merged.text?.trim()
-      if (text) cleaned.text = merged.text
-      if (typeof merged.number === 'number' && Number.isFinite(merged.number)) {
-         cleaned.number = merged.number
-      }
-      if (typeof merged.boolean === 'boolean') cleaned.boolean = merged.boolean
-      if (merged.date) cleaned.date = merged.date
-      if (merged.optionIds && merged.optionIds.length > 0) {
-         cleaned.optionIds = merged.optionIds
-      }
-      const hasValue =
-         cleaned.text !== undefined ||
-         cleaned.number !== undefined ||
-         cleaned.boolean !== undefined ||
-         cleaned.date !== undefined ||
-         (cleaned.optionIds?.length ?? 0) > 0
-
-      if (!hasValue) {
-         form.setValue(
-            'attributes',
-            attributes.filter((draft) => draft.definitionId !== definitionId),
-            { shouldDirty: true }
-         )
-         return
-      }
-      form.setValue(
-         'attributes',
-         existing
-            ? attributes.map((draft) =>
-                 draft.definitionId === definitionId ? cleaned : draft
-              )
-            : [...attributes, cleaned],
-         { shouldDirty: true }
-      )
+      form.setValue('attributes', applyDraftPatch(attributes, definitionId, patch), {
+         shouldDirty: true,
+      })
    }
 
    const missingRequired = missingRequiredAttributeNames(
@@ -466,65 +447,6 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
    }
 
    const capExceeded = exceedsVariantCap(options)
-
-   /* ---------------------------------------------------------------- *
-    * Quick-create attribute dialog
-    * ---------------------------------------------------------------- */
-
-   const closeDialog = () => {
-      setDialogOpen(false)
-      setName('')
-      setType('TEXT')
-      setUnit('')
-      setOptionLabels([''])
-      setIsFilterable(false)
-      setIsRequired(false)
-   }
-
-   const submitAttribute = async () => {
-      const trimmedName = name.trim()
-      /* v8 ignore next 1 -- the create button is disabled for short names
-         and while a submit is in flight, so this guard never fires. */
-      if (trimmedName.length < 2 || creating) return
-      const labels = optionLabels.map((label) => label.trim()).filter(Boolean)
-      setCreating(true)
-      try {
-         const response = await fetch('/api/admin/attributes', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-               name: trimmedName,
-               type,
-               ...(type === 'NUMBER' && unit.trim()
-                  ? { unit: unit.trim() }
-                  : {}),
-               ...(isOptionBasedAttribute(type) && labels.length > 0
-                  ? {
-                       options: labels.map((label) => ({
-                          label,
-                          value: label,
-                       })),
-                    }
-                  : {}),
-               isFilterable,
-               isRequired,
-               categoryIds,
-            }),
-            cache: 'no-store',
-         })
-         if (!response.ok) {
-            toast.error(commonT('genericError'))
-            return
-         }
-         toast.success(t('attributeCreatedToast'))
-         closeDialog()
-         setReloadKey((key) => key + 1)
-      } catch {
-         toast.error(commonT('genericError'))
-      } finally {
-         setCreating(false)
-      }
-   }
 
    /* The matrix slot: cap warning → empty states → the editable table. */
    let matrixSlot: React.ReactNode
@@ -894,174 +816,16 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
             {matrixSlot}
          </section>
 
-         {/* ---------------- Quick-create attribute dialog ---------------- */}
-         <Modal
-            title={t('quickCreateAttribute')}
-            description={t('quickCreateAttributeDesc')}
-            isOpen={dialogOpen}
-            onClose={closeDialog}
-         >
-            <div className="space-y-4">
-               <div className="space-y-1.5">
-                  <label
-                     className="text-sm font-medium"
-                     htmlFor="attribute-name"
-                  >
-                     {t('attributeNameLabel')}
-                  </label>
-                  <Input
-                     id="attribute-name"
-                     value={name}
-                     disabled={creating}
-                     placeholder={t('attributeNamePlaceholder')}
-                     onChange={(event) => {
-                        setName(event.target.value)
-                     }}
-                  />
-               </div>
-
-               <div className="space-y-1.5">
-                  <span className="text-sm font-medium">
-                     {t('attributeTypeLabel')}
-                  </span>
-                  <Select
-                     disabled={creating}
-                     value={type}
-                     onValueChange={(next) => {
-                        setType(next as AttributeTypeName)
-                     }}
-                  >
-                     <SelectTrigger>
-                        <SelectValue />
-                     </SelectTrigger>
-                     <SelectContent>
-                        {ATTRIBUTE_TYPES.map((typeName) => (
-                           <SelectItem key={typeName} value={typeName}>
-                              {t(TYPE_LABEL_KEYS[typeName])}
-                           </SelectItem>
-                        ))}
-                     </SelectContent>
-                  </Select>
-               </div>
-
-               {type === 'NUMBER' ? (
-                  <div className="space-y-1.5">
-                     <label
-                        className="text-sm font-medium"
-                        htmlFor="attribute-unit"
-                     >
-                        {t('attributeUnitLabel')}
-                     </label>
-                     <Input
-                        id="attribute-unit"
-                        value={unit}
-                        disabled={creating}
-                        placeholder={t('attributeUnitPlaceholder')}
-                        onChange={(event) => {
-                           setUnit(event.target.value)
-                        }}
-                     />
-                  </div>
-               ) : null}
-
-               {isOptionBasedAttribute(type) ? (
-                  <div className="space-y-1.5">
-                     <span className="text-sm font-medium">
-                        {t('attributeOptionsLabel')}
-                     </span>
-                     {optionLabels.map((label, index) => (
-                        <span key={index} className="flex items-center gap-2">
-                           <Input
-                              aria-label={t('optionLabelPlaceholder')}
-                              value={label}
-                              disabled={creating}
-                              onChange={(event) => {
-                                 setOptionLabels(
-                                    optionLabels.map((entry, entryIndex) =>
-                                       entryIndex === index
-                                          ? event.target.value
-                                          : entry
-                                    )
-                                 )
-                              }}
-                           />
-                           <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              aria-label={t('removeOption')}
-                              disabled={creating}
-                              onClick={() => {
-                                 setOptionLabels(
-                                    optionLabels.filter(
-                                       (_, entryIndex) => entryIndex !== index
-                                    )
-                                 )
-                              }}
-                           >
-                              <Trash className="h-4 w-4" />
-                           </Button>
-                        </span>
-                     ))}
-                     <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={creating}
-                        onClick={() => {
-                           setOptionLabels([...optionLabels, ''])
-                        }}
-                     >
-                        <Plus className="h-4 w-4" />
-                        {t('addOption')}
-                     </Button>
-                  </div>
-               ) : null}
-
-               <div className="flex flex-wrap items-center gap-4">
-                  <label className="flex items-center gap-2 text-sm">
-                     <Checkbox
-                        checked={isFilterable}
-                        disabled={creating}
-                        onCheckedChange={(checked) => {
-                           setIsFilterable(checked === true)
-                        }}
-                     />
-                     {t('attributeFilterableLabel')}
-                  </label>
-                  <label className="flex items-center gap-2 text-sm">
-                     <Checkbox
-                        checked={isRequired}
-                        disabled={creating}
-                        onCheckedChange={(checked) => {
-                           setIsRequired(checked === true)
-                        }}
-                     />
-                     {t('attributeRequiredLabel')}
-                  </label>
-               </div>
-
-               <div className="flex justify-end gap-2">
-                  <Button
-                     type="button"
-                     variant="ghost"
-                     disabled={creating}
-                     onClick={closeDialog}
-                  >
-                     {commonT('cancel')}
-                  </Button>
-                  <Button
-                     type="button"
-                     disabled={creating || name.trim().length < 2}
-                     onClick={() => {
-                        void submitAttribute()
-                     }}
-                  >
-                     {commonT('create')}
-                  </Button>
-               </div>
-            </div>
-         </Modal>
+         <AttributeCreateDialog
+            open={dialogOpen}
+            onClose={() => {
+               setDialogOpen(false)
+            }}
+            categoryIds={categoryIds}
+            onCreated={() => {
+               setReloadKey((key) => key + 1)
+            }}
+         />
       </div>
    )
 }

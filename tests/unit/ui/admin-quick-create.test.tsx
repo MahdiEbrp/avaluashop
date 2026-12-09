@@ -138,8 +138,8 @@ describe('StepBasic — brand quick-create', () => {
 
       renderBasic({}, onBrandCreated)
       await openBrandDialog()
-      await user().type(screen.getByLabelText('عنوان'), 'Nova')
-      await user().click(screen.getByRole('button', { name: 'ایجاد' }))
+      await user().type(screen.getByLabelText('نام برند'), 'Nova')
+      await user().click(screen.getByRole('button', { name: 'ساخت و انتخاب برند' }))
 
       await waitFor(() => {
          expect(toast.success).toHaveBeenCalledWith(
@@ -158,7 +158,7 @@ describe('StepBasic — brand quick-create', () => {
       expect(probeOf('brandId')).toBe('br2')
       expect(onBrandCreated).toHaveBeenCalled()
       /* The dialog closed and reset. */
-      expect(screen.queryByLabelText('عنوان')).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('نام برند')).not.toBeInTheDocument()
    })
 
    it('selects an existing brand without creating a duplicate', async () => {
@@ -171,8 +171,8 @@ describe('StepBasic — brand quick-create', () => {
 
       renderBasic({ brandId: '' })
       await openBrandDialog()
-      await user().type(screen.getByLabelText('عنوان'), 'acme')
-      await user().click(screen.getByRole('button', { name: 'ایجاد' }))
+      await user().type(screen.getByLabelText('نام برند'), 'acme')
+      await user().click(screen.getByRole('button', { name: 'ساخت و انتخاب برند' }))
 
       await waitFor(() => { expect(toast.success).toHaveBeenCalled() })
       expect(probeOf('brandId')).toBe('br1')
@@ -192,15 +192,15 @@ describe('StepBasic — brand quick-create', () => {
 
       renderBasic({}, onBrandCreated)
       await openBrandDialog()
-      await user().type(screen.getByLabelText('عنوان'), 'Nova')
-      await user().click(screen.getByRole('button', { name: 'ایجاد' }))
+      await user().type(screen.getByLabelText('نام برند'), 'Nova')
+      await user().click(screen.getByRole('button', { name: 'ساخت و انتخاب برند' }))
 
       await waitFor(() => {
          expect(toast.error).toHaveBeenCalledWith(
             'خطایی رخ داد. دوباره تلاش کنید.'
          )
       })
-      expect(screen.getByLabelText('عنوان')).toHaveValue('Nova')
+      expect(screen.getByLabelText('نام برند')).toHaveValue('Nova')
       expect(onBrandCreated).not.toHaveBeenCalled()
       expect(probeOf('brandId')).toBe('')
    })
@@ -214,8 +214,8 @@ describe('StepBasic — brand quick-create', () => {
 
       renderBasic()
       await openBrandDialog()
-      await user().type(screen.getByLabelText('عنوان'), 'Nova')
-      await user().click(screen.getByRole('button', { name: 'ایجاد' }))
+      await user().type(screen.getByLabelText('نام برند'), 'Nova')
+      await user().click(screen.getByRole('button', { name: 'ساخت و انتخاب برند' }))
 
       await waitFor(() => { expect(toast.error).toHaveBeenCalled() })
    })
@@ -229,8 +229,8 @@ describe('StepBasic — brand quick-create', () => {
 
       renderBasic()
       await openBrandDialog()
-      await user().type(screen.getByLabelText('عنوان'), 'Nova')
-      await user().type(screen.getByLabelText('عنوان'), '{Enter}')
+      await user().type(screen.getByLabelText('نام برند'), 'Nova')
+      await user().type(screen.getByLabelText('نام برند'), '{Enter}')
 
       await waitFor(() => { expect(fetch).toHaveBeenCalled() })
    })
@@ -248,12 +248,12 @@ describe('StepBasic — brand quick-create', () => {
 
       renderBasic()
       await openBrandDialog()
-      await user().type(screen.getByLabelText('عنوان'), 'Nova')
-      await user().click(screen.getByRole('button', { name: 'ایجاد' }))
+      await user().type(screen.getByLabelText('نام برند'), 'Nova')
+      await user().click(screen.getByRole('button', { name: 'ساخت و انتخاب برند' }))
 
-      expect(screen.getByLabelText('عنوان')).toBeDisabled()
+      expect(screen.getByLabelText('نام برند')).toBeDisabled()
       expect(
-         screen.getByRole('button', { name: 'ایجاد' })
+         screen.getByRole('button', { name: 'ساخت و انتخاب برند' })
       ).toBeDisabled()
 
       await act(async () => {
@@ -264,18 +264,18 @@ describe('StepBasic — brand quick-create', () => {
       })
 
       await waitFor(() => {
-         expect(screen.queryByLabelText('عنوان')).not.toBeInTheDocument()
+         expect(screen.queryByLabelText('نام برند')).not.toBeInTheDocument()
       })
    })
 
    it('cancels and resets the dialog', async () => {
       renderBasic()
       await openBrandDialog()
-      await user().type(screen.getByLabelText('عنوان'), 'Nova')
+      await user().type(screen.getByLabelText('نام برند'), 'Nova')
       await user().click(screen.getByRole('button', { name: 'انصراف' }))
 
       await openBrandDialog()
-      expect(screen.getByLabelText('عنوان')).toHaveValue('')
+      expect(screen.getByLabelText('نام برند')).toHaveValue('')
    })
 
    it('ignores a second submit while one is in flight', async () => {
@@ -292,8 +292,8 @@ describe('StepBasic — brand quick-create', () => {
 
       renderBasic()
       await openBrandDialog()
-      await user().type(screen.getByLabelText('عنوان'), 'Nova')
-      const createButton = screen.getByRole('button', { name: 'ایجاد' })
+      await user().type(screen.getByLabelText('نام برند'), 'Nova')
+      const createButton = screen.getByRole('button', { name: 'ساخت و انتخاب برند' })
       await user().click(createButton)
       /* The guard also covers programmatic submits, not just the
          visually disabled button. */
@@ -322,7 +322,7 @@ describe('StepBasic — brand quick-create', () => {
       await openBrandDialog()
       /* The create button is disabled for a blank title, but Enter
          bypasses it — the guard in handleSubmit swallows the keystroke. */
-      await user().type(screen.getByLabelText('عنوان'), ' '.repeat(3))
+      await user().type(screen.getByLabelText('نام برند'), ' '.repeat(3))
       await user().keyboard('{Enter}')
 
       expect(fetch).not.toHaveBeenCalled()
@@ -331,10 +331,10 @@ describe('StepBasic — brand quick-create', () => {
    it('keeps create disabled for a blank title', async () => {
       renderBasic()
       await openBrandDialog()
-      await user().type(screen.getByLabelText('عنوان'), ' '.repeat(3))
+      await user().type(screen.getByLabelText('نام برند'), ' '.repeat(3))
 
       expect(
-         screen.getByRole('button', { name: 'ایجاد' })
+         screen.getByRole('button', { name: 'ساخت و انتخاب برند' })
       ).toBeDisabled()
    })
 })

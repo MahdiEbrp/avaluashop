@@ -893,8 +893,13 @@ describe('ProductForm keyboard and menu edges', () => {
 
       renderCreate()
       await user().click(screen.getByRole('button', { name: /برند جدید/ }))
-      await user().type(await screen.findByLabelText('عنوان'), 'Nova')
-      await user().click(screen.getByRole('button', { name: 'ایجاد' }))
+      /* The brand dialog names its one field «نام برند» — «عنوان» is the
+         category dialog's word, and sharing it made the two indistinguishable
+         to anyone who opened both. */
+      await user().type(await screen.findByLabelText('نام برند'), 'Nova')
+      await user().click(
+         screen.getByRole('button', { name: 'ساخت و انتخاب برند' })
+      )
 
       await waitFor(() => {
          expect(routerMock.refresh).toHaveBeenCalled()

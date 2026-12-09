@@ -53,6 +53,12 @@ const DialogContent = React.forwardRef<
                'bg-popover text-popover-foreground shadow-popover fixed left-1/2 top-1/2 z-50 grid w-full max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-3xl border border-border p-6',
                'mx-4 sm:mx-0',
                'max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:mx-0 max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none',
+               /* A dialog taller than the screen used to overflow off the top:
+                  on a phone this sheet is anchored to the bottom, so the
+                  header and the close button scrolled out of reach with no way
+                  to get them back. Capping the height and letting the content
+                  scroll keeps the frame itself on screen. */
+               'max-h-dialog overflow-y-auto max-sm:max-h-dialog-phone',
                'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
                'max-sm:data-[state=closed]:slide-out-to-bottom max-sm:data-[state=open]:slide-in-from-bottom',
                className
