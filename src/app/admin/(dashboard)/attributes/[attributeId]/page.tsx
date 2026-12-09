@@ -1,4 +1,6 @@
+import { AttributeCategoriesPicker } from '@/components/admin/attribute-categories-picker'
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
+import { buildCategoryPaths } from '@/lib/category-tree'
 import prisma from '@/lib/prisma'
 import { getTranslations } from 'next-intl/server'
 import { notFound } from 'next/navigation'
@@ -15,7 +17,7 @@ const AttributePage = async ({
    const { attributeId } = await params
    const t = await getTranslations('adminAttributes')
 
-   const [attribute, groups] = await Promise.all([
+   const [attribute, groups, categories, categoryLinks] = await Promise.all([
       prisma.attributeDefinition.findUnique({
          where: { id: attributeId },
          select: {
@@ -46,9 +48,21 @@ const AttributePage = async ({
          select: { id: true, name: true },
          orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
       }),
+      prisma.category.findMany({
+         select: { id: true, title: true, parentId: true },
+         orderBy: [{ sortOrder: 'asc' }, { title: 'asc' }],
+      }),
+      prisma.categoryAttribute.findMany({
+         where: { attributeId },
+         select: { categoryId: true },
+      }),
    ])
 
    if (!attribute) notFound()
+
+   /* The picker lists every category by full path; two «لوازم جانبی» under
+      different parents must not look identical. */
+   const paths = buildCategoryPaths(categories)
 
    return (
       <div className="space-y-4 py-5 sm:py-6">
@@ -80,6 +94,15 @@ const AttributePage = async ({
                   usage: option._count.values,
                })),
             }}
+         />
+         <AttributeCategoriesPicker
+            attributeId={attribute.id}
+            categories={categories.map((category) => ({
+               id: category.id,
+               title: category.title,
+               path: paths.get(category.id) ?? category.title,
+            }))}
+            initial={categoryLinks.map((link) => link.categoryId)}
          />
       </div>
    )

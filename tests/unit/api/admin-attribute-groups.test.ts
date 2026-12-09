@@ -8,6 +8,7 @@ import {
    POST as groupsPOST,
 } from '@/app/api/admin/attribute-groups/route'
 import { PUT as optionsPUT } from '@/app/api/admin/attributes/[attributeId]/options/route'
+import { PUT as categoryAttributesPUT } from '@/app/api/admin/categories/[categoryId]/attributes/route'
 import { POST as attributesPOST } from '@/app/api/admin/attributes/route'
 
 import {
@@ -27,6 +28,7 @@ vi.mock('next/cache', () => import('../support/cache'))
 
 const groupContext = (groupId = 'g1') => call({ groupId })
 const attributeContext = (attributeId = 'a1') => call({ attributeId })
+const categoryContext = (categoryId = 'c1') => call({ categoryId })
 
 const uniqueViolation = () =>
    Object.assign(new Error('Unique constraint'), { code: 'P2002' })
@@ -351,6 +353,130 @@ describe('PUT /api/admin/attributes/:id/options', () => {
       expect(
          await statusOf(
             optionsPUT(json({ options: [] }, ADMIN), attributeContext())
+         )
+      ).toBe(404)
+   })
+})
+
+describe('PUT /api/admin/categories/:id/attributes', () => {
+   const twoDefinitions = [{ id: 'a1' }, { id: 'a2' }]
+
+   it('requires an admin', async () => {
+      expect(
+         await statusOf(
+            categoryAttributesPUT(
+               json({ attributes: [] }),
+               categoryContext()
+            )
+         )
+      ).toBe(401)
+   })
+
+   it('replaces the list in the given order, in one transaction', async () => {
+      prismaMock.category.findUnique.mockResolvedValue({ id: 'c1' })
+      prismaMock.attributeDefinition.findMany.mockResolvedValue(twoDefinitions)
+      prismaMock.categoryAttribute.deleteMany.mockResolvedValue({ count: 0 })
+      prismaMock.categoryAttribute.create.mockResolvedValue({})
+      prismaMock.categoryAttribute.findMany.mockResolvedValue([])
+      prismaMock.$transaction.mockImplementation(
+         (callback: (tx: unknown) => Promise<unknown>) =>
+            callback({ categoryAttribute: prismaMock.categoryAttribute })
+      )
+
+      const response = await categoryAttributesPUT(
+         json(
+            {
+               attributes: [
+                  { attributeId: 'a2', isRequired: true },
+                  { attributeId: 'a1', isRequired: false },
+               ],
+            },
+            ADMIN
+         ),
+         categoryContext()
+      )
+
+      expect(response.status).toBe(200)
+      expect(prismaMock.categoryAttribute.deleteMany).toHaveBeenCalledWith({
+         where: { categoryId: 'c1' },
+      })
+      /* Order follows the array: the wizard renders the fields in this order. */
+      expect(prismaMock.categoryAttribute.create).toHaveBeenCalledWith({
+         data: expect.objectContaining({
+            attributeId: 'a2',
+            sortOrder: 0,
+            isRequired: true,
+         }),
+      })
+      expect(prismaMock.categoryAttribute.create).toHaveBeenCalledWith({
+         data: expect.objectContaining({ attributeId: 'a1', sortOrder: 1 }),
+      })
+   })
+
+   it('never deletes product values when unlinking', async () => {
+      prismaMock.category.findUnique.mockResolvedValue({ id: 'c1' })
+      prismaMock.attributeDefinition.findMany.mockResolvedValue([])
+      prismaMock.categoryAttribute.deleteMany.mockResolvedValue({ count: 3 })
+      prismaMock.categoryAttribute.findMany.mockResolvedValue([])
+      prismaMock.$transaction.mockImplementation(
+         (callback: (tx: unknown) => Promise<unknown>) =>
+            callback({ categoryAttribute: prismaMock.categoryAttribute })
+      )
+
+      await categoryAttributesPUT(
+         json({ attributes: [] }, ADMIN),
+         categoryContext()
+      )
+
+      /* The link is a form definition, not the data. Removing it must leave
+         every stored value where it is. */
+      expect(prismaMock.productAttributeValue.delete).not.toHaveBeenCalled()
+      expect(prismaMock.productAttributeValue.deleteMany).not.toHaveBeenCalled()
+   })
+
+   it('rejects a duplicated attribute id', async () => {
+      prismaMock.category.findUnique.mockResolvedValue({ id: 'c1' })
+
+      expect(
+         await statusOf(
+            categoryAttributesPUT(
+               json(
+                  {
+                     attributes: [
+                        { attributeId: 'a1' },
+                        { attributeId: 'a1' },
+                     ],
+                  },
+                  ADMIN
+               ),
+               categoryContext()
+            )
+         )
+      ).toBe(422)
+   })
+
+   it('answers 422 for an attribute that does not exist', async () => {
+      prismaMock.category.findUnique.mockResolvedValue({ id: 'c1' })
+      prismaMock.attributeDefinition.findMany.mockResolvedValue([{ id: 'a1' }])
+
+      const response = await categoryAttributesPUT(
+         json({ attributes: [{ attributeId: 'a1' }, { attributeId: 'ghost' }] }, ADMIN),
+         categoryContext()
+      )
+
+      expect(response.status).toBe(422)
+      expect(await response.json()).toEqual({ message: 'ATTRIBUTE_NOT_FOUND' })
+   })
+
+   it('answers 404 for a category that does not exist', async () => {
+      prismaMock.category.findUnique.mockResolvedValue(null)
+
+      expect(
+         await statusOf(
+            categoryAttributesPUT(
+               json({ attributes: [] }, ADMIN),
+               categoryContext()
+            )
          )
       ).toBe(404)
    })

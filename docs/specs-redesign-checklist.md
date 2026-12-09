@@ -142,9 +142,29 @@
 
 ## T3 — لینک ویژگی به دسته از UI
 
-- [ ] T3.1 فرم دسته: افزودن/حذف/ترتیب/الزامی
-- [ ] T3.2 صفحه‌ی ویژگی: بخش «دسته‌ها» با انتخاب چندگانه‌ی جستجودار
-- [ ] T3.3 تست ذخیره و بازیابی
+- [x] T3.1 فرم دسته: افزودن/حذف/ترتیب/الزامی
+
+  **شواهد:** `src/components/admin/category-attributes-editor.tsx`؛
+  سوار‌شده در `src/app/admin/(dashboard)/categories/[categoryId]/page.tsx`؛
+  `PUT /api/admin/categories/[categoryId]/attributes` (کل لیست، یک تراکنش،
+  ترتیب = ترتیب آرایه). تست: `tests/unit/ui/category-attributes-editor.test.tsx`
+  (۹ تست: ترتیب، جابه‌جایی، حذف، سوییچ الزامی، حالت خالی) و ۶ تست API در
+  `tests/unit/api/admin-attribute-groups.test.ts`.
+
+- [x] T3.2 صفحه‌ی ویژگی: بخش «دسته‌ها» با انتخاب چندگانه‌ی جستجودار
+
+  **شواهد:** `src/components/admin/attribute-categories-picker.tsx` (Popover +
+  جستجو، ارتفاع محدود، `aria-pressed`، مسیر کامل دسته)؛
+  `buildCategoryPaths` در `src/lib/category-tree.ts` تا دو «لوازم جانبی» زیر
+  والدهای مختلف یکسان دیده نشوند. تست: ۴ تست `buildCategoryPaths` در
+  `tests/unit/lib/category-tree.test.ts`.
+
+- [x] T3.3 تست ذخیره و بازیابی
+
+  **شواهد:** تست API «replaces the list in the given order, in one transaction»
+  (ترتیب و الزامی)، «never deletes product values when unlinking»
+  (unlink هرگز `ProductAttributeValue` را حذف نمی‌کند)، ۴۲۲ برای شناسهٔ تکراری و
+  ویژگی ناموجود، ۴۰۴ برای دستهٔ ناموجود.
 
 ## T4 — ارث‌بری از دسته‌ی والد و ویژگی‌های عمومی
 
