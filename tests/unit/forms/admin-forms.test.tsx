@@ -214,7 +214,7 @@ describe('admin BrandForm', () => {
       vi.unstubAllGlobals()
    })
 
-   it('explains each brand field instead of leaving it bare', async () => {
+   it('explains each brand field instead of leaving it bare', () => {
       vi.stubGlobal('fetch', fetchSpy())
 
       render(<BrandForm initialData={null} />)
@@ -243,7 +243,7 @@ describe('admin BrandForm', () => {
       /* Two spaces pass a bare `min(2)` and then reach the API, which trims
          and rejects them — the user gets a generic failure for something the
          form could have caught. `trim()` runs first now. */
-      await user().type(screen.getByPlaceholderText('نام برند'), '   ')
+      await user().type(screen.getByPlaceholderText('نام برند'), ' '.repeat(3))
       await user().click(screen.getByRole('button', { name: 'ایجاد برند' }))
 
       await waitFor(() => {

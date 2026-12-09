@@ -33,7 +33,7 @@ export const COLOR_PALETTE: readonly PaletteColor[] = [
 ] as const
 
 /** `#rrggbb`, upper-cased, or `null` when the input is not a full hex colour. */
-export function normalizeHex(value: string | null | undefined): string | null {
+export function normalizeHex(value?: string | null): string | null {
    if (!value) return null
    const trimmed = value.trim()
    if (!/^#?[0-9a-fA-F]{6}$/.test(trimmed)) return null
