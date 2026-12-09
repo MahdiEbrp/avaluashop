@@ -1,7 +1,14 @@
 import { StepSpecs } from '@/app/admin/(dashboard)/products/[productId]/components/steps/step-specs'
 import type { ProductFormValues } from '@/app/admin/(dashboard)/products/[productId]/components/wizard-schema'
 import { Form } from '@/components/admin/ui/form'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+   act,
+   fireEvent,
+   render,
+   screen,
+   waitFor,
+   within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { type UseFormReturn, useForm } from 'react-hook-form'
 
@@ -521,6 +528,178 @@ describe('StepSpecs — quick-create attribute dialog', () => {
       const body = JSON.parse(String(postCall?.[1]?.body))
       expect(body.options).toEqual([{ label: 'مشکی', value: 'مشکی' }])
       expect(body.unit).toBeUndefined()
+   })
+
+   it('carries a colour on every option of a COLOR attribute', async () => {
+      const { toast } = await import('react-hot-toast')
+      const fetch = vi
+         .fn()
+         .mockResolvedValueOnce(Response.json([]))
+         .mockResolvedValueOnce(Response.json({ id: 'd-new' }, { status: 201 }))
+         .mockResolvedValueOnce(
+            Response.json([
+               definition({ id: 'd-new', name: 'رنگ بدنه', type: 'COLOR' }),
+            ])
+         )
+      vi.stubGlobal('fetch', fetch)
+
+      render(<Harness defaults={{ categoryIds: ['c1'] }} />)
+      await screen.findByText(/مشخصی تعریف نشده است/)
+
+      await user().click(screen.getByRole('button', { name: /مشخصهٔ جدید/ }))
+      await user().type(screen.getByLabelText('نام مشخصه'), 'رنگ بدنه')
+      await user().click(screen.getByRole('combobox'))
+      await user().click(await screen.findByRole('option', { name: 'رنگ' }))
+
+      /* Picking a swatch fills both the colour and — on an empty row — the
+         label. This is the assertion that would have caught the stale-closure
+         bug where the label write clobbered the colour write. */
+      await user().click(screen.getByRole('button', { name: 'قرمز' }))
+      expect(screen.getByLabelText('برچسب گزینه')).toHaveValue('قرمز')
+      expect(screen.getByRole('button', { name: 'قرمز' })).toHaveAttribute(
+         'aria-pressed',
+         'true'
+      )
+
+      await user().click(screen.getByRole('button', { name: 'ایجاد' }))
+
+      await waitFor(() => {
+         expect(toast.success).toHaveBeenCalledWith('مشخصه ایجاد شد.')
+      })
+      const postCall = fetch.mock.calls.find(
+         ([, init]) => (init as RequestInit | undefined)?.method === 'POST'
+      )
+      expect(JSON.parse(String(postCall?.[1]?.body)).options).toEqual([
+         { label: 'قرمز', value: 'قرمز', colorCode: '#DC2626' },
+      ])
+   })
+
+   it('keeps each colour row independent across two options', async () => {
+      const fetch = vi
+         .fn()
+         .mockResolvedValueOnce(Response.json([]))
+         .mockResolvedValueOnce(Response.json({ id: 'd-new' }, { status: 201 }))
+         .mockResolvedValueOnce(Response.json([]))
+      vi.stubGlobal('fetch', fetch)
+
+      render(<Harness defaults={{ categoryIds: ['c1'] }} />)
+      await screen.findByText(/مشخصی تعریف نشده است/)
+
+      await user().click(screen.getByRole('button', { name: /مشخصهٔ جدید/ }))
+      await user().type(screen.getByLabelText('نام مشخصه'), 'رنگ بدنه')
+      await user().click(screen.getByRole('combobox'))
+      await user().click(await screen.findByRole('option', { name: 'رنگ' }))
+      await user().click(screen.getByRole('button', { name: 'افزودن گزینه' }))
+
+      /* Name the second row first, so its label is already filled when a
+         colour arrives — the name must not overwrite what was typed. */
+      const labels = screen.getAllByLabelText('برچسب گزینه')
+      expect(labels).toHaveLength(2)
+      await user().type(labels[1], 'سفارشی')
+
+      const palettes = screen.getAllByRole('group', { name: 'انتخاب رنگ' })
+      expect(palettes).toHaveLength(2)
+      await user().click(
+         within(palettes[1]).getByRole('button', { name: 'آبی' })
+      )
+
+      /* Only the second row changed; the first row's label and colour are
+         untouched. */
+      expect(screen.getAllByLabelText('برچسب گزینه')[0]).toHaveValue('')
+      expect(screen.getAllByLabelText('برچسب گزینه')[1]).toHaveValue('سفارشی')
+      expect(
+         within(screen.getAllByRole('group', { name: 'انتخاب رنگ' })[0])
+            .getByRole('button', { name: 'مشکی' })
+            .getAttribute('aria-pressed')
+      ).toBe('false')
+
+      /* Removing the first row leaves the second one's colour intact, which is
+         the `entryIndex === index ? … : entry` path for the non-target rows. */
+      await user().click(
+         screen.getAllByRole('button', { name: 'حذف گزینه' })[0]
+      )
+      expect(screen.getAllByLabelText('برچسب گزینه')).toHaveLength(1)
+      expect(screen.getByLabelText('برچسب گزینه')).toHaveValue('سفارشی')
+   })
+
+   it('types a custom hex and drops it when cleared', async () => {
+      const fetch = vi
+         .fn()
+         .mockResolvedValueOnce(Response.json([]))
+         .mockResolvedValueOnce(Response.json({ id: 'd-new' }, { status: 201 }))
+         .mockResolvedValueOnce(Response.json([]))
+      vi.stubGlobal('fetch', fetch)
+
+      render(<Harness defaults={{ categoryIds: ['c1'] }} />)
+      await screen.findByText(/مشخصی تعریف نشده است/)
+
+      await user().click(screen.getByRole('button', { name: /مشخصهٔ جدید/ }))
+      await user().type(screen.getByLabelText('نام مشخصه'), 'رنگ بدنه')
+      await user().click(screen.getByRole('combobox'))
+      await user().click(await screen.findByRole('option', { name: 'رنگ' }))
+
+      await user().type(screen.getByLabelText('برچسب گزینه'), 'عنابی')
+      const hex = screen.getByLabelText('کد رنگ')
+      /* A bare `rrggbb` is accepted, and the value is normalised to upper
+         case — the API's schema is case-insensitive but the stored value
+         should be stable. */
+      await user().clear(hex)
+      await user().type(hex, '7c3aed')
+      expect(hex).toHaveValue('#7C3AED')
+
+      await user().click(screen.getByRole('button', { name: 'ایجاد' }))
+      await waitFor(() => {
+         expect(
+            fetch.mock.calls.some(
+               ([, init]) => (init as RequestInit | undefined)?.method === 'POST'
+            )
+         ).toBe(true)
+      })
+      const postCall = fetch.mock.calls.find(
+         ([, init]) => (init as RequestInit | undefined)?.method === 'POST'
+      )
+      expect(JSON.parse(String(postCall?.[1]?.body)).options).toEqual([
+         { label: 'عنابی', value: 'عنابی', colorCode: '#7C3AED' },
+      ])
+   })
+
+   it('sends no colour for a non-colour option type', async () => {
+      const fetch = vi
+         .fn()
+         .mockResolvedValueOnce(Response.json([]))
+         .mockResolvedValueOnce(Response.json({ id: 'd-new' }, { status: 201 }))
+         .mockResolvedValueOnce(Response.json([]))
+      vi.stubGlobal('fetch', fetch)
+
+      render(<Harness defaults={{ categoryIds: ['c1'] }} />)
+      await screen.findByText(/مشخصی تعریف نشده است/)
+
+      await user().click(screen.getByRole('button', { name: /مشخصهٔ جدید/ }))
+      await user().type(screen.getByLabelText('نام مشخصه'), 'جنس')
+      await user().click(screen.getByRole('combobox'))
+      await user().click(
+         await screen.findByRole('option', { name: 'انتخاب تکی' })
+      )
+      /* No palette on a SINGLE_SELECT: the field only makes sense for COLOR. */
+      expect(
+         screen.queryByRole('group', { name: 'انتخاب رنگ' })
+      ).not.toBeInTheDocument()
+
+      await user().type(screen.getByLabelText('برچسب گزینه'), 'پنبه')
+      await user().click(screen.getByRole('button', { name: 'ایجاد' }))
+      await waitFor(() => {
+         expect(
+            fetch.mock.calls.some(
+               ([, init]) => (init as RequestInit | undefined)?.method === 'POST'
+            )
+         ).toBe(true)
+      })
+      const postCall = fetch.mock.calls.find(
+         ([, init]) => (init as RequestInit | undefined)?.method === 'POST'
+      )
+      expect(JSON.parse(String(postCall?.[1]?.body)).options).toEqual([
+         { label: 'پنبه', value: 'پنبه' },
+      ])
    })
 
    it('keeps the dialog open when the API rejects', async () => {

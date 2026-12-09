@@ -214,6 +214,44 @@ describe('admin BrandForm', () => {
       vi.unstubAllGlobals()
    })
 
+   it('explains each brand field instead of leaving it bare', () => {
+      vi.stubGlobal('fetch', fetchSpy())
+
+      render(<BrandForm initialData={null} />)
+
+      expect(
+         screen.getByText('همین نام در فهرست برندها و کنار محصولات دیده می‌شود.')
+      ).toBeInTheDocument()
+      expect(
+         screen.getByText('اختیاری؛ یک یا دو جمله دربارهٔ برند.')
+      ).toBeInTheDocument()
+      /* The logo field takes a URL, so it is the one field that should be
+         LTR even inside this RTL form. */
+      expect(
+         screen.getByPlaceholderText('https://example.com/logo.png')
+      ).toHaveAttribute('dir', 'ltr')
+
+      vi.unstubAllGlobals()
+   })
+
+   it('refuses a brand name that is only whitespace', async () => {
+      const fetchMock = fetchSpy()
+      vi.stubGlobal('fetch', fetchMock)
+
+      render(<BrandForm initialData={null} />)
+
+      /* Two spaces pass a bare `min(2)` and then reach the API, which trims
+         and rejects them — the user gets a generic failure for something the
+         form could have caught. `trim()` runs first now. */
+      await user().type(screen.getByPlaceholderText('نام برند'), ' '.repeat(3))
+      await user().click(screen.getByRole('button', { name: 'ایجاد برند' }))
+
+      await waitFor(() => {
+         expect(fetchMock).not.toHaveBeenCalled()
+      })
+      vi.unstubAllGlobals()
+   })
+
    it('patches an existing brand', async () => {
       const fetchMock = fetchSpy()
       vi.stubGlobal('fetch', fetchMock)
@@ -873,8 +911,10 @@ describe('admin ProductForm', () => {
 
       /* Quick-creating a brand calls onBrandCreated → router.refresh. */
       await user().click(screen.getByRole('button', { name: /برند جدید/ }))
-      await user().type(await screen.findByLabelText('عنوان'), 'Nova')
-      await user().click(screen.getByRole('button', { name: 'ایجاد' }))
+      await user().type(await screen.findByLabelText('نام برند'), 'Nova')
+      await user().click(
+         screen.getByRole('button', { name: 'ساخت و انتخاب برند' })
+      )
       await waitFor(() => {
          expect(toast.success).toHaveBeenCalledWith(
             'برند ایجاد شد و انتخاب شد.'

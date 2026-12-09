@@ -14,6 +14,13 @@ interface QuickCreateModalProps {
    /** Resolves `true` when the entity was created (or found) — the modal
        then closes and resets; `false` keeps it open for a retry. */
    onSubmit: (title: string) => Promise<boolean>
+   /** Field wording. Brands and categories both use this dialog but do not
+       call their one field the same thing. */
+   fieldLabel?: string
+   fieldPlaceholder?: string
+   submitLabel?: string
+   /** Minimum characters before the create button enables. */
+   minLength?: number
 }
 
 /**
@@ -28,6 +35,10 @@ export function QuickCreateModal({
    isOpen,
    onClose,
    onSubmit,
+   fieldLabel,
+   fieldPlaceholder,
+   submitLabel,
+   minLength = 1,
 }: Readonly<QuickCreateModalProps>) {
    const t = useTranslations('adminProducts')
    const commonT = useTranslations('common')
@@ -43,7 +54,7 @@ export function QuickCreateModal({
 
    const handleSubmit = async () => {
       const trimmed = value.trim()
-      if (!trimmed || submitting) return
+      if (trimmed.length < minLength || submitting) return
       setSubmitting(true)
       try {
          const created = await onSubmit(trimmed)
@@ -63,13 +74,13 @@ export function QuickCreateModal({
          <div className="space-y-4">
             <div className="space-y-1.5">
                <label className="text-sm font-medium" htmlFor="quick-create-title">
-                  {t('quickCreateTitleLabel')}
+                  {fieldLabel ?? t('quickCreateTitleLabel')}
                </label>
                <Input
                   id="quick-create-title"
                   value={value}
                   disabled={submitting}
-                  placeholder={t('quickCreateTitlePlaceholder')}
+                  placeholder={fieldPlaceholder ?? t('quickCreateTitlePlaceholder')}
                   onChange={(event) => {
                      setValue(event.target.value)
                   }}
@@ -92,12 +103,12 @@ export function QuickCreateModal({
                </Button>
                <Button
                   type="button"
-                  disabled={submitting || value.trim().length === 0}
+                  disabled={submitting || value.trim().length < minLength}
                   onClick={() => {
                      void handleSubmit()
                   }}
                >
-                  {commonT('create')}
+                  {submitLabel ?? commonT('create')}
                </Button>
             </div>
          </div>
