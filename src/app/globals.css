@@ -161,6 +161,10 @@
       two widths are a design decision, not a one-off. */
    --grid-wizard: minmax(0, 45rem) 20rem;
 
+   /* The products listing: a 16rem filter column beside the grid. The column
+      is `auto` rather than fixed so it shrinks before the cards do. */
+   --grid-listing: 16rem minmax(0, 1fr);
+
    /* Cinematic section/hero ratios (16/9 is the built-in aspect-video) */
    --aspect-wide: 16 / 10;
    --aspect-ultrawide: 21 / 9;

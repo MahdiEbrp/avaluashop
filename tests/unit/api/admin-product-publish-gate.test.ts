@@ -34,10 +34,27 @@ const PRODUCT_PUBLISHED = {
    brandId: null,
 }
 
+/* `categoryId` is load-bearing: the resolver places a link by the category it
+   hangs off, and a link it cannot place is silently dropped — which is how the
+   gate used to answer 200 on this exact request. */
 const REQUIRED_BUT_EMPTY = [
    {
+      categoryId: 'cat-1',
+      sortOrder: 0,
       isRequired: true,
-      attribute: { id: 'a1', name: 'رنگ', isRequired: true, isActive: true },
+      attribute: {
+         id: 'a1',
+         name: 'رنگ',
+         key: 'rang',
+         type: 'TEXT',
+         unit: null,
+         isRequired: true,
+         isActive: true,
+         isGlobal: false,
+         isFilterable: false,
+         showOnProductPage: true,
+         groupId: null,
+      },
    },
 ]
 
@@ -130,7 +147,43 @@ describe('PATCH /api/admin/products/[productId] — the gate follows the product
 
       await patch({ categoryIds: ['new-cat'] })
 
-      const linkQuery = prismaMock.categoryAttribute.findMany.mock.calls[0]?.[0]
-      expect(linkQuery.where.categoryId).toEqual({ in: ['new-cat'] })
+      /* T4 moved the category walk into the resolver, so the query is no
+         longer narrowed by `categoryId` — it reads the link rows and the tree
+         and decides in memory. What has to hold is that the *tree* was read and
+         the attribute came back only for the new category: the old one is not
+         in `nodes`, so a link hung off it cannot be placed. */
+      expect(prismaMock.category.findMany).toHaveBeenCalled()
+      expect(prismaMock.categoryAttribute.findMany).toHaveBeenCalled()
+
+      /* A link on the old category is dropped; one on the new category stands. */
+      prismaMock.categoryAttribute.findMany.mockResolvedValue([
+         {
+            categoryId: 'new-cat',
+            sortOrder: 0,
+            isRequired: true,
+            attribute: {
+               id: 'a1',
+               name: 'رنگ',
+               key: 'rang',
+               type: 'TEXT',
+               unit: null,
+               isRequired: true,
+               isActive: true,
+               isGlobal: false,
+               isFilterable: false,
+               showOnProductPage: true,
+               groupId: null,
+            },
+         },
+      ])
+      prismaMock.category.findMany.mockResolvedValue([{ id: 'new-cat', parentId: null }])
+
+      const response = await patch({ categoryIds: ['new-cat'] })
+
+      expect(response.status).toBe(422)
+      await expect(response.json()).resolves.toEqual({
+         message: 'REQUIRED_ATTRIBUTES_MISSING',
+         missing: ['رنگ'],
+      })
    })
 })

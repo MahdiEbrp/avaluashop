@@ -757,7 +757,8 @@ describe('admin ProductForm', () => {
          screen.getByRole('heading', { name: 'ایجاد محصول' })
       ).toBeInTheDocument()
 
-      /* Wizard: basic → media → pricing → organization → specs → review. */
+      /* Wizard: basic → media → pricing → organization → specs → variants →
+         review. */
       await user().clear(screen.getByPlaceholderText('عنوان محصول'))
       await user().type(screen.getByPlaceholderText('عنوان محصول'), 'Runner')
       await user().click(screen.getAllByRole('combobox')[0])
@@ -772,7 +773,9 @@ describe('admin ProductForm', () => {
       await user().click(screen.getByRole('checkbox', { name: 'Shoes' }))
 
       await user().click(screen.getByRole('button', { name: /^بعدی: / }))
-      /* organization → specs: the definitions fetch fires here. */
+      /* organization → specs (the definitions fetch fires here) → variants →
+         review. */
+      await user().click(screen.getByRole('button', { name: /^بعدی: / }))
       await user().click(screen.getByRole('button', { name: /^بعدی: / }))
       await user().click(
          screen.getByRole('button', { name: 'ذخیره و انتشار' })
@@ -839,12 +842,13 @@ describe('admin ProductForm', () => {
 
       expect(screen.getByText('ویرایش محصول')).toBeInTheDocument()
 
-      /* Walk the wizard to the review step; the save button lives there. */
-      for (let index = 0; index < 5; index += 1) {
+      /* Walk the wizard to the review step; the save button lives there.
+         Six steps since T5 split «تنوع‌ها» out of «مشخصات». */
+      for (let index = 0; index < 6; index += 1) {
          await user().click(screen.getByRole('button', { name: /^بعدی: / }))
          await waitFor(() => {
             expect(screen.queryAllByRole('button', { name: /^بعدی: / })).toHaveLength(
-               index === 4 ? 0 : 1
+               index === 5 ? 0 : 1
             )
          })
       }
@@ -949,7 +953,8 @@ describe('admin ProductForm', () => {
       })
       /* organization → specs (the definitions fetch eats the first 500) */
       await user().click(screen.getByRole('button', { name: /^بعدی: / }))
-      /* specs → review */
+      /* specs → variants → review */
+      await user().click(screen.getByRole('button', { name: /^بعدی: / }))
       await user().click(screen.getByRole('button', { name: /^بعدی: / }))
       await user().click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
       await waitFor(() => {

@@ -11,6 +11,8 @@ import {
    isImpossibleRange,
    listingQuery,
    parseAttributeFilters,
+   FACET_EXPANDED_PARAM,
+   parseExpandedFacets,
    parseNumericRanges,
    rangeParamsOf,
 } from '@/lib/product-filters'
@@ -27,8 +29,10 @@ import { useTranslations } from 'next-intl'
 import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 
-import { AttributeFacets } from './components/attribute-facets'
-import { NumericFacets } from './components/numeric-facets'
+import {
+   ListingFilters,
+   filterBadge,
+} from './components/listing-filters'
 import {
    AvailableToggle,
    BrandsCombobox,
@@ -429,6 +433,11 @@ export default async function Products({
    const { sort, isAvailable, category, brand, query, requestedPage, orderBy } =
       parseListingParams(params)
    const activeAttributes = parseAttributeFilters(params)
+   const expandedFacets = parseExpandedFacets(
+      typeof params[FACET_EXPANDED_PARAM] === 'string'
+         ? params[FACET_EXPANDED_PARAM]
+         : undefined
+   )
    const activeRanges = parseNumericRanges(params)
    const baseWhere = buildProductsWhere(isAvailable, category, brand, query)
 
@@ -515,6 +524,7 @@ export default async function Products({
       isAvailable,
       attributes: activeAttributes,
       ranges: activeRanges,
+      expandedFacets,
    })
 
    return (
@@ -594,72 +604,115 @@ export default async function Products({
             <BrandsCombobox initialBrand={brand} brands={brands} />
             <AvailableToggle initialData={isAvailable} />
          </div>
-         <AttributeFacets
-            facets={facets}
-            query={facetQuery}
-            baseQuery={baseQuery}
-            labels={{
-               title: t('facetTitle'),
-               clear: t('clearFacets'),
-               yes: t('facetYes'),
-               no: t('facetNo'),
-            }}
-         />
-         {numericFacets.length > 0 ? (
-            <section
-               aria-label={t('rangeTitle')}
-               className="mb-5 rounded-2xl border border-border bg-card p-4"
-            >
-               <h2 className="mb-3 text-sm font-semibold">{t('rangeTitle')}</h2>
-               {impossibleRange ? (
-                  <p role="alert" className="mb-3 text-sm text-destructive">
-                     {t('rangeInvalid')}
-                  </p>
-               ) : null}
-               <NumericFacets
-                  facets={numericFacets}
+         {/* Filters in a `<details>` on a phone, a sticky column on desktop.
+            The sheet starts closed: the old layout pushed the grid most of a
+            screen down on every phone. Native `summary` toggle, no JS. */}
+         <details className="mb-5 rounded-2xl border border-border bg-card p-4 lg:hidden">
+            <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-semibold">
+               {t('filtersTitle')}
+               <span className="text-xs text-muted-foreground tabular-nums">
+                  {t('filtersCount', { count: filterBadge(facets) })}
+               </span>
+            </summary>
+            <div className="mt-3">
+               <ListingFilters
+                  facets={facets}
+                  numericFacets={numericFacets}
+                  query={facetQuery}
+                  baseQuery={baseQuery}
+                  expandedKeys={expandedFacets}
+                  impossibleRange={impossibleRange}
                   labels={{
-                     min: t('rangeMin'),
-                     max: t('rangeMax'),
-                     apply: t('rangeApply'),
-                     unitHint: t('rangeUnitHint'),
-                  }}
+                  facetTitle: t('facetTitle'),
+                  clearFacets: t('clearFacets'),
+                  yes: t('facetYes'),
+                  no: t('facetNo'),
+                  more: t('facetMore'),
+                  less: t('facetLess'),
+                  activeFilters: t('facetActiveFilters'),
+                  remove: t('facetRemove'),
+                  rangeTitle: t('rangeTitle'),
+                  rangeInvalid: t('rangeInvalid'),
+                  rangeMin: t('rangeMin'),
+                  rangeMax: t('rangeMax'),
+                  rangeApply: t('rangeApply'),
+                  rangeUnitHint: t('rangeUnitHint'),
+               }}
                />
-            </section>
-         ) : null}
-         <div className="mb-4 flex items-center justify-between gap-3 text-sm text-muted-foreground">
-            <p>
-               {t('foundCount', {
-                  count: totalProducts.toLocaleString('fa-IR'),
-               })}
-            </p>
-            {query ? (
-               <p className="truncate">{t('resultsFor', { query })}</p>
-            ) : null}
+            </div>
+         </details>
+
+         <div className="lg:grid lg:grid-cols-(--grid-listing) lg:items-start lg:gap-6">
+            {/* Sticky on desktop, and only as tall as its content: `top-20`
+               clears the topbar the same way the wizard's aside does. */}
+            {/* `data-testid` because the panel is deliberately rendered twice
+               (sheet + sidebar); a test that means «the filters» has to pick
+               one, and the sidebar is the one that is visible on desktop. */}
+            <aside
+               data-testid="listing-filters"
+               className="hidden lg:sticky lg:top-20 lg:block"
+            >
+               <ListingFilters
+                  facets={facets}
+               numericFacets={numericFacets}
+               query={facetQuery}
+               baseQuery={baseQuery}
+               expandedKeys={expandedFacets}
+               impossibleRange={impossibleRange}
+                  labels={{
+                  facetTitle: t('facetTitle'),
+                  clearFacets: t('clearFacets'),
+                  yes: t('facetYes'),
+                  no: t('facetNo'),
+                  more: t('facetMore'),
+                  less: t('facetLess'),
+                  activeFilters: t('facetActiveFilters'),
+                  remove: t('facetRemove'),
+                  rangeTitle: t('rangeTitle'),
+                  rangeInvalid: t('rangeInvalid'),
+                  rangeMin: t('rangeMin'),
+                  rangeMax: t('rangeMax'),
+                  rangeApply: t('rangeApply'),
+                  rangeUnitHint: t('rangeUnitHint'),
+               }}
+               />
+            </aside>
+            <div className="min-w-0">
+            <div className="mb-4 flex items-center justify-between gap-3 text-sm text-muted-foreground">
+               <p>
+                  {t('foundCount', {
+                     count: totalProducts.toLocaleString('fa-IR'),
+                  })}
+               </p>
+               {query ? (
+                  <p className="truncate">{t('resultsFor', { query })}</p>
+               ) : null}
+            </div>
+            {summaries.length > 0 ? (
+               <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-4">
+                  {summaries.map((summary) => (
+                     <ProductCard key={summary.id} product={summary} />
+                  ))}
+               </div>
+            ) : (
+               <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center">
+                  <p className="font-semibold">
+                     {query || brand || Object.keys(activeAttributes).length > 0
+                        ? t('noQueryResults')
+                        : t('noCategoryProducts')}
+                  </p>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                     {t('emptyHint')}
+                  </p>
+               </div>
+            )}
+               <ProductsPagination
+                  page={page}
+                  totalPages={totalPages}
+                  filters={filters}
+               />
+            </div>
          </div>
-         {summaries.length > 0 ? (
-            <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-4">
-               {summaries.map((summary) => (
-                  <ProductCard key={summary.id} product={summary} />
-               ))}
-            </div>
-         ) : (
-            <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center">
-               <p className="font-semibold">
-                  {query || brand || Object.keys(activeAttributes).length > 0
-                     ? t('noQueryResults')
-                     : t('noCategoryProducts')}
-               </p>
-               <p className="mt-2 text-sm text-muted-foreground">
-                  {t('emptyHint')}
-               </p>
-            </div>
-         )}
-         <ProductsPagination
-            page={page}
-            totalPages={totalPages}
-            filters={filters}
-         />
       </div>
    )
 }

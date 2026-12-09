@@ -1,5 +1,5 @@
 import ProductsPage from '@/app/(store)/(routes)/products/page'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 
 import { prismaMock } from '../support/db'
 
@@ -146,7 +146,12 @@ describe('storefront brand filter', () => {
          })
       )
 
-      expect(screen.getByRole('link', { name: /مشکی/ })).toHaveAttribute(
+      /* The panel renders twice (mobile sheet + desktop sidebar). */
+      expect(
+         within(screen.getByTestId('listing-filters')).getByRole('link', {
+            name: /مشکی/,
+         })
+      ).toHaveAttribute(
          'href',
          expect.stringContaining('brand=Acme')
       )

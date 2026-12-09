@@ -1012,6 +1012,29 @@ const stubRelations = () => {
    prismaMock.productOption.create.mockResolvedValue({ id: 'opt1' })
 }
 
+/* A required «رنگ» hung off c1. `categoryId`, `sortOrder` and the full
+   attribute shape are load-bearing: the resolver places a link by the category
+   it hangs off and reads every column it reports, so a partial row is dropped
+   silently and the gate answers 200. */
+const REQUIRED_ROW = {
+   categoryId: 'c1',
+   sortOrder: 0,
+   isRequired: false,
+   attribute: {
+      id: 'a1',
+      name: 'رنگ',
+      key: 'rang',
+      type: 'TEXT',
+      unit: null,
+      isRequired: true,
+      isActive: true,
+      isGlobal: false,
+      isFilterable: false,
+      showOnProductPage: true,
+      groupId: null,
+   },
+}
+
 describe('admin products — catalog sync', () => {
    const validProduct = {
       title: 'Runner',
@@ -1245,17 +1268,7 @@ describe('admin products — catalog sync', () => {
 
    it('POST answers 422 when a PUBLISHED product misses required attributes', async () => {
       stubRelations()
-      prismaMock.categoryAttribute.findMany.mockResolvedValue([
-         {
-            isRequired: false,
-            attribute: {
-               id: 'a1',
-               name: 'رنگ',
-               isRequired: true,
-               isActive: true,
-            },
-         },
-      ])
+      prismaMock.categoryAttribute.findMany.mockResolvedValue([REQUIRED_ROW])
       prismaMock.productAttributeValue.groupBy.mockResolvedValue([])
 
       const response = await productsPOST(json(validProduct, ADMIN))
@@ -1430,17 +1443,7 @@ describe('admin products — catalog sync', () => {
             status: 'DRAFT',
          })
          .mockResolvedValueOnce({ categories: [{ id: 'c1' }] })
-      prismaMock.categoryAttribute.findMany.mockResolvedValue([
-         {
-            isRequired: false,
-            attribute: {
-               id: 'a1',
-               name: 'رنگ',
-               isRequired: true,
-               isActive: true,
-            },
-         },
-      ])
+      prismaMock.categoryAttribute.findMany.mockResolvedValue([REQUIRED_ROW])
       prismaMock.productAttributeValue.groupBy.mockResolvedValue([])
 
       const response = await productPATCH(
@@ -1479,17 +1482,32 @@ describe('admin products — catalog sync', () => {
    })
 
    it('PATCH prefers the submitted category when checking required attributes', async () => {
-      prismaMock.product.findUnique
-         .mockResolvedValueOnce({
-            id: 'p1',
-            price: 100,
-            discount: 10,
-            stock: 5,
-            status: 'DRAFT',
-         })
-         .mockResolvedValueOnce({ id: 'p1' })
-      prismaMock.category.findMany.mockResolvedValue([{ id: 'c9' }])
-      prismaMock.categoryAttribute.findMany.mockResolvedValue([])
+      /* The product sits in c1 and the save moves it to c9, where «رنگ» is
+         required. Judged against c1 the gate would pass; against c9 it must
+         not. Both rows are handed to the resolver and only c9 is in the tree. */
+      /* One shape answers every read: the `existing` row, the category links
+         the save would leave, and the write's own lookups. */
+      prismaMock.product.findUnique.mockResolvedValue({
+         id: 'p1',
+         price: 100,
+         discount: 10,
+         stock: 5,
+         status: 'DRAFT',
+         categories: [{ id: 'c9' }],
+         options: [],
+         variants: [],
+      })
+      /* c9 is the only category the product will be linked to, so this one row
+         answers both callers: the write's existence check (one id requested,
+         one row back) and the gate's resolver (all ids available). */
+      prismaMock.category.findMany.mockResolvedValue([
+         { id: 'c9', parentId: null },
+      ])
+      prismaMock.categoryAttribute.findMany.mockResolvedValue([
+         { ...REQUIRED_ROW },
+         { ...REQUIRED_ROW, categoryId: 'c9' },
+      ])
+      prismaMock.productAttributeValue.groupBy.mockResolvedValue([])
       prismaMock.product.update.mockResolvedValue({ id: 'p1' })
 
       const response = await productPATCH(
@@ -1497,12 +1515,10 @@ describe('admin products — catalog sync', () => {
          call({ productId: 'p1' })
       )
 
-      expect(response.status).toBe(200)
-      /* Submitted categories win over the stored ones for the gate check. */
-      expect(prismaMock.categoryAttribute.findMany).toHaveBeenCalledWith(
-         expect.objectContaining({
-            where: { categoryId: { in: ['c9'] } },
-         })
-      )
+      expect(response.status).toBe(422)
+      await expect(response.json()).resolves.toEqual({
+         message: 'REQUIRED_ATTRIBUTES_MISSING',
+         missing: ['رنگ'],
+      })
    })
 })

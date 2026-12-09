@@ -1,6 +1,6 @@
 import ProductsPage from '@/app/(store)/(routes)/products/page'
-import { FILTERABLE_FACET_TYPES } from '@/lib/product-filters'
-import { render, screen } from '@testing-library/react'
+
+import { render, screen, within } from '@testing-library/react'
 
 import { prismaMock } from '../support/db'
 
@@ -65,6 +65,10 @@ describe('storefront attribute facets', () => {
    it('scopes facet definitions to the selected category', async () => {
       prismaMock.product.count.mockResolvedValue(0)
       prismaMock.product.findMany.mockResolvedValue([])
+      prismaMock.category.findFirst.mockResolvedValue({ id: 'cat-bags' })
+      prismaMock.category.findMany.mockResolvedValue([
+         { id: 'cat-bags', parentId: null },
+      ])
 
       render(
          await ProductsPage({
@@ -72,15 +76,14 @@ describe('storefront attribute facets', () => {
          })
       )
 
-      expect(prismaMock.attributeDefinition.findMany).toHaveBeenCalledWith({
-         where: {
-            isFilterable: true,
-            isActive: true,
-            type: { in: [...FILTERABLE_FACET_TYPES] },
-            categories: { some: { category: { title: 'کیف زنانه' } } },
-         },
+      /* The scope comes from the resolver, not from `categories.some`: the
+         category node, its ancestors' links and the globals. Stub all three so
+         the test proves the resolver was consulted. */
+      expect(prismaMock.category.findFirst).toHaveBeenCalledWith({
+         where: { title: 'کیف زنانه' },
          select: { id: true },
       })
+      expect(prismaMock.categoryAttribute.findMany).toHaveBeenCalled()
    })
 
    it('renders chips with Persian counts that toggle without dropping filters or page', async () => {
@@ -101,14 +104,17 @@ describe('storefront attribute facets', () => {
          })
       )
 
-      const black = screen.getByRole('link', { name: /مشکی/ })
+      /* The panel renders twice by design (mobile sheet + desktop sidebar);
+         the sidebar is the one under test. */
+      const panel = within(screen.getByTestId('listing-filters'))
+      const black = panel.getByRole('link', { name: /مشکی/ })
       expect(black).toHaveAttribute(
          'href',
          expect.stringContaining('attr.rang=black')
       )
       expect(black.getAttribute('href')).toContain('q=')
       expect(black.getAttribute('href')).not.toContain('page=')
-      const blue = screen.getByRole('link', { name: /آبی/ })
+      const blue = panel.getByRole('link', { name: /آبی/ })
       expect(blue).toHaveAttribute('href', expect.stringContaining('attr.rang=blue'))
       // Unique-product counts in Persian digits: two products carry مشکی.
       expect(black).toHaveTextContent('۲')
@@ -116,7 +122,7 @@ describe('storefront attribute facets', () => {
       // Nothing is selected yet, so there is no «حذف فیلترها» link or hidden
       // attribute input in the search form.
       expect(
-         screen.queryByRole('link', { name: 'حذف فیلترها' })
+         panel.queryByRole('link', { name: 'حذف فیلترها' })
       ).not.toBeInTheDocument()
       expect(document.querySelectorAll('input[name^="attr."]')).toHaveLength(0)
    })
@@ -155,15 +161,19 @@ describe('storefront attribute facets', () => {
          }),
       })
       // Tapping the selected chip removes it, which lands on the base query…
-      const clear = screen.getByRole('link', { name: 'حذف فیلترها' })
+      const panel = within(screen.getByTestId('listing-filters'))
+      const clear = panel.getByRole('link', { name: 'حذف فیلترها' })
       expect(clear).toHaveAttribute(
          'href',
          `/products?q=${encodeURIComponent('کیف')}`
       )
-      expect(screen.getByRole('link', { name: /مشکی/ })).toHaveAttribute(
-         'href',
-         clear.getAttribute('href')
-      )
+      /* Two links say «مشکی»: the removable summary chip and the facet chip.
+         The facet chip is the one with `aria-pressed`. */
+      expect(
+         panel
+            .getAllByRole('link', { name: /مشکی/ })
+            .find((link) => link.hasAttribute('aria-pressed'))
+      ).toHaveAttribute('href', clear.getAttribute('href'))
       // …and the search form round-trips the selection via a hidden input.
       expect(document.querySelector('input[name="attr.rang"]')).toHaveAttribute(
          'value',
@@ -209,16 +219,17 @@ describe('storefront attribute facets', () => {
          }),
       })
       // «دارد» is selected, so removing it empties the query → /products.
-      expect(screen.getByRole('link', { name: 'دارد۲' })).toHaveAttribute(
+      const panel = within(screen.getByTestId('listing-filters'))
+      expect(panel.getByRole('link', { name: 'دارد۲' })).toHaveAttribute(
          'href',
          '/products'
       )
-      expect(screen.getByRole('link', { name: 'ندارد۱' })).toHaveAttribute(
+      expect(panel.getByRole('link', { name: 'ندارد۱' })).toHaveAttribute(
          'href',
          expect.stringContaining('attr.sazande=false')
       )
       expect(
-         screen.getByRole('link', { name: 'حذف فیلترها' })
+         panel.getByRole('link', { name: 'حذف فیلترها' })
       ).toHaveAttribute('href', '/products')
    })
 
@@ -273,15 +284,18 @@ describe('storefront numeric range facets', () => {
 
       render(await ProductsPage({ searchParams: Promise.resolve({}) }))
 
+      /* Rendered twice (mobile sheet + desktop sidebar); assert against the
+         sidebar, which is the one visible on a wide screen. */
+      const panel = within(screen.getByTestId('listing-filters'))
       expect(
-         screen.getByRole('heading', { name: 'فیلتر بازه' })
+         panel.getByRole('heading', { name: 'فیلتر بازه' })
       ).toBeInTheDocument()
       // Bounds are shown so a user never types a value the shop cannot hold.
-      expect(screen.getByText('۱۲۸ – ۵۱۲ گیگابایت')).toBeInTheDocument()
-      expect(screen.getByLabelText('از حافظه')).toHaveValue('')
-      expect(screen.getByLabelText('تا حافظه')).toHaveValue('')
+      expect(panel.getByText('۱۲۸ – ۵۱۲ گیگابایت')).toBeInTheDocument()
+      expect(panel.getByLabelText('از حافظه')).toHaveValue('')
+      expect(panel.getByLabelText('تا حافظه')).toHaveValue('')
       expect(
-         screen.getByRole('button', { name: 'اعمال بازه' })
+         panel.getByRole('button', { name: 'اعمال بازه' })
       ).toBeInTheDocument()
    })
 
@@ -301,8 +315,9 @@ describe('storefront numeric range facets', () => {
          })
       )
 
-      expect(screen.getByLabelText('از حافظه')).toHaveValue('200')
-      expect(screen.getByLabelText('تا حافظه')).toHaveValue('400')
+      const panel = within(screen.getByTestId('listing-filters'))
+      expect(panel.getByLabelText('از حافظه')).toHaveValue('200')
+      expect(panel.getByLabelText('تا حافظه')).toHaveValue('400')
       expect(prismaMock.product.count).toHaveBeenCalledWith({
          where: expect.objectContaining({
             AND: [
@@ -341,9 +356,9 @@ describe('storefront numeric range facets', () => {
          })
       )
 
-      expect(screen.getByRole('alert')).toHaveTextContent(
-         'بازهٔ انتخابی نامعتبر است'
-      )
+      /* One alert per rendered panel. */
+      const alerts = screen.getAllByRole('alert')
+      expect(alerts[0]).toHaveTextContent('بازهٔ انتخابی نامعتبر است')
       // The impossible range must not narrow the query: the count the page
       // shows is the real one, and the message explains why the controls look
       // ignored rather than leaving an unexplained empty list.
