@@ -1149,6 +1149,7 @@
     "definitionsError": "بارگذاری مشخصات ناموفق بود.",
     "noDefinitionsHint": "برای دسته‌بندی انتخاب‌شده مشخصی تعریف نشده است.",
     "requiredBadge": "اجباری",
+    "inheritedFromBadge": "از دستهٔ {category}",
     "missingRequiredInline": "مشخصات اجباری ناقص: {names}",
     "missingRequiredToast": "امکان انتشار وجود ندارد؛ مشخصات اجباری ناقص است: {names}",
     "quickCreateAttribute": "مشخصهٔ جدید",

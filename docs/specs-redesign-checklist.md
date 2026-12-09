@@ -168,11 +168,47 @@
 
 ## T4 — ارث‌بری از دسته‌ی والد و ویژگی‌های عمومی
 
-- [ ] T4.1 `isGlobal` روی `AttributeDefinition`
-- [ ] T4.2 `resolveEffectiveAttributes(categoryIds)` + محافظ حلقه
-- [ ] T4.3 استفاده در GET، سرور، کلاینت، فیلترها (یک منطق)
-- [ ] T4.4 نشان «از دسته‌ی …» در ویزارد
-- [ ] T4.5 تست: ۳ سطح، global، تعارض، دو دسته، حلقه
+- [x] T4.1 `isGlobal` روی `AttributeDefinition`
+
+  **شواهد:** `prisma/schema.prisma` (`isGlobal Boolean @default(false)`)،
+  پذیرفته‌شده در `attributeDefinitionCreateSchema` و ذخیره در POST/PATCH
+  (`src/app/api/admin/attributes/route.ts`, `[attributeId]/route.ts`).
+
+- [x] T4.2 `resolveEffectiveAttributes(categoryIds)` + محافظ حلقه
+
+  **شواهد:** `src/lib/effective-attributes.ts` — `categoryDistances`
+  (فاصله = کمینه، محافظ حلقه با `seen`)، `resolveEffectiveAttributes`
+  (نزدیک‌ترین دسته برندهٔ `isRequired`/`sortOrder`، globalها، فقط `isActive`).
+  تست: `tests/unit/lib/effective-attributes.test.ts` (۲۰ تست).
+
+- [x] T4.3 استفاده در GET، سرور، کلاینت، فیلترها (یک منطق)
+
+  **شواهد (چهار فراخوان، یک پیاده‌سازی):**
+  `GET /api/admin/attributes?categoryIds=` → `resolveIdsForCategories`؛
+  گیت انتشار → `findMissingRequiredAttributes` در
+  `src/lib/product-catalog-sync.ts`؛
+  آینهٔ کلاینت → `missingRequiredAttributeNames` در `src/lib/attributes.ts`؛
+  فیلترهای فروشگاه → `scopedAttributeIds` در `products/page.tsx`.
+  باگ واقعی که رفع شد: `isDefinitionRequired` در ویزارد فیلد الزامیِ ارث‌رسیده را
+  نادیده می‌گرفت در حالی که سرور آن را الزامی می‌دانست.
+
+- [x] T4.4 نشان «از دسته‌ی …» در ویزارد
+
+  **شواهد:** `inheritedFrom()` در `step-specs.tsx` + کلید
+  `adminProducts.inheritedFromBadge` («از دستهٔ {category}»)؛
+  API عنوان دسته را در `categoryLabels` می‌فرستد
+  (`categories: { select: { categoryId, isRequired, category: { title } } }`).
+
+- [x] T4.5 تست: ۳ سطح، global، تعارض، دو دسته، حلقه
+
+  **شواهد:** هر پنج حالت در `tests/unit/lib/effective-attributes.test.ts`
+  («inherits a root attribute into a third-level product»،
+  «adds a global attribute that is linked to nothing»،
+  «keeps the nearest category’s isRequired on a conflict»،
+  «merges two unrelated categories»، «does not loop on a cycle»)؛
+  در سطح گیت: «inherits the parent category’s requirement through the gate»
+  در `tests/unit/lib/product-catalog-sync.test.ts` و چهار تست آینهٔ کلاینت در
+  `tests/unit/lib/attributes.test.ts`.
 
 ## T5 — جداکردن «تنوع‌ها» از مرحله‌ی مشخصات
 

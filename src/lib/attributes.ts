@@ -1,5 +1,11 @@
 import { slugify } from '@/lib/slugify'
 import type { TechSpecGroup, TechSpecRow } from '@/types/product'
+import {
+   type CategoryAttributeLink,
+   type CategoryNode,
+   type GlobalAttribute,
+   resolveEffectiveAttributes,
+} from '@/lib/effective-attributes'
 
 /**
  * Pure catalog-attribute logic: key normalisation, value validation against
@@ -590,30 +596,107 @@ export interface DefinitionRequirementRow {
 }
 
 /**
- * Names of definitions that are required — via the definition flag OR a link
- * to any of the selected categories — but have no filled value yet. Mirrors
- * `findMissingRequiredAttributes` on the server (same `link || definition`
- * rule) so the wizard can block a publish before the round trip. Deduplicated:
- * a definition linked to two selected categories is announced once.
+ * Names of definitions that are required but have no filled value yet.
+ *
+ * The client mirror of `findMissingRequiredAttributes`, and it has to agree
+ * with it exactly or the wizard will let a publish through that the server
+ * then refuses. The shared part is `resolveEffectiveAttributes`: it already
+ * knows that a root link reaches a leaf product, that a global attribute
+ * applies everywhere, and that the nearest category wins on `isRequired`.
+ * This function only adapts the wizard's row shape to that input, so there is
+ * one implementation of the rule instead of two that drift.
+ *
+ * A definition marked required at the definition level counts as required
+ * whether or not a category link says so.
  */
 export function missingRequiredAttributeNames(
    definitions: readonly DefinitionRequirementRow[],
    categoryIds: readonly string[],
-   filledDefinitionIds: ReadonlySet<string>
+   filledDefinitionIds: ReadonlySet<string>,
+   options: {
+      /** Every category, so ancestors can be walked. */
+      nodes?: readonly CategoryNode[]
+      /** Ids that are global and therefore apply in every category. */
+      globalIds?: readonly string[]
+   } = {}
 ): string[] {
-   const links: RequiredAttributeLink[] = []
+   const globalIds = new Set(options.globalIds)
+   const nodes = options.nodes ?? []
+
+   const links: CategoryAttributeLink[] = []
+   const globals: GlobalAttribute[] = []
+
    for (const definition of definitions) {
-      const selected = definition.categories.filter((link) =>
-         categoryIds.includes(link.categoryId)
-      )
-      if (selected.length === 0) continue
-      links.push({
-         attributeId: definition.id,
-         name: definition.name,
-         isRequired:
-            definition.isRequired || selected.some((link) => link.isRequired),
-         isActive: definition.isActive,
-      })
+      if (!definition.isActive) continue
+
+      const isGlobal = globalIds.has(definition.id)
+
+      if (isGlobal) {
+         globals.push({
+            id: definition.id,
+            name: definition.name,
+            key: definition.id,
+            type: 'TEXT',
+            unit: null,
+            isActive: true,
+            isGlobal: true,
+            isFilterable: false,
+            isRequired: definition.isRequired,
+            showOnProductPage: true,
+            groupId: null,
+         })
+      }
+
+      for (const link of definition.categories) {
+         links.push({
+            categoryId: link.categoryId,
+            attributeId: definition.id,
+            isRequired: link.isRequired,
+            sortOrder: 0,
+            attribute: {
+               id: definition.id,
+               name: definition.name,
+               key: definition.id,
+               type: 'TEXT',
+               unit: null,
+               isActive: true,
+               isGlobal,
+               isFilterable: false,
+               isRequired: definition.isRequired,
+               showOnProductPage: true,
+               groupId: null,
+            },
+         })
+      }
    }
-   return [...new Set(findMissingRequiredAttributes(links, filledDefinitionIds))]
+
+   /* With no category tree the resolver cannot walk up, and a missing
+      ancestor would make the wizard *more* permissive than the server. It
+      would also be more permissive than the direct links it used to check, so
+      that case falls back to the same direct-link rule, computed straight
+      from the rows. */
+   if (nodes.length === 0) {
+      const direct = findMissingRequiredAttributes(
+         links
+            .filter((link) => categoryIds.includes(link.categoryId))
+            .map((link) => ({
+               attributeId: link.attributeId,
+               name: link.attribute.name,
+               isRequired: link.isRequired || link.attribute.isRequired,
+               isActive: true,
+            })),
+         filledDefinitionIds
+      )
+
+      return [...new Set(direct)]
+   }
+
+   return [
+      ...new Set(
+         resolveEffectiveAttributes(categoryIds, nodes, links, globals)
+            .filter((attribute) => attribute.isRequired)
+            .filter((attribute) => !filledDefinitionIds.has(attribute.id))
+            .map((attribute) => attribute.name)
+      ),
+   ]
 }

@@ -599,6 +599,99 @@ const requiredDefinition = (
 })
 
 describe('lib/attributes — missingRequiredAttributeNames', () => {
+   it('inherits a parent category’s requirement when the tree is given', () => {
+      /* The wizard shows the leaf category; the field is required on its
+         parent. Without the tree this would pass and the save would fail. */
+      const names = missingRequiredAttributeNames(
+         [
+            requiredDefinition({
+               id: 'd1',
+               name: 'وزن',
+               isRequired: true,
+               categories: [{ categoryId: 'parent', isRequired: true }],
+            }),
+         ],
+         ['child'],
+         new Set(),
+         {
+            nodes: [
+               { id: 'parent', parentId: null },
+               { id: 'child', parentId: 'parent' },
+            ],
+         }
+      )
+
+      expect(names).toEqual(['وزن'])
+   })
+
+   it('counts a global attribute with no category link', () => {
+      const names = missingRequiredAttributeNames(
+         [
+            requiredDefinition({
+               id: 'd-g',
+               name: 'برند',
+               isRequired: true,
+               categories: [],
+            }),
+         ],
+         ['child'],
+         new Set(),
+         {
+            nodes: [{ id: 'child', parentId: null }],
+            globalIds: ['d-g'],
+         }
+      )
+
+      expect(names).toEqual(['برند'])
+   })
+
+   it('lets the nearest category clear a parent requirement', () => {
+      const names = missingRequiredAttributeNames(
+         [
+            requiredDefinition({
+               id: 'd1',
+               name: 'وزن',
+               isRequired: false,
+               categories: [
+                  { categoryId: 'parent', isRequired: true },
+                  { categoryId: 'child', isRequired: false },
+               ],
+            }),
+         ],
+         ['child'],
+         new Set(),
+         {
+            nodes: [
+               { id: 'parent', parentId: null },
+               { id: 'child', parentId: 'parent' },
+            ],
+         }
+      )
+
+      /* `parent` says required, `child` says optional, and the product is in
+         `child` — the more specific statement wins. */
+      expect(names).toEqual([])
+   })
+
+   it('falls back to direct links when no category tree is supplied', () => {
+      /* A caller with only the definitions and the ids must never be *more*
+         permissive than the server: it reports what it can see. */
+      const names = missingRequiredAttributeNames(
+         [
+            requiredDefinition({
+               id: 'd1',
+               name: 'رنگ',
+               isRequired: true,
+               categories: [{ categoryId: 'c1', isRequired: false }],
+            }),
+         ],
+         ['c1'],
+         new Set()
+      )
+
+      expect(names).toEqual(['رنگ'])
+   })
+
    it('announces nothing when no definition is required', () => {
       const names = missingRequiredAttributeNames(
          [requiredDefinition()],

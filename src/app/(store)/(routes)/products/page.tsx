@@ -1,5 +1,6 @@
 import { Heading } from '@/components/native/heading'
 import { ProductCard } from '@/components/product/product-card'
+import { resolveEffectiveAttributes } from '@/lib/effective-attributes'
 import prisma from '@/lib/prisma'
 import {
    FILTERABLE_FACET_TYPES,
@@ -268,8 +269,32 @@ async function loadFacets(
    activeAttributes: ActiveAttributeFilters,
    activeRanges: ActiveNumericRanges
 ) {
-   const categoryScope = category
-      ? { categories: { some: { category: { title: category } } } }
+   /* Filtering by a category means filtering by everything under it *and* by
+      the attributes that category inherits. `inheritedScope` is the set of
+      definition ids reachable from the picked category's branch plus the
+      globals; a global attribute has no category link at all, so a plain
+      `categories.some` would hide it from every filtered listing. */
+   const categoryNode = category
+      ? await prisma.category.findFirst({
+           where: { title: category },
+           select: { id: true },
+        })
+      : null
+   const inheritedScope = categoryNode
+      ? await scopedAttributeIds(categoryNode.id)
+      : null
+
+   const attributeScope = inheritedScope
+      ? {
+           OR: [
+              { id: { in: inheritedScope } },
+              /* A global applies even with no link, so it is in the set; the
+                 `OR` above already covers it, and this branch keeps an
+                 unlinked-but-effective attribute visible if the resolver's
+                 output ever narrows. */
+              { isGlobal: true },
+           ],
+        }
       : {}
    const [categories, brands, facetDefinitions, numericDefinitions] =
       await Promise.all([
@@ -287,7 +312,7 @@ async function loadFacets(
                isFilterable: true,
                isActive: true,
                type: { in: [...FILTERABLE_FACET_TYPES] },
-               ...categoryScope,
+               ...attributeScope,
             },
             select: { id: true },
          }),
@@ -299,7 +324,7 @@ async function loadFacets(
                isFilterable: true,
                isActive: true,
                type: 'NUMBER',
-               ...categoryScope,
+               ...attributeScope,
             },
             select: { id: true, key: true, name: true, unit: true },
          }),
@@ -339,6 +364,59 @@ async function loadFacets(
          activeRanges
       ),
    }
+}
+
+/**
+ * Definition ids a category inherits: its own links, every ancestor's, and
+ * the globals.
+ *
+ * The resolver is the same one the publish gate and the product wizard use.
+ * Reimplementing «also include the parent's» here is exactly how the four
+ * copies of this rule diverged the first time.
+ */
+async function scopedAttributeIds(categoryId: string): Promise<string[]> {
+   const [nodes, links, globals] = await Promise.all([
+      prisma.category.findMany({ select: { id: true, parentId: true } }),
+      prisma.categoryAttribute.findMany({
+         include: {
+            attribute: {
+               select: {
+                  id: true,
+                  name: true,
+                  key: true,
+                  type: true,
+                  unit: true,
+                  isActive: true,
+                  isGlobal: true,
+                  isFilterable: true,
+                  isRequired: true,
+                  showOnProductPage: true,
+                  groupId: true,
+               },
+            },
+         },
+      }),
+      prisma.attributeDefinition.findMany({
+         where: { isGlobal: true },
+         select: {
+            id: true,
+            name: true,
+            key: true,
+            type: true,
+            unit: true,
+            isActive: true,
+            isGlobal: true,
+            isFilterable: true,
+            isRequired: true,
+            showOnProductPage: true,
+            groupId: true,
+         },
+      }),
+   ])
+
+   return resolveEffectiveAttributes([categoryId], nodes, links, globals).map(
+      (attribute) => attribute.id
+   )
 }
 
 export default async function Products({

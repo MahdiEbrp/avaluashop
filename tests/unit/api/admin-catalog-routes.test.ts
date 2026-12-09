@@ -48,8 +48,11 @@ describe('/api/admin/attributes', () => {
 
    it('lists active attributes without caching', async () => {
       prismaMock.attributeDefinition.findMany
-         .mockResolvedValueOnce([{ key: 'screen_size' }])
-         .mockResolvedValueOnce([{ id: 'attr-1', name: 'اندازه صفحه' }])
+         /* One call: no `categoryIds`, so the resolver does not run and does
+            not add a second `findMany`. */
+         .mockResolvedValue([
+            { id: 'attr-1', name: 'اندازه صفحه', categories: [] },
+         ])
 
       const response = await attributesGET(
          get(ADMIN, 'http://localhost/api/admin/attributes')
@@ -64,22 +67,51 @@ describe('/api/admin/attributes', () => {
       )
    })
 
-   it('narrows by categoryIds and filterable', async () => {
-      prismaMock.attributeDefinition.findMany.mockResolvedValue([])
+   it('narrows by the attributes effective for the categories', async () => {
+      /* `?categoryIds=` is resolved through inheritance, not through a direct
+         link: a product in c2 also answers what c1 (its parent) defines. */
+      prismaMock.category.findMany.mockResolvedValue([
+         { id: 'c1', parentId: null },
+         { id: 'c2', parentId: 'c1' },
+      ])
+      prismaMock.categoryAttribute.findMany.mockResolvedValue([
+         {
+            categoryId: 'c1',
+            attributeId: 'a-inherited',
+            isRequired: true,
+            sortOrder: 0,
+            attribute: {
+               id: 'a-inherited',
+               name: 'وزن',
+               key: 'weight',
+               type: 'NUMBER',
+               unit: 'گرم',
+               isActive: true,
+               isGlobal: false,
+               isFilterable: true,
+               isRequired: true,
+               showOnProductPage: true,
+               groupId: null,
+            },
+         },
+      ])
+      prismaMock.attributeDefinition.findMany
+         .mockResolvedValueOnce([])
+         .mockResolvedValueOnce([])
 
       await attributesGET(
          get(
             ADMIN,
-            'http://localhost/api/admin/attributes?categoryIds=c1,c2&filterable=true'
+            'http://localhost/api/admin/attributes?categoryIds=c2&filterable=true'
          )
       )
 
-      expect(prismaMock.attributeDefinition.findMany).toHaveBeenCalledWith(
+      expect(prismaMock.attributeDefinition.findMany).toHaveBeenLastCalledWith(
          expect.objectContaining({
             where: {
                isActive: true,
                isFilterable: true,
-               categories: { some: { categoryId: { in: ['c1', 'c2'] } } },
+               id: { in: ['a-inherited'] },
             },
          })
       )

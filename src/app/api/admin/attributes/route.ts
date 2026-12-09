@@ -1,6 +1,7 @@
 import { CATALOG_TAG } from '@/lib/catalog'
 import { attributeDefinitionCreateSchema } from '@/lib/catalog-schemas'
 import { normalizeAttributeKey } from '@/lib/attributes'
+import { resolveEffectiveAttributes } from '@/lib/effective-attributes'
 import { verifyGroupExists } from '@/lib/attribute-groups'
 import prisma from '@/lib/prisma'
 import { adminId } from '@/lib/require-admin'
@@ -26,6 +27,61 @@ function unauthorized() {
    return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
 }
 
+/**
+ * Definition ids effective for these categories: own links, every ancestor's
+ * links, and every global attribute.
+ *
+ * The tree is read whole because a resolver that only sees the requested ids
+ * cannot walk up; the table is small and the alternative is four copies of
+ * this rule that disagree.
+ */
+async function resolveIdsForCategories(
+   categoryIds: string[]
+): Promise<string[]> {
+   const [nodes, links, globals] = await Promise.all([
+      prisma.category.findMany({ select: { id: true, parentId: true } }),
+      prisma.categoryAttribute.findMany({
+         include: {
+            attribute: {
+               select: {
+                  id: true,
+                  name: true,
+                  key: true,
+                  type: true,
+                  unit: true,
+                  isActive: true,
+                  isGlobal: true,
+                  isFilterable: true,
+                  isRequired: true,
+                  showOnProductPage: true,
+                  groupId: true,
+               },
+            },
+         },
+      }),
+      prisma.attributeDefinition.findMany({
+         where: { isGlobal: true },
+         select: {
+            id: true,
+            name: true,
+            key: true,
+            type: true,
+            unit: true,
+            isActive: true,
+            isGlobal: true,
+            isFilterable: true,
+            isRequired: true,
+            showOnProductPage: true,
+            groupId: true,
+         },
+      }),
+   ])
+
+   return resolveEffectiveAttributes(categoryIds, nodes, links, globals).map(
+      (attribute) => attribute.id
+   )
+}
+
 const querySchema = z.object({
    categoryIds: z.string().max(2000).optional(),
    filterable: z.string().optional(),
@@ -45,23 +101,49 @@ export async function GET(req: Request) {
          .map((part) => part.trim())
          .filter(Boolean)
 
+      /* `?categoryIds=` means «the attributes this product has to fill», not
+         «the attributes linked directly to these categories». That includes
+         the ones inherited from ancestors and the globals, resolved by the
+         same function the publish gate uses — otherwise the wizard offers a
+         shorter form than the one the gate will refuse. */
+      const effectiveIds =
+         categoryIds.length > 0
+            ? await resolveIdsForCategories(categoryIds)
+            : null
+
       const attributes = await prisma.attributeDefinition.findMany({
          where: {
             isActive: true,
             ...(query.filterable === 'true' ? { isFilterable: true } : {}),
-            ...(categoryIds.length > 0
-               ? { categories: { some: { categoryId: { in: categoryIds } } } }
-               : {}),
+            ...(effectiveIds ? { id: { in: effectiveIds } } : {}),
          },
          include: {
             options: { orderBy: [{ sortOrder: 'asc' }, { label: 'asc' }] },
-            categories: { select: { categoryId: true, isRequired: true } },
+            categories: {
+               select: {
+                  categoryId: true,
+                  isRequired: true,
+                  /* The wizard needs the title to say «از دستهٔ …» on a field
+                     that only applies through an ancestor. */
+                  category: { select: { title: true } },
+               },
+            },
             group: { select: { id: true, name: true, sortOrder: true } },
          },
          orderBy: [{ name: 'asc' }],
       })
 
-      return NextResponse.json(attributes, {
+      /* Flatten the category title onto the link so the client does not have
+         to walk a nested shape for a label it renders once per row. */
+      const shaped = attributes.map((attribute) => ({
+         ...attribute,
+         categoryLabels: attribute.categories.map((link) => ({
+            categoryId: link.categoryId,
+            title: link.category.title,
+         })),
+      }))
+
+      return NextResponse.json(shaped, {
          headers: { 'Cache-Control': 'private, no-store' },
       })
    } catch (error) {

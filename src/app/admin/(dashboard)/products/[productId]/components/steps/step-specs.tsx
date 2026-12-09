@@ -43,17 +43,39 @@ function numberOrUndefined(raw: string): number | undefined {
    return raw === '' ? undefined : Number(raw)
 }
 
-/** Definition flag OR a required link to one of the selected categories. */
+/**
+ * Definition flag OR a required link to one of the selected categories.
+ *
+ * The API now only returns attributes that *apply* to the selection — own
+ * links, inherited ones and globals — so a link whose `categoryId` is not in
+ * the selection is inherited from an ancestor, and its `isRequired` counts.
+ * Testing `categoryIds.includes(...)` here would silently drop a requirement
+ * the server gate still enforces.
+ */
 function isDefinitionRequired(
+   definition: AdminAttributeDefinition
+): boolean {
+   return definition.isRequired || definition.categories.some((link) => link.isRequired)
+}
+
+/**
+ * The category a row came from, when it was not linked to the product's own
+ * category — the «از دستهٔ …» badge.
+ *
+ * Returns `null` for a direct link and for a global: the first needs no
+ * explanation, and a global was not inherited from any one category.
+ */
+function inheritedFrom(
    definition: AdminAttributeDefinition,
    categoryIds: string[]
-): boolean {
-   return (
-      definition.isRequired ||
-      definition.categories.some(
-         (link) => categoryIds.includes(link.categoryId) && link.isRequired
-      )
-   )
+): string | null {
+   if (definition.isGlobal === true) return null
+   if (definition.categories.length === 0) return null
+   if (definition.categories.some((link) => categoryIds.includes(link.categoryId))) {
+      return null
+   }
+
+   return definition.categoryLabels?.find((link) => !categoryIds.includes(link.categoryId))?.title ?? null
 }
 
 /** Per-axis value counts — the structure signature of the axis list. */
@@ -667,11 +689,22 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
                   key={definition.id}
                   className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 first:border-t-0 first:pt-0"
                >
-                  <span className="flex items-center gap-1.5 text-sm font-medium">
+                  <span className="flex flex-wrap items-center gap-1.5 text-sm font-medium">
                      {definition.name}
-                     {isDefinitionRequired(definition, categoryIds) ? (
+                     {isDefinitionRequired(definition) ? (
                         <span className="rounded-full bg-digikala-soft px-1.5 py-0.5 text-xs text-digikala">
                            {t('requiredBadge')}
+                        </span>
+                     ) : null}
+                     {/* A field that only applies through an ancestor would
+                        otherwise look like it was added by mistake: it is not
+                        in this category's own list, yet the server requires
+                        it. Naming the category is the whole explanation. */}
+                     {inheritedFrom(definition, categoryIds) ? (
+                        <span className="rounded-full bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
+                           {t('inheritedFromBadge', {
+                              category: inheritedFrom(definition, categoryIds) ?? '',
+                           })}
                         </span>
                      ) : null}
                   </span>
