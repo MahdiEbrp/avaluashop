@@ -116,7 +116,12 @@ export default async function Product({
          },
          attributeValues: {
             orderBy: { id: 'asc' },
-            include: { definition: true, option: true },
+            /* `definition.group` is what turns the spec table from one box per
+               attribute into real sections. */
+            include: {
+               definition: { include: { group: true } },
+               option: true,
+            },
          },
       },
    })
@@ -172,10 +177,11 @@ export default async function Product({
    }
    /* Attribute values are the primary spec source; the legacy free-form
       `metadata` JSON only fills «سایر مشخصات» while no attributes exist. */
-   const attributeGroups = buildSpecGroups(product.attributeValues, [
-      'بله',
-      'خیر',
-   ])
+   const attributeGroups = buildSpecGroups(product.attributeValues, {
+      other: pdpT('specsOtherGroup'),
+      booleanLabels: [pdpT('specsYes'), pdpT('specsNo')],
+      multiSeparator: pdpT('specsMultiSeparator'),
+   })
    const extraSpecs =
       attributeGroups.length === 0 ? metadataSpecs(product.metadata) : []
 
@@ -371,7 +377,7 @@ export default async function Product({
                   },
                   ...attributeGroups,
                   ...(extraSpecs.length > 0
-                     ? [{ title: 'سایر مشخصات', rows: extraSpecs }]
+                     ? [{ title: pdpT('specsOtherGroup'), rows: extraSpecs }]
                      : []),
                ]}
             />

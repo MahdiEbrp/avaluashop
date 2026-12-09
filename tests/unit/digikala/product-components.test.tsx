@@ -237,6 +237,39 @@ describe('product header bits', () => {
       expect(screen.getByText('Acme')).toBeInTheDocument()
    })
 
+   it('drops a section heading when the section merely repeats its only row', () => {
+      /* The «وزن» heading above a single «وزن» row. It looks like a section and
+         reads as a duplication, so the heading goes and the row stays. */
+      render(
+         <TechSpecsTable
+            title="Specs"
+            groups={[
+               { title: 'Weight', rows: [{ label: 'Weight', value: '250g' }] },
+            ]}
+         />
+      )
+
+      expect(screen.queryByRole('heading', { name: 'Weight' })).toBeNull()
+      expect(screen.getByText('250g')).toBeInTheDocument()
+   })
+
+   it('heads sections only when there is more than one to tell apart', () => {
+      const groups = [
+         { title: 'General', rows: [{ label: 'Brand', value: 'Acme' }] },
+         { title: 'Screen', rows: [{ label: 'Size', value: '6.1"' }] },
+      ]
+
+      const { rerender } = render(<TechSpecsTable title="Specs" groups={groups} />)
+      expect(screen.getByRole('heading', { name: 'General' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Screen' })).toBeInTheDocument()
+
+      /* One section needs no heading: the table's own title already covers it,
+         and «سایر مشخصات» above the only rows in the table says nothing. */
+      rerender(<TechSpecsTable title="Specs" groups={[groups[0]]} />)
+      expect(screen.queryByRole('heading', { name: 'General' })).toBeNull()
+      expect(screen.getByText('Acme')).toBeInTheDocument()
+   })
+
    it('renders the single seller card with a default glyph and bounded promises', () => {
       const { rerender } = render(
          <SellerInfoCard

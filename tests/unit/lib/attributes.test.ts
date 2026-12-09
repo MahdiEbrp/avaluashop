@@ -332,12 +332,21 @@ describe('lib/attributes — display formatting', () => {
 const specDefinition = (
    key: string,
    name: string,
-   extra: { unit?: string | null; showOnProductPage?: boolean } = {}
+   extra: {
+      unit?: string | null
+      showOnProductPage?: boolean
+      type?: string
+      isActive?: boolean
+      group?: { id: string; name: string; sortOrder: number } | null
+   } = {}
 ) => ({
    key,
    name,
+   type: extra.type ?? 'TEXT',
    unit: extra.unit ?? null,
    showOnProductPage: extra.showOnProductPage ?? true,
+   isActive: extra.isActive ?? true,
+   group: extra.group ?? null,
 })
 
 const specRow = (
@@ -353,59 +362,217 @@ const specRow = (
    ...value,
 })
 
+const groupOf = (id: string, name: string, sortOrder = 0) => ({
+   id,
+   name,
+   sortOrder,
+})
+
 describe('lib/attributes — spec groups', () => {
-   it('groups rows by definition in first-seen order', () => {
-      const weight = specDefinition('weight', 'وزن')
-      const warranty = specDefinition('warranty', 'گارانتی')
+   it('puts every ungrouped attribute in one «سایر مشخصات» section', () => {
+      /* The behaviour the redesign exists to change: twelve ungrouped
+         attributes used to render as twelve one-row boxes, each headed with
+         the name it repeated in its only row. */
+      const rows = Array.from({ length: 12 }, (_, index) =>
+         specRow(
+            specDefinition(`k${String(index)}`, `ویژگی ${String(index)}`),
+            { valueText: `مقدار ${String(index)}` }
+         )
+      )
+
+      const groups = buildSpecGroups(rows)
+
+      expect(groups).toHaveLength(1)
+      expect(groups[0].title).toBe('سایر مشخصات')
+      expect(groups[0].rows).toHaveLength(12)
+   })
+
+   it('groups by AttributeGroup, ordered by sortOrder', () => {
+      const general = groupOf('g1', 'مشخصات کلی', 0)
+      const screen = groupOf('g2', 'صفحه‌نمایش', 1)
 
       const groups = buildSpecGroups([
-         specRow(weight, { valueText: '250 گرم' }),
-         specRow(warranty, { valueText: '۱۸ ماه' }),
-         specRow(weight, { option: { label: 'استیل' } }),
+         specRow(specDefinition('screen_size', 'اندازه', { group: screen }), {
+            valueText: '۶.۱ اینچ',
+         }),
+         specRow(specDefinition('weight', 'وزن', { group: general }), {
+            valueText: '۲۵۰ گرم',
+         }),
+         specRow(specDefinition('color', 'رنگ', { group: general }), {
+            valueText: 'مشکی',
+         }),
       ])
 
-      expect(groups).toEqual([
-         {
-            title: 'وزن',
-            rows: [
-               { label: 'وزن', value: '250 گرم' },
-               { label: 'وزن', value: 'استیل' },
-            ],
-         },
-         { title: 'گارانتی', rows: [{ label: 'گارانتی', value: '۱۸ ماه' }] },
+      /* Three sections become two tables; the rows inside keep their order and
+         the sections sort by `sortOrder`, not by first appearance. */
+      expect(groups.map((group) => group.title)).toEqual([
+         'مشخصات کلی',
+         'صفحه‌نمایش',
+      ])
+      expect(groups[0].rows).toEqual([
+         { label: 'وزن', value: '۲۵۰ گرم' },
+         { label: 'رنگ', value: 'مشکی' },
+      ])
+      expect(groups[1].rows).toEqual([{ label: 'اندازه', value: '۶.۱ اینچ' }])
+   })
+
+   it('appends the catch-all section after the real groups', () => {
+      const groups = buildSpecGroups([
+         specRow(specDefinition('weight', 'وزن'), { valueText: '۲۵۰ گرم' }),
+         specRow(
+            specDefinition('screen', 'صفحه', { group: groupOf('g1', 'نمایش') }),
+            { valueText: 'OLED' }
+         ),
+      ])
+
+      expect(groups.map((group) => group.title)).toEqual(['نمایش', 'سایر مشخصات'])
+   })
+
+   it('joins MULTI_SELECT values into one row with the Persian comma', () => {
+      const def = specDefinition('features', 'قابلیت‌ها', {
+         type: 'MULTI_SELECT',
+      })
+
+      const groups = buildSpecGroups([
+         specRow(def, { option: { label: 'ضدآب' } }),
+         specRow(def, { option: { label: 'ضدضربه' } }),
+         specRow(def, { option: { label: 'شارژ سریع' } }),
+      ])
+
+      /* One row, not three rows with the same label. */
+      expect(groups[0].rows).toEqual([
+         { label: 'قابلیت‌ها', value: 'ضدآب، ضدضربه، شارژ سریع' },
       ])
    })
 
-   it('drops hidden definitions, empty values and the groups they empty', () => {
+   it('does not repeat a value for a non-multi definition', () => {
+      const def = specDefinition('weight', 'وزن', { type: 'TEXT' })
+
       const groups = buildSpecGroups([
-         specRow(specDefinition('secret', 'محرمانه', { showOnProductPage: false }), {
-            valueText: 'پنهان',
-         }),
-         specRow(specDefinition('material', 'جنس'), { valueText: '' }),
+         specRow(def, { valueText: '۲۵۰ گرم' }),
+         specRow(def, { valueText: '۳۰۰ گرم' }),
+      ])
+
+      /* Duplicate rows for a single-valued definition are a data error; the
+         first value is shown rather than a nonsense concatenation. */
+      expect(groups[0].rows).toEqual([{ label: 'وزن', value: '۲۵۰ گرم' }])
+   })
+
+   it('renders a boolean with the supplied labels', () => {
+      const groups = buildSpecGroups(
+         [specRow(specDefinition('warranty', 'گارانتی'), { valueBoolean: false })],
+         { other: 'سایر مشخصات', booleanLabels: ['بله', 'خیر'] }
+      )
+
+      expect(groups[0].rows[0].value).toBe('خیر')
+   })
+
+   it('still accepts the bare boolean-label pair as the second argument', () => {
+      /* The signature widened from a `[yes, no]` pair to a labelled object.
+         The pair has to keep working: it is the older call shape, and a silent
+         `undefined` here would print «true»/«false» in a Persian table. */
+      const groups = buildSpecGroups(
+         [specRow(specDefinition('warranty', 'گارانتی'), { valueBoolean: true })],
+         ['آری', 'نه']
+      )
+
+      expect(groups).toEqual([
+         {
+            title: 'سایر مشخصات',
+            rows: [{ label: 'گارانتی', value: 'آری' }],
+         },
+      ])
+   })
+
+   it('appends a number’s unit', () => {
+      const groups = buildSpecGroups([
          specRow(specDefinition('weight', 'وزن', { unit: 'کیلوگرم' }), {
             valueNumber: 1.2,
          }),
       ])
 
-      /* The hidden and the empty-text rows leave no group behind at all. */
+      expect(groups[0].rows[0].value).toBe('1.2 کیلوگرم')
+   })
+
+   it('drops hidden and inactive definitions, and sections they empty', () => {
+      const hiddenGroup = groupOf('g-hidden', 'پنهان')
+      const groups = buildSpecGroups([
+         specRow(
+            specDefinition('secret', 'محرمانه', { showOnProductPage: false }),
+            { valueText: 'پنهان' }
+         ),
+         specRow(specDefinition('retired', 'بازنشسته', { isActive: false }), {
+            valueText: 'قدیمی',
+         }),
+         specRow(specDefinition('material', 'جنس'), { valueText: '' }),
+         specRow(
+            specDefinition('gone', 'رفته', { group: hiddenGroup }),
+            { showOnProductPage: false },
+         ),
+      ])
+
+      /* Every row dropped, so no section survives — including the one whose
+         only member was hidden. */
+      expect(groups).toEqual([])
+   })
+
+   it('keeps a section with rows when its sibling section empties', () => {
+      const kept = groupOf('g-kept', 'نگه‌داشته')
+      const emptied = groupOf('g-empty', 'خالی')
+
+      const groups = buildSpecGroups([
+         specRow(specDefinition('weight', 'وزن', { group: kept }), {
+            valueText: '۲۵۰ گرم',
+         }),
+         specRow(specDefinition('gas', 'گاز', { group: emptied }), {
+            showOnProductPage: false,
+         }),
+      ])
+
+      expect(groups.map((group) => group.title)).toEqual(['نگه‌داشته'])
+   })
+
+   it('does not head a section with the name its single row repeats', () => {
+      /* An operator can name a group after the one attribute in it. Heading it
+         «وزن» and then printing «وزن: ۲۵۰ گرم» underneath is the exact
+         redundancy the old per-key grouping produced. */
+      const groups = buildSpecGroups([
+         specRow(
+            specDefinition('weight', 'وزن', { group: groupOf('g1', 'وزن') }),
+            { valueText: '۲۵۰ گرم' }
+         ),
+      ])
+
       expect(groups).toEqual([
-         { title: 'وزن', rows: [{ label: 'وزن', value: '1.2 کیلوگرم' }] },
+         { title: 'سایر مشخصات', rows: [{ label: 'وزن', value: '۲۵۰ گرم' }] },
       ])
    })
 
-   it('renders booleans with the caller labels and dates as ISO days', () => {
-      const groups = buildSpecGroups(
-         [
-            specRow(specDefinition('warranty', 'گارانتی'), { valueBoolean: true }),
-            specRow(specDefinition('launch', 'تاریخ عرضه'), {
-               valueDate: new Date('2026-03-05T10:00:00Z'),
-            }),
-         ],
-         ['بله', 'خیر']
-      )
+   it('keeps a self-titled section when it holds more than one row', () => {
+      /* The rule is about a *single* row repeating its title; a section called
+         «وزن» with three weight variants is still usefully titled. */
+      const weightGroup = groupOf('g1', 'وزن')
+      const groups = buildSpecGroups([
+         specRow(specDefinition('w1', 'وزن جعبه', { group: weightGroup }), {
+            valueText: '۲۵۰ گرم',
+         }),
+         specRow(specDefinition('w2', 'وزن دستگاه', { group: weightGroup }), {
+            valueText: '۱۸۰ گرم',
+         }),
+      ])
 
-      expect(groups[0].rows[0].value).toBe('بله')
-      expect(groups[1].rows[0].value).toBe('2026-03-05')
+      expect(groups[0].title).toBe('وزن')
+      expect(groups[0].rows).toHaveLength(2)
+   })
+
+   it('renders a date as a plain ISO day', () => {
+      const groups = buildSpecGroups([
+         specRow(specDefinition('launch', 'تاریخ عرضه'), {
+            valueDate: new Date('2026-03-05T10:00:00Z'),
+         }),
+      ])
+
+      expect(groups[0].rows[0].value).toBe('2026-03-05')
    })
 
    it('returns no groups for an empty catalog', () => {
