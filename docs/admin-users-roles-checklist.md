@@ -101,10 +101,14 @@
 
   ```prisma
   /// Whether this person may sign in to the storefront (`/login`). Distinct
-  /// from `roles`: those gate `/admin`. An admin without it cannot use the OTP
-  /// door, which is the whole point of keeping the two apart.
+  /// from `roles`, which gate `/admin`: an administrator without it cannot use
+  /// the customer OTP door, so promoting someone does not silently widen the
+  /// way into their account.
   isCustomer Boolean @default(true)
   ```
+
+  **انجام شد** — همراه `isActive` (P2.5) و چهار ستون رمز، در یک تغییر
+  اسکیما. `prisma generate` موفق، و ۹۱۷ تست API بدون تغییر سبز ماند.
 
   **توجه:** پیش‌فرض `true` است، چون **همهٔ ردیف‌های موجود `User` مشتری‌اند**.
   وقتی `Owner` ها کپی شدند، آن `INSERT` صریحاً `false` می‌گذارد.
@@ -321,7 +325,15 @@
   **تست `permissions.test.ts`:** هر `Role.id` که در `ROLE_MATRIX` نیست، یک
   تست شکست می‌خورد (`Object.keys(ROLE_MATRIX)` با seed SQL یکی باشد).
 
-- [ ] P2.2 `requirePermission(req, section, level)`
+- [x] P2.2 `requirePermission(req, section, level)`
+
+  **شواهد:** `src/lib/require-permission.ts` — `adminActor()`،
+  `requirePermission()`، `forbidden()`. `tests/unit/lib/require-permission.test.ts`
+  — ۱۶ تست. **اعتبارسنجی شد:** شرط `isActive` را برداشتم → تست
+  «inactive account even with a valid token» قرمز شد.
+  یک نکتهٔ مهم: نقش‌ها از **DB** خوانده می‌شوند، نه از توکن — چون توکن فقط
+  `sub` و `role: 'admin'|'user'` دارد. هزینه: یک lookup با کلید اصلی در هر
+  درخواست محافظت‌شده.
 
   **fail-closed:** اگر نقش ناشناخته باشد، اگر کاربر هیچ نقشی نداشته باشد، یا
   اگر `roles` خالی برگردد → `403`. **نه** `next()`. این تنها دفاع در برابر
@@ -345,7 +357,10 @@
   تنها تغییر مجاز در proxy، ست‌کردن `X-USER-ROLES` از توکن نیست — **هیچ**.
   چون توکن نقش را حمل نمی‌کند و حملش یعنی هر تغییر نقش، توکن را کهنه می‌کند.
 
-- [ ] P2.5 `User.isActive`
+- [x] P2.5 `User.isActive`
+
+  **شواهد:** `isActive Boolean @default(true)` روی `User` در
+  `prisma/schema.prisma` (خط ۳۷)، و در `adminActor` چک می‌شود.
 
   قفل‌کردن حساب بدون حذف. `Boolean @default(true)`. در `session-user` و
   صفحهٔ ورود چک می‌شود.
