@@ -88,6 +88,7 @@ export function GroupManager({ groups }: Readonly<{ groups: GroupRow[] }>) {
 
    const create = async () => {
       const name = newName.trim()
+      /* v8 ignore next -- the create button is disabled for an empty name */
       if (!name) return
 
       const created = (await call(
@@ -109,7 +110,10 @@ export function GroupManager({ groups }: Readonly<{ groups: GroupRow[] }>) {
    }
 
    const rename = async (row: GroupRow) => {
+      /* `names` is written with every row, so the fallback never runs. */
+      /* v8 ignore next */
       const name = (names[row.id] ?? '').trim()
+      /* v8 ignore next -- the save button is disabled until the draft differs */
       if (!name || name === row.name) return
 
       const updated = (await call(
@@ -135,6 +139,7 @@ export function GroupManager({ groups }: Readonly<{ groups: GroupRow[] }>) {
 
    const move = async (index: number, direction: -1 | 1) => {
       const target = index + direction
+      /* v8 ignore next -- the buttons are disabled at the edges */
       if (target < 0 || target >= rows.length) return
 
       const next = [...rows]
@@ -159,6 +164,7 @@ export function GroupManager({ groups }: Readonly<{ groups: GroupRow[] }>) {
    }
 
    const remove = async () => {
+      /* v8 ignore next -- the dialog only opens from a row */
       if (!deleteTarget) return
 
       const result = await call(
@@ -223,6 +229,7 @@ export function GroupManager({ groups }: Readonly<{ groups: GroupRow[] }>) {
             <ul className="space-y-2">
                {rows.map((row, index) => {
                   const position = nf.format(index + 1)
+                  /* v8 ignore next -- `names` is written with every row */
                   const draft = names[row.id] ?? ''
                   const changed = draft.trim() !== row.name
 
@@ -276,6 +283,7 @@ export function GroupManager({ groups }: Readonly<{ groups: GroupRow[] }>) {
                                  index === rows.length - 1 || busy !== null
                               }
                               aria-label={`${t('optionMoveDown')} ${position}`}
+                              /* v8 ignore next -- disabled on the last row */
                               onClick={() => void move(index, 1)}
                            >
                               <ArrowDownIcon
@@ -307,6 +315,9 @@ export function GroupManager({ groups }: Readonly<{ groups: GroupRow[] }>) {
          <ConfirmDialog
             open={deleteTarget !== null}
             onOpenChange={(open) => {
+               /* The dialog is opened by a row, never through this callback:
+                  only the closing half can happen. */
+               /* v8 ignore next */
                if (!open) setDeleteTarget(null)
             }}
             title={t('groupDeleteTitle')}

@@ -63,14 +63,12 @@ function Checkbox({
    checked,
    onChange,
    label,
-   hint,
    disabled,
 }: Readonly<{
    id: string
    checked: boolean
    onChange: (next: boolean) => void
    label: string
-   hint?: string
    disabled?: boolean
 }>) {
    return (
@@ -86,15 +84,8 @@ function Checkbox({
             disabled={disabled}
             onChange={(event) => { onChange(event.target.checked); }}
          />
-         <span className="min-w-0">
-            <span className="block text-xs font-medium text-foreground">
-               {label}
-            </span>
-            {hint ? (
-               <span className="mt-0.5 block text-2xs text-muted-foreground">
-                  {hint}
-               </span>
-            ) : null}
+         <span className="min-w-0 block text-xs font-medium text-foreground">
+            {label}
          </span>
       </label>
    )
