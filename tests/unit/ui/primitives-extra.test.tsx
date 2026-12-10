@@ -4,7 +4,7 @@ import * as AdminCard from '@/components/admin/ui/card'
 import * as AdminCheckbox from '@/components/admin/ui/checkbox'
 import * as AdminDialog from '@/components/admin/ui/dialog'
 import * as AdminForm from '@/components/admin/ui/form'
-import { Heading } from '@/components/admin/ui/heading'
+import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import * as AdminInput from '@/components/admin/ui/input'
 import * as AdminLabel from '@/components/admin/ui/label'
 import { Loader as AdminLoader } from '@/components/admin/ui/loader'
@@ -161,8 +161,11 @@ describe('separators, badges, buttons and skeletons', () => {
 })
 
 describe('heading', () => {
-   it('renders an admin heading', () => {
-      render(<Heading title="Products" description="All of them" />)
+   it('renders an admin heading as the page `h1`', () => {
+      /* The old `Heading` was an `h2`, so a detail page could end up with no
+         `h1` at all — or with its section titles outranking the page title.
+         `AdminPageHeader` is the one page header and it is level 1. */
+      render(<AdminPageHeader title="Products" description="All of them" />)
 
       expect(
          screen.getByRole('heading', { name: 'Products' })

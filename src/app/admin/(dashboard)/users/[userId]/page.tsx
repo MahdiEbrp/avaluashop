@@ -5,7 +5,7 @@ import {
    AccordionTrigger,
 } from '@/components/admin/ui/accordion'
 import { Card, CardContent } from '@/components/admin/ui/card'
-import { Heading } from '@/components/admin/ui/heading'
+import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import prisma from '@/lib/prisma'
 import { format } from 'date-fns-jalali'
 import { getTranslations } from 'next-intl/server'
@@ -140,7 +140,7 @@ const UserPage = async ({
       <div className="flex-col">
          <div className="flex-1 space-y-5 pb-12">
             <div className="flex items-center justify-between">
-               <Heading
+               <AdminPageHeader
                   title={t('detailTitle')}
                   description={t('detailDesc')}
                />

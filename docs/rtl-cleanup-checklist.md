@@ -36,8 +36,26 @@
 
 ## R2 — `AdminPage` برای همهٔ صفحه‌ها
 
-- [ ] R2.1 همهٔ صفحات ادمین زیر یک قالب (`max-w`، پدینگ پایین)
-- [ ] R2.2 حذف `Heading` قدیمی و جایگزینی با `AdminPageHeader`
+- [x] R2.1 همهٔ صفحات ادمین زیر یک قالب (`max-w`، پدینگ پایین)
+
+   **شواهد — قبلاً حل شده بود، کار دوباره لازم نداشت.** ارزیابی بیرونی
+   «`AdminPage` فقط در ۱ صفحه» دیده بود، ولی جای درستش قالب است نه صفحه:
+   `src/app/admin/(dashboard)/shell.tsx:63` → `<AdminPage>{children}</AdminPage>`
+   داخل `<main>`، پس هر ۳۸ صفحه ارث می‌برد. کامنت همان‌جا دلیلش را نوشته:
+   «سه صفحه هرگز خودشان را نمی‌پیچیدند، پس `max-w` و فاصلهٔ پایین نداشتند.»
+
+- [x] R2.2 حذف `Heading` قدیمی و جایگزینی با `AdminPageHeader`
+
+   **شواهد:** چهار فایل — `orders/[orderId]/page.tsx`،
+   `payments/[paymentId]/page.tsx`، `users/[userId]/page.tsx`،
+   `brands/[brandId]/components/brand-form.tsx`. فایل
+   `components/admin/ui/heading.tsx` حذف شد؛ `src/` صفر ارجاع دارد.
+   دو تست (`primitives.test.tsx`، `ui/primitives-extra.test.tsx`) به
+   `AdminPageHeader` منتقل شدند → **۴۱/۴۱ سبز**، و
+   `admin-pages` + `admin-users-new` → **۷۹/۷۹ سبز**.
+   **نکته:** `Heading` یک `h2` بود و `AdminPageHeader` یک `h1`؛ پس هر صفحه
+   حالا دقیقاً یک `h1` دارد — همان هدفی که کامنت خود `AdminPageHeader`
+   اعلام می‌کند («دقیقاً یک `h1` در هر صفحه»).
 
 ## R3 — رنگ‌ها از توکن
 

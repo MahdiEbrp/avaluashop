@@ -11,7 +11,7 @@ import {
    FormLabel,
    FormMessage,
 } from '@/components/admin/ui/form'
-import { Heading } from '@/components/admin/ui/heading'
+import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { Input } from '@/components/admin/ui/input'
 import { Separator } from '@/components/admin/ui/separator'
 import type { Brand } from '@/generated/prisma/client'
@@ -128,7 +128,7 @@ export const BrandForm: React.FC<BrandFormProps> = ({ initialData }) => {
             loading={loading}
          />
          <div className="flex items-center justify-between">
-            <Heading title={title} description={description} />
+            <AdminPageHeader title={title} description={description} />
             {initialData && (
                <Button
                   disabled={loading}
