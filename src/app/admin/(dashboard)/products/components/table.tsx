@@ -464,15 +464,16 @@ export function ProductsTable({
       return <EmptyState hasActiveFilters={hasActiveFilters} />
    }
 
-   async function runBulk(action: BulkAction) {
-      /* Unreachable without a handler: `BulkBar` is only rendered when
-         `selectable`, and it is the only caller. An `if (!onBulkAction) return`
-         here would be a guard nothing can reach and nothing can test. */
-      if (!onBulkAction) return
-
+   /* The handler arrives as an argument rather than being read from the prop,
+      so the `!onBulkAction` narrowing happens at the render site — a branch
+      that is actually reachable and tested («bulk action without a handler»).
+      Guarding inside this function instead would be a branch nothing can
+      reach, and the coverage floor here is 100% for exactly that reason: an
+      unreachable guard reads like a safety net while covering nothing. */
+   async function runBulk(handler: NonNullable<typeof onBulkAction>, action: BulkAction) {
       bulk.setBusy(true)
       try {
-         await onBulkAction([...bulk.selected], action)
+         await handler([...bulk.selected], action)
          bulk.clear()
       } finally {
          bulk.setBusy(false)
@@ -485,11 +486,11 @@ export function ProductsTable({
              it both rendered, the same products appeared twice in the
              accessibility tree, and the 640px-wide table forced a horizontal
              scroll on a 375px screen that led nowhere. */}
-         {selectable && (
+         {selectable && onBulkAction && (
             <BulkBar
                count={bulk.selected.size}
                onClear={bulk.clear}
-               onAction={runBulk}
+               onAction={(action) => runBulk(onBulkAction, action)}
                busy={bulk.busy}
             />
          )}
