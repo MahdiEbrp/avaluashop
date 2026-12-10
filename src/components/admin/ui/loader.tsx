@@ -3,7 +3,7 @@
 export const Loader = () => (
    <svg
       aria-hidden="true"
-      className="m-auto h-5 animate-spin fill-foreground text-muted"
+      className="m-auto h-5 animate-spin fill-foreground text-muted-foreground"
       viewBox="0 0 100 101"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"

@@ -18,6 +18,7 @@ import { createTranslator, useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useCallback, useEffect, useState } from 'react'
+import { AdminNote } from '@/components/admin/shared/note'
 
 interface Provider {
    id: string
@@ -233,12 +234,9 @@ function GatewaysContent() {
             ]}
          />
 
-         <p
-            role="note"
-            className="rounded-lg border border-chart-5/60 bg-secondary/40 p-3 text-sm leading-7 text-secondary-foreground dark:border-chart-5/40 dark:bg-brand-ink/30 dark:text-secondary"
-         >
+         <AdminNote>
             {t('tabapayOnlyNotice')}
-         </p>
+         </AdminNote>
 
          {message && (
             <p
