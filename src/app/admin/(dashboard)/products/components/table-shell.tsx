@@ -34,6 +34,18 @@ interface ProductsTableShellProps {
  * separately too: ids can vanish between the click and the request (another
  * tab, a concurrent delete) and the other rows still change.
  */
+/**
+ * A neutral toast with an icon.
+ *
+ * `react-hot-toast` declares its default export as a call signature with an
+ * `icon` option — it has `success` and `error` but no `warning` or `message`
+ * method, so the icon carries that meaning. Wrapping the call keeps that fact
+ * in one place instead of looking like a mistake at two call sites.
+ */
+function notify(message: string, icon: string) {
+   toast(message, { icon })
+}
+
 async function postBulkAction(ids: string[], action: BulkAction) {
    try {
       const res = await fetch('/api/admin/products/bulk', {
@@ -58,14 +70,20 @@ async function postBulkAction(ids: string[], action: BulkAction) {
       const nf = new Intl.NumberFormat('fa-IR')
 
       if (result.skipped > 0) {
-         toast.warning(
+         /* A warning, not a success: part of what the admin selected was not
+            there. `react-hot-toast` has `success` and `error` and nothing
+            between, so the icon carries that meaning. */
+         notify(
             t('bulkPartial', {
                updated: nf.format(result.updated),
                skipped: nf.format(result.skipped),
-            })
+            }),
+            '⚠️'
          )
       } else if (result.updated === 0) {
-         toast.message(t('bulkNothingChanged'))
+         /* Neither success nor error: nothing was wrong and nothing changed.
+            A neutral toast is the honest third answer. */
+         notify(t('bulkNothingChanged'), 'ℹ️')
       } else {
          toast.success(t('bulkSuccess', { count: nf.format(result.updated) }))
       }
