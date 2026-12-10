@@ -87,7 +87,8 @@ const STEP_LABELS: readonly string[] = [
    'تصاویر',
    'قیمت و موجودی',
    'دسته‌بندی و نمایش',
-   'مشخصات و تنوع',
+   'مشخصات محصول',
+   'تنوع‌ها',
    'بازبینی و انتشار',
 ]
 
@@ -254,10 +255,11 @@ describe('ProductForm wizard mechanics', () => {
       renderEdit()
       await goToReview()
 
-      const labels = ['ویرایش', 'ویرایش', 'ویرایش', 'ویرایش', 'ویرایش']
+      /* Six sections: specs and variants are separate steps, so separate
+         cards — each with its own «ویرایش». */
       const buttons = screen.getAllByRole('button', { name: 'ویرایش' })
 
-      expect(buttons).toHaveLength(labels.length)
+      expect(buttons).toHaveLength(6)
 
       await user().click(buttons[0])
       expect(screen.getByPlaceholderText('عنوان محصول')).toBeInTheDocument()
@@ -279,6 +281,42 @@ describe('ProductForm wizard mechanics', () => {
       expect(
          screen.getByRole('button', { name: /مشخصهٔ جدید/ })
       ).toBeInTheDocument()
+
+      await walkToReview()
+      await user().click(screen.getAllByRole('button', { name: 'ویرایش' })[5])
+      /* The variants step, not the specs step. */
+      expect(
+         screen.getByRole('button', { name: /افزودن محور تنوع/ })
+      ).toBeInTheDocument()
+   })
+
+   it('saves a price typed in Persian digits', async () => {
+      /* The number box used to drop these characters outright, so the field
+         looked empty and the save carried whatever was there before. */
+      const fetch = fetchMock([defsJson, okJson])
+      renderEdit()
+
+      await advanceTo('تصاویر')
+      await advanceTo('قیمت و موجودی')
+
+      const price = screen.getByLabelText('قیمت (تومان)')
+      await user().clear(price)
+      await user().type(price, '۳۵۰۰۰')
+
+      for (const label of STEP_LABELS.slice(3)) {
+         await advanceTo(label)
+      }
+
+      await user().click(
+         screen.getByRole('button', { name: 'ذخیره تغییرات' })
+      )
+
+      await waitFor(() => {
+         expect(fetch).toHaveBeenCalled()
+      })
+      expect(bodyOf(saveCall(fetch)[1] as RequestInit)).toMatchObject({
+         price: 35_000,
+      })
    })
 
    it('publishes an existing product from the review step', async () => {
@@ -393,13 +431,16 @@ describe('ProductForm wizard mechanics', () => {
 
       /* organization → specs: the step mounts and loads definitions. */
       await user().click(
-         screen.getByRole('button', { name: nextButtonName('مشخصات و تنوع') })
+         screen.getByRole('button', { name: nextButtonName('مشخصات محصول') })
       )
       expect(
          await screen.findByRole('button', { name: /مشخصهٔ جدید/ })
       ).toBeInTheDocument()
 
-      /* specs → review */
+      /* specs → variants → review */
+      await user().click(
+         screen.getByRole('button', { name: nextButtonName('تنوع‌ها') })
+      )
       await user().click(
          screen.getByRole('button', { name: nextButtonName('بازبینی و انتشار') })
       )
@@ -568,13 +609,16 @@ describe('ProductForm specs hydration', () => {
          />
       )
 
-      /* «مشخصات و تنوع» is gated, so earn the step by walking the wizard:
+      /* Every step is gated, so earn «مشخصات محصول» by walking:
          basic → media → pricing → organization → specs. */
       for (const label of STEP_LABELS.slice(1, 5)) {
             await advanceTo(label)
       }
 
       expect(await screen.findByLabelText('جنس')).toHaveValue('ABS')
+
+      /* The axes and the matrix live on «تنوع‌ها» now, one step further. */
+      await advanceTo(STEP_LABELS[5])
       expect(
          screen.getByLabelText('عنوان محور، مثل رنگ')
       ).toHaveValue('رنگ')
@@ -582,10 +626,9 @@ describe('ProductForm specs hydration', () => {
          screen.getByLabelText('مقدار، مثل مشکی')
       ).toHaveValue('مشکی')
       expect(screen.getByLabelText('کد محصول')).toHaveValue('SKU-1')
-      expect(screen.getByLabelText('قیمت')).toHaveValue(25_000)
-      expect(
-         screen.getByLabelText('موجودی انبار')
-      ).toHaveValue(4)
+      /* A text field now (Persian digits), so the value is the string. */
+      expect(screen.getByLabelText('قیمت')).toHaveValue('25000')
+      expect(screen.getByLabelText('موجودی انبار')).toHaveValue('4')
       expect(screen.getByRole('table')).toBeInTheDocument()
    })
 })

@@ -16,7 +16,10 @@
       "src/**/*.ts",
       "src/**/*.tsx",
       "tests/**/*.ts",
-      "tests/**/*.tsx"
+      "tests/**/*.tsx",
+      /* `scripts/*.ts` are typechecked (`npm run typecheck`) and linted with
+         types, unlike the `.mjs` helpers beside them. */
+      "scripts/**/*.ts"
    ],
    "exclude": ["node_modules"]
 }

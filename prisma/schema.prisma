@@ -295,6 +295,23 @@ model Product {
 /// A catalog-wide product specification (جنس, وزن, پردازنده, …), defined once
 /// and reused by every product. Never store the attribute name as free text
 /// on a product — link through this definition.
+/// A titled section of the PDP «مشخصات» table (مشخصات کلی, صفحه‌نمایش, …).
+/// Definitions without a group fall into the «سایر مشخصات» bucket, so the
+/// table never needs a hardcoded catch-all title.
+model AttributeGroup {
+  id        String  @id @default(cuid())
+  name      String  @unique
+  sortOrder Int     @default(0)
+  isActive  Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  definitions AttributeDefinition[]
+
+  @@index([isActive, sortOrder])
+}
+
 model AttributeDefinition {
   id    String @id @default(cuid())
   name  String
@@ -311,15 +328,23 @@ model AttributeDefinition {
   isActive    Boolean @default(true)
   /// Spec rows render on the product page (PDP «مشخصات» table).
   showOnProductPage Boolean @default(true)
+  /// Applies to every category, not just the linked ones — «گارانتی» is the
+  /// motivating case. Global attributes are resolved into the effective set
+  /// together with the category-chain ones.
+  isGlobal Boolean @default(false)
+  /// Section of the spec table. `null` means «سایر مشخصات».
+  groupId String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  group      AttributeGroup?        @relation(fields: [groupId], references: [id], onDelete: SetNull)
   options    AttributeOption[]
   categories CategoryAttribute[]
   values     ProductAttributeValue[]
 
   @@index([isActive])
+  @@index([groupId])
 }
 
 /// A permitted value of a SINGLE_SELECT / MULTI_SELECT / COLOR attribute

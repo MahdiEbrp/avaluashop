@@ -246,23 +246,49 @@ describe('findMissingRequiredAttributes (sync gate)', () => {
    })
 
    it('reports required attributes without values, by name', async () => {
+      prismaMock.category.findMany.mockResolvedValue([
+         { id: 'c1', parentId: null },
+      ])
+      prismaMock.attributeDefinition.findMany.mockResolvedValue([])
       prismaMock.categoryAttribute.findMany.mockResolvedValue([
          {
+            categoryId: 'c1',
+            attributeId: 'a1',
             isRequired: false,
+            sortOrder: 0,
             attribute: {
                id: 'a1',
                name: 'رنگ',
+               key: 'a1',
+               type: 'TEXT',
+               unit: null,
+               /* Required at the definition level, optional at the link —
+                  the `link || definition` rule has to honour it. */
                isRequired: true,
                isActive: true,
+               isGlobal: false,
+               isFilterable: false,
+               showOnProductPage: true,
+               groupId: null,
             },
          },
          {
+            categoryId: 'c1',
+            attributeId: 'a2',
             isRequired: true,
+            sortOrder: 0,
             attribute: {
                id: 'a2',
                name: 'سایز',
+               key: 'a2',
+               type: 'TEXT',
+               unit: null,
                isRequired: false,
                isActive: true,
+               isGlobal: false,
+               isFilterable: false,
+               showOnProductPage: true,
+               groupId: null,
             },
          },
       ])
@@ -829,18 +855,99 @@ describe('syncProductVariants — DB flow', () => {
    })
 
    it('judges a published product against the categories the save leaves', async () => {
-      prismaMock.categoryAttribute.findMany.mockResolvedValue([])
+      /* The save moves the product to `cat-new`. A required attribute linked
+         to `cat-old` must no longer block it, and one linked to `cat-new` must
+         — the gate reads the resulting categories, not the stored ones. */
+      prismaMock.category.findMany.mockResolvedValue([
+         { id: 'cat-new', parentId: null },
+         { id: 'cat-old', parentId: null },
+      ])
+      prismaMock.attributeDefinition.findMany.mockResolvedValue([])
+      prismaMock.categoryAttribute.findMany.mockResolvedValue([
+         {
+            categoryId: 'cat-old',
+            attributeId: 'stale',
+            isRequired: true,
+            sortOrder: 0,
+            attribute: {
+               id: 'stale',
+               name: 'قدیمی',
+               key: 'stale',
+               type: 'TEXT',
+               unit: null,
+               isRequired: true,
+               isActive: true,
+               isGlobal: false,
+               isFilterable: false,
+               showOnProductPage: true,
+               groupId: null,
+            },
+         },
+         {
+            categoryId: 'cat-new',
+            attributeId: 'fresh',
+            isRequired: true,
+            sortOrder: 0,
+            attribute: {
+               id: 'fresh',
+               name: 'تازه',
+               key: 'fresh',
+               type: 'TEXT',
+               unit: null,
+               isRequired: true,
+               isActive: true,
+               isGlobal: false,
+               isFilterable: false,
+               showOnProductPage: true,
+               groupId: null,
+            },
+         },
+      ])
+      prismaMock.productAttributeValue.groupBy.mockResolvedValue([])
 
-      await findPublishGateViolations(tx, 'p1', {
-         resultingStatus: 'PUBLISHED',
-         categoryIds: ['cat-new'],
-      })
-
-      expect(prismaMock.categoryAttribute.findMany).toHaveBeenCalledWith(
-         expect.objectContaining({
-            where: { categoryId: { in: ['cat-new'] } },
+      await expect(
+         findPublishGateViolations(tx, 'p1', {
+            resultingStatus: 'PUBLISHED',
+            categoryIds: ['cat-new'],
          })
-      )
+      ).resolves.toEqual(['تازه'])
+   })
+
+   it('inherits the parent category’s requirement through the gate', async () => {
+      prismaMock.category.findMany.mockResolvedValue([
+         { id: 'parent', parentId: null },
+         { id: 'child', parentId: 'parent' },
+      ])
+      prismaMock.attributeDefinition.findMany.mockResolvedValue([])
+      prismaMock.categoryAttribute.findMany.mockResolvedValue([
+         {
+            categoryId: 'parent',
+            attributeId: 'a-parent',
+            isRequired: true,
+            sortOrder: 0,
+            attribute: {
+               id: 'a-parent',
+               name: 'وزن',
+               key: 'weight',
+               type: 'NUMBER',
+               unit: 'گرم',
+               isRequired: true,
+               isActive: true,
+               isGlobal: false,
+               isFilterable: false,
+               showOnProductPage: true,
+               groupId: null,
+            },
+         },
+      ])
+      prismaMock.productAttributeValue.groupBy.mockResolvedValue([])
+
+      await expect(
+         findPublishGateViolations(tx, 'p1', {
+            resultingStatus: 'PUBLISHED',
+            categoryIds: ['child'],
+         })
+      ).resolves.toEqual(['وزن'])
    })
 
    it('reports nothing for a published product whose categories demand nothing', async () => {

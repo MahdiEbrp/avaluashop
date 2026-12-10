@@ -63,7 +63,7 @@ describe('admin product form image list', () => {
       /* The upload control lives on the media step. Forward pills are gated
          now, so reach media the way the wizard intends: walk to review, then
          press the media row's «ویرایش». */
-      for (const label of ['تصاویر', 'قیمت و موجودی', 'دسته‌بندی و نمایش', 'مشخصات و تنوع', 'بازبینی و انتشار']) {
+      for (const label of ['تصاویر', 'قیمت و موجودی', 'دسته‌بندی و نمایش', 'مشخصات محصول', 'تنوع‌ها', 'بازبینی و انتشار']) {
          await user().click(screen.getByRole('button', { name: /^بعدی: / }))
          await waitFor(() => {
             expect(screen.getByRole('button', { name: label })).toHaveAttribute(
@@ -196,7 +196,8 @@ describe('admin product form image list', () => {
       await user().click(screen.getByRole('checkbox', { name: 'Shoes' }))
 
       /* organization → specs (the definitions fetch rejects here and the
-         step survives in its error state) → review. */
+         step survives in its error state) → variants → review. */
+      await user().click(screen.getByRole('button', { name: /^بعدی: / }))
       await user().click(screen.getByRole('button', { name: /^بعدی: / }))
       await user().click(screen.getByRole('button', { name: /^بعدی: / }))
       await user().click(

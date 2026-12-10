@@ -89,6 +89,16 @@ export interface AdminAttributeDefinition {
       sortOrder: number
    }[]
    categories: { categoryId: string; isRequired: boolean }[]
+   /** Flattened from `group`; the wizard groups its field list by it. */
+   group?: { id: string; name: string; sortOrder: number } | null
+   /** Applies in every category; never inherited from one. */
+   isGlobal?: boolean
+   /**
+    * Titles of the categories this attribute is linked to, so a field that
+    * only applies through an ancestor can say «از دستهٔ موبایل» instead of
+    * appearing without explanation next to fields linked to the leaf.
+    */
+   categoryLabels?: { categoryId: string; title: string }[]
 }
 
 /* ------------------------------------------------------------------ *

@@ -1,5 +1,6 @@
 import { wouldCreateCycle } from '@/lib/category-cycle'
 import {
+   buildCategoryPaths,
    buildCategoryTree,
    collectSubtreeIds,
    type FlatCategory,
@@ -139,5 +140,53 @@ describe('wouldCreateCycle', () => {
       prismaMock.category.findUnique.mockResolvedValueOnce(null)
 
       await expect(wouldCreateCycle('c1', 'ghost')).resolves.toBe(false)
+   })
+})
+
+describe('buildCategoryPaths', () => {
+   it('joins the ancestor titles with a separator', () => {
+      const paths = buildCategoryPaths([
+         { id: 'root', title: 'موبایل', parentId: null },
+         { id: 'mid', title: 'لوازم جانبی', parentId: 'root' },
+         { id: 'leaf', title: 'کیف', parentId: 'mid' },
+      ])
+
+      expect(paths.get('leaf')).toBe('موبایل / لوازم جانبی / کیف')
+      expect(paths.get('root')).toBe('موبایل')
+   })
+
+   it('tells two same-titled branches apart', () => {
+      /* The reason the picker needs paths at all: «لوازم جانبی» exists under
+         both parents and a bare title cannot distinguish them. */
+      const paths = buildCategoryPaths([
+         { id: 'phone', title: 'موبایل', parentId: null },
+         { id: 'laptop', title: 'لپ‌تاپ', parentId: null },
+         { id: 'a1', title: 'لوازم جانبی', parentId: 'phone' },
+         { id: 'a2', title: 'لوازم جانبی', parentId: 'laptop' },
+      ])
+
+      expect(paths.get('a1')).toBe('موبایل / لوازم جانبی')
+      expect(paths.get('a2')).toBe('لپ‌تاپ / لوازم جانبی')
+      expect(paths.get('a1')).not.toBe(paths.get('a2'))
+   })
+
+   it('stops at a cycle instead of recursing forever', () => {
+      /* The API refuses to create this, but a direct database edit can, and a
+         page render must not hang on it. */
+      const paths = buildCategoryPaths([
+         { id: 'a', title: 'الف', parentId: 'b' },
+         { id: 'b', title: 'ب', parentId: 'a' },
+      ])
+
+      expect(paths.get('a')).toBeTruthy()
+      expect(paths.get('b')).toBeTruthy()
+   })
+
+   it('treats a missing parent as a root', () => {
+      const paths = buildCategoryPaths([
+         { id: 'orphan', title: 'بی‌والد', parentId: 'gone' },
+      ])
+
+      expect(paths.get('orphan')).toBe('بی‌والد')
    })
 })

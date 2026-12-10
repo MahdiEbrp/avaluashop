@@ -1,3 +1,4 @@
+import { CategoryAttributesEditor } from '@/components/admin/category-attributes-editor'
 import prisma from '@/lib/prisma'
 import { notFound } from 'next/navigation'
 import { buildCategoryTree, type FlatCategory } from '@/lib/category-tree'
@@ -13,7 +14,7 @@ const CategoryPage = async ({
 }) => {
    const { categoryId } = await params
 
-   const [category, categories] = await Promise.all([
+   const [category, categories, attributes, links] = await Promise.all([
       prisma.category.findUnique({
          where: { id: categoryId },
       }),
@@ -29,6 +30,23 @@ const CategoryPage = async ({
             _count: { select: { products: true } },
          },
          orderBy: [{ sortOrder: 'asc' }, { title: 'asc' }],
+      }),
+      /* Every active definition is offered by the picker; one attribute can be
+         linked to many categories, so the list is not narrowed by category. */
+      prisma.attributeDefinition.findMany({
+         where: { isActive: true },
+         select: {
+            id: true,
+            name: true,
+            type: true,
+            group: { select: { name: true } },
+         },
+         orderBy: [{ name: 'asc' }],
+      }),
+      prisma.categoryAttribute.findMany({
+         where: { categoryId },
+         select: { attributeId: true, isRequired: true, sortOrder: true },
+         orderBy: [{ sortOrder: 'asc' }],
       }),
    ])
 
@@ -50,6 +68,19 @@ const CategoryPage = async ({
       <div className="flex-col">
          <div className="flex-1 space-y-5 pb-12">
             <CategoryForm initialData={category} tree={tree} />
+            <CategoryAttributesEditor
+               categoryId={category.id}
+               available={attributes.map((attribute) => ({
+                  id: attribute.id,
+                  name: attribute.name,
+                  type: attribute.type,
+                  groupName: attribute.group?.name ?? null,
+               }))}
+               initial={links.map((link) => ({
+                  attributeId: link.attributeId,
+                  isRequired: link.isRequired,
+               }))}
+            />
          </div>
       </div>
    )

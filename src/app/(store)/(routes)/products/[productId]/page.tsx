@@ -84,6 +84,36 @@ function metadataSpecs(metadata: unknown): { label: string; value: string }[] {
    return entries
 }
 
+/**
+ * The legacy rows to render, if any, plus the warning that says why.
+ *
+ * Flag it rather than pass it through silently: a product served from the
+ * legacy column is a product the migration has not reached yet, and on a
+ * catalogue of thousands that count is the only way to know whether the script
+ * finished. `warn`, not `error` — the page renders correctly.
+ *
+ * Hoisted out of the page component for the sonar complexity budget, not for
+ * reuse: the branch is one `if` and one `console.warn`, but the page function
+ * was already at the ceiling.
+ */
+function legacySpecsFor(
+   productId: string,
+   metadata: unknown,
+   attributeGroups: unknown[]
+): { label: string; value: string }[] {
+   if (attributeGroups.length > 0) return []
+
+   const specs = metadataSpecs(metadata)
+
+   if (specs.length > 0) {
+      console.warn(
+         `[pdp] product ${productId} renders ${specs.length} spec row(s) from legacy metadata; run scripts/migrate-product-metadata.ts`
+      )
+   }
+
+   return specs
+}
+
 export default async function Product({
    params,
 }: Readonly<{
@@ -116,7 +146,22 @@ export default async function Product({
          },
          attributeValues: {
             orderBy: { id: 'asc' },
-            include: { definition: true, option: true },
+            /* Only what the definition says is public: a deactivated
+               definition (`isActive: false`) is one the admin retired, and
+               `showOnProductPage: false` means it is an internal field. Both
+               used to render, so an attribute switched off in the panel kept
+               appearing on the product page. Filtering here rather than in
+               `buildSpecGroups` keeps the storefront contract in the query that
+               owns it. */
+            where: {
+               definition: { isActive: true, showOnProductPage: true },
+            },
+            /* `definition.group` is what turns the spec table from one box per
+               attribute into real sections. */
+            include: {
+               definition: { include: { group: true } },
+               option: true,
+            },
          },
       },
    })
@@ -171,13 +216,16 @@ export default async function Product({
       stock: product.stock,
    }
    /* Attribute values are the primary spec source; the legacy free-form
-      `metadata` JSON only fills «سایر مشخصات» while no attributes exist. */
-   const attributeGroups = buildSpecGroups(product.attributeValues, [
-      'بله',
-      'خیر',
-   ])
-   const extraSpecs =
-      attributeGroups.length === 0 ? metadataSpecs(product.metadata) : []
+      `metadata` JSON only fills «سایر مشخصات» while no attributes exist.
+      See `scripts/migrate-product-metadata.ts` — this fallback is the reason
+      that script exists, and it is why a product with only metadata cannot be
+      filtered, cannot be required, and never appears in the facet sidebar. */
+   const attributeGroups = buildSpecGroups(product.attributeValues, {
+      other: pdpT('specsOtherGroup'),
+      booleanLabels: [pdpT('specsYes'), pdpT('specsNo')],
+      multiSeparator: pdpT('specsMultiSeparator'),
+   })
+   const extraSpecs = legacySpecsFor(product.id, product.metadata, attributeGroups)
 
    return (
       <div dir="rtl" className="pb-24 pt-14 md:pt-16 lg:pb-0 lg:pt-4">
@@ -371,7 +419,7 @@ export default async function Product({
                   },
                   ...attributeGroups,
                   ...(extraSpecs.length > 0
-                     ? [{ title: 'سایر مشخصات', rows: extraSpecs }]
+                     ? [{ title: pdpT('specsOtherGroup'), rows: extraSpecs }]
                      : []),
                ]}
             />

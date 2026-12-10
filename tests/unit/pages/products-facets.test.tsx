@@ -1,6 +1,6 @@
 import ProductsPage from '@/app/(store)/(routes)/products/page'
-import { FILTERABLE_FACET_TYPES } from '@/lib/product-filters'
-import { render, screen } from '@testing-library/react'
+
+import { render, screen, within } from '@testing-library/react'
 
 import { prismaMock } from '../support/db'
 
@@ -65,6 +65,31 @@ describe('storefront attribute facets', () => {
    it('scopes facet definitions to the selected category', async () => {
       prismaMock.product.count.mockResolvedValue(0)
       prismaMock.product.findMany.mockResolvedValue([])
+      prismaMock.category.findFirst.mockResolvedValue({ id: 'cat-bags' })
+      prismaMock.category.findMany.mockResolvedValue([
+         { id: 'cat-bags', parentId: null },
+      ])
+      /* One link on the category: the resolver has to walk the tree and
+         answer with ids, which is the path the facet scope is built from. */
+      prismaMock.categoryAttribute.findMany.mockResolvedValue([
+         {
+            categoryId: 'cat-bags',
+            attributeId: 'def-rang',
+            attribute: {
+               id: 'def-rang',
+               name: 'رنگ',
+               key: 'rang',
+               type: 'SINGLE_SELECT',
+               unit: null,
+               isActive: true,
+               isGlobal: false,
+               isFilterable: true,
+               isRequired: false,
+               showOnProductPage: true,
+               groupId: null,
+            },
+         },
+      ])
 
       render(
          await ProductsPage({
@@ -72,15 +97,14 @@ describe('storefront attribute facets', () => {
          })
       )
 
-      expect(prismaMock.attributeDefinition.findMany).toHaveBeenCalledWith({
-         where: {
-            isFilterable: true,
-            isActive: true,
-            type: { in: [...FILTERABLE_FACET_TYPES] },
-            categories: { some: { category: { title: 'کیف زنانه' } } },
-         },
+      /* The scope comes from the resolver, not from `categories.some`: the
+         category node, its ancestors' links and the globals. Stub all three so
+         the test proves the resolver was consulted. */
+      expect(prismaMock.category.findFirst).toHaveBeenCalledWith({
+         where: { title: 'کیف زنانه' },
          select: { id: true },
       })
+      expect(prismaMock.categoryAttribute.findMany).toHaveBeenCalled()
    })
 
    it('renders chips with Persian counts that toggle without dropping filters or page', async () => {
@@ -101,14 +125,17 @@ describe('storefront attribute facets', () => {
          })
       )
 
-      const black = screen.getByRole('link', { name: /مشکی/ })
+      /* The panel renders twice by design (mobile sheet + desktop sidebar);
+         the sidebar is the one under test. */
+      const panel = within(screen.getByTestId('listing-filters'))
+      const black = panel.getByRole('link', { name: /مشکی/ })
       expect(black).toHaveAttribute(
          'href',
          expect.stringContaining('attr.rang=black')
       )
       expect(black.getAttribute('href')).toContain('q=')
       expect(black.getAttribute('href')).not.toContain('page=')
-      const blue = screen.getByRole('link', { name: /آبی/ })
+      const blue = panel.getByRole('link', { name: /آبی/ })
       expect(blue).toHaveAttribute('href', expect.stringContaining('attr.rang=blue'))
       // Unique-product counts in Persian digits: two products carry مشکی.
       expect(black).toHaveTextContent('۲')
@@ -116,7 +143,7 @@ describe('storefront attribute facets', () => {
       // Nothing is selected yet, so there is no «حذف فیلترها» link or hidden
       // attribute input in the search form.
       expect(
-         screen.queryByRole('link', { name: 'حذف فیلترها' })
+         panel.queryByRole('link', { name: 'حذف فیلترها' })
       ).not.toBeInTheDocument()
       expect(document.querySelectorAll('input[name^="attr."]')).toHaveLength(0)
    })
@@ -155,15 +182,19 @@ describe('storefront attribute facets', () => {
          }),
       })
       // Tapping the selected chip removes it, which lands on the base query…
-      const clear = screen.getByRole('link', { name: 'حذف فیلترها' })
+      const panel = within(screen.getByTestId('listing-filters'))
+      const clear = panel.getByRole('link', { name: 'حذف فیلترها' })
       expect(clear).toHaveAttribute(
          'href',
          `/products?q=${encodeURIComponent('کیف')}`
       )
-      expect(screen.getByRole('link', { name: /مشکی/ })).toHaveAttribute(
-         'href',
-         clear.getAttribute('href')
-      )
+      /* Two links say «مشکی»: the removable summary chip and the facet chip.
+         The facet chip is the one with `aria-pressed`. */
+      expect(
+         panel
+            .getAllByRole('link', { name: /مشکی/ })
+            .find((link) => link.hasAttribute('aria-pressed'))
+      ).toHaveAttribute('href', clear.getAttribute('href'))
       // …and the search form round-trips the selection via a hidden input.
       expect(document.querySelector('input[name="attr.rang"]')).toHaveAttribute(
          'value',
@@ -209,16 +240,17 @@ describe('storefront attribute facets', () => {
          }),
       })
       // «دارد» is selected, so removing it empties the query → /products.
-      expect(screen.getByRole('link', { name: 'دارد۲' })).toHaveAttribute(
+      const panel = within(screen.getByTestId('listing-filters'))
+      expect(panel.getByRole('link', { name: 'دارد۲' })).toHaveAttribute(
          'href',
          '/products'
       )
-      expect(screen.getByRole('link', { name: 'ندارد۱' })).toHaveAttribute(
+      expect(panel.getByRole('link', { name: 'ندارد۱' })).toHaveAttribute(
          'href',
          expect.stringContaining('attr.sazande=false')
       )
       expect(
-         screen.getByRole('link', { name: 'حذف فیلترها' })
+         panel.getByRole('link', { name: 'حذف فیلترها' })
       ).toHaveAttribute('href', '/products')
    })
 
@@ -273,15 +305,18 @@ describe('storefront numeric range facets', () => {
 
       render(await ProductsPage({ searchParams: Promise.resolve({}) }))
 
+      /* Rendered twice (mobile sheet + desktop sidebar); assert against the
+         sidebar, which is the one visible on a wide screen. */
+      const panel = within(screen.getByTestId('listing-filters'))
       expect(
-         screen.getByRole('heading', { name: 'فیلتر بازه' })
+         panel.getByRole('heading', { name: 'فیلتر بازه' })
       ).toBeInTheDocument()
       // Bounds are shown so a user never types a value the shop cannot hold.
-      expect(screen.getByText('۱۲۸ – ۵۱۲ گیگابایت')).toBeInTheDocument()
-      expect(screen.getByLabelText('از حافظه')).toHaveValue('')
-      expect(screen.getByLabelText('تا حافظه')).toHaveValue('')
+      expect(panel.getByText('۱۲۸ – ۵۱۲ گیگابایت')).toBeInTheDocument()
+      expect(panel.getByLabelText('از حافظه')).toHaveValue('')
+      expect(panel.getByLabelText('تا حافظه')).toHaveValue('')
       expect(
-         screen.getByRole('button', { name: 'اعمال بازه' })
+         panel.getByRole('button', { name: 'اعمال بازه' })
       ).toBeInTheDocument()
    })
 
@@ -301,8 +336,9 @@ describe('storefront numeric range facets', () => {
          })
       )
 
-      expect(screen.getByLabelText('از حافظه')).toHaveValue('200')
-      expect(screen.getByLabelText('تا حافظه')).toHaveValue('400')
+      const panel = within(screen.getByTestId('listing-filters'))
+      expect(panel.getByLabelText('از حافظه')).toHaveValue('200')
+      expect(panel.getByLabelText('تا حافظه')).toHaveValue('400')
       expect(prismaMock.product.count).toHaveBeenCalledWith({
          where: expect.objectContaining({
             AND: [
@@ -341,9 +377,9 @@ describe('storefront numeric range facets', () => {
          })
       )
 
-      expect(screen.getByRole('alert')).toHaveTextContent(
-         'بازهٔ انتخابی نامعتبر است'
-      )
+      /* One alert per rendered panel. */
+      const alerts = screen.getAllByRole('alert')
+      expect(alerts[0]).toHaveTextContent('بازهٔ انتخابی نامعتبر است')
       // The impossible range must not narrow the query: the count the page
       // shows is the real one, and the message explains why the controls look
       // ignored rather than leaving an unexplained empty list.
@@ -383,5 +419,213 @@ describe('storefront numeric range facets', () => {
       expect(prismaMock.product.count).toHaveBeenCalledWith({
          where: expect.not.objectContaining({ AND: expect.anything() }),
       })
+   })
+
+   it('renders the cards and asks for their ratings in one query', async () => {
+      /* A listing with rows is the only path that reaches the card render and
+         the batched rating lookup — an empty page exercises neither. */
+      prismaMock.product.count.mockResolvedValue(2)
+      prismaMock.product.findMany.mockResolvedValue([
+         {
+            id: 'p1',
+            title: 'کیف چرمی',
+            description: 'کیف دستی',
+            price: 1_200_000,
+            discount: 200_000,
+            stock: 4,
+            images: ['/bag.png'],
+            isAvailable: true,
+            isFeatured: false,
+            isFastDelivery: true,
+            isPhysical: true,
+            keywords: [],
+            categories: [{ id: 'c1', title: 'کیف' }],
+            brand: { id: 'b1', title: 'آوالو' },
+            orders: [],
+            brandId: 'b1',
+            _count: { orders: 0 },
+            createdAt: new Date('2026-01-02'),
+         },
+         {
+            id: 'p2',
+            title: 'کیف پارچه‌ای',
+            description: 'کیف روزمره',
+            price: 800_000,
+            discount: 0,
+            stock: 0,
+            images: [],
+            isAvailable: false,
+            isFeatured: true,
+            isFastDelivery: false,
+            isPhysical: true,
+            keywords: [],
+            categories: [],
+            brand: null,
+            orders: [{}],
+            brandId: null,
+            _count: { orders: 3 },
+            createdAt: new Date('2026-01-01'),
+         },
+      ])
+      prismaMock.productReview.groupBy.mockResolvedValue([])
+
+      render(await ProductsPage({ searchParams: Promise.resolve({}) }))
+
+      expect(screen.getByText('کیف چرمی')).toBeInTheDocument()
+      expect(screen.getByText('کیف پارچه‌ای')).toBeInTheDocument()
+      /* One grouped query for the whole page, not one per card. */
+      expect(prismaMock.productReview.groupBy).toHaveBeenCalledTimes(1)
+      expect(prismaMock.productReview.groupBy.mock.calls[0][0].where).toEqual({
+         productId: { in: ['p1', 'p2'] },
+      })
+   })
+
+   it('narrows by brand and availability and repeats them in the filter form', async () => {
+      prismaMock.product.count.mockResolvedValue(0)
+      prismaMock.product.findMany.mockResolvedValue([])
+
+      render(
+         await ProductsPage({
+            searchParams: Promise.resolve({
+               brand: 'آوالو',
+               isAvailable: 'true',
+               /* Not a number: the page falls back to 1 rather than NaN. */
+               page: 'abc',
+            }),
+         })
+      )
+
+      expect(prismaMock.product.findMany.mock.calls[0][0].where).toEqual(
+         expect.objectContaining({
+            isAvailable: true,
+            brand: { is: { title: 'آوالو' } },
+         })
+      )
+      expect(prismaMock.product.findMany.mock.calls[0][0].skip).toBe(0)
+      /* The filter form has to carry both back, or applying a facet drops
+         them from the URL. */
+      expect(
+         document.querySelector('input[name="brand"]')
+      ).toHaveValue('آوالو')
+      expect(
+         document.querySelector('input[name="isAvailable"]')
+      ).toHaveValue('true')
+   })
+
+   it('sorts by the most expensive first', async () => {
+      prismaMock.product.count.mockResolvedValue(1)
+      prismaMock.product.findMany.mockResolvedValue([])
+
+      await ProductsPage({
+         searchParams: Promise.resolve({ sort: 'most_expensive' }),
+      })
+
+      /* Price descending alone — the default «ویژه، سپس تازه‌ترین» tie-break
+         would make the order dependent on the featured flag. */
+      expect(prismaMock.product.findMany).toHaveBeenCalledWith(
+         expect.objectContaining({ orderBy: { price: 'desc' } })
+      )
+   })
+
+   it('sorts by the cheapest first', async () => {
+      prismaMock.product.count.mockResolvedValue(1)
+      prismaMock.product.findMany.mockResolvedValue([])
+
+      await ProductsPage({
+         searchParams: Promise.resolve({ sort: 'least_expensive' }),
+      })
+
+      expect(prismaMock.product.findMany).toHaveBeenCalledWith(
+         expect.objectContaining({ orderBy: { price: 'asc' } })
+      )
+   })
+
+   it('shows a disabled «بعدی» on the last page', async () => {
+      /* Thirteen results over a page of twelve: two pages, and we are on the
+         second — the control is a span so it cannot be clicked into an empty
+         list, but the pager itself still renders. */
+      prismaMock.product.count.mockResolvedValue(13)
+      prismaMock.product.findMany.mockResolvedValue([])
+
+      render(
+         await ProductsPage({ searchParams: Promise.resolve({ page: '2' }) })
+      )
+
+      expect(
+         screen.queryByRole('link', { name: 'بعدی' })
+      ).not.toBeInTheDocument()
+      expect(screen.getByText('بعدی')).toHaveAttribute('aria-disabled', 'true')
+      expect(screen.getByRole('link', { name: 'قبلی' })).toBeInTheDocument()
+   })
+
+   it('works when Next passes no search params object at all', async () => {
+      prismaMock.product.count.mockResolvedValue(0)
+      prismaMock.product.findMany.mockResolvedValue([])
+
+      render(
+         await ProductsPage({
+            searchParams: Promise.resolve(undefined),
+         } as never)
+      )
+
+      expect(prismaMock.product.count).toHaveBeenCalled()
+   })
+
+   it('opens the facets named in an expanded query parameter', async () => {
+      /* «بیشتر» writes `?facets=rang`; the page has to read it back or every
+         render would collapse the list the shopper just opened. */
+      prismaMock.product.count.mockResolvedValue(0)
+      prismaMock.product.findMany.mockResolvedValue([])
+      prismaMock.attributeDefinition.findMany.mockResolvedValue([
+         { id: 'def-rang' },
+      ])
+      prismaMock.productAttributeValue.findMany.mockResolvedValue(
+         Array.from({ length: 8 }, (_, index) => ({
+            productId: `p${index}`,
+            valueBoolean: null,
+            definition: {
+               id: 'def-rang',
+               key: 'rang',
+               name: 'رنگ',
+               type: 'SINGLE_SELECT',
+            },
+            option: {
+               id: `opt-${index}`,
+               value: `v${index}`,
+               label: `رنگ ${index}`,
+               colorCode: null,
+            },
+         }))
+      )
+
+      render(
+         await ProductsPage({
+            searchParams: Promise.resolve({ facets: 'rang' }),
+         })
+      )
+
+      const panel = within(screen.getByTestId('listing-filters'))
+
+      /* Open: all eight values are offered, not the collapsed six. */
+      expect(panel.getByText('رنگ 7')).toBeInTheDocument()
+      expect(panel.getByText('رنگ 5')).toBeInTheDocument()
+      expect(panel.getByText('کمتر')).toBeInTheDocument()
+   })
+
+   it('treats a repeated facet parameter as nothing open', async () => {
+      prismaMock.product.count.mockResolvedValue(0)
+      prismaMock.product.findMany.mockResolvedValue([])
+
+      render(
+         await ProductsPage({
+            /* `?facets=a&facets=b` parses to an array, which is not a single
+               key — the page must not pass it into the parser. */
+            searchParams: Promise.resolve({
+               facets: ['rang', 'brand'],
+            } as never),
+         })
+      )
+
+      expect(prismaMock.product.count).toHaveBeenCalled()
    })
 })

@@ -17,6 +17,7 @@ import {
    Percent,
    Receipt,
    Settings,
+   Shapes,
    ShoppingCart,
    Tag,
    Truck,
@@ -56,6 +57,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
          { href: '/admin/products', key: 'products', icon: Package },
          { href: '/admin/categories', key: 'categories', icon: FolderTree },
          { href: '/admin/brands', key: 'brands', icon: Tag },
+         { href: '/admin/attributes', key: 'attributes', icon: Shapes },
       ],
    },
    {
@@ -91,6 +93,7 @@ export type AdminNavRouteKey =
    | 'payments'
    | 'categories'
    | 'brands'
+   | 'attributes'
    | 'users'
    | 'codes'
    | 'shipping'

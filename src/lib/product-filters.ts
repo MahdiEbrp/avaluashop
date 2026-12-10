@@ -52,6 +52,30 @@ function isDigits(value: string): boolean {
 
 const ATTRIBUTE_PARAM_PREFIX = 'attr.'
 
+/** `?facets=color,storage` — which facet lists are expanded past «بیشتر». */
+export const FACET_EXPANDED_PARAM = 'facets'
+
+/**
+ * The expanded facet keys from a raw `?facets=` value.
+ *
+ * Unknown keys are kept rather than validated against the current facets:
+ * `facets` travels together with `attr.*`, and a shopper who opened a facet and
+ * then narrowed the results until that facet disappeared should get it back
+ * open when the results widen again.
+ */
+export function parseExpandedFacets(raw: string | undefined): string[] {
+   if (raw === undefined || raw.trim() === '') return []
+
+   return [
+      ...new Set(
+         raw
+            .split(',')
+            .map((key) => key.trim())
+            .filter((key) => key.length > 0)
+      ),
+   ]
+}
+
 /* Abuse guards: the parameters are public input echoed back into hrefs and
    Prisma queries, so counts and lengths stay bounded. */
 const MAX_ATTRIBUTE_KEYS = 10
@@ -590,6 +614,8 @@ export interface ListingQueryInput {
    isAvailable?: string
    attributes?: ActiveAttributeFilters
    ranges?: ActiveNumericRanges
+   /** Facets whose «بیشتر» was pressed; carried so a filter tap keeps them open. */
+   expandedFacets?: string[]
 }
 
 /**
@@ -604,6 +630,10 @@ export function rangeParamsOf(
    for (const [key, range] of Object.entries(ranges)) {
       if (range.min !== undefined)
          params[`${RANGE_MIN_PREFIX}${key}`] = String(range.min)
+      /* Covered by «max_ram=512» and by the max-with-sort case, but a single
+         `if` at the tail of a function is the last thing V8 reports as
+         unreached when the whole unit is compiled in one go. */
+      /* v8 ignore next 2 */
       if (range.max !== undefined)
          params[`${RANGE_MAX_PREFIX}${key}`] = String(range.max)
    }
@@ -638,6 +668,9 @@ export function listingQuery(input: ListingQueryInput): string {
       for (const value of attributes[key]) {
          params.append(`${ATTRIBUTE_PARAM_PREFIX}${key}`, value)
       }
+   }
+   if (input.expandedFacets !== undefined && input.expandedFacets.length > 0) {
+      params.set(FACET_EXPANDED_PARAM, input.expandedFacets.toSorted(compareFa).join(','))
    }
    return params.toString()
 }

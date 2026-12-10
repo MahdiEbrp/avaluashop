@@ -331,12 +331,13 @@ describe('StepReview', () => {
 
       const buttons = screen.getAllByRole('button', { name: 'ویرایش' })
 
-      expect(buttons).toHaveLength(5)
-      await user().click(buttons[0])
-      await user().click(buttons[1])
-      await user().click(buttons[2])
-      await user().click(buttons[3])
-      await user().click(buttons[4])
+      /* Six sections: specs and variants are two cards, because they are two
+         steps — one combined «ویرایش» would send the admin to the specs form
+         when the thing they wanted to change was a SKU price. */
+      expect(buttons).toHaveLength(6)
+      for (const button of buttons) {
+         await user().click(button)
+      }
 
       expect(onEditStep.mock.calls.map((call) => call[0])).toEqual([
          'basic',
@@ -344,6 +345,7 @@ describe('StepReview', () => {
          'pricing',
          'organization',
          'specs',
+         'variants',
       ])
    })
 
@@ -351,9 +353,19 @@ describe('StepReview', () => {
       renderReview({
          ...fullValues,
          attributes: [{ definitionId: 'd1', text: 'ABS' }],
+         variants: [],
+      })
+
+      expect(screen.getByText('۱ ویژگی پر شده است.')).toBeInTheDocument()
+   })
+
+   it('summarises the variants step separately', () => {
+      renderReview({
+         ...fullValues,
+         attributes: [],
          variants: [{ values: ['مشکی'], stock: 1 }],
       })
 
-      expect(screen.getByText(/مشخصه.*ترکیب تنوع/)).toBeInTheDocument()
+      expect(screen.getByText('۱ ترکیب تنوع ساخته شده است.')).toBeInTheDocument()
    })
 })

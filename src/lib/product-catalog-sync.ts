@@ -1,10 +1,10 @@
 import {
    AttributeValueError,
-   findMissingRequiredAttributes as computeMissingRequiredAttributes,
    normalizeAttributeValue,
    type AttributeValueDraft,
 } from '@/lib/attributes'
 import type { Prisma } from '@/generated/prisma/client'
+import { resolveEffectiveAttributes } from '@/lib/effective-attributes'
 import {
    MAX_OPTION_VALUES,
    MAX_VARIANT_OPTIONS,
@@ -164,30 +164,55 @@ export async function findMissingRequiredAttributes(
 ): Promise<string[]> {
    if (categoryIds.length === 0) return []
 
+   /* Ancestors count, and globals count everywhere. A product in
+      «گوشی › سامسونگ» has to satisfy what «گوشی» requires, and a global
+      attribute is required in every category. Reading only the direct links —
+      which is what this did — made the publish gate disagree with the wizard
+      that displayed the field. */
+   const nodes = await tx.category.findMany({
+      select: { id: true, parentId: true },
+   })
    const links = await tx.categoryAttribute.findMany({
-      where: { categoryId: { in: [...categoryIds] } },
       include: {
          attribute: {
             select: {
                id: true,
                name: true,
+               key: true,
+               type: true,
+               unit: true,
                isRequired: true,
                isActive: true,
+               isGlobal: true,
+               isFilterable: true,
+               showOnProductPage: true,
+               groupId: true,
             },
          },
       },
    })
+   const globals = await tx.attributeDefinition.findMany({
+      where: { isGlobal: true },
+      select: {
+         id: true,
+         name: true,
+         key: true,
+         type: true,
+         unit: true,
+         isRequired: true,
+         isActive: true,
+         isGlobal: true,
+         isFilterable: true,
+         showOnProductPage: true,
+         groupId: true,
+      },
+   })
    const filled = await filledAttributeDefinitionIds(tx, productId)
 
-   return computeMissingRequiredAttributes(
-      links.map((link) => ({
-         attributeId: link.attribute.id,
-         name: link.attribute.name,
-         isRequired: link.isRequired || link.attribute.isRequired,
-         isActive: link.attribute.isActive,
-      })),
-      filled
-   )
+   return resolveEffectiveAttributes(categoryIds, nodes, links, globals)
+      .filter((attribute) => attribute.isRequired)
+      .filter((attribute) => !filled.has(attribute.id))
+      .map((attribute) => attribute.name)
 }
 
 /**

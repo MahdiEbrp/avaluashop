@@ -37,6 +37,7 @@ import { StepOrganization } from './steps/step-organization'
 import { StepPricing } from './steps/step-pricing'
 import { StepReview } from './steps/step-review'
 import { StepSpecs } from './steps/step-specs'
+import { StepVariants } from './steps/step-variants'
 import {
    type ProductFormValues,
    type WizardStep,
@@ -79,6 +80,7 @@ const STEP_LABEL_KEYS = {
    pricing: 'wizardStepPricing',
    organization: 'wizardStepOrg',
    specs: 'wizardStepSpecs',
+   variants: 'wizardStepVariants',
    review: 'wizardStepReview',
 } as const
 
@@ -88,6 +90,66 @@ interface ProductFormProps {
    initialData: ProductWizardData | null
    categories: Category[]
    brands: Brand[]
+}
+
+/**
+ * The step body for everything except `review`.
+ *
+ * A lookup keeps the main component's conditional count down: it was already
+ * at the complexity ceiling, and the two new steps pushed it over. `review`
+ * is handled at the call site because it needs `jumpTo`.
+ */
+function StepBody({
+   step,
+   form,
+   categories,
+   brands,
+   loading,
+   onCategoryCreated,
+}: Readonly<{
+   step: Exclude<WizardStep, 'review'>
+   form: ReturnType<typeof useForm<ProductFormValues>>
+   categories: ProductFormProps['categories']
+   brands: ProductFormProps['brands']
+   loading: boolean
+   onCategoryCreated: () => void
+}>) {
+   switch (step) {
+      case 'media': {
+         return <StepMedia form={form} disabled={loading} />
+      }
+      case 'pricing': {
+         return <StepPricing form={form} disabled={loading} />
+      }
+      case 'organization': {
+         return (
+            <StepOrganization
+               form={form}
+               categories={categories}
+               disabled={loading}
+               onCategoryCreated={onCategoryCreated}
+            />
+         )
+      }
+      case 'specs': {
+         return <StepSpecs form={form} disabled={loading} />
+      }
+      case 'variants': {
+         return <StepVariants form={form} disabled={loading} />
+      }
+      default: {
+         /* The brand quick-add refreshes the whole route; `onCategoryCreated`
+            is the same callback under the name the step uses. */
+         return (
+            <StepBasic
+               form={form}
+               brands={brands}
+               disabled={loading}
+               onBrandCreated={onCategoryCreated}
+            />
+         )
+      }
+   }
 }
 
 export const ProductForm: React.FC<ProductFormProps> = ({
@@ -466,35 +528,6 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                   className="mt-4 grid grid-cols-1 items-start gap-6 px-4 sm:px-6 lg:grid-cols-(--grid-wizard) lg:px-8"
                >
                   <div className="flex min-w-0 flex-col gap-5">
-                     {step === 'basic' ? (
-                        <StepBasic
-                           form={form}
-                           brands={brands}
-                           disabled={loading}
-                           onBrandCreated={() => {
-                              router.refresh()
-                           }}
-                        />
-                     ) : null}
-                     {step === 'media' ? (
-                        <StepMedia form={form} disabled={loading} />
-                     ) : null}
-                     {step === 'pricing' ? (
-                        <StepPricing form={form} disabled={loading} />
-                     ) : null}
-                     {step === 'organization' ? (
-                        <StepOrganization
-                           form={form}
-                           categories={categories}
-                           disabled={loading}
-                           onCategoryCreated={() => {
-                              router.refresh()
-                           }}
-                        />
-                     ) : null}
-                     {step === 'specs' ? (
-                        <StepSpecs form={form} disabled={loading} />
-                     ) : null}
                      {step === 'review' ? (
                         <StepReview
                            form={form}
@@ -502,7 +535,18 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                            brands={brands}
                            onEditStep={jumpTo}
                         />
-                     ) : null}
+                     ) : (
+                        <StepBody
+                           step={step}
+                           form={form}
+                           categories={categories}
+                           brands={brands}
+                           loading={loading}
+                           onCategoryCreated={() => {
+                              router.refresh()
+                           }}
+                        />
+                     )}
                   </div>
 
                   {/* Sticky companion: what the shopper will see, and what is

@@ -17,6 +17,12 @@ export function TechSpecsTable({
    const nonEmpty = groups.filter((group) => group.rows.length > 0)
    if (nonEmpty.length === 0) return null
 
+   /* A single section needs no heading: the table's own title already says
+      «مشخصات فنی», and a lone «سایر مشخصات» above a group of rows is a second
+      heading for the same thing. Sections only start earning their titles when
+      there is more than one to tell apart. */
+   const showGroupHeadings = nonEmpty.length > 1
+
    return (
       <section
          id="specs"
@@ -32,9 +38,18 @@ export function TechSpecsTable({
          <div className="flex flex-col gap-5">
             {nonEmpty.map((group) => (
                <div key={group.title}>
-                  <h3 className="mb-2 text-xs font-bold text-muted-foreground">
-                     {group.title}
-                  </h3>
+                  {/* A row whose label repeats the section title is dropped
+                      into the section silently — the heading already said it.
+                      This is the «وزن» above a row called «وزن» bug. */}
+                  {showGroupHeadings &&
+                  !(
+                     group.rows.length === 1 &&
+                     group.rows[0].label === group.title
+                  ) ? (
+                     <h3 className="mb-2 text-xs font-bold text-muted-foreground">
+                        {group.title}
+                     </h3>
+                  ) : null}
                   <dl className="overflow-hidden rounded-xl border border-border">
                      {group.rows.map((row, index) => (
                         <div

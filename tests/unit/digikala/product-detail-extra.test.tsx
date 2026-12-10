@@ -219,13 +219,16 @@ describe('product detail page with variants and attributes', () => {
       /* The picker axes come from `options` (color swatches here). */
       expect(screen.getByRole('radio', { name: 'قرمز' })).toBeInTheDocument()
       expect(screen.getByRole('radio', { name: 'آبی' })).toBeInTheDocument()
-      /* Attribute-driven spec group with its unit — and the legacy
-         «سایر مشخصات» metadata group stays away while attributes exist. */
-      expect(screen.getAllByText('وزن').length).toBeGreaterThanOrEqual(2)
+      /* «وزن» appears exactly once now. It used to appear twice — once as a
+         section heading and once as the only row inside that section — because
+         every attribute became a section of its own. An ungrouped attribute
+         lands in «سایر مشخصات» instead, with no heading of its own. */
+      expect(screen.getAllByText('وزن')).toHaveLength(1)
       expect(screen.getByText('250 گرم')).toBeInTheDocument()
-      expect(
-         screen.queryByText('سایر مشخصات')
-      ).not.toBeInTheDocument()
+      expect(screen.getByText('سایر مشخصات')).toBeInTheDocument()
+      /* The legacy metadata fallback stays away while attributes exist; the
+         section above is the attribute one, not `metadataSpecs`. */
+      expect(screen.queryByText('ساخت ویتنام')).not.toBeInTheDocument()
       /* Until a pick, the notice asks for one. */
       expect(
          screen.getByText(/برای دیدن قیمت و موجودی دقیق/)

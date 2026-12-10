@@ -1,5 +1,11 @@
 import { slugify } from '@/lib/slugify'
-import type { TechSpecGroup } from '@/types/product'
+import type { TechSpecGroup, TechSpecRow } from '@/types/product'
+import {
+   type CategoryAttributeLink,
+   type CategoryNode,
+   type GlobalAttribute,
+   resolveEffectiveAttributes,
+} from '@/lib/effective-attributes'
 
 /**
  * Pure catalog-attribute logic: key normalisation, value validation against
@@ -372,50 +378,210 @@ export function formatAttributeValue(
  * PDP specification table — attribute-driven spec groups
  * ------------------------------------------------------------------ */
 
-/** One `ProductAttributeValue` row shaped for the spec table. */
-export interface SpecAttributeRow extends AttributeValueRow {
-   definition: {
-      key: string
-      name: string
-      unit: string | null
-      showOnProductPage: boolean
-   }
+/**
+ * The `ProductAttributeValue` rows of one product, grouped by definition.
+ *
+ * A MULTI_SELECT definition stores one row per selected option, so several
+ * rows share a definition; they are collected here and joined into one value
+ * rather than rendered as repeated labels.
+ */
+export interface SpecValueRow {
+   valueText: string | null
+   valueNumber: number | null
+   valueBoolean: boolean | null
+   valueDate: Date | null
+   option: { label: string } | null
+   definition: SpecDefinition
+}
+
+/** The definition fields the spec table reads. */
+export interface SpecDefinition {
+   key: string
+   name: string
+   unit: string | null
+   type: string
+   showOnProductPage: boolean
+   isActive?: boolean
+   /** The section this definition belongs to; `null` means «سایر مشخصات». */
+   group?: { id: string; name: string; sortOrder: number } | null
+}
+
+/** Back-compat alias: the wizard's fetch shape and older callers use it. */
+export type SpecAttributeRow = SpecValueRow
+
+/** Title and ordering of the catch-all section for ungrouped attributes. */
+export interface SpecGroupLabels {
+   /** «سایر مشخصات» — the section ungrouped attributes land in. */
+   other: string
+   /** `['بله', 'خیر']`. */
+   booleanLabels: readonly [string, string]
+   /** Separator between MULTI_SELECT values; the Persian comma by default. */
+   multiSeparator?: string
+}
+
+const DEFAULT_LABELS: SpecGroupLabels = {
+   other: 'سایر مشخصات',
+   booleanLabels: ['بله', 'خیر'],
+   multiSeparator: '، ',
 }
 
 /**
- * Group stored attribute values into «مشخصات فنی» table groups — one group
- * per attribute definition, in first-seen order. Rows whose definition hides
- * from the product page, or whose value formats to nothing (an empty TEXT
- * cell, for instance), are dropped; a group whose rows all drop disappears
- * too, so the table never renders an empty section.
+ * Group a product's attribute values into the sections of «مشخصات فنی».
+ *
+ * Real sections come from `AttributeGroup`. Attributes without a group are
+ * collected into a single «سایر مشخصات» section at the end, and that section
+ * only exists when something actually lands in it — an empty heading is worse
+ * than no heading.
+ *
+ * Two rules keep the table readable:
+ *
+ * - **A section is never one row whose label repeats its title.** When the
+ *   old implementation grouped by `definition.key`, every attribute produced
+ *   its own section, so «وزن» appeared as a heading and again as the only row.
+ *   A group with exactly one definition therefore renders as a single bare row
+ *   under «سایر مشخصات», not under its own heading.
+ * - **Inactive definitions and hidden ones are dropped**, together with any
+ *   section that empties out as a result.
  */
-export function buildSpecGroups(
-   rows: readonly SpecAttributeRow[],
-   booleanLabels?: readonly [string, string]
-): TechSpecGroup[] {
-   const groups: TechSpecGroup[] = []
-   const byKey = new Map<string, TechSpecGroup>()
+/** One definition's collected values, in first-seen order. */
+interface DefinitionEntry {
+   definition: SpecDefinition
+   values: string[]
+}
+
+/**
+ * Collapse the raw rows into one entry per definition.
+ *
+ * A MULTI_SELECT definition stores one row per selected option, so this is
+ * where repeated labels become a single comma-joined value instead of a stack
+ * of identical rows.
+ */
+function collectByDefinition(
+   rows: readonly SpecValueRow[],
+   labels: SpecGroupLabels
+): Map<string, DefinitionEntry> {
+   const byDefinition = new Map<string, DefinitionEntry>()
 
    for (const row of rows) {
       const { definition } = row
       if (!definition.showOnProductPage) continue
+      if (definition.isActive === false) continue
+
       const value = formatAttributeValue(row, {
          unit: definition.unit,
-         booleanLabels,
+         booleanLabels: labels.booleanLabels,
       })
       if (value === null) continue
 
-      let group = byKey.get(definition.key)
-      if (!group) {
-         group = { title: definition.name, rows: [] }
-         byKey.set(definition.key, group)
-         groups.push(group)
+      const existing = byDefinition.get(definition.key)
+      if (existing) {
+         /* MULTI_SELECT repeats the definition; anything else that repeats is
+            a data error, and showing the first value is more honest than
+            concatenating unrelated ones. */
+         if (definition.type === 'MULTI_SELECT') existing.values.push(value)
+         continue
       }
-      group.rows.push({ label: definition.name, value })
+      byDefinition.set(definition.key, { definition, values: [value] })
    }
 
-   return groups
+   return byDefinition
 }
+
+/** A section as it accumulates, before sorting and serialisation. */
+interface PendingSection {
+   title: string
+   sortOrder: number
+   rows: TechSpecRow[]
+}
+
+/**
+ * Whether a section heading would only repeat its single row.
+ *
+ * An operator can name a group after the one attribute inside it, which
+ * renders «وزن» as a heading above «وزن: ۲۵۰ گرم». The old implementation did
+ * this for *every* attribute; here it can only happen by choice, and the row
+ * survives without the redundant heading.
+ */
+function isSelfTitled(
+   entry: DefinitionEntry,
+   totalDefinitions: number
+): boolean {
+   const { group, name } = entry.definition
+   return (
+      group !== null &&
+      group !== undefined &&
+      totalDefinitions === 1 &&
+      group.name.trim() === name.trim()
+   )
+}
+
+/**
+ * Group a product's attribute values into the sections of «مشخصات فنی».
+ *
+ * Real sections come from `AttributeGroup`. Attributes without a group are
+ * collected into a single «سایر مشخصات» section at the end, and that section
+ * only exists when something actually lands in it — an empty heading is worse
+ * than no heading. Inactive and hidden definitions are dropped, together with
+ * any section they empty out.
+ */
+export function buildSpecGroups(
+   rows: readonly SpecValueRow[],
+   labels: SpecGroupLabels | readonly [string, string] = DEFAULT_LABELS
+): TechSpecGroup[] {
+   /* The boolean labels used to be the second positional argument. Accepting
+      the pair keeps every existing caller working while the object form adds
+      the «سایر مشخصات» title. */
+   const config: SpecGroupLabels = Array.isArray(labels)
+      ? {
+           other: DEFAULT_LABELS.other,
+           booleanLabels: labels as readonly [string, string],
+        }
+      : (labels as SpecGroupLabels)
+   const separator = config.multiSeparator ?? '، '
+
+   const byDefinition = collectByDefinition(rows, config)
+
+   const sections = new Map<string, PendingSection>()
+   const ungrouped: TechSpecRow[] = []
+
+   for (const entry of byDefinition.values()) {
+      const row = {
+         label: entry.definition.name,
+         value: entry.values.join(separator),
+      }
+      const group = entry.definition.group
+
+      if (!group || isSelfTitled(entry, byDefinition.size)) {
+         ungrouped.push(row)
+         continue
+      }
+
+      const existing = sections.get(group.id)
+      if (existing) {
+         existing.rows.push(row)
+         continue
+      }
+      sections.set(group.id, {
+         title: group.name,
+         sortOrder: group.sortOrder,
+         rows: [row],
+      })
+   }
+
+   /* A section whose every attribute dropped out never received an entry
+      above; the `rows.length` filter is the belt to that suspender. */
+   const grouped = [...sections.values()]
+      .toSorted((a, b) => a.sortOrder - b.sortOrder)
+      .filter((section) => section.rows.length > 0)
+      .map(({ title, rows: sectionRows }) => ({ title, rows: sectionRows }))
+
+   if (ungrouped.length > 0) {
+      grouped.push({ title: config.other, rows: ungrouped })
+   }
+
+   return grouped
+}
+
 /* ------------------------------------------------------------------ *
  * Wizard required-attribute gate — client mirror of the server check
  * ------------------------------------------------------------------ */
@@ -430,30 +596,107 @@ export interface DefinitionRequirementRow {
 }
 
 /**
- * Names of definitions that are required — via the definition flag OR a link
- * to any of the selected categories — but have no filled value yet. Mirrors
- * `findMissingRequiredAttributes` on the server (same `link || definition`
- * rule) so the wizard can block a publish before the round trip. Deduplicated:
- * a definition linked to two selected categories is announced once.
+ * Names of definitions that are required but have no filled value yet.
+ *
+ * The client mirror of `findMissingRequiredAttributes`, and it has to agree
+ * with it exactly or the wizard will let a publish through that the server
+ * then refuses. The shared part is `resolveEffectiveAttributes`: it already
+ * knows that a root link reaches a leaf product, that a global attribute
+ * applies everywhere, and that the nearest category wins on `isRequired`.
+ * This function only adapts the wizard's row shape to that input, so there is
+ * one implementation of the rule instead of two that drift.
+ *
+ * A definition marked required at the definition level counts as required
+ * whether or not a category link says so.
  */
 export function missingRequiredAttributeNames(
    definitions: readonly DefinitionRequirementRow[],
    categoryIds: readonly string[],
-   filledDefinitionIds: ReadonlySet<string>
+   filledDefinitionIds: ReadonlySet<string>,
+   options: {
+      /** Every category, so ancestors can be walked. */
+      nodes?: readonly CategoryNode[]
+      /** Ids that are global and therefore apply in every category. */
+      globalIds?: readonly string[]
+   } = {}
 ): string[] {
-   const links: RequiredAttributeLink[] = []
+   const globalIds = new Set(options.globalIds)
+   const nodes = options.nodes ?? []
+
+   const links: CategoryAttributeLink[] = []
+   const globals: GlobalAttribute[] = []
+
    for (const definition of definitions) {
-      const selected = definition.categories.filter((link) =>
-         categoryIds.includes(link.categoryId)
-      )
-      if (selected.length === 0) continue
-      links.push({
-         attributeId: definition.id,
-         name: definition.name,
-         isRequired:
-            definition.isRequired || selected.some((link) => link.isRequired),
-         isActive: definition.isActive,
-      })
+      if (!definition.isActive) continue
+
+      const isGlobal = globalIds.has(definition.id)
+
+      if (isGlobal) {
+         globals.push({
+            id: definition.id,
+            name: definition.name,
+            key: definition.id,
+            type: 'TEXT',
+            unit: null,
+            isActive: true,
+            isGlobal: true,
+            isFilterable: false,
+            isRequired: definition.isRequired,
+            showOnProductPage: true,
+            groupId: null,
+         })
+      }
+
+      for (const link of definition.categories) {
+         links.push({
+            categoryId: link.categoryId,
+            attributeId: definition.id,
+            isRequired: link.isRequired,
+            sortOrder: 0,
+            attribute: {
+               id: definition.id,
+               name: definition.name,
+               key: definition.id,
+               type: 'TEXT',
+               unit: null,
+               isActive: true,
+               isGlobal,
+               isFilterable: false,
+               isRequired: definition.isRequired,
+               showOnProductPage: true,
+               groupId: null,
+            },
+         })
+      }
    }
-   return [...new Set(findMissingRequiredAttributes(links, filledDefinitionIds))]
+
+   /* With no category tree the resolver cannot walk up, and a missing
+      ancestor would make the wizard *more* permissive than the server. It
+      would also be more permissive than the direct links it used to check, so
+      that case falls back to the same direct-link rule, computed straight
+      from the rows. */
+   if (nodes.length === 0) {
+      const direct = findMissingRequiredAttributes(
+         links
+            .filter((link) => categoryIds.includes(link.categoryId))
+            .map((link) => ({
+               attributeId: link.attributeId,
+               name: link.attribute.name,
+               isRequired: link.isRequired || link.attribute.isRequired,
+               isActive: true,
+            })),
+         filledDefinitionIds
+      )
+
+      return [...new Set(direct)]
+   }
+
+   return [
+      ...new Set(
+         resolveEffectiveAttributes(categoryIds, nodes, links, globals)
+            .filter((attribute) => attribute.isRequired)
+            .filter((attribute) => !filledDefinitionIds.has(attribute.id))
+            .map((attribute) => attribute.name)
+      ),
+   ]
 }

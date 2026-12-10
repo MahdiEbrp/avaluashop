@@ -75,3 +75,39 @@ export function collectSubtreeIds(
    }
    return subtree
 }
+
+/**
+ * «والد / فرزند» for every category, keyed by id.
+ *
+ * The attribute page shows a flat list of categories in its picker, and a
+ * product tree repeats titles under different branches («لوازم جانبی» under
+ * both «موبایل» and «لپ‌تاپ»). Rendering the bare title would make the two
+ * indistinguishable, so each row carries its full path.
+ *
+ * A row whose ancestor chain loops — which the API already refuses to create,
+ * but which a direct database edit could — stops at the repeat rather than
+ * recursing forever.
+ */
+export function buildCategoryPaths(
+   categories: { id: string; title: string; parentId: string | null }[]
+): Map<string, string> {
+   const byId = new Map(categories.map((category) => [category.id, category]))
+   const paths = new Map<string, string>()
+
+   for (const category of categories) {
+      const segments: string[] = []
+      const seen = new Set<string>()
+      let current: { id: string; title: string; parentId: string | null } | undefined =
+         category
+
+      while (current && !seen.has(current.id)) {
+         seen.add(current.id)
+         segments.unshift(current.title)
+         current = current.parentId ? byId.get(current.parentId) : undefined
+      }
+
+      paths.set(category.id, segments.join(' / '))
+   }
+
+   return paths
+}

@@ -109,6 +109,13 @@ export function StepOrganization({
                               className="flex cursor-pointer items-center gap-2 rounded-md border border-transparent px-2 py-1.5 transition hover:border-border hover:bg-secondary"
                            >
                               <Checkbox
+                                 /* The wrapping `<label>` names the control
+                                    for a sighted user, but a Radix checkbox is
+                                    a `button` with `role="checkbox"`, not an
+                                    input a label can point at — so assistive
+                                    tech (and `getByRole('checkbox', {name})`)
+                                    needs the name stated outright. */
+                                 aria-label={category.title}
                                  checked={checked}
                                  onCheckedChange={(next) => {
                                     field.onChange(

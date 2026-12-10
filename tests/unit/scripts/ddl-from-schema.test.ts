@@ -25,7 +25,7 @@ describe('ddl from schema', () => {
 
       /* A regression here would silently drop a table from the local database
          rather than fail loudly, so the counts are pinned to the schema. */
-      expect(models.size).toBe(38)
+      expect(models.size).toBe(39)
       expect(enums.size).toBe(7)
    })
 

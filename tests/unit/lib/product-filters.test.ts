@@ -6,6 +6,7 @@ import {
    isImpossibleRange,
    listingQuery,
    parseAttributeFilters,
+   parseExpandedFacets,
    parseNumericRanges,
    rangeParamsOf,
    setNumericBound,
@@ -378,6 +379,10 @@ describe('listingQuery', () => {
       expect(listingQuery({ ranges: { ram: { max: 512 } } })).toBe(
          'max_ram=512'
       )
+      // The max side alone, with the min side left wide open.
+      expect(listingQuery({ ranges: { ram: { max: 512 } }, sort: 'new' })).toBe(
+         'sort=new&max_ram=512'
+      )
       expect(listingQuery({ ranges: {} })).toBe('')
    })
 
@@ -390,6 +395,43 @@ describe('listingQuery', () => {
    it('returns an empty string for an empty listing', () => {
       expect(listingQuery({})).toBe('')
       expect(listingQuery({ attributes: {} })).toBe('')
+   })
+})
+
+describe('parseExpandedFacets', () => {
+   it('is empty when the parameter is absent or blank', () => {
+      /* The parameter is required, so «absent» is the explicit `undefined`
+         the page passes when the query key is missing. */
+      // eslint-disable-next-line unicorn/no-useless-undefined -- the signature requires the argument
+      expect(parseExpandedFacets(undefined)).toEqual([])
+      expect(parseExpandedFacets('')).toEqual([])
+      expect(parseExpandedFacets(' '.repeat(3))).toEqual([])
+   })
+
+   it('splits, trims and de-duplicates the open facets', () => {
+      expect(parseExpandedFacets(' rang , zoom,,rang ')).toEqual([
+         'rang',
+         'zoom',
+      ])
+   })
+
+   it('keeps a key whose facet has disappeared from the results', () => {
+      /* The shopper opened it; when the results widen again it must still be
+         open, so unknown keys are kept rather than validated away. */
+      expect(parseExpandedFacets('gone,rang')).toEqual(['gone', 'rang'])
+   })
+})
+
+describe('listingQuery with expanded facets', () => {
+   it('writes the open facets as one sorted, comma-joined parameter', () => {
+      /* The comma is encoded — this string is a query, not a pretty URL. */
+      expect(listingQuery({ expandedFacets: ['zoom', 'rang'] })).toBe(
+         'facets=rang%2Czoom'
+      )
+   })
+
+   it('omits the parameter when nothing is open', () => {
+      expect(listingQuery({ expandedFacets: [] })).toBe('')
    })
 })
 

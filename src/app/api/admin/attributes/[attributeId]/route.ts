@@ -1,3 +1,4 @@
+import { verifyGroupExists } from '@/lib/attribute-groups'
 import { CATALOG_TAG } from '@/lib/catalog'
 import { attributeDefinitionPatchSchema } from '@/lib/catalog-schemas'
 import prisma from '@/lib/prisma'
@@ -29,6 +30,7 @@ function unauthorized() {
 const include = {
    options: { orderBy: [{ sortOrder: 'asc' as const }, { label: 'asc' as const }] },
    categories: { select: { categoryId: true, isRequired: true } },
+   group: { select: { id: true, name: true, sortOrder: true } },
 }
 
 type AttributePatchInput = z.infer<typeof attributeDefinitionPatchSchema>
@@ -46,6 +48,10 @@ function buildAttributeUpdateData(
    if (input.isRequired !== undefined) data.isRequired = input.isRequired
    if (input.showOnProductPage !== undefined)
       data.showOnProductPage = input.showOnProductPage
+   /* `groupId: null` is a real instruction — «move to سایر مشخصات» — so the
+      check is against `undefined`, which alone means «leave it alone». */
+   if (input.groupId !== undefined) data.groupId = input.groupId ?? null
+   if (input.isGlobal !== undefined) data.isGlobal = input.isGlobal
    if (input.categoryIds !== undefined) {
       data.categories = {
          deleteMany: {},
@@ -158,6 +164,9 @@ export async function PATCH(req: Request, context: RouteContext) {
       const categoryIds = input.categoryIds ?? []
       const categoryError = await verifyCategoriesExist(categoryIds)
       if (categoryError) return categoryError
+
+      const groupError = await verifyGroupExists(input.groupId)
+      if (groupError) return groupError
 
       const attribute = await prisma.attributeDefinition.update({
          where: { id: attributeId },

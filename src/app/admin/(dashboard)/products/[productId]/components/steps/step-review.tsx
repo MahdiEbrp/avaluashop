@@ -41,6 +41,8 @@ function Section({
    )
 }
 
+const nf = new Intl.NumberFormat('fa-IR')
+
 export function StepReview({
    form,
    categories,
@@ -156,6 +158,9 @@ export function StepReview({
             </p>
          </Section>
 
+         {/* Two cards, because they edit two steps now. One combined card
+            with a single «ویرایش» would send the admin to the specs step when
+            the thing they wanted to change was a SKU price. */}
          <Section
             title={t('reviewSectionSpecs')}
             onEdit={() => {
@@ -164,10 +169,28 @@ export function StepReview({
             editLabel={t('reviewEdit')}
          >
             <p>
-               {attributeCount > 0 || variantCount > 0
-                  ? t('reviewSpecsSummary', {
-                       attributes: attributeCount,
-                       variants: variantCount,
+               {attributeCount > 0
+                  ? t('reviewAttributesSummary', {
+                       /* Persian digits, like every other count in the panel;
+                          `Intl` also renders «۱۲٬۰۰۰» with the right
+                          separator if these ever get large. */
+                       attributes: nf.format(attributeCount),
+                    })
+                  : t('reviewNotSet')}
+            </p>
+         </Section>
+
+         <Section
+            title={t('wizardStepVariants')}
+            onEdit={() => {
+               onEditStep('variants')
+            }}
+            editLabel={t('reviewEdit')}
+         >
+            <p>
+               {variantCount > 0
+                  ? t('reviewVariantsSummary', {
+                       variants: nf.format(variantCount),
                     })
                   : t('reviewNotSet')}
             </p>

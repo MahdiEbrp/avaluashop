@@ -1,4 +1,5 @@
 import { StepSpecs } from '@/app/admin/(dashboard)/products/[productId]/components/steps/step-specs'
+import { StepVariants } from '@/app/admin/(dashboard)/products/[productId]/components/steps/step-variants'
 import type { ProductFormValues } from '@/app/admin/(dashboard)/products/[productId]/components/wizard-schema'
 import { Form } from '@/components/admin/ui/form'
 import {
@@ -22,10 +23,13 @@ function Harness({
    defaults,
    probes = [],
    disabled = false,
+   step = 'specs',
 }: Readonly<{
    defaults?: Partial<ProductFormValues>
    probes?: (keyof ProductFormValues)[]
    disabled?: boolean
+   /** Which step to mount; the axes moved to «تنوع‌ها» in T5. */
+   step?: 'specs' | 'variants'
 }>) {
    const form = useForm<ProductFormValues>({
       defaultValues: {
@@ -47,7 +51,11 @@ function Harness({
 
    return (
       <Form {...form}>
-         <StepSpecs form={form} disabled={disabled} />
+         {step === 'variants' ? (
+            <StepVariants form={form} disabled={disabled} />
+         ) : (
+            <StepSpecs form={form} disabled={disabled} />
+         )}
          {probes.map((name) => (
             <Probe key={name} form={form} name={name} />
          ))}
@@ -246,9 +254,12 @@ describe('StepSpecs — attribute loading', () => {
 })
 
 describe('StepSpecs — attribute value editing', () => {
-   const renderAll = () =>
+   const renderAll = (defaults: Partial<ProductFormValues> = {}) =>
       render(
-         <Harness defaults={{ categoryIds: ['c1'] }} probes={['attributes']} />
+         <Harness
+            defaults={{ categoryIds: ['c1'], ...defaults }}
+            probes={['attributes']}
+         />
       )
 
    it('writes a text draft', async () => {
@@ -302,18 +313,47 @@ describe('StepSpecs — attribute value editing', () => {
       ])
    })
 
-   it('writes a date draft', async () => {
+   it('writes a date draft given as a Hijri-Shamsi day', async () => {
       allTypes()
       renderAll()
       await screen.findByText('تاریخ')
 
-      fireEvent.change(screen.getByLabelText('تاریخ'), {
-         target: { value: '2026-01-02' },
-      })
+      /* 12 Dey 1404 is 2 January 2026. The form stores ISO; only the picker
+         speaks Jalali. */
+      fireEvent.change(screen.getByLabelText('سال'), { target: { value: '1404' } })
+      fireEvent.change(screen.getByLabelText('ماه'), { target: { value: '10' } })
+      fireEvent.change(screen.getByLabelText('روز'), { target: { value: '12' } })
 
       expect(probeOf('attributes')).toEqual([
          { definitionId: 'd-date', date: '2026-01-02' },
       ])
+   })
+
+   it('shows a stored ISO date as a Hijri-Shamsi one', async () => {
+      allTypes()
+      renderAll({
+         attributes: [{ definitionId: 'd-date', date: '2026-01-02' }],
+      })
+      await screen.findByText('تاریخ')
+
+      expect(screen.getByText(/۱۲ دی ۱۴۰۴/)).toBeInTheDocument()
+      expect(screen.getByLabelText('سال')).toHaveValue('1404')
+   })
+
+   it('refuses a day the month does not have', async () => {
+      allTypes()
+      renderAll()
+      await screen.findByText('تاریخ')
+
+      fireEvent.change(screen.getByLabelText('سال'), { target: { value: '1404' } })
+      fireEvent.change(screen.getByLabelText('ماه'), { target: { value: '10' } })
+      /* Dey has 30 days, so 31 must not commit. */
+      expect(screen.getByLabelText('روز')).toBeInTheDocument()
+
+      const day = screen.getByLabelText('روز')
+      expect(
+         [...(day as HTMLSelectElement).options].map((o) => o.value)
+      ).not.toContain('31')
    })
 
    it('replaces the single select choice', async () => {
@@ -330,6 +370,92 @@ describe('StepSpecs — attribute value editing', () => {
       expect(probeOf('attributes')).toEqual([
          { definitionId: 'd-single', optionIds: ['o2'] },
       ])
+   })
+
+describe('StepSpecs — values from a previous category', () => {
+   it('names a value whose attribute is no longer in scope', async () => {
+      /* The admin moved the product to a category where «حافظه» does not
+         apply. The value is still in the form, invisible, and the next save
+         would write it — so the step has to say so. */
+      allTypes()
+      renderAll({
+         categoryIds: ['c1'],
+         /* `d-date` is in `allTypes`, `d-gone` is not. */
+         attributes: [
+            { definitionId: 'd-gone', text: '8GB' },
+            { definitionId: 'd-text', text: 'ABS' },
+         ],
+      })
+
+      expect(
+         await screen.findByText(/۱ مقدار مربوط به دستهٔ قبلی/)
+      ).toBeInTheDocument()
+      expect(
+         screen.getByRole('checkbox', { name: 'این مقدارها را نگه دار' })
+      ).toBeChecked()
+   })
+
+   it('stays quiet when every value still applies', async () => {
+      allTypes()
+      renderAll({ attributes: [{ definitionId: 'd-text', text: 'ABS' }] })
+
+      await screen.findByText('متن')
+
+      expect(
+         screen.queryByText(/مقدار مربوط به دستهٔ قبلی/)
+      ).not.toBeInTheDocument()
+   })
+
+   it('drops the orphans when the admin unticks «keep»', async () => {
+      const user = userEvent.setup()
+      allTypes()
+      renderAll({
+         attributes: [
+            { definitionId: 'd-gone', text: '8GB' },
+            { definitionId: 'd-text', text: 'ABS' },
+         ],
+      })
+
+      const keep = await screen.findByRole('checkbox', {
+         name: 'این مقدارها را نگه دار',
+      })
+      await user.click(keep)
+
+      /* Only the in-scope draft is left to be submitted. */
+      expect(probeOf('attributes')).toEqual([
+         { definitionId: 'd-text', text: 'ABS' },
+      ])
+   })
+})
+
+   it('clears the single select when its chip is pressed again', async () => {
+      allTypes()
+      renderAll()
+      await screen.findByText('رنگ')
+
+      await user().click(screen.getByRole('button', { name: 'مشکی' }))
+      expect(probeOf('attributes')).toEqual([
+         { definitionId: 'd-single', optionIds: ['o1'] },
+      ])
+
+      /* Second press: the value goes away. It used to stay set forever, so a
+         colour that did not apply still counted as answered. */
+      await user().click(screen.getByRole('button', { name: 'مشکی' }))
+      expect(probeOf('attributes')).toEqual([])
+   })
+
+   it('clears a boolean answer on a second press', async () => {
+      allTypes()
+      renderAll()
+      await screen.findByText('گارانتی')
+
+      await user().click(screen.getByRole('button', { name: 'بله' }))
+      expect(probeOf('attributes')).toEqual([
+         { definitionId: 'd-bool', boolean: true },
+      ])
+
+      await user().click(screen.getByRole('button', { name: 'بله' }))
+      expect(probeOf('attributes')).toEqual([])
    })
 
    it('selects a color chip with its swatch', async () => {
@@ -432,6 +558,89 @@ describe('StepSpecs — required gate', () => {
       expect(screen.getByRole('alert')).toHaveTextContent(
          'مشخصات اجباری ناقص: وزن'
       )
+   })
+
+   it('names the category an attribute was inherited from', async () => {
+      /* Linked to «موبایل» only, while the product sits in «لپ‌تاپ»: the row
+         came in through the category tree, and the badge says so. */
+      stubAttributes([
+         definition({
+            name: 'گارانتی',
+            categories: [{ categoryId: 'c-mobile', isRequired: false }],
+            categoryLabels: [{ categoryId: 'c-mobile', title: 'موبایل' }],
+         }),
+      ])
+
+      render(<Harness defaults={{ categoryIds: ['c-laptop'] }} />)
+
+      expect(await screen.findByText('از دستهٔ موبایل')).toBeInTheDocument()
+   })
+
+   it('shows no badge for an attribute linked to no category at all', async () => {
+      /* It reached the step through some path that left `categories` empty;
+         there is no category to name, so the row is plain. */
+      stubAttributes([
+         definition({ name: 'جنس', categories: [], categoryLabels: [] }),
+      ])
+
+      render(<Harness defaults={{ categoryIds: ['c1'] }} />)
+
+      expect(await screen.findByText('جنس')).toBeInTheDocument()
+      expect(screen.queryByText(/از دستهٔ/)).not.toBeInTheDocument()
+   })
+
+   it('shows no badge when the server sent no labels', async () => {
+      stubAttributes([
+         definition({
+            name: 'گارانتی',
+            categories: [{ categoryId: 'c-other', isRequired: false }],
+            categoryLabels: undefined,
+         }),
+      ])
+
+      render(<Harness defaults={{ categoryIds: ['c1'] }} />)
+
+      expect(await screen.findByText('گارانتی')).toBeInTheDocument()
+      expect(screen.queryByText(/از دستهٔ/)).not.toBeInTheDocument()
+   })
+
+   it('names the first label outside the product’s categories', async () => {
+      /* Two inherited categories, neither of them the product's own: the
+         badge names the first, and never an own category even when it is
+         present in the label list. */
+      stubAttributes([
+         definition({
+            name: 'گارانتی',
+            categories: [
+               { categoryId: 'c-mobile', isRequired: false },
+               { categoryId: 'c-tablet', isRequired: false },
+            ],
+            categoryLabels: [
+               { categoryId: 'c-laptop', title: 'لپ‌تاپ' },
+               { categoryId: 'c-mobile', title: 'موبایل' },
+               { categoryId: 'c-tablet', title: 'تبلت' },
+            ],
+         }),
+      ])
+
+      render(<Harness defaults={{ categoryIds: ['c-laptop'] }} />)
+
+      expect(await screen.findByText('از دستهٔ موبایل')).toBeInTheDocument()
+      expect(screen.queryByText('از دستهٔ لپ‌تاپ')).not.toBeInTheDocument()
+   })
+
+   it('shows no inheritance badge for a global or a direct link', async () => {
+      /* A global belongs to no one category, and a direct link needs no
+         explanation — a badge on either would be noise. */
+      stubAttributes([
+         definition({ id: 'd-global', name: 'برند', isGlobal: true }),
+         definition({ id: 'd-direct', name: 'جنس' }),
+      ])
+
+      render(<Harness defaults={{ categoryIds: ['c1'] }} />)
+
+      expect(await screen.findByText('برند')).toBeInTheDocument()
+      expect(screen.queryByText(/از دستهٔ/)).not.toBeInTheDocument()
    })
 
    it('stays quiet for an optional definition', async () => {
@@ -791,6 +1000,7 @@ describe('StepSpecs — variant axes and matrix', () => {
             defaults={{ categoryIds: ['c1'], ...defaults }}
             probes={['options', 'variants']}
             disabled={disabled}
+            step="variants"
          />
       )
 
@@ -1048,18 +1258,68 @@ describe('StepSpecs — variant axes and matrix', () => {
       )
    })
 
-   it('disables every control when loading', () => {
+   it('disables every control on the variants step when loading', () => {
       stubAttributes([])
       renderMatrix(
          { options: [{ title: 'رنگ', values: [{ value: 'مشکی' }] }] },
          true
       )
 
-      expect(screen.getByRole('button', { name: /مشخصهٔ جدید/ })).toBeDisabled()
+      /* The quick-create button belongs to the specs step now, so it is
+         asserted there — this one covers the controls that moved. */
       expect(screen.getByLabelText('عنوان محور، مثل رنگ')).toBeDisabled()
       expect(screen.getByLabelText('مقدار، مثل مشکی')).toBeDisabled()
       expect(
          screen.getByRole('button', { name: /افزودن محور تنوع/ })
+      ).toBeDisabled()
+   })
+})
+
+describe('StepSpecs — duplicate axis name', () => {
+   it('warns when an axis repeats a spec attribute’s name', async () => {
+      /* Two controls both labelled «رنگ» — one describing the product, one
+         choosing a SKU — is a product page the shopper cannot read. The
+         variant step cannot detect this: it only has definition ids. */
+      stubAttributes([definition({ id: 'd-color', name: 'رنگ', type: 'TEXT' })])
+      render(
+         <Harness
+            defaults={{
+               categoryIds: ['c1'],
+               options: [{ title: 'رنگ', values: [{ value: 'مشکی' }] }],
+            }}
+         />
+      )
+
+      expect(
+         await screen.findByText(/هم ویژگی است و هم محور تنوع/)
+      ).toBeInTheDocument()
+   })
+
+   it('stays quiet when the names differ', async () => {
+      stubAttributes([definition({ id: 'd-color', name: 'رنگ', type: 'TEXT' })])
+      render(
+         <Harness
+            defaults={{
+               categoryIds: ['c1'],
+               options: [{ title: 'جنس', values: [{ value: 'چرم' }] }],
+            }}
+         />
+      )
+
+      await screen.findByText('رنگ')
+      expect(
+         screen.queryByText(/هم ویژگی است و هم محور تنوع/)
+      ).not.toBeInTheDocument()
+   })
+})
+
+describe('StepSpecs — disabled state', () => {
+   it('disables the quick-create control when loading', async () => {
+      stubAttributes([])
+      render(<Harness defaults={{ categoryIds: ['c1'] }} disabled />)
+
+      expect(
+         await screen.findByRole('button', { name: /مشخصهٔ جدید/ })
       ).toBeDisabled()
    })
 })
