@@ -174,3 +174,35 @@
   تست: `tests/unit/lib/attributes.test.ts` → «parses a number typed on a Persian
   keyboard» و «still refuses two decimal points» (۴۸/۴۸). با بازگرداندن کد قبلی
   تست می‌شکند (اثبات شد).
+
+## R7 — بررسی بصری ۳۷۵ / ۷۶۸ / ۱۴۴۰ در دو تم
+
+- [ ] BLOCKED: مشاهدهٔ واقعی صفحه‌ها در مرورگر
+
+  **دلیل:** این محیط مرورگر ندارد و اپ هم قابل اجرا نیست. زنجیره:
+  `prisma generate` ← `binaries.prisma.sh` بلاک است ← `src/generated/prisma`
+  ساخته نمی‌شود ← نه `next dev` نه `next build` بالا می‌آید. `tests/e2e.mjs` هم
+  به Postgres واقعی نیاز دارد و Postgres و Docker هر دو در دسترس نیستند.
+
+  **اما** بخش بزرگی از آنچه چشم دنبالش بود، ساختاری قابل اثبات است و اثبات شد:
+
+  `tests/unit/ui/tailwind-logical-utilities.test.ts` (۱۷/۱۷) خودِ
+  `src/app/globals.css` را با همان Tailwindِ بیلد کامپایل می‌کند و CSS تولیدشده
+  را می‌خواند، نه یک جدول فرضی:
+  - `ps-2` → `padding-inline-start`، `ms-2` → `margin-inline-start`،
+    `start-0` → `inset-inline-start`، `text-start` → `text-align: start`،
+    `border-s` → `border-inline-start-*` — یعنی واقعاً آینه می‌شوند.
+  - `pl-8` → `padding-left`، `text-left` → `text-align: left` — یعنی واقعاً
+    قفل‌شده‌اند؛ همان دلیلی که گاردِ R1 آن‌ها را ممنوع می‌کند.
+  - هر کلاس منطقی **نباید** همزمان ویژگی فیزیکی تولید کند (نیمهٔ منفیِ ادعا).
+
+  تم تاریک: هر ۳۹ توکنِ `:root` در `.dark` هم اعلام شده‌اند (و برعکس، صفر
+  اختلاف). توکنی که فقط در روشن باشد، در تم تاریک کامپوننت را بی‌رنگ می‌کند و
+  `dark:` هم نجاتش نمی‌دهد چون توکن‌ها عمداً خودبسنده‌اند. هر چهار `tone-*` جفت
+  `-text` خوانا دارند. با حذف یک توکن از بلوک تاریک، تست دقیقاً همان نام را
+  برمی‌گرداند (اثبات شد).
+
+  **آنچه هنوز فقط چشم می‌تواند:** همپوشانی واقعی، شکستن متن، و ستونِ عملِ
+  چسبیده در ۷۶۸. این‌ها در `npm run test:e2e` روی محیط با Postgres دیده
+  می‌شوند؛ بخش «۱۲. Layout contract» همان‌جا `dir="rtl"` و فونت Baloo را
+  می‌سنجد.
