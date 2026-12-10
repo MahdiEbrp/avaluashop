@@ -7,8 +7,12 @@
  */
 import { LOW_STOCK_THRESHOLD } from '@/app/admin/(dashboard)/products/components/constants'
 import {
+   buildProductOrderBy,
+   buildProductSortHref,
    buildProductTabHref,
    buildProductWhere,
+   hasProductFilters,
+   parseProductSort,
 } from '@/lib/admin/product-filters'
 
 describe('buildProductTabHref', () => {
@@ -83,5 +87,100 @@ describe('buildProductWhere — stock filters', () => {
 
    it('does not filter on stock when no stock tab is active', () => {
       expect(buildProductWhere({}).stock).toBeUndefined()
+   })
+})
+
+describe('product sort contract', () => {
+   it('falls back to newest-first when the URL asks for nothing', () => {
+      expect(parseProductSort({})).toBeNull()
+      expect(buildProductOrderBy({})).toEqual({ createdAt: 'desc' })
+   })
+
+   it('refuses a column the table does not show', () => {
+      /* `orderBy` goes straight to Prisma, so `?sort=` must be a whitelist and
+         not a passthrough. A key like `cost` would sort by a column the admin
+         never displays. */
+      expect(parseProductSort({ sort: 'cost' })).toBeNull()
+      expect(buildProductOrderBy({ sort: 'cost', dir: 'asc' })).toEqual({
+         createdAt: 'desc',
+      })
+   })
+
+   it('reads the direction, and uses the column default when it is absent', () => {
+      expect(parseProductSort({ sort: 'priceValue', dir: 'asc' })).toEqual({
+         key: 'priceValue',
+         dir: 'asc',
+      })
+      /* Price defaults to «most expensive first»; stock to «fewest first». */
+      expect(buildProductOrderBy({ sort: 'priceValue' })).toEqual({
+         price: 'desc',
+      })
+      expect(buildProductOrderBy({ sort: 'stock' })).toEqual({ stock: 'asc' })
+   })
+
+   it('sorts by sales through the relation, not a fake column', () => {
+      expect(buildProductOrderBy({ sort: 'sales', dir: 'desc' })).toEqual({
+         orders: { _count: 'desc' },
+      })
+   })
+
+   it('ignores a garbage direction instead of dropping the sort', () => {
+      expect(parseProductSort({ sort: 'stock', dir: 'sideways' })).toEqual({
+         key: 'stock',
+         dir: 'asc',
+      })
+   })
+})
+
+describe('buildProductSortHref', () => {
+   it('applies the column default on the first click', () => {
+      expect(buildProductSortHref({}, 'priceValue')).toBe(
+         '/admin/products?sort=priceValue&dir=desc'
+      )
+   })
+
+   it('flips direction when the same column is clicked again', () => {
+      const once = buildProductSortHref(
+         { sort: 'priceValue', dir: 'desc' },
+         'priceValue'
+      )
+      expect(once).toBe('/admin/products?sort=priceValue&dir=asc')
+      expect(
+         buildProductSortHref({ sort: 'priceValue', dir: 'asc' }, 'priceValue')
+      ).toBe('/admin/products?sort=priceValue&dir=desc')
+   })
+
+   it('starts from the default when a different column is clicked', () => {
+      expect(
+         buildProductSortHref({ sort: 'priceValue', dir: 'asc' }, 'stock')
+      ).toBe('/admin/products?sort=stock&dir=asc')
+   })
+
+   it('keeps the filters and drops the page', () => {
+      /* Row 1 of a new order is a different product, so page 4 would land in
+         the middle of the list. The filters, unlike the page, must survive. */
+      const href = buildProductSortHref(
+         { q: 'کفش', brand: 'b1', page: '4', sort: 'stock', dir: 'asc' },
+         'priceValue'
+      )
+      expect(href).toBe('/admin/products?q=%DA%A9%D9%81%D8%B4&brand=b1&sort=priceValue&dir=desc')
+   })
+})
+
+describe('sorting is not filtering', () => {
+   it('does not call the list «filtered» just because it is sorted', () => {
+      /* `hasProductFilters` drives the empty state: with a sort counted as a
+         filter, an empty store would show «چیزی پیدا نشد» and offer to clear a
+         search the user never made. */
+      expect(hasProductFilters({ sort: 'priceValue', dir: 'desc' })).toBe(false)
+      expect(hasProductFilters({ q: 'کفش' })).toBe(true)
+   })
+
+   it('keeps the sort when a tab is clicked', () => {
+      const href = buildProductTabHref(
+         { q: 'کفش', sort: 'stock', dir: 'asc' },
+         { stock: 'low' }
+      )
+      expect(href).toBe('/admin/products?q=%DA%A9%D9%81%D8%B4&sort=stock&dir=asc&stock=low')
    })
 })

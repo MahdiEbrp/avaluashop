@@ -1,0 +1,129 @@
+import { BULK_LIMIT, POST as bulkPOST } from '@/app/api/admin/products/bulk/route'
+
+import { ADMIN, json, prismaMock, silenceConsole } from './helpers'
+
+vi.mock('@/lib/prisma', () =>
+   import('../support/db').then((m) => m.prismaModule())
+)
+vi.mock('next/cache', () => import('../support/cache'))
+
+beforeEach(() => {
+   silenceConsole()
+})
+
+const rows = (...pairs: [string, boolean][]) =>
+   pairs.map(([id, isAvailable]) => ({ id, isAvailable }))
+
+describe('POST /api/admin/products/bulk', () => {
+   it('refuses a caller without the admin role', async () => {
+      const res = await bulkPOST(json({ ids: ['p1'], action: 'publish' }, {}))
+
+      expect(res.status).toBe(401)
+      expect(prismaMock.product.findMany).not.toHaveBeenCalled()
+   })
+
+   it('only counts the rows whose state actually changed', async () => {
+      /* Three selected, one already available. Claiming «۳ به‌روزرسانی شد»
+         would be false, and the admin has no way to tell. */
+      prismaMock.product.findMany.mockResolvedValue(
+         rows(['p1', false], ['p2', true], ['p3', false])
+      )
+
+      const res = await bulkPOST(
+         json({ ids: ['p1', 'p2', 'p3'], action: 'publish' }, ADMIN)
+      )
+
+      expect(await res.json()).toEqual({ updated: 2, unchanged: 1, skipped: 0 })
+      expect(prismaMock.product.updateMany).toHaveBeenCalledWith(
+         expect.objectContaining({
+            where: { id: { in: ['p1', 'p3'] } },
+            data: { isAvailable: true },
+         })
+      )
+   })
+
+   it('reports ids that no longer exist separately from unchanged ones', async () => {
+      /* A stale tab: p9 was deleted since the list rendered. The other rows
+         still change, so this is a warning, not a failure. */
+      prismaMock.product.findMany.mockResolvedValue(rows(['p1', false]))
+
+      const res = await bulkPOST(
+         json({ ids: ['p1', 'p9'], action: 'publish' }, ADMIN)
+      )
+
+      expect(await res.json()).toEqual({ updated: 1, unchanged: 0, skipped: 1 })
+   })
+
+   it('writes nothing when every row is already in the requested state', async () => {
+      prismaMock.product.findMany.mockResolvedValue(rows(['p1', true]))
+
+      const res = await bulkPOST(
+         json({ ids: ['p1'], action: 'publish' }, ADMIN)
+      )
+
+      expect(await res.json()).toEqual({ updated: 0, unchanged: 1, skipped: 0 })
+      expect(prismaMock.product.updateMany).not.toHaveBeenCalled()
+      /* No audit row either: nothing happened, and an audit log full of
+         no-op entries is a log nobody reads. */
+      expect(prismaMock.auditLog.create).not.toHaveBeenCalled()
+   })
+
+   it('audits one row per product, with the before and after state', async () => {
+      prismaMock.product.findMany.mockResolvedValue(
+         rows(['p1', true], ['p2', true])
+      )
+
+      await bulkPOST(
+         json({ ids: ['p1', 'p2'], action: 'unpublish' }, ADMIN)
+      )
+
+      expect(prismaMock.auditLog.create).toHaveBeenCalledTimes(2)
+      expect(prismaMock.auditLog.create).toHaveBeenCalledWith({
+         data: expect.objectContaining({
+            actorId: 'owner-1',
+            action: 'PRODUCT_UNPUBLISH',
+            entityType: 'Product',
+            entityId: 'p1',
+            changes: { isAvailable: { from: true, to: false } },
+            metadata: { via: 'bulk' },
+         }),
+      })
+   })
+
+   it('rejects an action that is not one of the two bulk actions', async () => {
+      const res = await bulkPOST(
+         json({ ids: ['p1'], action: 'delete' }, ADMIN)
+      )
+
+      expect(res.status).toBe(400)
+      expect(prismaMock.product.findMany).not.toHaveBeenCalled()
+   })
+
+   it('rejects an empty selection', async () => {
+      const res = await bulkPOST(json({ ids: [], action: 'publish' }, ADMIN))
+
+      expect(res.status).toBe(400)
+   })
+
+   it(`caps the selection at ${BULK_LIMIT} rows`, async () => {
+      /* A bulk action is meant to be reviewed. 200 rows is already more than
+         anyone can check on screen; beyond that it is an accident waiting for
+         a confirmation click. */
+      const ids = Array.from({ length: BULK_LIMIT + 1 }, (_, i) => `p${i}`)
+
+      const res = await bulkPOST(json({ ids, action: 'publish' }, ADMIN))
+
+      expect(res.status).toBe(400)
+      expect(prismaMock.product.findMany).not.toHaveBeenCalled()
+   })
+
+   it('rejects a body that is not JSON', async () => {
+      const req = new Request('http://localhost/api/test', {
+         method: 'POST',
+         headers: { 'content-type': 'application/json', ...ADMIN },
+         body: '{not json',
+      })
+
+      expect((await bulkPOST(req)).status).toBe(400)
+   })
+})

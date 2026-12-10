@@ -19,6 +19,10 @@ export interface ProductSearchParams {
    stock?: string
    page?: string
    per?: string
+   /** Column key from `PRODUCT_SORT_KEYS`; anything else is ignored. */
+   sort?: string
+   /** `asc` or `desc`. Absent means the key's own default. */
+   dir?: string
 }
 
 export function buildProductWhere(
@@ -72,6 +76,102 @@ export function parseProductPageSize(raw: string | undefined): number {
    )
       ? parsed
       : DEFAULT_PRODUCT_PAGE_SIZE
+}
+
+/**
+ * The columns the table lets you sort by, and the Prisma field each one maps
+ * to. A whitelist, not a lookup on the raw URL string: `orderBy` is passed
+ * straight to Prisma, so an unchecked `?sort=` is a way to sort by — and thus
+ * probe — a column the table never shows.
+ *
+ * Keys are the same identifiers the header cells use, so the URL, the
+ * `aria-sort` and the `orderBy` cannot drift apart.
+ */
+export const PRODUCT_SORT_KEYS = {
+   title: { field: 'title', defaultDir: 'asc' },
+   priceValue: { field: 'price', defaultDir: 'desc' },
+   stock: { field: 'stock', defaultDir: 'asc' },
+   sales: { field: '_count', defaultDir: 'desc' },
+   /* Sorting by a relation's field is not the same shape as the others, so it
+      is described separately rather than forced into `field`. */
+} as const satisfies Record<string, { field: string; defaultDir: 'asc' | 'desc' }>
+
+export type ProductSortKey = keyof typeof PRODUCT_SORT_KEYS
+export type SortDirection = 'asc' | 'desc'
+
+/** The newest-first order the list has always used, and still falls back to. */
+export const DEFAULT_PRODUCT_ORDER: Prisma.ProductOrderByWithRelationInput = {
+   createdAt: 'desc',
+}
+
+export function isProductSortKey(value: string | undefined): value is ProductSortKey {
+   return value !== undefined && value in PRODUCT_SORT_KEYS
+}
+
+/**
+ * A remembered sort: the column and direction the URL is asking for. Returns
+ * `null` for "no sort", which is not the same as "sort by createdAt desc" —
+ * the header needs to know that no column is the active one so it does not put
+ * a triangle on a column the user never clicked.
+ */
+export function parseProductSort(
+   params: ProductSearchParams
+): { key: ProductSortKey; dir: SortDirection } | null {
+   if (!isProductSortKey(params.sort)) return null
+
+   const dir =
+      params.dir === 'asc' || params.dir === 'desc'
+         ? params.dir
+         : PRODUCT_SORT_KEYS[params.sort].defaultDir
+
+   return { key: params.sort, dir }
+}
+
+/** The Prisma `orderBy` for a remembered sort, or the default newest-first. */
+export function buildProductOrderBy(
+   params: ProductSearchParams
+): Prisma.ProductOrderByWithRelationInput {
+   const sort = parseProductSort(params)
+   if (!sort) return DEFAULT_PRODUCT_ORDER
+
+   if (sort.key === 'sales') return { orders: { _count: sort.dir } }
+
+   return {
+      [PRODUCT_SORT_KEYS[sort.key].field]: sort.dir,
+   } as Prisma.ProductOrderByWithRelationInput
+}
+
+function flipDirection(dir: SortDirection): SortDirection {
+   return dir === 'asc' ? 'desc' : 'asc'
+}
+
+/**
+ * The href that sorts by `key`, flipping direction when it is already active.
+ *
+ * Sorting is not paging: `page` is dropped, because row 1 of a new order is a
+ * different product and keeping the page would show the middle of the list.
+ * Filters survive, which is the opposite of what a naive `href="/admin/products?sort=…"`
+ * does.
+ */
+export function buildProductSortHref(
+   params: ProductSearchParams,
+   key: ProductSortKey
+): string {
+   const current = parseProductSort(params)
+   const dir: SortDirection =
+      current?.key === key
+         ? flipDirection(current.dir)
+         : PRODUCT_SORT_KEYS[key].defaultDir
+
+   const query = new URLSearchParams()
+   for (const name of ['q', 'category', 'brand', 'availability', 'discount', 'stock', 'per'] as const) {
+      const value = params[name]
+      if (value) query.set(name, value)
+   }
+   query.set('sort', key)
+   query.set('dir', dir)
+
+   return `/admin/products?${query.toString()}`
 }
 
 /** True when at least one filter is narrowing the list. */
@@ -144,7 +244,10 @@ export function buildProductTabHref(
       are removed together: a tab sets at most one of them, and carrying the
       others would apply two filters at once (an «active» tab that also required
       `stock=out`, which is empty by construction). */
-   for (const key of ['q', 'category', 'brand', 'per'] as const) {
+   /* `sort`/`dir` ride along too: switching from «همه» to «کم‌موجود» should
+      keep the price ordering the user just chose, not silently reset it to
+      newest-first. */
+   for (const key of ['q', 'category', 'brand', 'per', 'sort', 'dir'] as const) {
       const value = params[key]
       if (value) query.set(key, value)
    }

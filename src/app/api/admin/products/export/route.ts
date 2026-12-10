@@ -1,4 +1,5 @@
 import {
+   buildProductOrderBy,
    buildProductWhere,
    type ProductSearchParams,
 } from '@/lib/admin/product-filters'
@@ -70,7 +71,11 @@ export async function GET(req: Request) {
                brand: { select: { title: true } },
                _count: { select: { orders: true } },
             },
-            orderBy: { createdAt: 'desc' },
+            /* Same `orderBy` as the table, from the same module. The export
+               used to hardcode newest-first, so a sorted screen produced a
+               file in a different order — one more way for the CSV to
+               disagree with what the admin was looking at. */
+            orderBy: buildProductOrderBy(params),
             take: MAX_EXPORT_ROWS,
          }),
       ])

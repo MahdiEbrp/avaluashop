@@ -106,8 +106,38 @@
 
 ## R5 — جدول محصولات
 
-- [ ] R5.1 مرتب‌سازی ستون‌ها با `aria-sort` و query param
-- [ ] R5.2 انتخاب چندتایی و نوار عملیات گروهی
+- [x] R5.1 مرتب‌سازی ستون‌ها با `aria-sort` و query param
+
+  **شواهد:** `src/lib/admin/product-filters.ts` — `PRODUCT_SORT_KEYS` یک **allowlist**
+  است، نه lookup روی رشتهٔ URL؛ چون `orderBy` مستقیم به Prisma می‌رود و
+  `?sort=cost` یعنی مرتب‌سازی بر ستونی که جدول هرگز نشان نمی‌دهد. `sort`/`dir`
+  به قرارداد URL اضافه شد و `buildProductOrderBy` تنها جایی است که به `orderBy`
+  تبدیل می‌شود.
+  هدر: `table.tsx` → `SortHeader` با `aria-sort` روی `<th>` (نه روی دکمه؛
+  ویژگیِ ستون است) و `ArrowUpDownIcon` برای ستون غیرفعال. ستون‌های «دسته‌بندی» و
+  «وضعیت» عمداً غیرقابل‌مرتب‌سازی‌اند: یکی دو رشتهٔ بی‌ربط در دو خط است، دیگری
+  بله/خیر.
+  CSV export هم همان `buildProductOrderBy` را گرفت — وگرنه فایل با صفحه
+  هم‌ترتیب نبود.
+  تغییر تب مرتب‌سازی را حفظ می‌کند؛ `hasProductFilters` آن را فیلتر نمی‌شمارد.
+  تست: `tests/unit/lib/admin-product-tabs.test.ts` (۱۹/۱۹) و
+  `tests/unit/ui/admin-tables.test.tsx` (۲۸/۲۸).
+
+- [x] R5.2 انتخاب چندتایی و نوار عملیات گروهی
+
+  **شواهد:** `products/components/bulk-bar.tsx` (`BulkBar` + `useBulkSelection`) و
+  `table-shell.tsx` (تنها جای `fetch`). endpoint جدید
+  `src/app/api/admin/products/bulk/route.ts`.
+  دو عملیات، عمداً فقط دو: `publish`/`unpublish` — همان‌هایی که یک ستون روی
+  `Product` هستند و برای همهٔ ردیف‌ها یک معنا دارند. ویرایش قیمت گروهی ساخته
+  **نشد**؛ آن N ویرایش است، نه یک عملیات گروهی.
+  شمارش صادق است: `updated` یعنی «واقعاً تغییر کرد»، نه «match شد». `skipped`
+  (idهایی که بین کلیک و درخواست حذف شده‌اند) جدا گزارش می‌شود. پاسخ سه‌حالته
+  به سه toast جدا نقشه می‌شود.
+  سقف ۲۰۰ ردیف، و انتخاب صفحه‌ای نه «همهٔ نتایج».
+  تست: `tests/unit/api/admin-products-bulk.test.ts` (۹/۹) و ۴ تست گروهی در
+  `admin-tables.test.tsx`. دو ادعا مستقلاً گاز گرفتند: شمردن همه به‌عنوان
+  تغییرخورده، و حذف `recordAudit`.
 
 ## R6 — موارد ریز
 
