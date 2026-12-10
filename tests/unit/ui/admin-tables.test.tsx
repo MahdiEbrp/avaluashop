@@ -32,8 +32,8 @@ const product = {
 
 /** The desktop table and the mobile card list both carry an actions button. */
 /** The `<th>` for a column, looked up by its visible (and sortable) name. */
-function header(name: string) {
-   const table = screen.getAllByRole('table')[0]
+function header(name: string | RegExp) {
+   const [table] = screen.getAllByRole('table')
    return within(table).getByRole('columnheader', { name })
 }
 
@@ -286,7 +286,7 @@ describe('products bulk selection', () => {
    }
 
    it('selects rows and reports the count', async () => {
-      const onBulkAction = vi.fn().mockResolvedValue()
+      const onBulkAction = vi.fn().mockImplementation(async () => undefined)
       render(
          <ProductsTable
             data={[product, second] as never}
@@ -305,7 +305,7 @@ describe('products bulk selection', () => {
    })
 
    it('sends the selected ids and the action, then clears', async () => {
-      const onBulkAction = vi.fn().mockResolvedValue()
+      const onBulkAction = vi.fn().mockImplementation(async () => undefined)
       render(
          <ProductsTable
             data={[product, second] as never}
@@ -329,7 +329,7 @@ describe('products bulk selection', () => {
    })
 
    it('selects the whole page from the header, not the whole result set', async () => {
-      const onBulkAction = vi.fn().mockResolvedValue()
+      const onBulkAction = vi.fn().mockImplementation(async () => undefined)
       render(
          <ProductsTable
             data={[product, second] as never}
