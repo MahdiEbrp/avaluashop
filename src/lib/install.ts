@@ -368,7 +368,11 @@ export async function completeInstallation(
          installed before the wizard shipped. Adopt it instead of creating a
          second primary admin, and never downgrade it back to "uninstalled". */
       if (!state) {
-         const owners = await tx.owner.count()
+         /* Administrators live in `User` since the Owner merge, so "is this
+            already installed" counts rows that are not storefront customers.
+            Counting `User` outright would adopt a shop with a thousand
+            shoppers and no administrator. */
+         const owners = await tx.user.count({ where: { NOT: { isCustomer: true } } })
          if (owners > 0) {
             await tx.installationState.create({
                data: {
@@ -381,13 +385,19 @@ export async function completeInstallation(
          }
       }
 
-      const owner = await tx.owner.create({
+      /* An administrator is a `User` with `isCustomer: false` and the `owner`
+         role, created in one statement so the row can never exist without its
+         role. `isCustomer: false` is what keeps the storefront OTP door shut
+         for someone who was never a shopper. */
+      const owner = await tx.user.create({
          data: {
             email: input.admin.email.toLowerCase(),
             name: input.admin.name,
             phone: input.admin.phone || null,
             passwordHash,
             passwordUpdatedAt: now,
+            isCustomer: false,
+            roles: { create: { roleId: 'owner' } },
          },
          select: { id: true },
       })

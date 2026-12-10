@@ -113,8 +113,8 @@ beforeEach(() => {
    process.env.APP_SETTINGS_ENCRYPTION_KEY = KEY_BASE64
    prismaMock.installationState.findUnique.mockResolvedValue(null)
    prismaMock.installationState.upsert.mockResolvedValue({})
-   prismaMock.owner.count.mockResolvedValue(0)
-   prismaMock.owner.create.mockResolvedValue({ id: 'owner-1' })
+   prismaMock.user.count.mockResolvedValue(0)
+   prismaMock.user.create.mockResolvedValue({ id: 'owner-1' })
    prismaMock.mailSetting.findUnique.mockResolvedValue(null)
    prismaMock.mailSetting.upsert.mockResolvedValue({})
    sendMailSpy.mockResolvedValue({ response: '250 OK', rejected: [] })
@@ -662,7 +662,7 @@ describe('POST /api/install/complete', () => {
          redirectTo: '/admin/login',
       })
 
-      const created = prismaMock.owner.create.mock.calls[0]?.[0] as {
+      const created = prismaMock.user.create.mock.calls[0]?.[0] as {
          data: Record<string, unknown>
       }
       expect(created.data).toMatchObject({
@@ -699,7 +699,7 @@ describe('POST /api/install/complete', () => {
       expect(await jsonOf(response)).toMatchObject({
          message: 'ALREADY_INSTALLED',
       })
-      expect(prismaMock.owner.create).not.toHaveBeenCalled()
+      expect(prismaMock.user.create).not.toHaveBeenCalled()
    })
 
    it('rejects an installation that another request already won', async () => {
@@ -717,7 +717,7 @@ describe('POST /api/install/complete', () => {
       expect(await jsonOf(response)).toMatchObject({
          message: 'ALREADY_INSTALLED',
       })
-      expect(prismaMock.owner.create).not.toHaveBeenCalled()
+      expect(prismaMock.user.create).not.toHaveBeenCalled()
    })
 
    it('creates exactly one administrator from two concurrent requests', async () => {
@@ -749,7 +749,7 @@ describe('POST /api/install/complete', () => {
 
          return Promise.resolve({})
       })
-      prismaMock.owner.create.mockImplementation(() => {
+      prismaMock.user.create.mockImplementation(() => {
          const owner = { id: `owner-${owners.length + 1}` }
          owners.push(owner)
 
@@ -784,7 +784,7 @@ describe('POST /api/install/complete', () => {
       /* No wizard record at all, but an administrator exists: this database was
          installed before the wizard shipped. */
       prismaMock.installationState.findUnique.mockResolvedValue(null)
-      prismaMock.owner.count.mockResolvedValue(1)
+      prismaMock.user.count.mockResolvedValue(1)
 
       const response = completeInstall(
          request('/api/install/complete', { admin: VALID_ADMIN })
@@ -794,7 +794,7 @@ describe('POST /api/install/complete', () => {
       expect(await jsonOf(response)).toMatchObject({
          message: 'ALREADY_INSTALLED',
       })
-      expect(prismaMock.owner.create).not.toHaveBeenCalled()
+      expect(prismaMock.user.create).not.toHaveBeenCalled()
       expect(prismaMock.installationState.upsert).not.toHaveBeenCalled()
    })
 
@@ -807,7 +807,7 @@ describe('POST /api/install/complete', () => {
       )
 
       expect(await statusOf(response)).toBe(503)
-      expect(prismaMock.owner.create).not.toHaveBeenCalled()
+      expect(prismaMock.user.create).not.toHaveBeenCalled()
    })
 
    it.each([
@@ -835,7 +835,7 @@ describe('POST /api/install/complete', () => {
 
          expect(await statusOf(response)).toBe(400)
          expect(await jsonOf(response)).toMatchObject({ message, field })
-         expect(prismaMock.owner.create).not.toHaveBeenCalled()
+         expect(prismaMock.user.create).not.toHaveBeenCalled()
       }
    )
 
@@ -946,7 +946,7 @@ describe('POST /api/install/complete', () => {
 
    it('answers 500 for an unexpected database failure and creates nothing', async () => {
       silence()
-      prismaMock.owner.create.mockRejectedValue(new Error('disk full'))
+      prismaMock.user.create.mockRejectedValue(new Error('disk full'))
 
       const response = completeInstall(
          request('/api/install/complete', { admin: VALID_ADMIN })

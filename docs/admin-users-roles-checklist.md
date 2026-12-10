@@ -280,7 +280,14 @@
   where: { email: { equals, mode: 'insensitive' }, roles: { some: {} } }
   ```
 
-- [ ] P1.8 `src/lib/install.ts`: ساخت مالک اصلی
+- [x] P1.8 `src/lib/install.ts`: ساخت مالک اصلی
+
+  **شواهد:** `tx.user.create` با `isCustomer: false` و
+  `roles: { create: { roleId: 'owner' } }` در همان statement، و
+  `tx.user.count({ where: { NOT: { isCustomer: true } } })`.
+  `install-state.ts:159` هم همان تغییر را گرفت — بدون آن یک فروشگاه با هزار
+  مشتری و صفر مدیر خودش را «نصب‌شده» می‌دید.
+  تست: `install.test.ts` اکنون `isCustomer` و `roles` را assert می‌کند.
 
   `tx.owner.create` → `tx.user.create` با `isCustomer: false` و
   `roles: { create: { roleId: 'owner' } }` در همان تراکنش.

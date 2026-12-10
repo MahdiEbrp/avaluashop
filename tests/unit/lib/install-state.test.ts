@@ -23,7 +23,7 @@ function silence() {
 
 beforeEach(() => {
    prismaMock.installationState.findUnique.mockResolvedValue(null)
-   prismaMock.owner.count.mockResolvedValue(0)
+   prismaMock.user.count.mockResolvedValue(0)
 })
 
 describe('classifyDatabaseError', () => {
@@ -139,7 +139,7 @@ describe('readInstallationState', () => {
          reason: null,
          detail: null,
       })
-      expect(prismaMock.owner.count).not.toHaveBeenCalled()
+      expect(prismaMock.user.count).not.toHaveBeenCalled()
    })
 
    it('reports an uninstalled database when the record exists but is empty', async () => {
@@ -149,7 +149,7 @@ describe('readInstallationState', () => {
 
       await expect(readInstallationState()).resolves.toEqual(UNINSTALLED)
       /* The record is authoritative: owners are not consulted. */
-      expect(prismaMock.owner.count).not.toHaveBeenCalled()
+      expect(prismaMock.user.count).not.toHaveBeenCalled()
    })
 
    it('reports an uninstalled database when there is no record and no owner', async () => {
@@ -160,7 +160,7 @@ describe('readInstallationState', () => {
    })
 
    it('recognises a legacy installation that predates the wizard', async () => {
-      prismaMock.owner.count.mockResolvedValue(1)
+      prismaMock.user.count.mockResolvedValue(1)
 
       await expect(readInstallationState()).resolves.toEqual({
          status: 'installed',
@@ -212,9 +212,24 @@ describe('readInstallationState', () => {
       expect(errorSpy).toHaveBeenCalled()
    })
 
+   it('counts administrators, not customers, when detecting a legacy install', async () => {
+      /* The merge made `User` hold both. A shop with a thousand shoppers and no
+         administrator must still report `uninstalled`, or the wizard never runs
+         and the operator has no way in. */
+      await readInstallationState()
+
+      const [{ where }] = prismaMock.user.count.mock.calls[0] as [{ where: unknown }]
+      expect(where).toEqual({ NOT: { isCustomer: true } })
+
+      prismaMock.user.count.mockResolvedValue(1000)
+      /* The count is the whole signal; `legacyInstallationDetected` is where it
+         turns into a verdict. */
+      expect(legacyInstallationDetected(null, 1000)).toBe(true)
+   })
+
    it('classifies an outage during the legacy owner count too', async () => {
       const errorSpy = silence()
-      prismaMock.owner.count.mockRejectedValue(
+      prismaMock.user.count.mockRejectedValue(
          Object.assign(new Error('timed out'), { code: 'ETIMEDOUT' })
       )
 
