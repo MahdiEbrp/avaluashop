@@ -237,8 +237,23 @@ describe('products table sorting', () => {
 
       /* `aria-sort` belongs on the `<th>`. Putting it on the button would make
          a reader hear the direction twice and would not describe the column. */
+      /* Both directions, not just the default: a column that only ever says
+         «descending» would be indistinguishable from one that ignores the URL. */
       expect(header(/قیمت/)).toHaveAttribute('aria-sort', 'descending')
+      /* A column nobody sorted says «none», not «absent»: the attribute is
+         what tells a reader the column is sortable at all. */
       expect(header(/موجودی/)).toHaveAttribute('aria-sort', 'none')
+   })
+
+   it('says «ascending» when the URL asks for it', () => {
+      render(
+         <ProductsTable
+            data={[product] as never}
+            sort={{ key: 'stock', dir: 'asc' }}
+         />
+      )
+
+      expect(header(/موجودی/)).toHaveAttribute('aria-sort', 'ascending')
    })
 
    it('links each sortable header to a URL that keeps the filters', () => {
@@ -550,5 +565,37 @@ describe('mobile drawer escape', () => {
 
       expect(screen.getByRole('dialog')).toBeInTheDocument()
       document.body.style.overflow = ''
+   })
+})
+
+describe('bulk selection on the mobile cards', () => {
+   it('selects a row from the card list too', async () => {
+      /* Below `md` the cards are the only view, so a checkbox that exists only
+         in the table means bulk actions are a desktop-only feature. */
+      render(
+         <ProductsTable
+            data={[product] as never}
+            onBulkAction={vi.fn().mockReturnValue(Promise.resolve())}
+         />
+      )
+
+      const list = screen.getByRole('list')
+      await userEvent.click(
+         within(list).getByRole('checkbox', { name: /انتخاب ردیف/ })
+      )
+
+      expect(screen.getByRole('status')).toHaveTextContent('۱ محصول انتخاب شد')
+   })
+})
+
+describe('bulk action without a handler', () => {
+   it('renders no selection UI, so there is no dead button to press', () => {
+      /* `onBulkAction` is optional because the table is also rendered where no
+         endpoint exists. The guard that matters is that the *buttons* are
+         absent too, not merely disabled. */
+      render(<ProductsTable data={[product] as never} />)
+
+      expect(screen.queryByRole('button', { name: 'قابل فروش شود' })).toBeNull()
+      expect(screen.queryByRole('checkbox')).toBeNull()
    })
 })

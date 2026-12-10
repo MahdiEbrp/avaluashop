@@ -14,9 +14,18 @@ import {
 import { ChartTooltip } from '@/components/admin/dashboard/chart-tooltip'
 import { formatter } from '@/lib/utils'
 
-/* Recharts calls the formatter once per tick per render; a module-level
-   function keeps the reference stable so the axis does not remount. */
-const compactTick = (value: number) => formatter.compact(value)
+/**
+ * A Y-axis tick: ۲٬۵۰۰٬۰۰۰ becomes «۲٫۵ میلیون».
+ *
+ * Exported so it can be tested directly. Recharts renders nothing under jsdom
+ * — `ResponsiveContainer` measures zero — so a tick only ever exists in a real
+ * browser, and the guard in `rtl-classes.test.ts` can therefore only check that
+ * the axis is wired to this function, not that the function is right.
+ *
+ * Module level, not inline: Recharts calls the formatter once per tick per
+ * render, and a fresh closure each time makes the axis remount.
+ */
+export const compactTick = (value: number) => formatter.compact(value)
 
 export interface RevenueChartPoint {
    label: string

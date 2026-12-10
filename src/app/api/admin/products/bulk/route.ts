@@ -4,7 +4,7 @@ import prisma from '@/lib/prisma'
 import { adminId } from '@/lib/require-admin'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
-import { ZodError, z } from 'zod'
+import { z } from 'zod'
 
 /**
  * Bulk state changes for the products table.
@@ -48,23 +48,22 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'بدنهٔ درخواست معتبر نیست' }, { status: 400 })
    }
 
-   let parsed: z.infer<typeof bulkSchema>
-   try {
-      parsed = bulkSchema.parse(body)
-   } catch (error) {
-      if (error instanceof ZodError) {
-         /* Every member of this schema carries its own Persian message, so the
-            first issue is always a sentence the admin can act on. A `??`
-            fallback here would be dead code that reads like a safety net. */
-         return NextResponse.json(
-            { error: error.issues[0].message },
-            { status: 400 }
-         )
-      }
-      throw error
+   /* No `try`/`catch` around `parse`: the only error it throws is `ZodError`,
+      and re-throwing the rest was a branch nothing could reach — which is a
+      branch that never gets tested, and a re-throw that never fires is a
+      safety net that must not be trusted. `safeParse` says the same thing
+      without a line of unreachable code. */
+   const parsed = bulkSchema.safeParse(body)
+   if (!parsed.success) {
+      /* Every member of the schema carries its own Persian message, so the
+         first issue is always a sentence the admin can act on. */
+      return NextResponse.json(
+         { error: parsed.error.issues[0].message },
+         { status: 400 }
+      )
    }
 
-   const { ids, action } = parsed
+   const { ids, action } = parsed.data
    const nextAvailable = action === 'publish'
 
    /* Read the rows we are about to touch. Two reasons this is not a single

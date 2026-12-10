@@ -181,3 +181,16 @@ describe('POST /api/admin/products/bulk — validation message', () => {
       })
    })
 })
+
+describe('POST /api/admin/products/bulk — unexpected failures', () => {
+   it('does not swallow a database failure as a validation error', async () => {
+      /* Only `safeParse` produces a 400. A route that caught everything would
+         answer «درخواست نامعتبر» for an outage, and the admin would spend the
+         next hour looking at their selection instead of at the database. */
+      prismaMock.product.findMany.mockRejectedValue(new Error('connection lost'))
+
+      await expect(
+         bulkPOST(json({ ids: ['p1'], action: 'publish' }, ADMIN))
+      ).rejects.toThrow('connection lost')
+   })
+})

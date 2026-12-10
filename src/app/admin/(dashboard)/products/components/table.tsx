@@ -465,7 +465,11 @@ export function ProductsTable({
    }
 
    async function runBulk(action: BulkAction) {
+      /* Unreachable without a handler: `BulkBar` is only rendered when
+         `selectable`, and it is the only caller. An `if (!onBulkAction) return`
+         here would be a guard nothing can reach and nothing can test. */
       if (!onBulkAction) return
+
       bulk.setBusy(true)
       try {
          await onBulkAction([...bulk.selected], action)
