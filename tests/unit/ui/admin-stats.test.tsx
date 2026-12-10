@@ -22,4 +22,26 @@ describe('AdminStats', () => {
       /* Icon chips are decorative; the values must remain the accessible content. */
       expect(container.querySelectorAll('dt')).toHaveLength(5)
    })
+
+   it('paints semantic tones from the design tokens, not a second palette', () => {
+      const { container } = render(
+         <AdminStats
+            items={[
+               { id: 'c', label: 'موفق', value: 4, tone: 'success', icon: PackageIcon },
+               { id: 'd', label: 'هشدار', value: 5, tone: 'warning', icon: PackageIcon },
+               { id: 'e', label: 'خطر', value: 6, tone: 'danger', icon: PackageIcon },
+            ]}
+         />
+      )
+
+      /* The literal `emerald`/`amber`/`red` scales were a second palette: the
+         same «warning» was three different ambers across the admin, and none
+         of them followed a change to `--tone-warning`. */
+      for (const tone of ['success', 'warning', 'danger']) {
+         expect(container.querySelector(`.text-tone-${tone}-text`)).not.toBeNull()
+         expect(container.querySelector(String.raw`.bg-tone-${tone}\/12`)).not.toBeNull()
+      }
+
+      expect(container.innerHTML).not.toMatch(/emerald|amber|text-red-/)
+   })
 })

@@ -11,21 +11,24 @@ export interface AdminStatItem {
    icon?: LucideIcon
 }
 
+/*
+ * Semantic colours come from the design tokens, like `badge.tsx` and
+ * `segment-tabs.tsx` already do. The literal `emerald`/`amber`/`red` scales
+ * were a second palette: the same «warning» was three different ambers across
+ * the admin, and none of them followed a theme change.
+ */
 const toneClasses: Record<NonNullable<AdminStatItem['tone']>, string> = {
    default: 'text-foreground',
-   success: 'text-emerald-600 dark:text-emerald-400',
-   warning: 'text-amber-600 dark:text-amber-400',
-   danger: 'text-red-600 dark:text-red-400',
+   success: 'text-tone-success-text',
+   warning: 'text-tone-warning-text',
+   danger: 'text-tone-danger-text',
 }
 
 const chipToneClasses: Record<NonNullable<AdminStatItem['tone']>, string> = {
    default: 'bg-secondary text-secondary-foreground',
-   success:
-      'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400',
-   warning:
-      'bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-500',
-   danger:
-      'bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-400',
+   success: 'bg-tone-success/12 text-tone-success-text',
+   warning: 'bg-tone-warning/12 text-tone-warning-text',
+   danger: 'bg-tone-danger/12 text-tone-danger-text',
 }
 
 /**

@@ -48,6 +48,22 @@ const BANNED_PREFIXES: [prefix: string, use: string, needsValue: boolean][] = [
  */
 const ALLOWED = new Set(['left-1/2', 'right-1/2'])
 
+/**
+ * The literal colour scales that duplicate the `tone-*` design tokens.
+ *
+ * `emerald`/`amber`/`red` were a second palette in the admin: «warning» was
+ * three different ambers across three files, and none of them followed a
+ * change to `--tone-warning`. Semantic colour belongs on the token scale, so
+ * `bg-tone-warning/12 text-tone-warning-text` is the only spelling allowed
+ * *in `src/components/admin`*.
+ *
+ * Deliberately not applied to `src/components/home`: those tiles are a
+ * decorative six-colour rotation, not semantics — replacing them with four
+ * tones would make every tile the same colour, and it is the tint that keeps
+ * them apart. A guard that demanded it would be wrong, not strict.
+ */
+const SEMANTIC_COLOUR = /(?:text|bg|border)-(?:red|emerald|amber)-\d{2,3}/
+
 const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//g
 const LINE_COMMENT = /(^|[^:])\/\/.*/gm
 const VALUE_START = /^[\d[]/
@@ -138,5 +154,26 @@ describe('admin UI uses logical direction classes', () => {
       }
 
       expect(offences, 'physical direction classes in an RTL UI').toEqual([])
+   })
+
+   it('uses the tone tokens for semantic colour in the admin', async () => {
+      const offences: string[] = []
+      const files = await walk(path.join(SRC, 'src/components/admin'))
+
+      for (const file of files) {
+         // eslint-disable-next-line security/detect-non-literal-fs-filename -- walked from a literal root
+         const source = await readFile(file, 'utf8')
+
+         for (const [index, line] of blankComments(source).split('\n').entries()) {
+            const match = SEMANTIC_COLOUR.exec(line)
+            if (!match) continue
+
+            offences.push(
+               `${path.relative(SRC, file)}:${index + 1}  ${match[0]} → tone-*`
+            )
+         }
+      }
+
+      expect(offences, 'literal colour scales duplicating the tone tokens').toEqual([])
    })
 })

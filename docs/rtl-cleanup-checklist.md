@@ -59,8 +59,25 @@
 
 ## R3 — رنگ‌ها از توکن
 
-- [ ] R3.1 `text-red-600`/`text-emerald-*`/`text-amber-*` → `tone-*`
-- [ ] R3.2 گاردی که رنگ معنایی خام را در `src/` منع کند
+- [x] R3.1 `text-red-600`/`text-emerald-*`/`text-amber-*` → `tone-*`
+
+   **شواهد:** `src/components/admin/shared/stats.tsx` — تنها فایلی از ادمین که
+   از توکن استفاده نمی‌کرد. هر دو نقشهٔ `toneClasses` و `chipToneClasses` به
+   `text-tone-{success,warning,danger}-text` و
+   `bg-tone-*/12 text-tone-*-text` رفتند (همان الگوی `badge.tsx` و
+   `segment-tabs.tsx`). `grep` روی `src/components/admin` و `src/app/admin`
+   صفر مورد ماند.
+   تست جدید در `admin-stats.test.tsx` → **۲/۲ سبز** (اعتبارسنجی شد: با
+   برگرداندن `bg-emerald-50` تست با `expected null not to be null` شکست).
+   `admin-attributes-pages` + `admin-tax-page` → **۸۴/۸۴ سبز**.
+
+- [x] R3.2 گاردی که رنگ معنایی خام را منع کند
+
+   **شواهد:** تست دوم در `rtl-classes.test.ts` → **۲/۲ سبز** (اعتبارسنجی شد:
+   `text-emerald-600` در `stats.tsx` → `stats.tsx:22  text-emerald-600 → tone-*`).
+   دامنه فقط `src/components/admin`: در `src/components/home/category-grid.tsx`
+   یک **پالت تزئینی** شش‌رنگ چرخشی است، نه معنا؛ با چهار توکن یک‌رنگ می‌شد و
+   کاشی‌ها از هم بازشناخته نمی‌شدند.
 
 ## R4 — محور Y نمودار درآمد
 
