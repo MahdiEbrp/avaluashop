@@ -127,3 +127,93 @@ describe('list-sql entry point', () => {
       expect(SQL_DIR).toBe('prisma/sql')
    })
 })
+
+/**
+ * The production bug this test exists to prevent recurring.
+ *
+ * `scripts/vercel-build.sh` applies `prisma/sql/` and does NOT run
+ * `prisma db push` — on purpose, because `db push` on a live database is not
+ * a reviewed change. So a field added to `schema.prisma` that no SQL file
+ * carries reaches production as code writing a column that is not there:
+ *
+ *     P2022: The column `isGlobal of relation AttributeDefinition` does not
+ *     exist in the current database.
+ *
+ * Development and CI both run `db push`, so neither path ever saw it.
+ *
+ * This reads the schema and the SQL directory and fails on the same gap.
+ * Only the tables the specs redesign touched are checked: the rest of the
+ * schema predates the SQL directory (it was created by `db push`), and a
+ * whole-schema check would fail on that baseline rather than on regressions.
+ */
+const MODEL_START = /^model (\w+) \{$/
+const MODEL_END = '}'
+
+/** The model names declared in the schema, used to tell a relation from an enum. */
+function modelNames(schema: string): Set<string> {
+   const names = new Set<string>()
+   for (const line of schema.split('\n')) {
+      const match = /^model (\w+) \{$/.exec(line)
+      if (match) names.add(match[1])
+   }
+   return names
+}
+
+const isRelationType = (type: string, models: Set<string>) =>
+   models.has(type.replace(/[?]$/, ''))
+
+/** Field lines of one model: `name Type @attrs`, comments stripped. */
+function scalarColumns(schema: string, table: string): string[] {
+   const lines = schema.split('\n')
+   const start = lines.findIndex((line) => MODEL_START.test(line) && line.includes(table))
+
+   if (start === -1) return []
+
+   const models = modelNames(schema)
+   const body: string[] = []
+   for (let index = start + 1; index < lines.length; index += 1) {
+      const line = lines[index].trim()
+      if (line === MODEL_END) break
+      /* `@@index`, `@@unique` … are block attributes, not fields. */
+      if (line.length > 0 && !line.startsWith('//') && !line.startsWith('@@')) {
+         body.push(line)
+      }
+   }
+
+   return body
+      .map((line) => line.split(/\s+/))
+      /* A relation is an array (`options AttributeOption[]`) or a capitalised
+         model type (`group AttributeGroup?`); a scalar type is lower-case. */
+      .filter((parts) => parts.length >= 2)
+      /* A relation is either a list (`options AttributeOption[]`) or a
+         capitalised *model* name (`group AttributeGroup?`). A capitalised
+         type is not automatically a relation — `type AttributeType` is a
+         Prisma enum, and it is a real column. */
+      .filter((parts) => !parts[1].endsWith('[]'))
+      .filter((parts) => !isRelationType(parts[1], models))
+      .map((parts) => parts[0])
+}
+
+describe('every schema field reaches production', () => {
+   it('names each attributes-table column in some prisma/sql file', async () => {
+      const schema = await readRepoFile(`${ROOT}prisma/schema.prisma`)
+      const files = await listMigrations()
+      const contents = await Promise.all(
+         files.map((file) => readRepoFile(`${ROOT}${file}`))
+      )
+      const sql = contents.join('\n')
+
+      for (const table of ['AttributeDefinition', 'AttributeGroup']) {
+         const columns = scalarColumns(schema, table)
+
+         expect(columns.length, `model ${table} not found in schema`).toBeGreaterThan(0)
+
+         const missing = columns.filter((column) => !sql.includes(`"${column}"`))
+
+         expect(
+            missing,
+            `columns of ${table} that no prisma/sql file names — production built by vercel-build.sh would not have them`
+         ).toEqual([])
+      }
+   })
+})
