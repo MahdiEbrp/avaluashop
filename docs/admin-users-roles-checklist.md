@@ -295,7 +295,16 @@
 
 # فاز ۲ — مجوزها
 
-- [ ] P2.1 `src/lib/permissions.ts` — ماتریس
+- [x] P2.1 `src/lib/permissions.ts` — ماتریس
+
+  **شواهد:** `SECTIONS` (۱۴ بخش)، `ROLE_MATRIX` (۵ نقش)، `satisfies`،
+  `effectiveLevel`، `hasPermission`، `visibleSections`، `highestRank`.
+  `tests/unit/lib/permissions.test.ts` — ۲۵ تست. **اعتبارسنجی شد:** `support.orders`
+  را از `read` به `write` بردم → دو تست قرمز شد (`combines several roles`,
+  `makes support read-only`).
+  تست در همان اجرای اول یک باگ واقعی گرفت: `settings: undefined` را در
+  `admin` گذاشته بودم که کلیدی با مقدار `undefined` می‌سازد؛ به `adminGrants()`
+  با `delete` تبدیل شد.
 
   ```ts
   export const SECTIONS = ['orders','payments','codes','products','categories',
