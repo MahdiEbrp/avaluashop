@@ -136,9 +136,9 @@ export function buildProductOrderBy(
 
    if (sort.key === 'sales') return { orders: { _count: sort.dir } }
 
-   return {
-      [PRODUCT_SORT_KEYS[sort.key].field]: sort.dir,
-   } as Prisma.ProductOrderByWithRelationInput
+   /* A computed key is already assignable to Prisma's order-by shape; the
+      assertion that used to be here was a no-op the linter was right to flag. */
+   return { [PRODUCT_SORT_KEYS[sort.key].field]: sort.dir }
 }
 
 function flipDirection(dir: SortDirection): SortDirection {

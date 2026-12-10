@@ -124,6 +124,8 @@ describe('POST /api/admin/products/bulk', () => {
          body: '{not json',
       })
 
-      expect((await bulkPOST(req)).status).toBe(400)
+      const response = await bulkPOST(req)
+
+      expect(response.status).toBe(400)
    })
 })

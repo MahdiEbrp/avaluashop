@@ -17,6 +17,13 @@ const definition = (
    options: readonly { id: string }[] = []
 ): AttributeDefinitionForValidation => ({ id: 'def1', type, options })
 
+/** One NUMBER value, as the normaliser returns it. */
+const number = (value: string) =>
+   normalizeAttributeValue(
+      { definitionId: 'def1', number: value },
+      definition('NUMBER')
+   )[0]
+
 describe('lib/attributes — types & keys', () => {
    it('recognises option-based types', () => {
       expect(isOptionBasedAttribute('SINGLE_SELECT')).toBe(true)
@@ -107,11 +114,6 @@ describe('lib/attributes — value normalisation', () => {
          produces — on a form that only a Persian keyboard fills. `٫` is what
          the Persian decimal key emits, and it is not `,`, so every decimal
          typed the normal way was rejected as «عدد نامعتبر». */
-      const number = (value: string) =>
-         normalizeAttributeValue(
-            { definitionId: 'def1', number: value },
-            definition('NUMBER')
-         )[0]
 
       expect(number('۱۲٫۵')).toMatchObject({ valueNumber: 12.5 })
       expect(number('۱۲,۵')).toMatchObject({ valueNumber: 12.5 })
