@@ -113,6 +113,16 @@ const darkTheme = tokensIn(
    WANTED,
 )
 
+
+const SRC_DIR = path.join(ROOT, 'src')
+const sources = collect(SRC_DIR, /\.(tsx?|css)$/)
+
+/** Read one source file with its block comments stripped. */
+function readSource(file: string): string {
+   // eslint-disable-next-line security/detect-non-literal-fs-filename -- file comes from walking src/
+   return readFileSync(file, 'utf8').replaceAll(/\/\*[\s\S]*?\*\//g, '')
+}
+
 describe('theme tokens', () => {
    test('both themes define every surface token and its foreground partner', () => {
       for (const pair of PAIRS) {
@@ -136,9 +146,6 @@ describe('theme tokens', () => {
       }
    })
 
-   const SRC_DIR = path.join(ROOT, 'src')
-const sources = collect(SRC_DIR, /\.(tsx?|css)$/)
-
    test.each(SURFACE_TOKENS)(
       'surface token "%s" is never used as a text colour under src/',
       (token) => {
@@ -151,8 +158,8 @@ const sources = collect(SRC_DIR, /\.(tsx?|css)$/)
          for (const file of sources) {
             // Strip block comments: the doc comment in note.tsx *describes*
             // the bug by quoting `dark:text-secondary` and must not trip it.
-                     // eslint-disable-next-line security/detect-non-literal-fs-filename -- path comes from walking src/
-            const body = readFileSync(file, 'utf8').replaceAll(/\/\*[\s\S]*?\*\//g, '')
+                      
+            const body = readSource(file)
             for (const match of body.matchAll(pattern)) {
                const line = body.slice(0, match.index).split('\n').length
                offenders.push(`${path.relative(SRC_DIR, file)}:${line}`)
@@ -162,6 +169,39 @@ const sources = collect(SRC_DIR, /\.(tsx?|css)$/)
          expect(offenders).toEqual([])
       },
    )
+
+   /*
+    * `border-border` is white at 9% in dark and black at 9% in light — a hair
+    * over 1.2:1 against any surface. It is the right token for a divider that
+    * only needs to be felt, and the wrong one for an edge that is supposed to
+    * outline a block. Both the admin notes and the cart's login notice were
+    * relying on it, so a `role="note"` block that declares no border colour of
+    * its own is flagged here.
+    */
+   test('every role="note" block declares a visible border colour', () => {
+      const offenders: string[] = []
+
+      for (const file of sources) {
+         const body = readSource(file)
+         for (const match of body.matchAll(/role="note"/g)) {
+            // The opening tag runs from the nearest `<` to the matching `>`.
+            const tagStart = body.lastIndexOf('<', match.index)
+            const tagEnd = body.indexOf('>', match.index)
+            const tag = body.slice(tagStart, tagEnd + 1)
+            const line = body.slice(0, match.index).split('\n').length
+
+            // An `AdminNote` carries its own classes, so only raw tags matter.
+            if (tagStart === -1 || tag.includes('<AdminNote')) continue
+
+            const hasVisible = /border-(?!border[\s"']|0\b|transparent)[\w-]+/.test(
+               tag,
+            )
+            if (!hasVisible) offenders.push(`${path.relative(SRC_DIR, file)}:${line}`)
+         }
+      }
+
+      expect(offenders).toEqual([])
+   })
 
    test('the note keeps its tone on both surfaces', () => {
       render(<AdminNote>note body</AdminNote>)

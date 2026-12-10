@@ -63,8 +63,13 @@ export function Receipt() {
                 the shopper commits to paying — avoids a dead end. */}
             {authenticated ? null : (
                <p
+                  /* `border-border` is white at 9% in the dark theme, which
+                     measures 1.29:1 here — the same invisible-edge bug the
+                     admin notes had. `muted-foreground` is muted enough to
+                     read as a note edge and still reaches 5.3:1 (light) and
+                     6.48:1 (dark). */
                   role="note"
-                  className="mt-2 rounded-lg border border-border bg-muted/60 p-3 text-xs leading-6"
+                  className="mt-2 rounded-lg border border-muted-foreground bg-muted/60 p-3 text-xs leading-6"
                >
                   {t('loginRequiredNotice')}
                </p>
