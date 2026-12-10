@@ -350,6 +350,30 @@ describe('products bulk selection', () => {
       expect(onBulkAction).toHaveBeenCalledWith(['p1', 'p2'], 'unpublish')
    })
 
+   it('clears the page when the header box is clicked while everything is selected', async () => {
+      const onBulkAction = vi.fn().mockReturnValue(Promise.resolve())
+      render(
+         <ProductsTable
+            data={[product, second] as never}
+            onBulkAction={onBulkAction}
+         />
+      )
+
+      const [table] = screen.getAllByRole('table')
+      const headerBox = within(table).getAllByRole('checkbox', {
+         name: 'انتخاب همه',
+      })[0]
+
+      /* Select-all is a toggle, not an add: the second click on a full page
+         deselects, which is the only way back to an empty selection from the
+         header without hunting each row. */
+      await userEvent.click(headerBox)
+      expect(screen.getByRole('status')).toHaveTextContent('۲ محصول انتخاب شد')
+
+      await userEvent.click(headerBox)
+      expect(screen.queryByRole('status')).toBeNull()
+   })
+
    it('offers no selection at all when there is nothing to act with', () => {
       render(<ProductsTable data={[product] as never} />)
 
@@ -358,6 +382,44 @@ describe('products bulk selection', () => {
       expect(
          screen.queryByRole('checkbox', { name: /انتخاب/ })
       ).toBeNull()
+   })
+})
+
+describe('products table edge branches', () => {
+   it('offers «add the first product» when the store is empty, not «clear filters»', () => {
+      render(<ProductsTable data={[]} hasActiveFilters={false} />)
+
+      /* Two different empty states: a fresh store needs a CTA, a filtered
+         search needs a way back. Showing «پاک کردن فیلترها» on a store with no
+         products is an offer to undo something the user never did. */
+      expect(screen.getByText(/هنوز محصولی/)).toBeInTheDocument()
+      expect(screen.queryByText(/پاک‌کردن فیلترها/)).toBeNull()
+   })
+
+   it('offers to clear the filters when filters matched nothing', () => {
+      render(<ProductsTable data={[]} hasActiveFilters />)
+
+      expect(screen.getByText(/پاک‌کردن فیلترها/)).toBeInTheDocument()
+   })
+
+   it('draws the mobile card checkbox and unselects a row on a second click', async () => {
+      const onBulkAction = vi.fn().mockReturnValue(Promise.resolve())
+      render(
+         <ProductsTable data={[product] as never} onBulkAction={onBulkAction} />
+      )
+
+      /* One checkbox per row per view: the desktop table and the mobile card
+         list both render, and CSS hides one. Selecting from the card view has
+         to feed the same state. */
+      const boxes = screen.getAllByRole('checkbox', { name: /انتخاب ردیف/ })
+      expect(boxes.length).toBe(2)
+
+      await userEvent.click(boxes[0])
+      expect(screen.getByRole('status')).toHaveTextContent('۱ محصول انتخاب شد')
+
+      /* Clicking again removes it — `toggle` is not `add`. */
+      await userEvent.click(boxes[0])
+      expect(screen.queryByRole('status')).toBeNull()
    })
 })
 

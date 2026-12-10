@@ -53,8 +53,11 @@ export async function POST(req: Request) {
       parsed = bulkSchema.parse(body)
    } catch (error) {
       if (error instanceof ZodError) {
+         /* Every member of this schema carries its own Persian message, so the
+            first issue is always a sentence the admin can act on. A `??`
+            fallback here would be dead code that reads like a safety net. */
          return NextResponse.json(
-            { error: error.issues[0]?.message ?? 'درخواست نامعتبر' },
+            { error: error.issues[0].message },
             { status: 400 }
          )
       }

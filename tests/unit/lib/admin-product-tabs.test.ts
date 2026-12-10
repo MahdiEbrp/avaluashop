@@ -7,12 +7,19 @@
  */
 import { LOW_STOCK_THRESHOLD } from '@/app/admin/(dashboard)/products/components/constants'
 import {
+   activeProductTab,
    buildProductOrderBy,
    buildProductSortHref,
    buildProductTabHref,
+   buildProductPageHrefTemplate,
+   buildProductSizeHrefTemplate,
    buildProductWhere,
    hasProductFilters,
+   parseProductPage,
+   parseProductPageSize,
    parseProductSort,
+   PRODUCT_PAGE_SIZES,
+   DEFAULT_PRODUCT_PAGE_SIZE,
 } from '@/lib/admin/product-filters'
 
 describe('buildProductTabHref', () => {
@@ -182,5 +189,107 @@ describe('sorting is not filtering', () => {
          { stock: 'low' }
       )
       expect(href).toBe('/admin/products?q=%DA%A9%D9%81%D8%B4&sort=stock&dir=asc&stock=low')
+   })
+})
+
+describe('buildProductWhere — text and facet filters', () => {
+   it('searches the title case-insensitively and the id exactly', () => {
+      /* Both in one OR: an admin pastes a cuid as often as they type a name,
+         and a `contains` on the id would match unrelated rows. */
+      expect(buildProductWhere({ q: '  کفش  ' })).toEqual({
+         OR: [
+            { title: { contains: 'کفش', mode: 'insensitive' } },
+            { id: { equals: 'کفش' } },
+         ],
+      })
+   })
+
+   it('ignores a search that is only whitespace', () => {
+      expect(buildProductWhere({ q: '   ' })).toEqual({})
+   })
+
+   it('maps each facet to its own clause', () => {
+      expect(buildProductWhere({ category: 'c1' }).categories).toEqual({
+         some: { id: 'c1' },
+      })
+      expect(buildProductWhere({ brand: 'b1' }).brandId).toBe('b1')
+      expect(buildProductWhere({ availability: 'available' }).isAvailable).toBe(
+         true
+      )
+      expect(
+         buildProductWhere({ availability: 'unavailable' }).isAvailable
+      ).toBe(false)
+      expect(buildProductWhere({ discount: '1' }).discount).toEqual({ gt: 0 })
+   })
+
+   it('ignores a facet value it does not recognise', () => {
+      /* The URL is user-editable. `availability=whatever` must narrow nothing
+         rather than produce a clause Prisma would reject. */
+      expect(buildProductWhere({ availability: 'whatever' })).toEqual({})
+      expect(buildProductWhere({ discount: '0' })).toEqual({})
+   })
+})
+
+describe('paging from the URL', () => {
+   it('falls back to page 1 for anything unparseable', () => {
+      expect(parseProductPage('3')).toBe(3)
+      expect(parseProductPage(undefined)).toBe(1)
+      expect(parseProductPage('0')).toBe(1)
+      expect(parseProductPage('-2')).toBe(1)
+      expect(parseProductPage('abc')).toBe(1)
+   })
+
+   it('only honours the three sizes the bar offers', () => {
+      /* `?per=1` would let a URL hammer the database with one-row queries. */
+      for (const size of PRODUCT_PAGE_SIZES) {
+         expect(parseProductPageSize(String(size))).toBe(size)
+      }
+      expect(parseProductPageSize('1')).toBe(DEFAULT_PRODUCT_PAGE_SIZE)
+      expect(parseProductPageSize('9999')).toBe(DEFAULT_PRODUCT_PAGE_SIZE)
+      expect(parseProductPageSize(undefined)).toBe(DEFAULT_PRODUCT_PAGE_SIZE)
+   })
+
+   it('pins the page to 1 when the size changes', () => {
+      /* Staying on page 3 after a resize can land on a page that no longer
+         exists. */
+      const href = buildProductSizeHrefTemplate({
+         q: 'کفش',
+         page: '3',
+         per: '25',
+      })
+      /* The placeholder is percent-encoded by `URLSearchParams` — `{size}`
+         reaches the pager as `%7Bsize%7D` and is substituted there. Asserting
+         the raw braces would pass only if the builder stopped using
+         `URLSearchParams`, which is what keeps the Persian query safe. */
+      expect(href).toContain('per=%7Bsize%7D')
+      expect(href).toContain('page=1')
+      expect(href).toContain('q=')
+   })
+
+   it('keeps the page size when paging, and drops empty values', () => {
+      const href = buildProductPageHrefTemplate({
+         q: 'کفش',
+         per: '50',
+         brand: '',
+         page: '2',
+      })
+      expect(href).toContain('per=50')
+      expect(href).toContain('page=%7Bpage%7D')
+      expect(href).not.toContain('brand=')
+   })
+})
+
+describe('activeProductTab', () => {
+   it('derives the tab from the same params the query reads', () => {
+      /* The tab and the table have to agree; deriving one from a separate
+         state is how a «کم‌موجود» tab ends up above a list of everything. */
+      expect(activeProductTab({ stock: 'out' })).toBe('out')
+      expect(activeProductTab({ stock: 'low' })).toBe('low')
+      expect(activeProductTab({ discount: '1' })).toBe('discounted')
+      expect(activeProductTab({ availability: 'available' })).toBe('active')
+      expect(activeProductTab({})).toBe('all')
+      /* Precedence is explicit: a URL carrying two filter keys resolves to the
+         first one below, not to whichever the object happened to list first. */
+      expect(activeProductTab({ stock: 'out', discount: '1' })).toBe('out')
    })
 })

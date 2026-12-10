@@ -129,3 +129,52 @@ describe('POST /api/admin/products/bulk', () => {
       expect(response.status).toBe(400)
    })
 })
+
+describe('POST /api/admin/products/bulk — schema branches', () => {
+   it('rejects a body with no ids field at all', async () => {
+      const res = await bulkPOST(json({ action: 'publish' }, ADMIN))
+
+      expect(res.status).toBe(400)
+   })
+
+   it('rejects an ids value that is not an array of strings', async () => {
+      expect(
+         (await bulkPOST(json({ ids: 'p1', action: 'publish' }, ADMIN))).status
+      ).toBe(400)
+      expect(
+         (await bulkPOST(json({ ids: [1, 2], action: 'publish' }, ADMIN))).status
+      ).toBe(400)
+   })
+
+   it('rejects an empty id string', async () => {
+      /* `''` would reach `findMany` as a valid-but-matching-nothing id; it is a
+         client bug and should not look like a successful no-op. */
+      const res = await bulkPOST(json({ ids: [''], action: 'publish' }, ADMIN))
+
+      expect(res.status).toBe(400)
+   })
+
+   it('rethrows an error that is not a validation error', async () => {
+      /* Only `ZodError` becomes a 400. Anything else is a server fault and must
+         not be dressed up as the caller's mistake — the test asserts it escapes
+         rather than being swallowed into a 400. */
+      prismaMock.product.findMany.mockRejectedValueOnce(new Error('connection lost'))
+
+      await expect(
+         bulkPOST(json({ ids: ['p1'], action: 'publish' }, ADMIN))
+      ).rejects.toThrow('connection lost')
+   })
+})
+
+describe('POST /api/admin/products/bulk — validation message', () => {
+   it('passes the first Zod message through so the caller sees a Persian reason', async () => {
+      /* `error.issues[0]?.message` is what carries «حداقل یک محصول باید انتخاب
+         شود» to the admin. A bare 400 with a generic string would leave them
+         guessing which of the two limits they hit. */
+      const res = await bulkPOST(json({ ids: [], action: 'publish' }, ADMIN))
+
+      expect(await res.json()).toMatchObject({
+         error: expect.stringContaining('محصول'),
+      })
+   })
+})
