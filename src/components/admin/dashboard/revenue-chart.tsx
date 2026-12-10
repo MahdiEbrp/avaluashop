@@ -12,6 +12,11 @@ import {
 } from 'recharts'
 
 import { ChartTooltip } from '@/components/admin/dashboard/chart-tooltip'
+import { formatter } from '@/lib/utils'
+
+/* Recharts calls the formatter once per tick per render; a module-level
+   function keeps the reference stable so the axis does not remount. */
+const compactTick = (value: number) => formatter.compact(value)
 
 export interface RevenueChartPoint {
    label: string
@@ -98,7 +103,22 @@ export const RevenueChart = ({
                      interval={xAxisInterval}
                      minTickGap={24}
                   />
-                  <YAxis hide domain={[0, 'auto']} />
+                  {/* The axis used to be `hide`. With money on the vertical
+                      axis that meant the reader had to open a tooltip to know
+                      whether a peak was ۲۰۰ هزار or ۲۰ میلیون — the shape of
+                      the line said «up» and nothing else. Ticks are compact
+                      («۲٫۵ میلیون») so they fit the 64px gutter. */}
+                  <YAxis
+                     domain={[0, 'auto']}
+                     width={64}
+                     tickLine={false}
+                     axisLine={false}
+                     tick={{
+                        fontSize: 12,
+                        fill: 'hsl(var(--muted-foreground))',
+                     }}
+                     tickFormatter={compactTick}
+                  />
                   <Tooltip
                      content={<ChartTooltip />}
                      cursor={{ stroke: 'hsl(var(--border))' }}

@@ -176,4 +176,20 @@ describe('formatter', () => {
       expect(formatter.number(12.5)).toBe('۱۳')
       expect(formatter.number(0)).toBe('۰')
    })
+
+   it('compacts a chart axis without hardcoding «میلیون»', () => {
+      /* The units come from `Intl`, so they are correct Persian and move with
+         the locale. A hand-written «م»/«ه» table would be a second source. */
+      /* `Intl` joins the number and the unit with a NO-BREAK SPACE (U+00A0),
+         not a regular space — «۱۲ هزار» must never wrap between the two.
+         Written as an escape so the difference is visible in the source
+         instead of hiding in two strings that look identical. */
+      expect(formatter.compact(950)).toBe('۹۵۰')
+      expect(formatter.compact(12_000)).toBe('۱۲\u00A0هزار')
+      expect(formatter.compact(2_500_000)).toBe('۲٫۵\u00A0میلیون')
+      /* One decimal, not zero: neighbouring gridlines must stay tellable
+         apart. `maximumFractionDigits: 0` would print «۲ میلیون» and
+         «۳ میلیون» for three million. */
+      expect(formatter.compact(3_000_000)).toBe('۳\u00A0میلیون')
+   })
 })

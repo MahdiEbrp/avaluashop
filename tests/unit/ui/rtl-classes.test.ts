@@ -177,3 +177,37 @@ describe('admin UI uses logical direction classes', () => {
       expect(offences, 'literal colour scales duplicating the tone tokens').toEqual([])
    })
 })
+
+/**
+ * The dashboard's revenue chart is the one place where money is drawn rather
+ * than written, and it shipped with `<YAxis hide>`. A hidden vertical axis on a
+ * money chart is not a layout choice: the reader can see that the line went up
+ * and cannot see by how much, so every value has to be recovered one tooltip at
+ * a time. That is exactly the kind of regression a render test cannot catch —
+ * jsdom gives `ResponsiveContainer` a zero size, so no ticks exist to assert on
+ * and the assertion passes whether the axis is hidden or not. Reading the
+ * source is the only honest check.
+ */
+describe('dashboard revenue chart axis', () => {
+   it('keeps the vertical axis visible and formatted compactly', async () => {
+      // eslint-disable-next-line security/detect-non-literal-fs-filename -- literal path, joined to the repo root
+      const source = await readFile(
+         path.join(SRC, 'src/components/admin/dashboard/revenue-chart.tsx'),
+         'utf8'
+      )
+      const code = blankComments(source)
+
+      const yAxis = /<YAxis\b[^>]*\/?>/.exec(code)?.[0]
+      expect(yAxis, 'revenue-chart.tsx has no <YAxis> to check').toBeTruthy()
+
+      expect(code, 'the revenue chart hides its money axis again').not.toMatch(
+         /<YAxis\s[^>]*\bhide\b/
+      )
+      expect(yAxis, 'axis ticks must be compact: ۲٫۵ میلیون, not ۲٬۵۰۰٬۰۰۰').toContain(
+         'tickFormatter={compactTick}'
+      )
+      expect(yAxis, 'compactTick must go through Intl, not a hand-written table').not.toMatch(
+         /tickFormatter=\{\(?value/
+      )
+   })
+})
