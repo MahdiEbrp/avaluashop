@@ -205,7 +205,7 @@ describe('buildProductWhere — text and facet filters', () => {
    })
 
    it('ignores a search that is only whitespace', () => {
-      expect(buildProductWhere({ q: '   ' })).toEqual({})
+      expect(buildProductWhere({ q: ' '.repeat(3) })).toEqual({})
    })
 
    it('maps each facet to its own clause', () => {
@@ -233,6 +233,7 @@ describe('buildProductWhere — text and facet filters', () => {
 describe('paging from the URL', () => {
    it('falls back to page 1 for anything unparseable', () => {
       expect(parseProductPage('3')).toBe(3)
+      // eslint-disable-next-line unicorn/no-useless-undefined -- the missing param is the case under test
       expect(parseProductPage(undefined)).toBe(1)
       expect(parseProductPage('0')).toBe(1)
       expect(parseProductPage('-2')).toBe(1)
@@ -246,6 +247,7 @@ describe('paging from the URL', () => {
       }
       expect(parseProductPageSize('1')).toBe(DEFAULT_PRODUCT_PAGE_SIZE)
       expect(parseProductPageSize('9999')).toBe(DEFAULT_PRODUCT_PAGE_SIZE)
+      // eslint-disable-next-line unicorn/no-useless-undefined -- a URL with no `per`, not an empty string
       expect(parseProductPageSize(undefined)).toBe(DEFAULT_PRODUCT_PAGE_SIZE)
    })
 

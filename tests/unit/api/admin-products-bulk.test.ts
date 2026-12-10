@@ -138,12 +138,15 @@ describe('POST /api/admin/products/bulk — schema branches', () => {
    })
 
    it('rejects an ids value that is not an array of strings', async () => {
-      expect(
-         (await bulkPOST(json({ ids: 'p1', action: 'publish' }, ADMIN))).status
-      ).toBe(400)
-      expect(
-         (await bulkPOST(json({ ids: [1, 2], action: 'publish' }, ADMIN))).status
-      ).toBe(400)
+      const notAnArray = await bulkPOST(
+         json({ ids: 'p1', action: 'publish' }, ADMIN)
+      )
+      expect(notAnArray.status).toBe(400)
+
+      const notStrings = await bulkPOST(
+         json({ ids: [1, 2], action: 'publish' }, ADMIN)
+      )
+      expect(notStrings.status).toBe(400)
    })
 
    it('rejects an empty id string', async () => {
