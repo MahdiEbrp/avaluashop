@@ -162,7 +162,14 @@
 
 ## ۱.۲ مهاجرت SQL — پرخطرترین تسک این سند
 
-- [ ] P1.5 `prisma/sql/2027-01-05-merge-owner-into-user.sql`
+- [x] P1.5 `prisma/sql/2027-01-05-merge-owner-into-user.sql`
+
+  **نوشته و روی PostgreSQL واقعی (PGlite) آزموده شد** — ۹ تست، شامل هر سه
+  شاهدِ لازم: (۱) دو بار اجرا و no-op بودن بار دوم، (۲) تصادم ایمیل →
+  `RAISE EXCEPTION` با هر دو جدول دست‌نخورده، (۳) `isCustomer = false` برای
+  تعداد دقیق مدیران.
+  **اعتبارسنجی شد:** گارد `to_regclass` را برداشتم → دو تست قرمز شد، از جمله
+  تست رفتاری «no-op on the second run».
 
   **ساختار اجباری:**
 
@@ -228,7 +235,11 @@
   یک‌جا پارس می‌کند ولی ارجاع در زمان اجرا حل می‌شود، پس این ساختار درست است.
   **تست P1.6 [۲] همین را می‌سنجد.**
 
-- [ ] P1.6 تست مهاجرت
+- [x] P1.6 تست مهاجرت
+
+  **شواهد:** `tests/unit/scripts/merge-owner-migration.test.ts` — ۹ تست، همه
+  روی PGlite واقعی. خودِ فایل `DO $$` متوازن دارد و `splitStatements` آن را
+  **یک** عبارت می‌شمارد (assert مستقیم روی `splitStatements`).
 
   `tests/unit/scripts/merge-owner-migration.test.ts`:
   1. فایل الگوی نام‌گذاری `YYYY-MM-DD-*.sql` را دارد و `list-sql.mjs` پیدایش می‌کند.
