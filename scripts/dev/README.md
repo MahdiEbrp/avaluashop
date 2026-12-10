@@ -25,6 +25,13 @@ Caveat worth knowing: this generates the client, it does not push the schema.
 has to be created some other way (the app's own `prisma/sql/` migrations, or a
 real engine on a machine that can download one).
 
+A WebAssembly build of the same engine (`@prisma/schema-engine-wasm`) exists and
+speaks the same JSON-RPC protocol, but wiring it up as a shim was attempted here
+and abandoned: the engine wants a driver-adapter object whose exact shape is not
+documented, and every attempt failed inside the wasm with
+`Option::unwrap_throw()` on a `None`. Worth knowing it is possible; not worth
+shipping a half-working version.
+
 ## Running Postgres without a system install
 
 ```sh
