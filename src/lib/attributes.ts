@@ -1,3 +1,4 @@
+import { toLatinDigits } from '@/lib/digits'
 import { slugify } from '@/lib/slugify'
 import type { TechSpecGroup, TechSpecRow } from '@/types/product'
 import {
@@ -217,6 +218,32 @@ function normalizeText(
    return [{ ...rowBase(definition), valueText: text }]
 }
 
+/**
+ * The decimal separators a Persian or Arabic keyboard actually produces.
+ *
+ * `٫` (U+066B, ARABIC DECIMAL SEPARATOR) is what the Persian decimal key emits
+ * and is not `,`; `٬` (U+066C) is the thousands separator and is not `.`. A
+ * plain `replace(',', '.')` left `۱۲٫۵` as `NaN`, so a number typed on a
+ * Persian keyboard was silently rejected by a field that had no other way to
+ * be filled in.
+ */
+const DECIMAL_SEPARATORS = /[٫,]/g
+const THOUSANDS_SEPARATORS = /[٬\s]/g
+
+function parseDecimal(input: string): number {
+   /* Digits first, then separators: `toLatinDigits` only knows ۰-۹ and ٠-٩ and
+      would leave `٫` untouched, so the order matters. */
+   const normalized = toLatinDigits(input)
+      .replaceAll(THOUSANDS_SEPARATORS, '')
+      .replaceAll(DECIMAL_SEPARATORS, '.')
+
+   /* One decimal point, at most. `12.5.3` would otherwise parse as `NaN` with
+      no explanation of which character was wrong. */
+   if ((normalized.match(/\./g) ?? []).length > 1) return Number.NaN
+
+   return Number(normalized)
+}
+
 function normalizeNumber(
    draft: AttributeValueDraft,
    definition: AttributeDefinitionForValidation
@@ -225,7 +252,7 @@ function normalizeNumber(
    const parsed =
       typeof draft.number === 'number'
          ? draft.number
-         : Number(draft.number.replace(',', '.'))
+         : parseDecimal(draft.number)
    if (!Number.isFinite(parsed)) {
       throw new AttributeValueError('NUMBER_REQUIRED')
    }

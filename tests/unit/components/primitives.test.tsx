@@ -1,5 +1,5 @@
 import { AlertModal as AdminAlertModal } from '@/components/admin/modals/alert-modal'
-import { Heading as AdminHeading } from '@/components/admin/ui/heading'
+import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { Loader as AdminLoader } from '@/components/admin/ui/loader'
 import { Modal as AdminModal } from '@/components/admin/ui/modal'
 import { AlertModal } from '@/components/modals/alert-modal'
@@ -18,8 +18,8 @@ describe('presentational primitives', () => {
       expect(screen.getByText('Your items')).toBeInTheDocument()
    })
 
-   it('admin Heading renders its two lines', () => {
-      render(<AdminHeading title="Dashboard" description="Overview" />)
+   it('admin page header renders its two lines', () => {
+      render(<AdminPageHeader title="Dashboard" description="Overview" />)
 
       expect(screen.getByText('Dashboard')).toBeInTheDocument()
       expect(screen.getByText('Overview')).toBeInTheDocument()

@@ -88,6 +88,19 @@ const persianNumberFormatter = new Intl.NumberFormat('fa-IR', {
    maximumFractionDigits: 0,
 })
 
+/**
+ * Chart axes: «۲٫۵ میلیون», «۲۵۰ هزار».
+ *
+ * `Intl`'s own compact notation, so the units are Persian and correct
+ * without a single hardcoded «م»/«ه» — and so a locale change moves them
+ * too. One decimal: an axis that reads «۲٫۵ میلیون» is telling you more than
+ * one that reads «۲ میلیون» and «۳ میلیون» for neighbouring gridlines.
+ */
+const compactNumberFormatter = new Intl.NumberFormat('fa-IR', {
+   notation: 'compact',
+   maximumFractionDigits: 1,
+})
+
 const commonT = createTranslator({
    locale: 'fa',
    messages,
@@ -110,4 +123,7 @@ export const formatter = {
     * the value or it is not, and that is a property of the call site.
     */
    number: (value: number) => persianNumberFormatter.format(Math.round(value)),
+
+   /** A chart axis tick: «۲٫۵ میلیون», «۲۵۰ هزار», «۹۵۰». */
+   compact: (value: number) => compactNumberFormatter.format(value),
 }

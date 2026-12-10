@@ -31,6 +31,12 @@ const product = {
 }
 
 /** The desktop table and the mobile card list both carry an actions button. */
+/** The `<th>` for a column, looked up by its visible (and sortable) name. */
+function header(name: string | RegExp) {
+   const [table] = screen.getAllByRole('table')
+   return within(table).getByRole('columnheader', { name })
+}
+
 function desktopActionButton() {
    const table = screen.getAllByRole('table')[0]
    return within(table).getByRole('button', { name: 'اقدام‌ها' })
@@ -219,6 +225,219 @@ function mobileDrawerPanel(): HTMLElement {
    return panel
 }
 
+describe('products table sorting', () => {
+
+   it('announces the active sort on the column, not on the link', () => {
+      render(
+         <ProductsTable
+            data={[product] as never}
+            sort={{ key: 'priceValue', dir: 'desc' }}
+         />
+      )
+
+      /* `aria-sort` belongs on the `<th>`. Putting it on the button would make
+         a reader hear the direction twice and would not describe the column. */
+      /* Both directions, not just the default: a column that only ever says
+         «descending» would be indistinguishable from one that ignores the URL. */
+      expect(header(/قیمت/)).toHaveAttribute('aria-sort', 'descending')
+      /* A column nobody sorted says «none», not «absent»: the attribute is
+         what tells a reader the column is sortable at all. */
+      expect(header(/موجودی/)).toHaveAttribute('aria-sort', 'none')
+   })
+
+   it('says «ascending» when the URL asks for it', () => {
+      render(
+         <ProductsTable
+            data={[product] as never}
+            sort={{ key: 'stock', dir: 'asc' }}
+         />
+      )
+
+      expect(header(/موجودی/)).toHaveAttribute('aria-sort', 'ascending')
+   })
+
+   it('links each sortable header to a URL that keeps the filters', () => {
+      render(
+         <ProductsTable
+            data={[product] as never}
+            sort={{ key: 'priceValue', dir: 'desc' }}
+            /* On the real page `params` also carries the sort, because it is
+               the URL: that is what makes «active column» knowable. */
+            params={{
+               q: 'کفش',
+               stock: 'low',
+               page: '3',
+               sort: 'priceValue',
+               dir: 'desc',
+            }}
+         />
+      )
+
+      /* Clicking the price column again flips to ascending. The page is gone
+         from the href: page 3 of a different order is not page 3 of this one. */
+      const link = within(header(/قیمت/)).getByRole('link')
+      expect(link).toHaveAttribute(
+         'href',
+         '/admin/products?q=%DA%A9%D9%81%D8%B4&stock=low&sort=priceValue&dir=asc'
+      )
+   })
+
+   it('leaves the columns that are not sortable as plain headers', () => {
+      render(<ProductsTable data={[product] as never} />)
+
+      /* A yes/no status column and a two-string category cell have no useful
+         order, so they must not pretend to offer one. */
+      expect(within(header(/وضعیت/)).queryByRole('link')).toBeNull()
+      expect(header(/وضعیت/)).not.toHaveAttribute('aria-sort')
+   })
+})
+
+describe('products bulk selection', () => {
+   const second = {
+      ...product,
+      id: 'p2',
+      title: 'کفش دوم',
+      priceValue: 1_500_000,
+   }
+
+   it('selects rows and reports the count', async () => {
+      const onBulkAction = vi.fn().mockReturnValue(Promise.resolve())
+      render(
+         <ProductsTable
+            data={[product, second] as never}
+            onBulkAction={onBulkAction}
+         />
+      )
+
+      /* No bar until something is selected — a permanent strip of disabled
+         buttons is just visual noise above the data. */
+      expect(screen.queryByRole('status')).toBeNull()
+
+      const boxes = screen.getAllByRole('checkbox', { name: /انتخاب ردیف/ })
+      await userEvent.click(boxes[0])
+
+      expect(screen.getByRole('status')).toHaveTextContent('۱ محصول انتخاب شد')
+   })
+
+   it('sends the selected ids and the action, then clears', async () => {
+      const onBulkAction = vi.fn().mockReturnValue(Promise.resolve())
+      render(
+         <ProductsTable
+            data={[product, second] as never}
+            onBulkAction={onBulkAction}
+         />
+      )
+
+      await userEvent.click(
+         screen.getAllByRole('checkbox', { name: /انتخاب ردیف/ })[0]
+      )
+      await userEvent.click(
+         screen.getByRole('button', { name: 'قابل فروش شود' })
+      )
+
+      expect(onBulkAction).toHaveBeenCalledWith(['p1'], 'publish')
+      /* The bar goes away afterwards: leaving «۱ انتخاب شد» on screen after a
+         successful action invites a second, redundant click. */
+      await waitFor(() => {
+         expect(screen.queryByRole('status')).toBeNull()
+      })
+   })
+
+   it('selects the whole page from the header, not the whole result set', async () => {
+      const onBulkAction = vi.fn().mockReturnValue(Promise.resolve())
+      render(
+         <ProductsTable
+            data={[product, second] as never}
+            onBulkAction={onBulkAction}
+         />
+      )
+
+      const table = screen.getAllByRole('table')[0]
+      await userEvent.click(
+         within(table).getAllByRole('checkbox', { name: 'انتخاب همه' })[0]
+      )
+
+      expect(screen.getByRole('status')).toHaveTextContent('۲ محصول انتخاب شد')
+
+      await userEvent.click(
+         screen.getByRole('button', { name: 'از فروش خارج شود' })
+      )
+      expect(onBulkAction).toHaveBeenCalledWith(['p1', 'p2'], 'unpublish')
+   })
+
+   it('clears the page when the header box is clicked while everything is selected', async () => {
+      const onBulkAction = vi.fn().mockReturnValue(Promise.resolve())
+      render(
+         <ProductsTable
+            data={[product, second] as never}
+            onBulkAction={onBulkAction}
+         />
+      )
+
+      const [table] = screen.getAllByRole('table')
+      const headerBox = within(table).getAllByRole('checkbox', {
+         name: 'انتخاب همه',
+      })[0]
+
+      /* Select-all is a toggle, not an add: the second click on a full page
+         deselects, which is the only way back to an empty selection from the
+         header without hunting each row. */
+      await userEvent.click(headerBox)
+      expect(screen.getByRole('status')).toHaveTextContent('۲ محصول انتخاب شد')
+
+      await userEvent.click(headerBox)
+      expect(screen.queryByRole('status')).toBeNull()
+   })
+
+   it('offers no selection at all when there is nothing to act with', () => {
+      render(<ProductsTable data={[product] as never} />)
+
+      /* The table is also used where no endpoint exists. A checkbox that
+         selects but cannot act is a dead end. */
+      expect(
+         screen.queryByRole('checkbox', { name: /انتخاب/ })
+      ).toBeNull()
+   })
+})
+
+describe('products table edge branches', () => {
+   it('offers «add the first product» when the store is empty, not «clear filters»', () => {
+      render(<ProductsTable data={[]} hasActiveFilters={false} />)
+
+      /* Two different empty states: a fresh store needs a CTA, a filtered
+         search needs a way back. Showing «پاک کردن فیلترها» on a store with no
+         products is an offer to undo something the user never did. */
+      expect(screen.getByText(/هنوز محصولی/)).toBeInTheDocument()
+      expect(screen.queryByText(/پاک‌کردن فیلترها/)).toBeNull()
+   })
+
+   it('offers to clear the filters when filters matched nothing', () => {
+      render(<ProductsTable data={[]} hasActiveFilters />)
+
+      expect(screen.getByText(/پاک‌کردن فیلترها/)).toBeInTheDocument()
+   })
+
+   it('draws the mobile card checkbox and unselects a row on a second click', async () => {
+      const onBulkAction = vi.fn().mockReturnValue(Promise.resolve())
+      render(
+         <ProductsTable data={[product] as never} onBulkAction={onBulkAction} />
+      )
+
+      /* One checkbox per row per view: the desktop table and the mobile card
+         list both render, and CSS hides one. Selecting from the card view has
+         to feed the same state. */
+      const boxes = screen.getAllByRole('checkbox', { name: /انتخاب ردیف/ })
+      expect(boxes.length).toBe(2)
+
+      await userEvent.click(boxes[0])
+      expect(screen.getByRole('status')).toHaveTextContent('۱ محصول انتخاب شد')
+
+      /* Clicking again removes it — `toggle` is not `add`. */
+      await userEvent.click(boxes[0])
+      expect(screen.queryByRole('status')).toBeNull()
+   })
+})
+
 describe('mobile drawer swipe', () => {
    afterEach(() => {
       vi.mocked(usePathname).mockReturnValue('/')
@@ -346,5 +565,37 @@ describe('mobile drawer escape', () => {
 
       expect(screen.getByRole('dialog')).toBeInTheDocument()
       document.body.style.overflow = ''
+   })
+})
+
+describe('bulk selection on the mobile cards', () => {
+   it('selects a row from the card list too', async () => {
+      /* Below `md` the cards are the only view, so a checkbox that exists only
+         in the table means bulk actions are a desktop-only feature. */
+      render(
+         <ProductsTable
+            data={[product] as never}
+            onBulkAction={vi.fn().mockReturnValue(Promise.resolve())}
+         />
+      )
+
+      const list = screen.getByRole('list')
+      await userEvent.click(
+         within(list).getByRole('checkbox', { name: /انتخاب ردیف/ })
+      )
+
+      expect(screen.getByRole('status')).toHaveTextContent('۱ محصول انتخاب شد')
+   })
+})
+
+describe('bulk action without a handler', () => {
+   it('renders no selection UI, so there is no dead button to press', () => {
+      /* `onBulkAction` is optional because the table is also rendered where no
+         endpoint exists. The guard that matters is that the *buttons* are
+         absent too, not merely disabled. */
+      render(<ProductsTable data={[product] as never} />)
+
+      expect(screen.queryByRole('button', { name: 'قابل فروش شود' })).toBeNull()
+      expect(screen.queryByRole('checkbox')).toBeNull()
    })
 })

@@ -6,6 +6,7 @@ import { Button } from '@/components/admin/ui/button'
 import {
    type ProductSearchParams,
    activeProductTab,
+   buildProductOrderBy,
    buildProductPageHrefTemplate,
    buildProductSizeHrefTemplate,
    buildProductTabHref,
@@ -13,6 +14,7 @@ import {
    hasProductFilters,
    parseProductPage,
    parseProductPageSize,
+   parseProductSort,
 } from '@/lib/admin/product-filters'
 import prisma from '@/lib/prisma'
 import { PlusIcon } from 'lucide-react'
@@ -22,7 +24,8 @@ import Link from 'next/link'
 import { LOW_STOCK_THRESHOLD } from './components/constants'
 import { ExportCsvButton } from './components/export-csv-button'
 import { ProductsFilters } from './components/filters'
-import { type ProductColumn, ProductsTable } from './components/table'
+import { type ProductColumn } from './components/table'
+import { ProductsTableShell } from './components/table-shell'
 
 export const dynamic = 'force-dynamic'
 
@@ -82,7 +85,9 @@ export default async function ProductsPage({
             brand: { select: { title: true } },
             _count: { select: { orders: true } },
          },
-         orderBy: { createdAt: 'desc' },
+         /* Whitelisted in `buildProductOrderBy`: an unchecked `?sort=` would
+            reach Prisma as a column name. */
+         orderBy: buildProductOrderBy(params),
          skip: (page - 1) * pageSize,
          take: pageSize,
       }),
@@ -176,9 +181,11 @@ export default async function ProductsPage({
 
          <ProductsFilters categories={categories} brands={brands} />
 
-         <ProductsTable
+         <ProductsTableShell
             data={formattedProducts}
             hasActiveFilters={filtersActive}
+            sort={parseProductSort(params)}
+            params={{ ...params }}
          />
 
          <PaginationBar

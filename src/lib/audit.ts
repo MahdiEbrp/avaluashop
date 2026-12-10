@@ -24,6 +24,12 @@ export type AuditAction =
    | 'PRODUCT_UPDATE'
    | 'PRODUCT_DELETE'
    | 'PRODUCT_ARCHIVE'
+   /* Availability changed for many products at once from the table's selection
+      bar. Separate from `PRODUCT_UPDATE` because the diff is one boolean, not a
+      field edit, and an investigation asks «who pulled the catalogue offline?»
+      as its own question. */
+   | 'PRODUCT_PUBLISH'
+   | 'PRODUCT_UNPUBLISH'
    | 'ORDER_UPDATE'
    | 'ORDER_STATUS_CHANGE'
    | 'REFUND_COMPLETE'

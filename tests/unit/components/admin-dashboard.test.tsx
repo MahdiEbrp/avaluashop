@@ -760,3 +760,20 @@ describe('skeletons and loading state', () => {
       expect(screen.getByTestId('dashboard-loading')).toBeInTheDocument()
    })
 })
+
+describe('compactTick', () => {
+   /* The axis value the reader sees. `formatter.compact` is tested in
+      `utils.test.ts`; what matters here is that the chart's tick is that
+      function and not, say, `String(value)` — which is what a hidden axis
+      effectively showed. */
+   it('formats an axis value the way the axis renders it', async () => {
+      const { compactTick } = await import(
+         '@/components/admin/dashboard/revenue-chart'
+      )
+
+      expect(compactTick(2_500_000)).toBe('۲٫۵\u00A0میلیون')
+      /* Below a thousand there is no unit and no separator gymnastics. */
+      expect(compactTick(950)).toBe('۹۵۰')
+      expect(compactTick(0)).toBe('۰')
+   })
+})

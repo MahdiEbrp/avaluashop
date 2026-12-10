@@ -1,4 +1,4 @@
-import { Heading } from '@/components/admin/ui/heading'
+import { AdminPageHeader } from '@/components/admin/shared/page-header'
 import { Separator } from '@/components/admin/ui/separator'
 import prisma from '@/lib/prisma'
 import { getTranslations } from 'next-intl/server'
@@ -28,7 +28,7 @@ export default async function PaymentPage({
    if (!payment) {
       return (
          <div className="block space-y-4 my-6">
-            <Heading title={t('detailTitle')} description={t('notFoundDesc')} />
+            <AdminPageHeader title={t('detailTitle')} description={t('notFoundDesc')} />
             <Separator />
          </div>
       )
@@ -36,7 +36,7 @@ export default async function PaymentPage({
 
    return (
       <div className="block space-y-4 my-6">
-         <Heading title={t('detailTitle')} description={t('detailDesc')} />
+         <AdminPageHeader title={t('detailTitle')} description={t('detailDesc')} />
          <Separator />
       </div>
    )
