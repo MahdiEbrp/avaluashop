@@ -67,6 +67,31 @@ describe('/api/admin/attributes', () => {
       )
    })
 
+   it('flattens the category titles onto each row', async () => {
+      prismaMock.attributeDefinition.findMany.mockResolvedValue([
+         {
+            id: 'attr-1',
+            name: 'اندازه صفحه',
+            categories: [
+               {
+                  categoryId: 'c1',
+                  category: { id: 'c1', title: 'گوشی' },
+               },
+            ],
+         },
+      ])
+
+      const response = await attributesGET(get(ADMIN))
+
+      /* The client renders one label per row; walking `link.category.title`
+         itself would be a nested shape for a single string. */
+      expect(await response.json()).toEqual([
+         expect.objectContaining({
+            categoryLabels: [{ categoryId: 'c1', title: 'گوشی' }],
+         }),
+      ])
+   })
+
    it('narrows by the attributes effective for the categories', async () => {
       /* `?categoryIds=` is resolved through inheritance, not through a direct
          link: a product in c2 also answers what c1 (its parent) defines. */
@@ -236,6 +261,58 @@ describe('/api/admin/attributes/:id', () => {
             }),
          })
       )
+   })
+
+   it('PATCH moves a definition between sections and the global flag', async () => {
+      prismaMock.attributeDefinition.findUnique
+         .mockResolvedValueOnce({ id: 'attr-1', type: 'TEXT' })
+         .mockResolvedValueOnce({ id: 'attr-1', type: 'TEXT' })
+      prismaMock.attributeGroup.findUnique.mockResolvedValue({ id: 'g1' })
+      prismaMock.attributeDefinition.update.mockResolvedValue({ id: 'attr-1' })
+
+      const response = await attributeDetailPATCH(
+         json({ groupId: 'g1', isGlobal: true }, ADMIN),
+         attrContext()
+      )
+
+      expect(response.status).toBe(200)
+      expect(prismaMock.attributeDefinition.update).toHaveBeenCalledWith(
+         expect.objectContaining({
+            data: expect.objectContaining({ groupId: 'g1', isGlobal: true }),
+         })
+      )
+   })
+
+   it('PATCH clears the section with an explicit null', async () => {
+      prismaMock.attributeDefinition.findUnique
+         .mockResolvedValueOnce({ id: 'attr-1', type: 'TEXT' })
+         .mockResolvedValueOnce({ id: 'attr-1', type: 'TEXT' })
+      prismaMock.attributeDefinition.update.mockResolvedValue({ id: 'attr-1' })
+
+      await attributeDetailPATCH(json({ groupId: null }, ADMIN), attrContext())
+
+      /* `null` is an instruction («سایر مشخصات»), `undefined` is «leave it»:
+         the check is against undefined precisely so this works. */
+      expect(prismaMock.attributeDefinition.update).toHaveBeenCalledWith(
+         expect.objectContaining({
+            data: expect.objectContaining({ groupId: null }),
+         })
+      )
+   })
+
+   it('PATCH answers 422 for a section that does not exist', async () => {
+      prismaMock.attributeDefinition.findUnique
+         .mockResolvedValueOnce({ id: 'attr-1', type: 'TEXT' })
+         .mockResolvedValueOnce({ id: 'attr-1', type: 'TEXT' })
+      prismaMock.attributeGroup.findUnique.mockResolvedValue(null)
+
+      const response = await attributeDetailPATCH(
+         json({ groupId: 'ghost' }, ADMIN),
+         attrContext()
+      )
+
+      expect(response.status).toBe(422)
+      expect(prismaMock.attributeDefinition.update).not.toHaveBeenCalled()
    })
 
    it('PATCH refuses retype while values exist', async () => {

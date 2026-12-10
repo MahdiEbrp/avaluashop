@@ -244,3 +244,42 @@ describe('ATTRIBUTES_PAGE_SIZE', () => {
       expect(ATTRIBUTES_PAGE_SIZE % 5).toBe(0)
    })
 })
+
+describe('the edge cases the list page actually reaches', () => {
+   it('applies a type filter to the query', () => {
+      const where = buildAttributeWhere({
+         ...parseAttributesQuery({}, ATTRIBUTE_TYPES),
+         type: 'COLOR',
+      })
+
+      expect(where.type).toBe('COLOR')
+   })
+
+   it('falls back to the group order for an unrecognised sort', () => {
+      /* The parser only ever emits a known sort; a direct caller (or a future
+         one) gets the same stable order rather than an undefined. */
+      expect(getAttributeOrderBy('nope' as never)).toEqual([
+         { groupId: 'asc' },
+         { name: 'asc' },
+      ])
+   })
+
+   it('keeps a known sort instead of falling back to the default', () => {
+      const query = parseAttributesQuery({ sort: 'usage' }, ATTRIBUTE_TYPES)
+
+      expect(query.sort).toBe('usage')
+   })
+
+   it('carries a type and a sort into the page link', () => {
+      const url = buildAttributesPageUrl({
+         q: undefined,
+         type: 'COLOR',
+         group: undefined,
+         status: 'all',
+         sort: 'name',
+         page: 1,
+      })
+
+      expect(url).toBe('/admin/attributes?type=COLOR&sort=name')
+   })
+})
