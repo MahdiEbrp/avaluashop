@@ -34,11 +34,23 @@ const SCHEMA = `
    );
 `
 
+/**
+ * One instance for the file, reset per case.
+ *
+ * A fresh `PGlite.create()` costs ~1.5 s, and six tests spent most of their
+ * time booting rather than asserting. Dropping the schema between cases gives
+ * the same isolation for a fraction of the cost — which matters because the
+ * suite runs with coverage on CI, where every second of setup is doubled.
+ */
+let shared: PGlite | null = null
+
 async function withDatabase(
    rows: { users: (string | null)[][]; owners: (string | null)[][] },
    run: (db: PGlite) => Promise<void>
 ) {
-   const db = await PGlite.create()
+   shared ??= await PGlite.create()
+   const db = shared
+   await db.exec('DROP SCHEMA public CASCADE; CREATE SCHEMA public;')
    try {
       await db.exec(SCHEMA)
       for (const [id, email, phone] of rows.users) {
@@ -57,9 +69,19 @@ async function withDatabase(
       }
       await run(db)
    } finally {
-      await db.close()
+      /* Shared; the next call resets it. */
    }
 }
+
+/* Booting in-process PostgreSQL unpacks a wasm build: a few hundred ms on a
+   laptop, several seconds on a cold CI runner that is also writing coverage.
+   The default 20 s is for application code, not for starting a database. */
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 })
+
+afterAll(async () => {
+   await shared?.close()
+   shared = null
+})
 
 describe('owner/user collision audit', () => {
    it('reports nothing when no address is shared', async () => {
@@ -128,12 +150,12 @@ describe('owner/user collision audit', () => {
          expect(await tablePresence(db)).toEqual({ has_owner: true, has_user: true })
       })
 
-      const empty = await PGlite.create()
-      try {
-         expect(await tablePresence(empty)).toEqual({ has_owner: false, has_user: false })
-      } finally {
-         await empty.close()
-      }
+      /* The same instance, with nothing in it: `tablePresence` must not read a
+         dropped table as "no collision", and a second boot is 1.5 s for no
+         isolation the schema reset does not already give. */
+      shared ??= await PGlite.create()
+      await shared.exec('DROP SCHEMA public CASCADE; CREATE SCHEMA public;')
+      expect(await tablePresence(shared)).toEqual({ has_owner: false, has_user: false })
    })
 
    it('renders a report an operator can act on', () => {

@@ -88,8 +88,25 @@ async function migrate(db: PGlite) {
    for (const statement of splitStatements(SQL)) await db.exec(statement)
 }
 
+/**
+ * One PostgreSQL instance for the whole file, reset per test.
+ *
+ * Creating an instance costs about 1.5 s (it unpacks a wasm build), and with
+ * nine tests that was 13 s of setup in a suite whose per-test timeout is 20 s —
+ * fine on a laptop, too close on a CI runner that is also writing coverage.
+ * `DROP SCHEMA public CASCADE` is cheaper than a second boot and gives the same
+ * clean slate.
+ */
+let shared: PGlite | null = null
+
+async function instance() {
+   shared ??= await PGlite.create()
+   return shared
+}
+
 async function fresh() {
-   const db = await PGlite.create()
+   const db = await instance()
+   await db.exec('DROP SCHEMA public CASCADE; CREATE SCHEMA public;')
    await db.exec(SCHEMA)
    return db
 }
@@ -100,6 +117,25 @@ async function tables(db: PGlite) {
    )
    return rows.map((row) => row.table_name)
 }
+
+/* Booting in-process PostgreSQL unpacks a wasm build: a few hundred ms on a
+   laptop, several seconds on a cold CI runner that is also writing coverage.
+   The default 20 s is for application code, not for starting a database. */
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 })
+
+beforeAll(async () => {
+   await instance()
+}, 60_000)
+
+/* Booting in-process PostgreSQL unpacks a wasm build: a few hundred ms on a
+   laptop, several seconds on a cold CI runner that is also writing coverage.
+   The default 20 s is for application code, not for starting a database. */
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 })
+
+afterAll(async () => {
+   await shared?.close()
+   shared = null
+})
 
 beforeEach(() => {
    vi.clearAllMocks()
@@ -150,7 +186,7 @@ describe('merge-owner-into-user migration', () => {
          ])
          expect(await tables(db)).not.toContain('Owner')
       } finally {
-         await db.close()
+         /* The instance is shared; `fresh()` resets it. */
       }
    })
 
@@ -181,7 +217,7 @@ describe('merge-owner-into-user migration', () => {
          )
          expect(admins.rows).toEqual([{ userId: 'owner-1' }])
       } finally {
-         await db.close()
+         /* The instance is shared; `fresh()` resets it. */
       }
    })
 
@@ -207,7 +243,7 @@ describe('merge-owner-into-user migration', () => {
          ])
          expect(rows.every((row) => row.isSystem)).toBe(true)
       } finally {
-         await db.close()
+         /* The instance is shared; `fresh()` resets it. */
       }
    })
 
@@ -225,7 +261,7 @@ describe('merge-owner-into-user migration', () => {
          )
          expect(rows).toEqual([{ primaryOwnerId: 'first' }])
       } finally {
-         await db.close()
+         /* The instance is shared; `fresh()` resets it. */
       }
    })
 
@@ -245,7 +281,7 @@ describe('merge-owner-into-user migration', () => {
          expect(users.rows[0]).toEqual({ n: 1 })
          expect(owners.rows[0]).toEqual({ n: 1 })
       } finally {
-         await db.close()
+         /* The instance is shared; `fresh()` resets it. */
       }
    })
 
@@ -260,7 +296,7 @@ describe('merge-owner-into-user migration', () => {
          const users = await db.query(`SELECT count(*)::int AS n FROM "User"`)
          expect(users.rows[0]).toEqual({ n: 1 })
       } finally {
-         await db.close()
+         /* The instance is shared; `fresh()` resets it. */
       }
    })
 
@@ -279,7 +315,7 @@ describe('merge-owner-into-user migration', () => {
          )
          expect(rows).toEqual([{ passwordHash: null, passwordResetHash: null }])
       } finally {
-         await db.close()
+         /* The instance is shared; `fresh()` resets it. */
       }
    })
 })
