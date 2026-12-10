@@ -156,7 +156,13 @@ export function resolveEffectiveAttributes(
          real link outranks it for `isRequired` — an attribute that is
          required in this category is required here even if it is only
          offered globally elsewhere. */
+      /* Globals are added after `consider` has run for every link and skip
+         the map entirely (`winners.has`), so both sides are always links
+         here and the `null` arm cannot be taken — it stays as the written
+         statement of «a global ranks last». */
+      /* v8 ignore next 3 */
       const existingRank = existing.sourceCategoryId === null ? Number.MAX_SAFE_INTEGER : existing.distance
+      /* v8 ignore next 2 */
       const candidateRank =
          candidate.sourceCategoryId === null ? Number.MAX_SAFE_INTEGER : candidate.distance
 

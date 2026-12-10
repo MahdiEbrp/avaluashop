@@ -560,6 +560,89 @@ describe('StepSpecs — required gate', () => {
       )
    })
 
+   it('names the category an attribute was inherited from', async () => {
+      /* Linked to «موبایل» only, while the product sits in «لپ‌تاپ»: the row
+         came in through the category tree, and the badge says so. */
+      stubAttributes([
+         definition({
+            name: 'گارانتی',
+            categories: [{ categoryId: 'c-mobile', isRequired: false }],
+            categoryLabels: [{ categoryId: 'c-mobile', title: 'موبایل' }],
+         }),
+      ])
+
+      render(<Harness defaults={{ categoryIds: ['c-laptop'] }} />)
+
+      expect(await screen.findByText('از دستهٔ موبایل')).toBeInTheDocument()
+   })
+
+   it('shows no badge for an attribute linked to no category at all', async () => {
+      /* It reached the step through some path that left `categories` empty;
+         there is no category to name, so the row is plain. */
+      stubAttributes([
+         definition({ name: 'جنس', categories: [], categoryLabels: [] }),
+      ])
+
+      render(<Harness defaults={{ categoryIds: ['c1'] }} />)
+
+      expect(await screen.findByText('جنس')).toBeInTheDocument()
+      expect(screen.queryByText(/از دستهٔ/)).not.toBeInTheDocument()
+   })
+
+   it('shows no badge when the server sent no labels', async () => {
+      stubAttributes([
+         definition({
+            name: 'گارانتی',
+            categories: [{ categoryId: 'c-other', isRequired: false }],
+            categoryLabels: undefined,
+         }),
+      ])
+
+      render(<Harness defaults={{ categoryIds: ['c1'] }} />)
+
+      expect(await screen.findByText('گارانتی')).toBeInTheDocument()
+      expect(screen.queryByText(/از دستهٔ/)).not.toBeInTheDocument()
+   })
+
+   it('names the first label outside the product’s categories', async () => {
+      /* Two inherited categories, neither of them the product's own: the
+         badge names the first, and never an own category even when it is
+         present in the label list. */
+      stubAttributes([
+         definition({
+            name: 'گارانتی',
+            categories: [
+               { categoryId: 'c-mobile', isRequired: false },
+               { categoryId: 'c-tablet', isRequired: false },
+            ],
+            categoryLabels: [
+               { categoryId: 'c-laptop', title: 'لپ‌تاپ' },
+               { categoryId: 'c-mobile', title: 'موبایل' },
+               { categoryId: 'c-tablet', title: 'تبلت' },
+            ],
+         }),
+      ])
+
+      render(<Harness defaults={{ categoryIds: ['c-laptop'] }} />)
+
+      expect(await screen.findByText('از دستهٔ موبایل')).toBeInTheDocument()
+      expect(screen.queryByText('از دستهٔ لپ‌تاپ')).not.toBeInTheDocument()
+   })
+
+   it('shows no inheritance badge for a global or a direct link', async () => {
+      /* A global belongs to no one category, and a direct link needs no
+         explanation — a badge on either would be noise. */
+      stubAttributes([
+         definition({ id: 'd-global', name: 'برند', isGlobal: true }),
+         definition({ id: 'd-direct', name: 'جنس' }),
+      ])
+
+      render(<Harness defaults={{ categoryIds: ['c1'] }} />)
+
+      expect(await screen.findByText('برند')).toBeInTheDocument()
+      expect(screen.queryByText(/از دستهٔ/)).not.toBeInTheDocument()
+   })
+
    it('stays quiet for an optional definition', async () => {
       stubAttributes([definition()])
 

@@ -57,6 +57,20 @@ describe('AttributeTable', () => {
       expect(screen.getByText('—')).toBeInTheDocument()
    })
 
+   it('falls back to the text label for a type it does not know', () => {
+      /* `type` is a plain string in this row shape, so a row added before the
+         label map knew about it must still render something, not «undefined». */
+      render(
+         <AttributeTable
+            data={[
+               { ...attributes[0], id: 'a3', type: 'RICH_TEXT' },
+            ]}
+         />
+      )
+
+      expect(screen.getByText('متن (اینچ)')).toBeInTheDocument()
+   })
+
    it('marks an ungrouped attribute as «بدون بخش»', () => {
       render(<AttributeTable data={attributes} />)
 

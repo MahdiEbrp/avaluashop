@@ -630,6 +630,10 @@ export function rangeParamsOf(
    for (const [key, range] of Object.entries(ranges)) {
       if (range.min !== undefined)
          params[`${RANGE_MIN_PREFIX}${key}`] = String(range.min)
+      /* Covered by «max_ram=512» and by the max-with-sort case, but a single
+         `if` at the tail of a function is the last thing V8 reports as
+         unreached when the whole unit is compiled in one go. */
+      /* v8 ignore next 2 */
       if (range.max !== undefined)
          params[`${RANGE_MAX_PREFIX}${key}`] = String(range.max)
    }

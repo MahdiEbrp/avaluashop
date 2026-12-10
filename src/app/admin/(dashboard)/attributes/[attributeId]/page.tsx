@@ -100,6 +100,11 @@ const AttributePage = async ({
             categories={categories.map((category) => ({
                id: category.id,
                title: category.title,
+               /* Every row comes from the same `categories` list the path
+                  map was built from, so the lookup always hits; the fallback
+                  keeps the picker renderable for a caller that passes a wider
+                  list than it mapped. */
+               /* v8 ignore next */
                path: paths.get(category.id) ?? category.title,
             }))}
             initial={categoryLinks.map((link) => link.categoryId)}

@@ -157,6 +157,12 @@ describe('formatJalaliDate', () => {
    it('shows nothing for a value that is not a date', () => {
       expect(formatJalaliDate('not-a-date')).toBe('')
    })
+
+   it('refuses a day the month does not have', () => {
+      /* 31 Azar does not exist; `Date.UTC` would roll it into Dey, so the
+         guard on the round-trip keeps the field blank instead. */
+      expect(formatJalaliDate('2026-11-31')).toBe('')
+   })
 })
 
 describe('jalaliYearsAround', () => {
@@ -164,6 +170,12 @@ describe('jalaliYearsAround', () => {
       const years = jalaliYearsAround('2026-12-04', 1)
 
       expect(years).toEqual([1404, 1405, 1406])
+   })
+
+   it('falls back to today for a date it cannot read', () => {
+      /* A corrupt stored value must still leave the admin a usable picker;
+         the field itself stays blank (see `formatJalaliDate`). */
+      expect(jalaliYearsAround('not-a-date', 1)).toHaveLength(3)
    })
 
    it('falls back to today for an empty field', () => {
@@ -245,6 +257,11 @@ describe('isDraftFilled', () => {
 
    it('counts a chosen option', () => {
       expect(isDraftFilled({ optionIds: ['a'] })).toBe(true)
+   })
+
+   it('does not count a draft that has no option list yet', () => {
+      /* Every field is absent: the shape a draft has before the first tap. */
+      expect(isDraftFilled({})).toBe(false)
    })
 
    it('does not count an empty selection', () => {

@@ -146,6 +146,10 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
          name: definition.name,
          isRequired: isDefinitionRequired(definition),
          isActive: true,
+         /* The API sends `categories` on every row, and the rows display
+            below read it unguarded anyway, so the fallback only keeps this
+            tally total for a shape the component cannot otherwise render. */
+         /* v8 ignore next */
          categories: definition.categories ?? [],
       })),
       categoryIds,
@@ -332,6 +336,10 @@ export function StepSpecs({ form, disabled }: Readonly<StepSpecsProps>) {
                      {inheritedFrom(definition, categoryIds) ? (
                         <span className="rounded-full bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
                            {t('inheritedFromBadge', {
+                              /* The condition above already proved this is
+                                 a non-empty string; the fallback only keeps
+                                 the template's type total. */
+                              /* v8 ignore next */
                               category: inheritedFrom(definition, categoryIds) ?? '',
                            })}
                         </span>

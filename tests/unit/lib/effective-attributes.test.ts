@@ -84,6 +84,16 @@ describe('categoryDistances', () => {
       expect(distances.get('mobile')).toBe(0)
    })
 
+   it('improves a distance a previous walk left too large', () => {
+      /* ['samsung','galaxy'] visits samsung at 0 first (which sets galaxy to
+         1 on the way up), then galaxy at 0 — the second walk must correct it
+         rather than stop at the known row. */
+      const distances = categoryDistances(['samsung', 'galaxy'], NODES)
+
+      expect(distances.get('galaxy')).toBe(0)
+      expect(distances.get('samsung')).toBe(0)
+   })
+
    it('does not loop on a cycle', () => {
       const cyclic: CategoryNode[] = [
          { id: 'a', parentId: 'b' },
@@ -139,6 +149,18 @@ describe('resolveEffectiveAttributes', () => {
 
       expect(resolved.map((row) => row.id)).toEqual(['g-brand'])
       expect(resolved[0].sourceCategoryId).toBeNull()
+   })
+
+   it('drops an inactive global and a category entry listed as global', () => {
+      /* `globals` is the active global set from the caller, but a stale row
+         can still arrive: an archived one is not offered anywhere, and a row
+         that is not flagged global must not be smuggled in this way. */
+      const resolved = resolveEffectiveAttributes(['galaxy'], NODES, [], [
+         global({ id: 'archived', isActive: false }),
+         global({ id: 'not-global', isGlobal: false }),
+      ])
+
+      expect(resolved).toEqual([])
    })
 
    it('keeps the nearest category’s isRequired on a conflict', () => {
@@ -218,6 +240,23 @@ describe('resolveEffectiveAttributes', () => {
       expect(resolved.map((row) => row.id)).toEqual(['live'])
    })
 
+   it('breaks a tie by sortOrder when two categories sit at the same distance', () => {
+      /* Same attribute, same distance, different order: the smaller number is
+         the section's intended position, so it wins. */
+      const resolved = resolveEffectiveAttributes(
+         ['mobile'],
+         NODES,
+         [
+            link({ categoryId: 'mobile', attributeId: 'a1', sortOrder: 5 }),
+            link({ categoryId: 'mobile', attributeId: 'a1', sortOrder: 2 }),
+         ],
+         []
+      )
+
+      expect(resolved).toHaveLength(1)
+      expect(resolved[0].sortOrder).toBe(2)
+   })
+
    it('prefers a real link over the global entry for the same attribute', () => {
       const resolved = resolveEffectiveAttributes(
          ['galaxy'],
@@ -260,6 +299,48 @@ describe('resolveEffectiveAttributes', () => {
       )
 
       expect(resolved.map((row) => row.id)).toEqual(['early', 'late'])
+   })
+
+   it('orders two attributes of one category by name as the last resort', () => {
+      /* Same section, same distance: nothing left but the label, and it is
+         compared in Persian collation, not by code point. */
+      const resolved = resolveEffectiveAttributes(
+         ['mobile'],
+         NODES,
+         [
+            link({
+               categoryId: 'mobile',
+               attributeId: 'b',
+               sortOrder: 0,
+               attribute: { name: 'ب' } as never,
+            }),
+            link({
+               categoryId: 'mobile',
+               attributeId: 'a',
+               sortOrder: 0,
+               attribute: { name: 'آ' } as never,
+            }),
+         ],
+         []
+      )
+
+      expect(resolved.map((row) => row.name)).toEqual(['آ', 'ب'])
+   })
+
+   it('lets a link and a global that share an attribute rank a global last', () => {
+      /* The same definition arrives twice — once as a real link and once in
+         the global list. The link is the more specific answer, so the global
+         must lose the comparison even though both are «current». */
+      const resolved = resolveEffectiveAttributes(
+         ['galaxy'],
+         NODES,
+         [link({ categoryId: 'mobile', attributeId: 'a1', isRequired: true })],
+         [global({ id: 'a1' })]
+      )
+
+      expect(resolved).toHaveLength(1)
+      expect(resolved[0].sourceCategoryId).toBe('mobile')
+      expect(resolved[0].isRequired).toBe(true)
    })
 
    it('returns nothing when no category reaches a link', () => {

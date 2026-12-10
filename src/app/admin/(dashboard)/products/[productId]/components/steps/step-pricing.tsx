@@ -162,6 +162,7 @@ export function StepPricing({ form, disabled }: Readonly<StepPricingProps>) {
                      <FormControl>
                         <Checkbox
                            checked={field.value}
+                           disabled={disabled}
                            onCheckedChange={field.onChange}
                         />
                      </FormControl>
@@ -180,6 +181,7 @@ export function StepPricing({ form, disabled }: Readonly<StepPricingProps>) {
                      <FormControl>
                         <Checkbox
                            checked={field.value}
+                           disabled={disabled}
                            onCheckedChange={field.onChange}
                         />
                      </FormControl>
@@ -200,6 +202,7 @@ export function StepPricing({ form, disabled }: Readonly<StepPricingProps>) {
                      <FormControl>
                         <Checkbox
                            checked={field.value}
+                           disabled={disabled}
                            onCheckedChange={field.onChange}
                         />
                      </FormControl>

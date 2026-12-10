@@ -158,6 +158,32 @@ describe('JalaliDateField', () => {
       expect(screen.getByLabelText('روز')).not.toHaveValue('31')
    })
 
+   it('keeps a year picked on an empty field', async () => {
+      const user = userEvent.setup()
+      render(<DateHarness />)
+
+      await user.selectOptions(screen.getByLabelText('سال'), '1405')
+
+      /* The field is controlled by the *committed* ISO value, which cannot
+         exist until month and day are set. Without the partial-date state the
+         year would snap back to empty and the date could not be entered at
+         all. */
+      expect(screen.getByLabelText('سال')).toHaveValue('1405')
+      expect(screen.getByTestId('iso')).toHaveTextContent('')
+   })
+
+   it('keeps a month picked on an empty field', async () => {
+      const user = userEvent.setup()
+      render(<DateHarness />)
+
+      /* The same partial-date path, entered from the month instead of the
+         year — every one of the three boxes must hold its own pick. */
+      await user.selectOptions(screen.getByLabelText('ماه'), '9')
+
+      expect(screen.getByLabelText('ماه')).toHaveValue('9')
+      expect(screen.getByTestId('iso')).toHaveTextContent('')
+   })
+
    it('labels every control for a screen reader', () => {
       render(<DateHarness />)
 

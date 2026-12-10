@@ -84,6 +84,54 @@ describe('attributes list page', () => {
       expect(screen.getByText('صفحهٔ ۱ از ۱')).toBeInTheDocument()
    })
 
+   it('works when Next passes no search params object at all', async () => {
+      /* `searchParams` is optional and absent on a bare `/admin/attributes`
+         render in some Next versions; the default argument has to stand. */
+      counts()
+      prismaMock.attributeDefinition.findMany.mockResolvedValue([definition])
+      prismaMock.attributeGroup.findMany.mockResolvedValue([group])
+
+      render(await AttributesPage())
+
+      expect(screen.getByText('وزن')).toBeInTheDocument()
+   })
+
+   it('hides the pager when no attribute matches', async () => {
+      prismaMock.attributeDefinition.count
+         .mockResolvedValueOnce(0)
+         .mockResolvedValueOnce(0)
+         .mockResolvedValueOnce(0)
+         .mockResolvedValueOnce(0)
+         .mockResolvedValueOnce(0)
+      prismaMock.attributeDefinition.findMany.mockResolvedValue([])
+      prismaMock.attributeGroup.findMany.mockResolvedValue([])
+
+      render(await AttributesPage({ searchParams: Promise.resolve({}) }))
+
+      /* Nothing to page through, so the line would read «صفحهٔ ۱ از ۰». */
+      expect(screen.queryByText(/^صفحهٔ \d+ از \d+$/)).not.toBeInTheDocument()
+   })
+
+   it('shows the previous link once the reader is past page one', async () => {
+      prismaMock.attributeDefinition.count
+         .mockResolvedValueOnce(40)
+         .mockResolvedValueOnce(40)
+         .mockResolvedValueOnce(40)
+         .mockResolvedValueOnce(0)
+         .mockResolvedValueOnce(40)
+      prismaMock.attributeDefinition.findMany.mockResolvedValue([definition])
+      prismaMock.attributeGroup.findMany.mockResolvedValue([group])
+
+      render(
+         await AttributesPage({ searchParams: Promise.resolve({ page: '2' }) })
+      )
+
+      expect(screen.getByRole('link', { name: 'قبلی' })).toHaveAttribute(
+         'href',
+         '/admin/attributes'
+      )
+   })
+
    it('shows a next-page link only when there is another page', async () => {
       /* Nine filtered rows over a page size of ten still fits, so this pins
          the boundary: the link appears at the page size, not at "many". */
@@ -289,6 +337,51 @@ describe('category detail page', () => {
       expect(screen.getByText('ویژگی‌های این دسته')).toBeInTheDocument()
       expect(screen.getByRole('listitem')).toHaveTextContent('وزن')
       expect(screen.getByRole('checkbox', { name: 'الزامی' })).toBeChecked()
+   })
+
+   it('offers an attribute that belongs to no section', async () => {
+      prismaMock.category.findUnique.mockResolvedValue({
+         id: 'c1',
+         title: 'موبایل',
+         description: null,
+         image: null,
+         parentId: null,
+         sortOrder: 0,
+         isActive: true,
+         _count: { products: 2 },
+      })
+      prismaMock.category.findMany.mockResolvedValue([])
+      prismaMock.attributeDefinition.findMany.mockResolvedValue([
+         { ...definition, group: null },
+      ])
+      prismaMock.categoryAttribute.findMany.mockResolvedValue([
+         { attributeId: 'd1', isRequired: false, sortOrder: 0 },
+      ])
+
+      render(
+         await CategoryDetailPage({
+            params: Promise.resolve({ categoryId: 'c1' }),
+         })
+      )
+
+      /* A linked attribute with no section renders its name and nothing
+         where the group line would be — the row is still usable. */
+      expect(screen.getByRole('listitem')).toHaveTextContent('وزن')
+      expect(screen.getByRole('listitem').textContent).not.toContain(
+         'مشخصات کلی'
+      )
+   })
+
+   it('404s for a category that no longer exists', async () => {
+      prismaMock.category.findUnique.mockResolvedValue(null)
+      prismaMock.category.findMany.mockResolvedValue([])
+      prismaMock.attributeDefinition.findMany.mockResolvedValue([])
+      prismaMock.categoryAttribute.findMany.mockResolvedValue([])
+
+      await expect(
+         CategoryDetailPage({ params: Promise.resolve({ categoryId: 'gone' }) })
+      ).rejects.toThrow()
+      expect(notFound).toHaveBeenCalled()
    })
 })
 

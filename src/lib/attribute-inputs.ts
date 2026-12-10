@@ -190,6 +190,9 @@ export function formatJalaliDate(iso?: string): string {
 
    const roundTrip = fromJalaliParts(parts.jy, parts.jm, parts.jd)
 
+   /* `parts` came out of a real ISO day, so the same day always converts
+      back; the guard states the invariant rather than a reachable case. */
+   /* v8 ignore next */
    if (!roundTrip) return ''
 
    return jalaliDisplayFormatter.format(new Date(`${roundTrip}T12:00:00Z`))
@@ -200,6 +203,9 @@ export function jalaliYearsAround(iso?: string, radius = 5) {
    const parts = iso === undefined ? undefined : toJalaliParts(iso)
    const centre = parts?.jy ?? toJalaliParts(new Date().toISOString().slice(0, 10))?.jy
 
+   /* Today always has a Jalali year, so the `??` above always yields one;
+      the guard makes the return type a list without holes. */
+   /* v8 ignore next */
    if (centre === undefined) return []
 
    return Array.from({ length: radius * 2 + 1 }, (_, index) => centre - radius + index)

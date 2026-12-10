@@ -69,6 +69,27 @@ describe('storefront attribute facets', () => {
       prismaMock.category.findMany.mockResolvedValue([
          { id: 'cat-bags', parentId: null },
       ])
+      /* One link on the category: the resolver has to walk the tree and
+         answer with ids, which is the path the facet scope is built from. */
+      prismaMock.categoryAttribute.findMany.mockResolvedValue([
+         {
+            categoryId: 'cat-bags',
+            attributeId: 'def-rang',
+            attribute: {
+               id: 'def-rang',
+               name: 'رنگ',
+               key: 'rang',
+               type: 'SINGLE_SELECT',
+               unit: null,
+               isActive: true,
+               isGlobal: false,
+               isFilterable: true,
+               isRequired: false,
+               showOnProductPage: true,
+               groupId: null,
+            },
+         },
+      ])
 
       render(
          await ProductsPage({
@@ -398,5 +419,213 @@ describe('storefront numeric range facets', () => {
       expect(prismaMock.product.count).toHaveBeenCalledWith({
          where: expect.not.objectContaining({ AND: expect.anything() }),
       })
+   })
+
+   it('renders the cards and asks for their ratings in one query', async () => {
+      /* A listing with rows is the only path that reaches the card render and
+         the batched rating lookup — an empty page exercises neither. */
+      prismaMock.product.count.mockResolvedValue(2)
+      prismaMock.product.findMany.mockResolvedValue([
+         {
+            id: 'p1',
+            title: 'کیف چرمی',
+            description: 'کیف دستی',
+            price: 1_200_000,
+            discount: 200_000,
+            stock: 4,
+            images: ['/bag.png'],
+            isAvailable: true,
+            isFeatured: false,
+            isFastDelivery: true,
+            isPhysical: true,
+            keywords: [],
+            categories: [{ id: 'c1', title: 'کیف' }],
+            brand: { id: 'b1', title: 'آوالو' },
+            orders: [],
+            brandId: 'b1',
+            _count: { orders: 0 },
+            createdAt: new Date('2026-01-02'),
+         },
+         {
+            id: 'p2',
+            title: 'کیف پارچه‌ای',
+            description: 'کیف روزمره',
+            price: 800_000,
+            discount: 0,
+            stock: 0,
+            images: [],
+            isAvailable: false,
+            isFeatured: true,
+            isFastDelivery: false,
+            isPhysical: true,
+            keywords: [],
+            categories: [],
+            brand: null,
+            orders: [{}],
+            brandId: null,
+            _count: { orders: 3 },
+            createdAt: new Date('2026-01-01'),
+         },
+      ])
+      prismaMock.productReview.groupBy.mockResolvedValue([])
+
+      render(await ProductsPage({ searchParams: Promise.resolve({}) }))
+
+      expect(screen.getByText('کیف چرمی')).toBeInTheDocument()
+      expect(screen.getByText('کیف پارچه‌ای')).toBeInTheDocument()
+      /* One grouped query for the whole page, not one per card. */
+      expect(prismaMock.productReview.groupBy).toHaveBeenCalledTimes(1)
+      expect(prismaMock.productReview.groupBy.mock.calls[0][0].where).toEqual({
+         productId: { in: ['p1', 'p2'] },
+      })
+   })
+
+   it('narrows by brand and availability and repeats them in the filter form', async () => {
+      prismaMock.product.count.mockResolvedValue(0)
+      prismaMock.product.findMany.mockResolvedValue([])
+
+      render(
+         await ProductsPage({
+            searchParams: Promise.resolve({
+               brand: 'آوالو',
+               isAvailable: 'true',
+               /* Not a number: the page falls back to 1 rather than NaN. */
+               page: 'abc',
+            }),
+         })
+      )
+
+      expect(prismaMock.product.findMany.mock.calls[0][0].where).toEqual(
+         expect.objectContaining({
+            isAvailable: true,
+            brand: { is: { title: 'آوالو' } },
+         })
+      )
+      expect(prismaMock.product.findMany.mock.calls[0][0].skip).toBe(0)
+      /* The filter form has to carry both back, or applying a facet drops
+         them from the URL. */
+      expect(
+         document.querySelector('input[name="brand"]')
+      ).toHaveValue('آوالو')
+      expect(
+         document.querySelector('input[name="isAvailable"]')
+      ).toHaveValue('true')
+   })
+
+   it('sorts by the most expensive first', async () => {
+      prismaMock.product.count.mockResolvedValue(1)
+      prismaMock.product.findMany.mockResolvedValue([])
+
+      await ProductsPage({
+         searchParams: Promise.resolve({ sort: 'most_expensive' }),
+      })
+
+      /* Price descending alone — the default «ویژه، سپس تازه‌ترین» tie-break
+         would make the order dependent on the featured flag. */
+      expect(prismaMock.product.findMany).toHaveBeenCalledWith(
+         expect.objectContaining({ orderBy: { price: 'desc' } })
+      )
+   })
+
+   it('sorts by the cheapest first', async () => {
+      prismaMock.product.count.mockResolvedValue(1)
+      prismaMock.product.findMany.mockResolvedValue([])
+
+      await ProductsPage({
+         searchParams: Promise.resolve({ sort: 'least_expensive' }),
+      })
+
+      expect(prismaMock.product.findMany).toHaveBeenCalledWith(
+         expect.objectContaining({ orderBy: { price: 'asc' } })
+      )
+   })
+
+   it('shows a disabled «بعدی» on the last page', async () => {
+      /* Thirteen results over a page of twelve: two pages, and we are on the
+         second — the control is a span so it cannot be clicked into an empty
+         list, but the pager itself still renders. */
+      prismaMock.product.count.mockResolvedValue(13)
+      prismaMock.product.findMany.mockResolvedValue([])
+
+      render(
+         await ProductsPage({ searchParams: Promise.resolve({ page: '2' }) })
+      )
+
+      expect(
+         screen.queryByRole('link', { name: 'بعدی' })
+      ).not.toBeInTheDocument()
+      expect(screen.getByText('بعدی')).toHaveAttribute('aria-disabled', 'true')
+      expect(screen.getByRole('link', { name: 'قبلی' })).toBeInTheDocument()
+   })
+
+   it('works when Next passes no search params object at all', async () => {
+      prismaMock.product.count.mockResolvedValue(0)
+      prismaMock.product.findMany.mockResolvedValue([])
+
+      render(
+         await ProductsPage({
+            searchParams: Promise.resolve(undefined),
+         } as never)
+      )
+
+      expect(prismaMock.product.count).toHaveBeenCalled()
+   })
+
+   it('opens the facets named in an expanded query parameter', async () => {
+      /* «بیشتر» writes `?facets=rang`; the page has to read it back or every
+         render would collapse the list the shopper just opened. */
+      prismaMock.product.count.mockResolvedValue(0)
+      prismaMock.product.findMany.mockResolvedValue([])
+      prismaMock.attributeDefinition.findMany.mockResolvedValue([
+         { id: 'def-rang' },
+      ])
+      prismaMock.productAttributeValue.findMany.mockResolvedValue(
+         Array.from({ length: 8 }, (_, index) => ({
+            productId: `p${index}`,
+            valueBoolean: null,
+            definition: {
+               id: 'def-rang',
+               key: 'rang',
+               name: 'رنگ',
+               type: 'SINGLE_SELECT',
+            },
+            option: {
+               id: `opt-${index}`,
+               value: `v${index}`,
+               label: `رنگ ${index}`,
+               colorCode: null,
+            },
+         }))
+      )
+
+      render(
+         await ProductsPage({
+            searchParams: Promise.resolve({ facets: 'rang' }),
+         })
+      )
+
+      const panel = within(screen.getByTestId('listing-filters'))
+
+      /* Open: all eight values are offered, not the collapsed six. */
+      expect(panel.getByText('رنگ 7')).toBeInTheDocument()
+      expect(panel.getByText('رنگ 5')).toBeInTheDocument()
+      expect(panel.getByText('کمتر')).toBeInTheDocument()
+   })
+
+   it('treats a repeated facet parameter as nothing open', async () => {
+      prismaMock.product.count.mockResolvedValue(0)
+      prismaMock.product.findMany.mockResolvedValue([])
+
+      render(
+         await ProductsPage({
+            /* `?facets=a&facets=b` parses to an array, which is not a single
+               key — the page must not pass it into the parser. */
+            searchParams: Promise.resolve({
+               facets: ['rang', 'brand'],
+            } as never),
+         })
+      )
+
+      expect(prismaMock.product.count).toHaveBeenCalled()
    })
 })
