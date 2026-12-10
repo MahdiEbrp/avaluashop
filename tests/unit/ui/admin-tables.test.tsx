@@ -286,7 +286,7 @@ describe('products bulk selection', () => {
    }
 
    it('selects rows and reports the count', async () => {
-      const onBulkAction = vi.fn().mockImplementation(async () => undefined)
+      const onBulkAction = vi.fn().mockReturnValue(Promise.resolve())
       render(
          <ProductsTable
             data={[product, second] as never}
@@ -305,7 +305,7 @@ describe('products bulk selection', () => {
    })
 
    it('sends the selected ids and the action, then clears', async () => {
-      const onBulkAction = vi.fn().mockImplementation(async () => undefined)
+      const onBulkAction = vi.fn().mockReturnValue(Promise.resolve())
       render(
          <ProductsTable
             data={[product, second] as never}
@@ -329,7 +329,7 @@ describe('products bulk selection', () => {
    })
 
    it('selects the whole page from the header, not the whole result set', async () => {
-      const onBulkAction = vi.fn().mockImplementation(async () => undefined)
+      const onBulkAction = vi.fn().mockReturnValue(Promise.resolve())
       render(
          <ProductsTable
             data={[product, second] as never}
