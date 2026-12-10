@@ -102,6 +102,44 @@ describe('lib/attributes — value normalisation', () => {
       expect(normalizeAttributeValue({ definitionId: 'def1' }, definition('NUMBER'))).toEqual([])
    })
 
+   it('parses a number typed on a Persian keyboard', () => {
+      /* The field used to accept `6,4` — a comma an *English* keyboard
+         produces — on a form that only a Persian keyboard fills. `٫` is what
+         the Persian decimal key emits, and it is not `,`, so every decimal
+         typed the normal way was rejected as «عدد نامعتبر». */
+      const number = (value: string) =>
+         normalizeAttributeValue(
+            { definitionId: 'def1', number: value },
+            definition('NUMBER')
+         )[0]
+
+      expect(number('۱۲٫۵')).toMatchObject({ valueNumber: 12.5 })
+      expect(number('۱۲,۵')).toMatchObject({ valueNumber: 12.5 })
+      expect(number('۱۲.۵')).toMatchObject({ valueNumber: 12.5 })
+      expect(number('١٢٫٥')).toMatchObject({ valueNumber: 12.5 })
+      /* Whole numbers, and the thousands separator a Persian keyboard inserts
+         when the field formats as you type. */
+      expect(number('۱۲')).toMatchObject({ valueNumber: 12 })
+      expect(number('۱٬۲۸۰')).toMatchObject({ valueNumber: 1280 })
+   })
+
+   it('still refuses two decimal points', () => {
+      /* The comma fix must not turn a typo into a silent truncation: `12.5.3`
+         is not «12 and a half», it is a wrong number. */
+      expect(() =>
+         normalizeAttributeValue(
+            { definitionId: 'def1', number: '12.5.3' },
+            definition('NUMBER')
+         )
+      ).toThrow(AttributeValueError)
+      expect(() =>
+         normalizeAttributeValue(
+            { definitionId: 'def1', number: '۱۲٫۵٫۳' },
+            definition('NUMBER')
+         )
+      ).toThrow(AttributeValueError)
+   })
+
    it('throws NUMBER_REQUIRED for unparseable numbers', () => {
       expect(() =>
          normalizeAttributeValue(

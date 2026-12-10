@@ -141,5 +141,36 @@
 
 ## R6 — موارد ریز
 
-- [ ] R6.1 T7.2: بدیل `metadataSpecs` در صفحهٔ محصول
-- [ ] R6.2 T6.4: تأیید ارقام فارسی/عربی در فیلد عدد
+- [ ] BLOCKED: R6.1 حذف fallbackِ `metadataSpecs` در صفحهٔ محصول
+
+  **دلیل:** حذف آن پیش‌شرطِ داده دارد، نه کد. تنها راه اثبات اینکه هیچ محصولی
+  دیگر از `metadata` قدیمی رندر نمی‌شود، اجرای
+  `npx tsx scripts/migrate-product-metadata.ts --apply` روی پایگاه‌دادهٔ واقعی
+  است. در این محیط Postgres در دسترس نیست (`ECONNREFUSED` روی ۵۴۳۲)، Docker
+  نصب نیست و `binaries.prisma.sh` هم بلاک است، پس `prisma generate` ممکن نیست.
+  حذف fallback بدون اجرای مهاجرت یعنی محصولاتی که هنوز منتقل نشده‌اند
+  **مشخصاتشان را کامل از دست می‌دهند** — بدتر از نگه‌داشتن fallback.
+
+  **آماده و اثبات‌شده:** منطق مهاجرت (`scripts/product-metadata-rules.ts`) از
+  خود اسکریپت جدا شده و بدون DB تست می‌شود:
+  `tests/unit/lib/migrate-product-metadata.test.ts` — در مجموع ۱۴۶/۱۴۶ سبز.
+  خود اسکریپت idempotent است و `metadata` را پاک نمی‌کند.
+
+  **قدم بعدی برای اپراتور:** اجرای `--dry-run` (پیش‌فرض)، بررسی گزارش، سپس
+  `--apply`، سپس حذف `metadataSpecs` :۷۱ و `legacySpecsFor` :۱۰۶/۱۰۹ در
+  `src/app/(store)/(routes)/products/[productId]/page.tsx`. هشدار `console.warn`
+  در `legacySpecsFor` شمارشِ «چند محصول هنوز منتقل نشده» را می‌دهد — تا وقتی
+  این عدد صفر نشده، حذف fallback نادرست است.
+
+- [x] R6.2 ارقام و ممیز فارسی/عربی در فیلد عددی
+
+  **شواهد:** audit درست دیده بود. `normalizeNumber` در `src/lib/attributes.ts`
+  فقط `replace(',', '.')` داشت و ممیز فارسی `٫` (U+066B) را نمی‌شناخت، پس
+  «۱۲٫۵» → `NaN` → خطای «عدد نامعتبر» روی فرمی که با کیبورد فارسی پر می‌شود.
+  تست موجود فقط `'6,4'` را پوشش می‌داد — یک کامای تولیدشده با کیبورد انگلیسی.
+  اکنون `parseDecimal` اول ارقام را لاتین می‌کند (`toLatinDigits`)، بعد
+  جداکنندهٔ هزارگان `٬` را حذف و `٫`/`,` را به `.` تبدیل می‌کند؛ و بیش از یک
+  ممیز را رد می‌کند تا `12.5.3` به «۱۲ و نیم» تبدیل نشود.
+  تست: `tests/unit/lib/attributes.test.ts` → «parses a number typed on a Persian
+  keyboard» و «still refuses two decimal points» (۴۸/۴۸). با بازگرداندن کد قبلی
+  تست می‌شکند (اثبات شد).
