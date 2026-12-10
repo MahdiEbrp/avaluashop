@@ -3,9 +3,11 @@ import { readFileSync } from 'node:fs'
 import { splitStatements } from '@/../scripts/split-sql.mjs'
 
 /**
- * `prisma/sql/2027-01-05-merge-owner-into-user.sql` is the only file in this
- * repository that destroys a table, and `scripts/vercel-build.sh` applies every
- * file in `prisma/sql/` on *every* deploy. Two things therefore have to be true
+ * `prisma/manual/2027-01-05-merge-owner-into-user.sql` is the only file in this
+ * repository that destroys a table, which is exactly why it does *not* live in
+ * `prisma/sql/`: `scripts/vercel-build.sh` applies every file there on every
+ * deploy, and a destructive migration must not run because someone pushed a
+ * branch. Two things therefore have to be true
  * and are asserted against a real PostgreSQL rather than mocked:
  *
  *   1. running it twice is a no-op the second time, because the second build
@@ -19,7 +21,7 @@ import { splitStatements } from '@/../scripts/split-sql.mjs'
 
 // eslint-disable-next-line security/detect-non-literal-fs-filename -- repo-relative path built from `import.meta.url`
 const SQL = readFileSync(
-   new URL('../../../prisma/sql/2027-01-05-merge-owner-into-user.sql', import.meta.url),
+   new URL('../../../prisma/manual/2027-01-05-merge-owner-into-user.sql', import.meta.url),
    'utf8'
 )
 
@@ -142,6 +144,22 @@ beforeEach(() => {
 })
 
 describe('merge-owner-into-user migration', () => {
+   it('is not in the directory the build applies automatically', () => {
+      /* The build is not the place for a DROP TABLE. `prisma/sql/` is applied
+         by `scripts/vercel-build.sh` on every deploy — including a preview
+         deploy of an unfinished branch. This file has to be run by an operator
+         who has read it. */
+      expect(() =>
+         // eslint-disable-next-line security/detect-non-literal-fs-filename -- asserting the file is absent, repo-relative
+         readFileSync(
+            new URL(
+               '../../../prisma/sql/2027-01-05-merge-owner-into-user.sql',
+               import.meta.url
+            )
+         )
+      ).toThrow()
+   })
+
    it('is a single statement to the applier, guarded by dollar-quotes', () => {
       /* If `split-sql.mjs` split this at an internal semicolon, the applier
          would send PostgreSQL half a block and fail on every deploy. */

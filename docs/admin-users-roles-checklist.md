@@ -162,7 +162,12 @@
 
 ## ۱.۲ مهاجرت SQL — پرخطرترین تسک این سند
 
-- [x] P1.5 `prisma/sql/2027-01-05-merge-owner-into-user.sql`
+- [x] P1.5 `prisma/manual/2027-01-05-merge-owner-into-user.sql`
+
+  **مسیر عوض شد:** ابتدا در `prisma/sql/` بود، ولی `vercel-build.sh` همهٔ
+  آن پوشه را روی **هر دیپلوی** اجرا می‌کند — یعنی یک `DROP TABLE` به‌خاطر باز
+  شدن یک PR اجرا می‌شد. به `prisma/manual/` منتقل شد و یک تست، نبودنش در
+  `prisma/sql/` را تضمین می‌کند. راهنمای اپراتور: `prisma/manual/README.md`.
 
   **نوشته و روی PostgreSQL واقعی (PGlite) آزموده شد** — ۹ تست، شامل هر سه
   شاهدِ لازم: (۱) دو بار اجرا و no-op بودن بار دوم، (۲) تصادم ایمیل →
