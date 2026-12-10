@@ -55,6 +55,10 @@
 
 - [ ] P0.1 شمارش تصادم ایمیل/تلفن بین `Owner` و `User`
 
+  **ابزار ساخته و آزموده شد** (`scripts/audit/owner-user-collisions.mjs`،
+  ۷ تست با PGlite واقعی). اجرا روی کپی دیتابیس واقعی هنوز انجام نشده — بدون
+  `DATABASE_URL` این تسک تیک نمی‌خورد.
+
   **روش:** اسکریپت یک‌بارمصرف `scripts/audit/owner-user-collisions.mjs` (خواندن‌فقط) که دو کوئری می‌زند:
 
   ```sql
@@ -70,7 +74,11 @@
   **چرا:** `User.email` و `User.phone` یکتا هستند. اگر یک `Owner` ایمیلش با یک
   `User` یکی باشد، `INSERT` با `unique_violation` می‌شکند — **در وسط مهاجرت**.
 
-- [ ] P0.2 تأیید اینکه `Owner.id` جایی به‌عنوان FK استفاده نمی‌شود
+- [x] P0.2 تأیید اینکه `Owner.id` جایی به‌عنوان FK استفاده نمی‌شود
+
+  **شواهد:** `grep -n "Owner" prisma/schema.prisma` فقط دو خط برمی‌گرداند:
+  تعریف `model Owner` (۸۲) و یک کامنت (۱۰۸). هیچ مدلی `Owner` را ارجاع نمی‌دهد،
+  پس `DROP TABLE "Owner"` بدون `CASCADE` ممکن است.
 
   **روش:** `grep -rn "ownerId" prisma/schema.prisma` — انتظار: صفر.
   تأیید دوم: `SELECT conname, confrelid::regclass FROM pg_constraint WHERE confrelid = '"Owner"'::regclass;`
