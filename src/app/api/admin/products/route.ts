@@ -1,5 +1,6 @@
 import type { Prisma } from '@/generated/prisma/client'
 import { recordAudit } from '@/lib/audit'
+import { requirePermission, forbidden } from '@/lib/require-permission'
 import { CATALOG_TAG } from '@/lib/catalog'
 import {
    attributeValuesSchema,
@@ -17,7 +18,6 @@ import {
    syncProductAttributeValues,
    syncProductVariants,
 } from '@/lib/product-catalog-sync'
-import { adminId } from '@/lib/require-admin'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
@@ -94,10 +94,6 @@ class RequiredAttributesError extends Error {
    }
 }
 
-function unauthorized() {
-   return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
-}
-
 function invalidProduct() {
    return NextResponse.json({ message: 'INVALID_PRODUCT' }, { status: 400 })
 }
@@ -134,7 +130,7 @@ export function skuConflictResponse() {
 }
 
 export async function GET(req: Request) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'products', 'read'))) return forbidden()
 
    try {
       const { searchParams } = new URL(req.url)
@@ -170,8 +166,8 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-   const admin = adminId(req)
-   if (!admin) return unauthorized()
+   const admin = await requirePermission(req, 'products', 'write')
+   if (!admin) return forbidden()
 
    try {
       const input = productSchema.parse(await req.json())
@@ -253,7 +249,7 @@ export async function POST(req: Request) {
             the record: enough to answer "what did this admin add" without a
             join to a row that may since have changed. */
          await recordAudit(tx, {
-            actorId: admin,
+            actorId: admin.id,
             actorRole: 'admin',
             action: 'PRODUCT_CREATE',
             entityType: 'Product',

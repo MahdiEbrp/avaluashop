@@ -1,4 +1,5 @@
 import config from '@/config/site'
+import { adminOnly } from '@/lib/admin-scope'
 import Mail from '@/emails/verify'
 import { sendMail } from '@/lib/mail'
 import { generateOtp, isOtpCoolingDown, otpFields } from '@/lib/otp'
@@ -54,9 +55,19 @@ export async function POST(req: NextRequest) {
 
       /* An unknown address gets the exact same response as a known one, so the
          endpoint cannot be used to enumerate admin accounts. The cooldown is
-         silent for the same reason: no 429 for a real admin only. */
-      const owner = await prisma.owner.findFirst({
-         where: { email: { equals: address, mode: 'insensitive' } },
+         silent for the same reason: no 429 for a real admin only.
+
+         `adminOnly()` is not an enumeration guard — it is the authorisation
+         guard. `User` holds customers as well, and a customer who shares an
+         address with a former `Owner` row would otherwise be issued an admin
+         sign-in code for their own mailbox. Filtering in the query (rather
+         than after it) keeps the response timing identical for the two
+         uninteresting cases: no such user, and a customer. */
+      const owner = await prisma.user.findFirst({
+         where: {
+            email: { equals: address, mode: 'insensitive' },
+            ...adminOnly(),
+         },
          select: { id: true, otpExpiresAt: true },
       })
 
@@ -72,7 +83,7 @@ export async function POST(req: NextRequest) {
 
          const OTP = generateOtp()
 
-         await prisma.owner.update({
+         await prisma.user.update({
             where: { id: owner.id },
             data: otpFields(address, OTP),
          })

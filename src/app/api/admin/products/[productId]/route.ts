@@ -4,6 +4,7 @@ import {
    skuConflictResponse,
 } from '@/app/api/admin/products/route'
 import { diffFields, recordAudit, scanAuditableFields } from '@/lib/audit'
+import { requirePermission, forbidden } from '@/lib/require-permission'
 import { CATALOG_TAG } from '@/lib/catalog'
 import {
    attributeValuesSchema,
@@ -22,7 +23,6 @@ import {
    syncProductVariants,
 } from '@/lib/product-catalog-sync'
 import { archiveReason, mustArchiveProduct } from '@/lib/product-lifecycle'
-import { adminId } from '@/lib/require-admin'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
@@ -202,10 +202,6 @@ class RequiredAttributesError extends Error {
    }
 }
 
-function unauthorized() {
-   return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
-}
-
 async function verifyRelationsExist(input: ProductPatchInput) {
    if (input.brandId) {
       const brand = await prisma.brand.findUnique({
@@ -269,7 +265,7 @@ function buildProductUpdateData(
 }
 
 export async function GET(req: Request, context: RouteContext) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'products', 'read'))) return forbidden()
 
    try {
       const { productId } = await context.params
@@ -435,8 +431,8 @@ function productPatchErrorResponse(error: unknown) {
 }
 
 export async function PATCH(req: Request, context: RouteContext) {
-   const admin = adminId(req)
-   if (!admin) return unauthorized()
+   const admin = await requirePermission(req, 'products', 'write')
+   if (!admin) return forbidden()
 
    try {
       const { productId } = await context.params
@@ -483,7 +479,7 @@ export async function PATCH(req: Request, context: RouteContext) {
       if (relationError) return relationError
 
       await prisma.$transaction(async (tx) => {
-         await applyProductPatch(tx, productId, input, existing, admin, stock)
+         await applyProductPatch(tx, productId, input, existing, admin.id, stock)
       })
 
       revalidateTag(CATALOG_TAG, { expire: 0 })
@@ -498,8 +494,8 @@ export async function PATCH(req: Request, context: RouteContext) {
 }
 
 export async function DELETE(req: Request, context: RouteContext) {
-   const admin = adminId(req)
-   if (!admin) return unauthorized()
+   const admin = await requirePermission(req, 'products', 'write')
+   if (!admin) return forbidden()
 
    try {
       const { productId } = await context.params
@@ -553,7 +549,7 @@ export async function DELETE(req: Request, context: RouteContext) {
                the trail records that a human chose it, and why it happened
                rather than a hard delete. */
             await recordAudit(tx, {
-               actorId: admin,
+               actorId: admin.id,
                actorRole: 'admin',
                action: 'PRODUCT_ARCHIVE',
                entityType: 'Product',
@@ -600,7 +596,7 @@ export async function DELETE(req: Request, context: RouteContext) {
          )
          await tx.product.delete({ where: { id: productId } })
          await recordAudit(tx, {
-            actorId: admin,
+            actorId: admin.id,
             actorRole: 'admin',
             action: 'PRODUCT_DELETE',
             entityType: 'Product',

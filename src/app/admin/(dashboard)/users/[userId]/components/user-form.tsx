@@ -12,26 +12,46 @@ import {
    FormMessage,
 } from '@/components/admin/ui/form'
 import { Input } from '@/components/admin/ui/input'
-import type { UserWithIncludes } from '@/types/prisma'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useTranslations } from 'next-intl'
 import { useParams, useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { type Resolver, useForm } from 'react-hook-form'
+
+import { contactSchema } from '@/lib/admin/user-contact'
 import { toast } from 'react-hot-toast'
 import * as z from 'zod'
 
-const formSchema = z.object({
-   name: z.string().min(1),
-   email: z.string().min(1),
-   phone: z.string().min(1),
-   isBanned: z.boolean().default(false).optional(),
-})
+/**
+ * The contact fields come from the shared rule, so the form and the PATCH
+ * route cannot disagree about what "at least one of email or phone" means.
+ * `isBanned` is edited here too but is not part of it — banning is an action,
+ * not a contact detail.
+ */
+const formSchema = contactSchema.and(
+   z.object({
+      name: z.string().trim().min(1, 'نام لازم است.'),
+      isBanned: z.boolean().default(false).optional(),
+   })
+)
 
 type UserFormValues = z.infer<typeof formSchema>
 
+/**
+ * Only the fields this form edits.
+ *
+ * It used to take `UserWithIncludes`, the full row with every relation, which
+ * was fine when the detail page loaded everything with `include`. The page now
+ * selects explicitly and does not load `addresses`/`payments` at all, so a form
+ * that demanded them forced the loader to keep fetching data nothing renders.
+ */
 interface UserFormProps {
-   initialData: UserWithIncludes | null
+   initialData: {
+      name: string | null
+      email: string | null
+      phone: string | null
+      isBanned: boolean
+   } | null
 }
 
 export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
@@ -48,11 +68,20 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
    /* Projected, not spread: the row carries relations and nullables the form
       never edits, and feeding them to `defaultValues` both widened the type and
       round-tripped fields the PATCH schema ignores. */
+   /* A row written before the mobile rule existed can hold «0912». Loading it
+      into the field would make every save fail validation on a value the
+      operator never touched, with the error under a number that looks fine to
+      them. So the field starts empty and a hint says what is stored; leaving it
+      empty means PATCH does not send `phone` at all, which keeps the old value
+      untouched until someone types a real one. */
+   const storedPhone = initialData?.phone ?? ''
+   const phoneIsLegacy = storedPhone !== '' && !/^09\d{9}$/.test(storedPhone)
+
    const defaultValues: UserFormValues = initialData
       ? {
            name: initialData.name ?? '',
            email: initialData.email ?? '',
-           phone: initialData.phone ?? '',
+           phone: phoneIsLegacy ? '' : storedPhone,
            isBanned: initialData.isBanned,
         }
       : {
@@ -160,6 +189,11 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData }) => {
                            {...field}
                         />
                      </FormControl>
+                     <FormDescription>
+                        {phoneIsLegacy
+                           ? t('legacyPhoneHint', { phone: storedPhone })
+                           : null}
+                     </FormDescription>
                      <FormMessage />
                   </FormItem>
                )}

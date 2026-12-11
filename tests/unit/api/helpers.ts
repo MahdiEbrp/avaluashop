@@ -36,3 +36,46 @@ export function silenceConsole() {
 }
 
 export { prismaMock } from '../support/db'
+
+/**
+ * Answer `user.findUnique` per caller, not globally.
+ *
+ * Since the permission gate reads `User` on every admin request, the gate and
+ * the route body hit the same delegate. `mockResolvedValue(x)` answers both, so
+ * a test about a missing user gets its 404 from the *gate* instead — 403, and
+ * the assertion fails for a reason that has nothing to do with the route.
+ *
+ * `body` is what the route's own read returns; the gate always gets a live
+ * owner. The two are distinguishable because the gate is the only caller that
+ * selects `roles`.
+ */
+export function mockUserReads(
+   /* `PrismaMock` itself, not a structural stand-in: `TableMock` is a
+      `Record<string, Mock>` and a hand-written shape for two of its methods
+      does not accept it. */
+   prismaMock: typeof import('../support/db').prismaMock,
+   body: unknown,
+   /* The id the gate should report. It has to match the `X-USER-ID` the test
+      sends, because several routes compare the actor against the id in the URL
+      and answer 403 when they differ — a mismatch there looks like a
+      permission failure but is really a fixture that disagreed with itself. */
+   actorId = 'owner-1'
+) {
+   const answer = (args: unknown) => {
+      const select = (args as { select?: Record<string, unknown> } | undefined)
+         ?.select
+      if (select && 'roles' in select)
+         return Promise.resolve({
+            id: actorId,
+            isActive: true,
+            roles: [{ roleId: 'owner' }],
+         })
+      return Promise.resolve(body)
+   }
+   /* Both delegates, but only `findUnique` may answer the gate with a canned
+      administrator. A route's own `findFirst` must see `body`, otherwise a
+      fixture written for the body (an email, say) is served back to a
+      comparison that expects an id. */
+   prismaMock.user.findUnique.mockImplementation(answer)
+   prismaMock.user.findFirst?.mockImplementation(() => Promise.resolve(body))
+}

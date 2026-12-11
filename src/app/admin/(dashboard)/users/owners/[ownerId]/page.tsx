@@ -1,4 +1,5 @@
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
+import { adminOnly } from '@/lib/admin-scope'
 import prisma from '@/lib/prisma'
 import { getTranslations } from 'next-intl/server'
 import { headers } from 'next/headers'
@@ -17,8 +18,8 @@ export default async function OwnerPage({
       requestHeaders.get('x-user-role') !== 'admin'
    )
       notFound()
-   const owner = await prisma.owner.findUnique({
-      where: { id: ownerId },
+   const owner = await prisma.user.findFirst({
+      where: { id: ownerId, ...adminOnly() },
       select: { id: true, name: true, email: true, phone: true },
    })
    if (!owner) notFound()

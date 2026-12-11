@@ -27,6 +27,7 @@ import {
    USER,
    call,
    json,
+   mockUserReads,
    prismaMock,
    silenceConsole,
    statusOf,
@@ -39,6 +40,10 @@ vi.mock('next/cache', () => import('../support/cache'))
 
 beforeEach(() => {
    silenceConsole()
+   /* The gate reads `User` on every admin call, and `resetPrismaMock` between
+      files does not run mid-suite — so a `mockReset()` in an earlier test of
+      this file leaves no default and every admin call answers 403. */
+   mockUserReads(prismaMock, null)
 })
 
 afterEach(() => {
@@ -162,7 +167,7 @@ describe('POST /api/auth/refresh', () => {
          { sub: 'owner-1', role: 'admin' },
          600
       )
-      prismaMock.owner.findUnique.mockResolvedValueOnce({ id: 'owner-1' })
+      prismaMock.userRole.count.mockResolvedValueOnce(1)
       const okAdmin = await refreshPOST(
          new NextRequest('http://localhost/api/auth/refresh', {
             method: 'POST',
@@ -237,7 +242,7 @@ describe('POST /api/auth/refresh', () => {
          { sub: 'owner-both', role: 'admin' },
          600
       )
-      prismaMock.owner.findUnique.mockResolvedValueOnce({ id: 'owner-both' })
+      prismaMock.userRole.count.mockResolvedValueOnce(1)
 
       const response = await refreshPOST(
          new NextRequest('http://localhost/api/auth/refresh', {
@@ -253,7 +258,7 @@ describe('POST /api/auth/refresh', () => {
       )
 
       expect(response.status).toBe(200)
-      expect(prismaMock.owner.findUnique).toHaveBeenCalled()
+      expect(prismaMock.userRole.count).toHaveBeenCalled()
    })
 
    it('falls back to the customer cookie when neither access cookie is present', async () => {
@@ -298,7 +303,11 @@ describe('POST /api/auth/refresh', () => {
       )
 
       expect(response.status).toBe(200)
-      expect(prismaMock.owner.findUnique).not.toHaveBeenCalled()
+      /* The customer cookie won: it is the one that got refreshed, so the
+         admin-role lookup must not have run. Two contradictory assertions lived
+         here before — `findUnique` both "not called" and "called" — so the test
+         passed or failed on ordering rather than on behaviour. */
+      expect(prismaMock.userRole.count).not.toHaveBeenCalled()
       expect(prismaMock.user.findUnique).toHaveBeenCalled()
    })
 
@@ -350,7 +359,8 @@ describe('POST /api/auth/refresh', () => {
 
 describe('POST /api/admin/uploads/sign', () => {
    it('requires admin role, validates input, checks Cloudinary config, signs uploads, and rate-limits', async () => {
-      await expect(statusOf(uploadSignPOST(json({}, USER)))).resolves.toBe(401)
+      /* No admin role header: 403, same as every other admin route. */
+      await expect(statusOf(uploadSignPOST(json({}, USER)))).resolves.toBe(403)
 
       /* Malformed JSON / invalid schema */
       const badBody = await uploadSignPOST(
@@ -451,7 +461,9 @@ describe('health rate limit, admin user session revocation, and banned-user guar
    })
 
    it('revokes active user sessions when an admin bans or deletes a user', async () => {
-      prismaMock.user.findUnique.mockResolvedValueOnce({
+      /* The gate reads `User` first now, so a bare `mockResolvedValueOnce`
+         would be consumed by it and the route body would see the default. */
+      mockUserReads(prismaMock, {
          id: 'u-target',
          email: 'old@example.com',
          phone: '09120000000',
@@ -475,7 +487,10 @@ describe('health rate limit, admin user session revocation, and banned-user guar
          })
       ).resolves.toBe(true)
 
-      prismaMock.user.findUnique.mockResolvedValueOnce({
+      /* The delete path re-reads the same user; `mockUserReads` in beforeEach
+         already answers that read, and a `mockResolvedValueOnce` queued here
+         would be consumed by the *gate* on the next call instead. */
+      mockUserReads(prismaMock, {
          id: 'u-delete',
          _count: { orders: 0, payments: 0 },
       })

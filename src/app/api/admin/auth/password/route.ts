@@ -1,3 +1,4 @@
+import { adminOnly } from '@/lib/admin-scope'
 import { hashPassword, verifyPassword } from '@/lib/password'
 import prisma from '@/lib/prisma'
 import {
@@ -103,8 +104,13 @@ export async function POST(req: NextRequest) {
 
       if (!verdict.allowed) return tooManyRequests(verdict.retryAfterSeconds)
 
-      const owner = await prisma.owner.findFirst({
-         where: { email: { equals: email, mode: 'insensitive' } },
+      /* `adminOnly()` is load-bearing, not defensive: the column this selects
+         is `passwordHash`, and a customer who ever set a storefront password
+         holds one too. Matching their row here would make "sign in to the
+         admin panel" accept a customer's password. Filtering in the query also
+         keeps a customer row costing the same as no row at all. */
+      const owner = await prisma.user.findFirst({
+         where: { email: { equals: email, mode: 'insensitive' }, ...adminOnly() },
          select: ADMIN_CREDENTIALS_SELECT,
       })
 

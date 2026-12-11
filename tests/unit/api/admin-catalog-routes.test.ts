@@ -42,8 +42,8 @@ describe('/api/admin/attributes', () => {
    it('requires an admin session', async () => {
       const listRes = await attributesGET(get())
       const createRes = await attributesPOST(json({ name: 'رنگ', type: 'COLOR' }))
-      expect(listRes.status).toBe(401)
-      expect(createRes.status).toBe(401)
+      expect(listRes.status).toBe(403)
+      expect(createRes.status).toBe(403)
    })
 
    it('lists active attributes without caching', async () => {
@@ -569,7 +569,7 @@ describe('/api/admin/brands/quick-create', () => {
       const tooLong = await brandsQuickCreatePOST(
          json({ title: 'x'.repeat(101) }, ADMIN)
       )
-      expect(anonymous.status).toBe(401)
+      expect(anonymous.status).toBe(403)
       expect(tooShort.status).toBe(400)
       expect(tooLong.status).toBe(400)
    })
@@ -834,7 +834,7 @@ describe('/api/admin/products/:id/variants', () => {
          json({ variants: [] }),
          productContext()
       )
-      expect(anonymous.status).toBe(401)
+      expect(anonymous.status).toBe(403)
    })
 })
 
@@ -979,7 +979,7 @@ describe('/api/admin/products/:id/variants/:variantId', () => {
          variantContext()
       )
       expect(empty.status).toBe(400)
-      expect(anonymous.status).toBe(401)
+      expect(anonymous.status).toBe(403)
    })
 
    it('DELETE refuses while orders reference the variant', async () => {
@@ -1062,7 +1062,7 @@ describe('admin catalog routes — guards and failures', () => {
       ['DELETE', () => attributeDetailDELETE(get(), emptyAttr)],
    ])('%s requires an admin session', async (_label, invoke) => {
       const response = await invoke()
-      expect(response.status).toBe(401)
+      expect(response.status).toBe(403)
    })
 
    it.each([
@@ -1173,7 +1173,7 @@ describe('admin catalog routes — guards and failures', () => {
       ['DELETE', () => optionDELETE(get(), emptyPair)],
    ])('option %s requires an admin session', async (_label, invoke) => {
       const response = await invoke()
-      expect(response.status).toBe(401)
+      expect(response.status).toBe(403)
    })
 
    it.each([
@@ -1270,7 +1270,7 @@ describe('admin catalog routes — guards and failures', () => {
 
    it('category quick-create requires auth, validates and 500s', async () => {
       const anonymous = await categoriesQuickCreatePOST(json({ title: 'موبایل' }))
-      expect(anonymous.status).toBe(401)
+      expect(anonymous.status).toBe(403)
 
       const malformed = await categoriesQuickCreatePOST(json({ title: 'x' }, ADMIN))
       expect(malformed.status).toBe(400)
@@ -1303,7 +1303,7 @@ describe('admin catalog routes — guards and failures', () => {
       ['POST', () => categoryAttributesPOST(json({ attributeId: 'a' }), emptyCategory)],
    ])('category attributes %s requires an admin session', async (_label, invoke) => {
       const response = await invoke()
-      expect(response.status).toBe(401)
+      expect(response.status).toBe(403)
    })
 
    it.each([
@@ -1372,7 +1372,7 @@ describe('admin catalog routes — guards and failures', () => {
          get({}, 'http://localhost/api/admin/categories/cat-1/attributes?attributeId=attr-1'),
          categoryContext()
       )
-      expect(anonymous.status).toBe(401)
+      expect(anonymous.status).toBe(403)
 
       const missingQuery = await categoryAttributesDELETE(
          get(ADMIN, 'http://localhost/api/admin/categories/cat-1/attributes'),
@@ -1403,10 +1403,10 @@ describe('admin catalog routes — guards and failures', () => {
       )
       const singlePatch = await variantPATCH(json({ stock: 1 }), variantContext())
       const singleDelete = await variantDELETE(get(), variantContext())
-      expect(matrixGet.status).toBe(401)
-      expect(matrixPost.status).toBe(401)
-      expect(singlePatch.status).toBe(401)
-      expect(singleDelete.status).toBe(401)
+      expect(matrixGet.status).toBe(403)
+      expect(matrixPost.status).toBe(403)
+      expect(singlePatch.status).toBe(403)
+      expect(singleDelete.status).toBe(403)
    })
 
    it('variant matrix GET/POST 400s without ids and 500s on failures', async () => {

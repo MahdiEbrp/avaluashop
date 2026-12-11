@@ -251,7 +251,7 @@ describe('PATCH /api/admin/orders/[orderId]/refund', () => {
                call('o1')
             )
          )
-      ).toBe(401)
+      ).toBe(403)
 
       expect(
          await statusOf(

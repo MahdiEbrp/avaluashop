@@ -1,6 +1,6 @@
 import { MAX_TOMAN } from '@/lib/money'
+import { requirePermission, forbidden } from '@/lib/require-permission'
 import prisma from '@/lib/prisma'
-import { adminId } from '@/lib/require-admin'
 import messages from '@/message/fa.json'
 import { createTranslator } from 'next-intl'
 import { NextResponse } from 'next/server'
@@ -66,13 +66,13 @@ const methodSchema = z
       }
    })
 
-function isAdmin(req: Request) {
-   return Boolean(adminId(req))
+async function isAdmin(req: Request) {
+   return Boolean(await requirePermission(req, 'shipping-methods', 'write'))
 }
 
 export async function GET(req: Request) {
-   if (!isAdmin(req))
-      return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
+   if (!(await isAdmin(req)))
+      return forbidden()
 
    try {
       const methods = await prisma.shippingMethod.findMany({
@@ -103,8 +103,8 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-   if (!isAdmin(req))
-      return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
+   if (!(await isAdmin(req)))
+      return forbidden()
 
    try {
       const input = methodSchema.parse(await req.json())

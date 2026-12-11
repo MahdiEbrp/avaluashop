@@ -4,7 +4,7 @@ import {
    type ProductSearchParams,
 } from '@/lib/admin/product-filters'
 import prisma from '@/lib/prisma'
-import { adminId } from '@/lib/require-admin'
+import { requirePermission, forbidden } from '@/lib/require-permission'
 import { NextResponse } from 'next/server'
 
 /** Column order in the file. Stable because spreadsheets depend on it. */
@@ -44,9 +44,7 @@ function csvCell(value: string | number | boolean): string {
  * rather than re-implemented.
  */
 export async function GET(req: Request) {
-   if (!adminId(req)) {
-      return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
-   }
+   if (!(await requirePermission(req, 'products', 'read'))) return forbidden()
 
    const url = new URL(req.url)
    const params: ProductSearchParams = Object.fromEntries(

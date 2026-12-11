@@ -1,5 +1,5 @@
 import prisma from '@/lib/prisma'
-import { adminId } from '@/lib/require-admin'
+import { requirePermission, forbidden } from '@/lib/require-permission'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
 
@@ -13,13 +13,13 @@ const taxRateSchema = z.object({
    priority: z.number().int().min(0).max(10_000).default(0),
 })
 
-function isAdmin(req: Request) {
-   return Boolean(adminId(req))
+async function isAdmin(req: Request) {
+   return Boolean(await requirePermission(req, 'tax-rates', 'write'))
 }
 
 export async function GET(req: Request) {
-   if (!isAdmin(req))
-      return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
+   if (!(await isAdmin(req)))
+      return forbidden()
 
    try {
       const rates = await prisma.taxRate.findMany({
@@ -38,8 +38,8 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-   if (!isAdmin(req))
-      return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
+   if (!(await isAdmin(req)))
+      return forbidden()
 
    try {
       const input = taxRateSchema.parse(await req.json())

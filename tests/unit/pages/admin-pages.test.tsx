@@ -164,10 +164,21 @@ const user = {
    email: 'a@b.co',
    phone: '0912',
    isBanned: false,
-   addresses: [{ id: 'ad1' }],
-   payments: [],
+   isCustomer: true,
+   /* Empty = a customer. The list decides the type from roles, not from
+      `isCustomer`, so every fixture that renders as a customer needs this. */
+   roles: [] as { role: { id: string; labelKey: string; rank: number } }[],
+   isActive: true,
+   isEmailVerified: true,
+   isPhoneVerified: false,
+   isEmailSubscribed: false,
+   isPhoneSubscribed: false,
+   birthday: null,
+   referralCode: null,
+   updatedAt: new Date('2024-01-01'),
+   /* The detail page counts these; it no longer loads the rows. */
+   _count: { orders: 1, addresses: 1, payments: 0, productReviews: 0 },
    orders: [order],
-   _count: { orders: 1 },
 }
 const payment = {
    id: 'pay1',
@@ -573,14 +584,26 @@ describe('admin list pages', () => {
    })
 
    it('users list with nullable fields and pagination', async () => {
+      /* One `findMany` now: the page is a database page, not a slice of a
+         merged in-memory list, so the fixture no longer needs a second
+         (administrator) result to be queued. */
       prismaMock.user.findMany.mockResolvedValue([
          ...Array.from({ length: 12 }, (_, i) => ({
-            ...user, id: `u${i + 10}`, name: `نام ${i}`, createdAt: new Date('2025-01-01'),
+            ...user,
+            id: `u${i + 10}`,
+            name: `نام ${i}`,
+            createdAt: new Date('2025-01-01'),
          })),
          user,
          { ...user, id: 'u2', name: null, email: null, phone: null },
       ])
-      prismaMock.user.count.mockResolvedValue(45)
+      /* customers, administrators, banned, then the filtered total. */
+      prismaMock.user.count
+         .mockReset()
+         .mockResolvedValueOnce(20) // customers
+         .mockResolvedValueOnce(25) // administrators
+         .mockResolvedValueOnce(0) // banned
+         .mockResolvedValueOnce(45) // the filtered total the heading shows
 
       const { unmount } = render(
          await UsersPage({ searchParams: Promise.resolve({ page: '2' }) })
@@ -820,8 +843,49 @@ describe('admin detail pages', () => {
 
       render(await UserPage({ params: Promise.resolve({ userId: 'u1' }) }))
 
-      expect(screen.getByText('مشخصات مشتری')).toBeInTheDocument()
-      expect(screen.getByText('سوابق سفارش‌ها')).toBeInTheDocument()
+      /* The header names the person and their status; the body is the overview
+         tab, which holds the editable profile form and the identity card. */
+      expect(screen.getAllByText('Ada').length).toBeGreaterThan(0)
+      expect(screen.getByText('فعال')).toBeInTheDocument()
+      expect(screen.getByText('نام و نام خانوادگی')).toBeInTheDocument()
+      expect(screen.getByText('هویت و تماس')).toBeInTheDocument()
+      /* Each tab is a counted link — the count is in the label, so the match is
+         a substring rather than an exact name. */
+      for (const tab of ['سفارش‌ها', 'آدرس‌ها', 'پرداخت‌ها', 'نظرات', 'فعالیت']) {
+         expect(
+            screen.getByRole('link', {
+               name: (accessibleName: string) => accessibleName.includes(tab),
+            })
+         ).toBeInTheDocument()
+      }
+   })
+
+   it('opens the tab named in the URL, not always the overview', async () => {
+      prismaMock.user.findUnique.mockResolvedValue(user)
+
+      render(
+         await UserPage({
+            params: Promise.resolve({ userId: 'u1' }),
+            searchParams: Promise.resolve({ tab: 'orders' }),
+         })
+      )
+
+      /* The profile form belongs to the overview and must be absent here. */
+      expect(screen.queryByText('نام و نام خانوادگی')).not.toBeInTheDocument()
+      expect(screen.getAllByText('Ada').length).toBeGreaterThan(0)
+   })
+
+   it('treats an unknown tab as the overview', async () => {
+      prismaMock.user.findUnique.mockResolvedValue(user)
+
+      render(
+         await UserPage({
+            params: Promise.resolve({ userId: 'u1' }),
+            searchParams: Promise.resolve({ tab: 'nope' }),
+         })
+      )
+
+      expect(screen.getByText('نام و نام خانوادگی')).toBeInTheDocument()
    })
 
    it('answers a missing user with a 404 instead of throwing', async () => {

@@ -230,19 +230,19 @@ describe('GET /api/store-settings', () => {
 describe('admin shipping method routes', () => {
    it('requires a verified admin session', async () => {
       const adminGETResult = await adminGET(get())
-      expect(adminGETResult.status).toBe(401)
+      expect(adminGETResult.status).toBe(403)
       const adminPOSTResult = await adminPOST(json({}))
-      expect(adminPOSTResult.status).toBe(401)
+      expect(adminPOSTResult.status).toBe(403)
       const methodPATCHResult = await methodPATCH(
          json({ isActive: false }),
          call({ methodId: 'sm1' })
       )
-      expect(methodPATCHResult.status).toBe(401)
+      expect(methodPATCHResult.status).toBe(403)
       const methodDELETEResult = await methodDELETE(
          get(),
          call({ methodId: 'sm1' })
       )
-      expect(methodDELETEResult.status).toBe(401)
+      expect(methodDELETEResult.status).toBe(403)
    })
 
    it('lists methods in display order', async () => {

@@ -35,8 +35,8 @@ describe('/api/admin/codes', () => {
    it('rejects unauthenticated list and create requests', async () => {
       const getRes = await GET(get())
       const postRes = await POST(json(validCode))
-      expect(getRes.status).toBe(401)
-      expect(postRes.status).toBe(401)
+      expect(getRes.status).toBe(403)
+      expect(postRes.status).toBe(403)
    })
 
    it('lists only the admin-facing discount fields without caching', async () => {
@@ -171,7 +171,7 @@ describe('/api/admin/codes', () => {
 describe('/api/admin/codes/[codeId]', () => {
    it('rejects an unauthenticated update', async () => {
       const res = await PATCH(json({ stock: 10 }), call({ codeId: 'code-1' }))
-      expect(res.status).toBe(401)
+      expect(res.status).toBe(403)
    })
 
    it('updates permitted fields and preserves the date range', async () => {
@@ -264,7 +264,7 @@ describe('/api/admin/codes/[codeId]', () => {
       expect(failedPatch.status).toBe(500)
 
       const unauthDelete = await DELETE(get(), call({ codeId: 'code-1' }))
-      expect(unauthDelete.status).toBe(401)
+      expect(unauthDelete.status).toBe(403)
 
       prismaMock.discountCode.findUnique.mockResolvedValueOnce(null)
       const missingDelete = await DELETE(

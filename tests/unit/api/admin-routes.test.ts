@@ -41,9 +41,9 @@ beforeEach(() => {
 describe('admin banners', () => {
    it('GET/POST require a session', async () => {
       const bannersGETResult = await bannersGET(get())
-      expect(bannersGETResult.status).toBe(401)
+      expect(bannersGETResult.status).toBe(403)
       const bannersPOSTResult = await bannersPOST(json({}))
-      expect(bannersPOSTResult.status).toBe(401)
+      expect(bannersPOSTResult.status).toBe(403)
    })
 
    it('GET lists banners newest first', async () => {
@@ -112,14 +112,14 @@ describe('admin banners', () => {
 
    it('banner routes require a session', async () => {
       const bannerGETResult = await bannerGET(get(), call({ bannerId: 'b1' }))
-      expect(bannerGETResult.status).toBe(401)
+      expect(bannerGETResult.status).toBe(403)
       const bannerPATCHResult = await bannerPATCH(
          json({}),
          call({ bannerId: 'b1' })
       )
-      expect(bannerPATCHResult.status).toBe(401)
+      expect(bannerPATCHResult.status).toBe(403)
       const bannerDELResult = await bannerDEL(get(), call({ bannerId: 'b1' }))
-      expect(bannerDELResult.status).toBe(401)
+      expect(bannerDELResult.status).toBe(403)
    })
 
    it('GET returns one banner or 404', async () => {
@@ -233,9 +233,9 @@ describe('admin banners', () => {
 describe('admin brands', () => {
    it('GET and POST require a session', async () => {
       const brandsGETResult = await brandsGET(get())
-      expect(brandsGETResult.status).toBe(401)
+      expect(brandsGETResult.status).toBe(403)
       const brandsPOSTResult = await brandsPOST(json({}))
-      expect(brandsPOSTResult.status).toBe(401)
+      expect(brandsPOSTResult.status).toBe(403)
    })
 
    it('POST requires a title', async () => {
@@ -285,14 +285,14 @@ describe('admin brands', () => {
 
    it('single-brand routes require a session', async () => {
       const brandGETResult = await brandGET(get(), call({ brandId: 'br1' }))
-      expect(brandGETResult.status).toBe(401)
+      expect(brandGETResult.status).toBe(403)
       const brandDELResult = await brandDEL(get(), call({ brandId: 'br1' }))
-      expect(brandDELResult.status).toBe(401)
+      expect(brandDELResult.status).toBe(403)
       const brandPATCHResult = await brandPATCH(
          json({ title: 'x' }),
          call({ brandId: 'br1' })
       )
-      expect(brandPATCHResult.status).toBe(401)
+      expect(brandPATCHResult.status).toBe(403)
    })
 
    it('GET returns a brand, 404 when not found, or 400 for a missing id', async () => {
@@ -434,9 +434,9 @@ describe('admin brands', () => {
 describe('admin categories', () => {
    it('GET and POST require a session and a valid title', async () => {
       const categoriesGETResult = await categoriesGET(get())
-      expect(categoriesGETResult.status).toBe(401)
+      expect(categoriesGETResult.status).toBe(403)
       const categoriesPOSTResult = await categoriesPOST(json({}))
-      expect(categoriesPOSTResult.status).toBe(401)
+      expect(categoriesPOSTResult.status).toBe(403)
       const categoriesPOSTResult2 = await categoriesPOST(json({}, ADMIN))
       expect(categoriesPOSTResult2.status).toBe(400)
       const categoriesPOSTResult3 = await categoriesPOST(
@@ -498,17 +498,17 @@ describe('admin categories', () => {
          get(),
          call({ categoryId: 'c1' })
       )
-      expect(categoryGETResult.status).toBe(401)
+      expect(categoryGETResult.status).toBe(403)
       const categoryDELResult = await categoryDEL(
          get(),
          call({ categoryId: 'c1' })
       )
-      expect(categoryDELResult.status).toBe(401)
+      expect(categoryDELResult.status).toBe(403)
       const categoryPATCHResult = await categoryPATCH(
          json({}),
          call({ categoryId: 'c1' })
       )
-      expect(categoryPATCHResult.status).toBe(401)
+      expect(categoryPATCHResult.status).toBe(403)
    })
 
    it('GET returns the category, 404 when missing, or 400 for an empty id', async () => {

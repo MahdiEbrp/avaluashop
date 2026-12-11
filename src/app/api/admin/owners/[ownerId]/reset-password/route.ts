@@ -1,4 +1,6 @@
 import config from '@/config/site'
+import { adminOnly } from '@/lib/admin-scope'
+import { forbidden, requirePermission } from '@/lib/require-permission'
 import { sendMail } from '@/lib/mail'
 import prisma from '@/lib/prisma'
 import {
@@ -8,7 +10,6 @@ import {
    limitKey,
    tooManyRequests,
 } from '@/lib/rate-limit'
-import { adminId } from '@/lib/require-admin'
 import { absoluteUrl } from '@/lib/site-url'
 import { getErrorResponse } from '@/lib/utils'
 import { NextRequest, NextResponse } from 'next/server'
@@ -18,28 +19,39 @@ export async function POST(
    req: NextRequest,
    { params }: Readonly<{ params: Promise<{ ownerId: string }> }>
 ) {
-   const actor = adminId(req)
-   if (!actor) return getErrorResponse(401, 'UNAUTHORIZED')
+   const actor = await requirePermission(req, 'users', 'write')
+   if (!actor) return forbidden()
    const { ownerId } = await params
-   if (actor !== ownerId) return getErrorResponse(403, 'FORBIDDEN')
+   if (actor.id !== ownerId) return getErrorResponse(403, 'FORBIDDEN')
+   /* The rest of this file uses it as a plain id — rate-limit keys, `where`
+      clauses, cleanup queries — so the narrowing happens once, here. */
+   const actorId = actor.id
    const limit = await consumeAll([
       {
-         key: limitKey('owner-reset', clientIp(req), actor),
+         key: limitKey('owner-reset', clientIp(req), actorId),
          policy: AUTH_SEND_POLICY,
       },
    ])
    if (!limit.allowed) return tooManyRequests(limit.retryAfterSeconds)
    let digest = ''
    try {
-      const owner = await prisma.owner.findUnique({
-         where: { id: actor },
+      /* Scoped to administrators even though `actorId === ownerId` was checked
+         above: the identity of the account is settled, but a customer id that
+         somehow got an admin token must not be able to mint a reset link. */
+      const owner = await prisma.user.findFirst({
+         where: { id: actorId, ...adminOnly() },
          select: { email: true },
       })
       if (!owner) return getErrorResponse(404, 'OWNER NOT FOUND')
+      /* An administrator without an address cannot receive the link. The
+         install wizard requires one, so this is a data-integrity guard rather
+         than a branch an operator is expected to hit — but the column is
+         nullable now, and mailing "" would fail later with a worse message. */
+      if (!owner.email) return getErrorResponse(409, 'OWNER HAS NO EMAIL')
       const token = randomBytes(32).toString('hex')
       digest = createHash('sha256').update(token).digest('hex')
-      const challenge = await prisma.owner.updateMany({
-         where: { id: actor, email: owner.email },
+      const challenge = await prisma.user.updateMany({
+         where: { id: actorId, email: owner.email },
          data: {
             passwordResetHash: digest,
             passwordResetExpiresAt: new Date(Date.now() + 30 * 60_000),
@@ -56,9 +68,9 @@ export async function POST(
       return NextResponse.json({ status: 'sent' })
    } catch (error) {
       if (digest)
-         await prisma.owner
+         await prisma.user
             .updateMany({
-               where: { id: actor, passwordResetHash: digest },
+               where: { id: actorId, passwordResetHash: digest },
                data: { passwordResetHash: null, passwordResetExpiresAt: null },
             })
             .catch((cleanupError: unknown) => {

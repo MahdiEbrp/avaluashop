@@ -17,7 +17,7 @@ import { sendTransactionalSMS } from '@/lib/sms'
 import { NextRequest } from 'next/server'
 
 import { ipv4 } from '../support/ip'
-import { prismaMock, silenceConsole } from './helpers'
+import { mockUserReads, prismaMock, silenceConsole  } from './helpers'
 
 vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
@@ -96,15 +96,15 @@ beforeEach(() => {
    seq += 1
    currentIp = ipv4(10, 0, Math.floor(seq / 250), seq % 250)
 
-   prismaMock.user.findUnique.mockResolvedValue(null)
+   mockUserReads(prismaMock, null)
    prismaMock.user.upsert.mockResolvedValue({ id: 'account-1' })
    prismaMock.user.updateMany.mockResolvedValue({ count: 1 })
    prismaMock.user.update.mockImplementation(({ data }) =>
       Promise.resolve({ id: 'account-1', ...data })
    )
-   prismaMock.owner.findFirst.mockResolvedValue(null)
-   prismaMock.owner.update.mockResolvedValue({ id: 'owner-1' })
-   prismaMock.owner.updateMany.mockResolvedValue({ count: 1 })
+   prismaMock.user.findFirst.mockResolvedValue(null)
+   prismaMock.user.update.mockResolvedValue({ id: 'owner-1' })
+   prismaMock.user.updateMany.mockResolvedValue({ count: 1 })
    vi.mocked(sendMail).mockClear()
    vi.mocked(sendTransactionalSMS).mockClear()
 })
@@ -174,7 +174,7 @@ describe('POST /api/auth/otp/email/try', () => {
    it('rate limits per-target and per-IP sends', async () => {
       /* Existing accounts, so the separate "new accounts per IP" budget is not
          the one that fires here. */
-      prismaMock.user.findUnique.mockResolvedValue({ id: 'account-1' })
+      mockUserReads(prismaMock, { id: 'account-1' })
       for (let index = 0; index < 6; index += 1) {
          expect(
             await statusOf(emailTry(request({ email: 'buyer@example.com' })))
@@ -187,7 +187,7 @@ describe('POST /api/auth/otp/email/try', () => {
       /* Exhaust the per-IP cap (20/10m). Each request targets a *known* address
          that is cooling down, so no code is issued, no daily budget is spent
          and the per-target bucket is never the one that fires. */
-      prismaMock.user.findUnique.mockResolvedValue({
+      mockUserReads(prismaMock, {
          isBanned: false,
          otpExpiresAt: FUTURE(),
       })
@@ -223,7 +223,7 @@ describe('POST /api/auth/otp/email/try', () => {
          ever sent. Cooldown answers must not spend it: the victim's own next
          request has to be served. */
       const victim = 'victim@example.com'
-      prismaMock.user.findUnique.mockResolvedValue({
+      mockUserReads(prismaMock, {
          isBanned: false,
          otpExpiresAt: FUTURE(),
       })
@@ -236,7 +236,7 @@ describe('POST /api/auth/otp/email/try', () => {
          the fixture adds half a minute to be unambiguously cooling down. */
       const coolingDown = new Date(Date.now() + 4 * 60_000 + 30_000)
       for (let index = 0; index < 20; index += 1) {
-         prismaMock.user.findUnique.mockResolvedValue({
+         mockUserReads(prismaMock, {
             isBanned: false,
             otpExpiresAt: coolingDown,
          })
@@ -254,7 +254,7 @@ describe('POST /api/auth/otp/email/try', () => {
 
       /* The victim signs in for real: not cooling down, brand-new IP, so
          neither per-IP budget nor the per-target send cap is what decides. */
-      prismaMock.user.findUnique.mockResolvedValue(null)
+      mockUserReads(prismaMock, null)
       expect(
          await statusOf(
             emailTry(
@@ -273,7 +273,7 @@ describe('POST /api/auth/otp/email/try', () => {
          request is refused rather than silently swallowed. Each request comes
          from a fresh caller so only the shared per-address bucket decides. */
       const target = 'budget@example.com'
-      prismaMock.user.findUnique.mockResolvedValue(null)
+      mockUserReads(prismaMock, null)
 
       for (let index = 0; index < 15; index += 1) {
          expect(
@@ -301,7 +301,7 @@ describe('POST /api/auth/otp/email/try', () => {
    })
 
    it('caps how many new accounts one address may plant', async () => {
-      prismaMock.user.findUnique.mockResolvedValue(null)
+      mockUserReads(prismaMock, null)
       const ip = '192.0.2.77'
 
       /* Five new addresses a day per caller; a stranger can no longer create
@@ -674,7 +674,7 @@ describe('POST /api/auth/otp/phone/try & verify', () => {
 
 describe('POST /api/admin/auth/otp/email/{try,verify}', () => {
    it('stores a hashed code on the owner, stays silent on unknown/cooldown/SMTP error, and rate-limits', async () => {
-      prismaMock.owner.findFirst.mockResolvedValueOnce({
+      prismaMock.user.findFirst.mockResolvedValueOnce({
          id: 'owner-1',
          otpExpiresAt: null,
       })
@@ -687,7 +687,7 @@ describe('POST /api/admin/auth/otp/email/{try,verify}', () => {
          status: 'success',
          email: 'owner@example.com',
       })
-      expect(prismaMock.owner.update.mock.calls[0][0].data.otpHash).toBe(
+      expect(prismaMock.user.update.mock.calls[0][0].data.otpHash).toBe(
          hashOtp('owner@example.com', CODE)
       )
 
@@ -696,7 +696,7 @@ describe('POST /api/admin/auth/otp/email/{try,verify}', () => {
       )
       expect(unknown.status).toBe(200)
 
-      prismaMock.owner.findFirst.mockResolvedValueOnce({
+      prismaMock.user.findFirst.mockResolvedValueOnce({
          id: 'owner-1',
          otpExpiresAt: new Date(Date.now() + 4 * 60_000 + 30_000),
       })
@@ -704,7 +704,7 @@ describe('POST /api/admin/auth/otp/email/{try,verify}', () => {
          await statusOf(adminEmailTry(request({ email: 'owner@example.com' })))
       ).toBe(200)
 
-      prismaMock.owner.findFirst.mockResolvedValueOnce({
+      prismaMock.user.findFirst.mockResolvedValueOnce({
          id: 'owner-1',
          otpExpiresAt: null,
       })
@@ -718,7 +718,7 @@ describe('POST /api/admin/auth/otp/email/{try,verify}', () => {
       )
       expect(await statusOf(adminEmailTry(brokenRequest()))).toBe(500)
 
-      prismaMock.owner.findFirst.mockRejectedValueOnce(await zodError())
+      prismaMock.user.findFirst.mockRejectedValueOnce(await zodError())
       expect(
          await statusOf(adminEmailTry(request({ email: 'owner2@example.com' })))
       ).toBe(400)
@@ -738,7 +738,7 @@ describe('POST /api/admin/auth/otp/email/{try,verify}', () => {
    it('refuses a sixteenth admin code in a day for the same address', async () => {
       /* Fifteen deliveries per admin address per day, spent only when a code is
          really issued. */
-      prismaMock.owner.findFirst.mockResolvedValue({
+      prismaMock.user.findFirst.mockResolvedValue({
          id: 'owner-1',
          otpExpiresAt: null,
       })
@@ -769,7 +769,7 @@ describe('POST /api/admin/auth/otp/email/{try,verify}', () => {
    })
 
    it('issues an admin-token session cookie with SameSite=Strict and handles errors/lockouts', async () => {
-      prismaMock.owner.findFirst.mockResolvedValueOnce(
+      prismaMock.user.findFirst.mockResolvedValueOnce(
          challenge({ id: 'owner-1', identifier: 'owner@example.com' })
       )
 
@@ -787,7 +787,7 @@ describe('POST /api/admin/auth/otp/email/{try,verify}', () => {
          'Max-Age=28800'
       )
 
-      prismaMock.owner.findFirst.mockResolvedValueOnce(
+      prismaMock.user.findFirst.mockResolvedValueOnce(
          challenge({ id: 'owner-1', identifier: 'owner@example.com' })
       )
       expect(
@@ -806,10 +806,10 @@ describe('POST /api/admin/auth/otp/email/{try,verify}', () => {
          )
       ).toBe(401)
 
-      prismaMock.owner.findFirst.mockResolvedValueOnce(
+      prismaMock.user.findFirst.mockResolvedValueOnce(
          challenge({ id: 'owner-1', identifier: 'owner2@example.com' })
       )
-      prismaMock.owner.updateMany.mockResolvedValueOnce({ count: 0 })
+      prismaMock.user.updateMany.mockResolvedValueOnce({ count: 0 })
       expect(
          await statusOf(
             adminEmailVerify(
@@ -819,7 +819,7 @@ describe('POST /api/admin/auth/otp/email/{try,verify}', () => {
       ).toBe(401)
 
       for (let index = 0; index < 5; index += 1) {
-         prismaMock.owner.findFirst.mockResolvedValueOnce(
+         prismaMock.user.findFirst.mockResolvedValueOnce(
             challenge({ id: 'owner-1', identifier: 'lock@example.com' })
          )
          await adminEmailVerify(
@@ -839,7 +839,7 @@ describe('POST /api/admin/auth/otp/email/{try,verify}', () => {
       ).toBe(400)
       expect(await statusOf(adminEmailVerify(brokenRequest()))).toBe(500)
 
-      prismaMock.owner.findFirst.mockRejectedValueOnce('boom')
+      prismaMock.user.findFirst.mockRejectedValueOnce('boom')
       expect(
          await statusOf(
             adminEmailVerify(request({ email: 'owner@example.com', OTP: CODE }))

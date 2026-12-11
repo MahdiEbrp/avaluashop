@@ -1,6 +1,6 @@
 import { DELETE as productDELETE } from '@/app/api/admin/products/[productId]/route'
 
-import { ADMIN, prismaMock, silenceConsole } from './helpers'
+import { mockUserReads, ADMIN, prismaMock, silenceConsole  } from './helpers'
 
 vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
@@ -55,6 +55,9 @@ const counts = (over: {
 beforeEach(() => {
    silenceConsole()
    vi.clearAllMocks()
+   /* The permission gate reads User on every admin request; clearing
+      every mock also clears the answer it needs. */
+   mockUserReads(prismaMock, null)
    prismaMock.$transaction.mockImplementation(
       async (fn: (tx: unknown) => Promise<unknown>) => fn(prismaMock)
    )

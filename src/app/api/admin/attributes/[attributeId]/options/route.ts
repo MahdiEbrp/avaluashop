@@ -1,8 +1,8 @@
 import { CATALOG_TAG } from '@/lib/catalog'
+import { requirePermission, forbidden } from '@/lib/require-permission'
 import { attributeOptionInputSchema } from '@/lib/catalog-schemas'
 import { MAX_OPTION_VALUES } from '@/lib/variants'
 import prisma from '@/lib/prisma'
-import { adminId } from '@/lib/require-admin'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
@@ -29,12 +29,8 @@ interface RouteContext {
  * a value pointing at nothing.
  */
 
-function unauthorized() {
-   return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
-}
-
 export async function POST(req: Request, context: RouteContext) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'attributes', 'write'))) return forbidden()
 
    try {
       const { attributeId } = await context.params
@@ -123,7 +119,7 @@ const reorderSchema = z.object({
 })
 
 export async function PUT(req: Request, context: RouteContext) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'attributes', 'write'))) return forbidden()
 
    try {
       const { attributeId } = await context.params

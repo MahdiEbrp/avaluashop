@@ -1,5 +1,6 @@
+import { adminOnly } from '@/lib/admin-scope'
+import { forbidden, requirePermission } from '@/lib/require-permission'
 import prisma from '@/lib/prisma'
-import { adminId } from '@/lib/require-admin'
 import { revokeSubjectSessions } from '@/lib/session-store'
 import { getErrorResponse } from '@/lib/utils'
 import { NextResponse } from 'next/server'
@@ -16,14 +17,16 @@ export async function PATCH(
    req: Request,
    { params }: Readonly<{ params: Promise<{ ownerId: string }> }>
 ) {
-   const actor = adminId(req)
-   if (!actor) return getErrorResponse(401, 'UNAUTHORIZED')
+   const actor = await requirePermission(req, 'users', 'write')
+   if (!actor) return forbidden()
    const { ownerId } = await params
-   if (actor !== ownerId) return getErrorResponse(403, 'FORBIDDEN')
+   if (actor.id !== ownerId) return getErrorResponse(403, 'FORBIDDEN')
    try {
       const input = schema.parse(await req.json())
-      const current = await prisma.owner.findUnique({
-         where: { id: ownerId },
+      /* Scoped to administrators: `ownerId` arrives from the URL, and without
+         the filter a customer id would be accepted here and rewritten. */
+      const current = await prisma.user.findFirst({
+         where: { id: ownerId, ...adminOnly() },
          select: { email: true, phone: true },
       })
       if (!current) return getErrorResponse(404, 'OWNER NOT FOUND')
@@ -31,7 +34,7 @@ export async function PATCH(
       const phone = input.phone || null
       if (email !== current.email || phone !== current.phone)
          await revokeSubjectSessions('admin', ownerId)
-      const owner = await prisma.owner.update({
+      const owner = await prisma.user.update({
          where: { id: ownerId },
          data: {
             name: input.name || null,

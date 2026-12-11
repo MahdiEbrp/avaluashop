@@ -42,7 +42,7 @@ describe('products CSV export', () => {
    it('refuses an anonymous request', async () => {
       const response = await GET(request('', false))
 
-      expect(response.status).toBe(401)
+      expect(response.status).toBe(403)
       expect(prismaMock.product.findMany).not.toHaveBeenCalled()
    })
 

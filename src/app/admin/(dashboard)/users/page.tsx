@@ -1,13 +1,18 @@
 import { AdminPageHeader } from '@/components/admin/shared/page-header'
+import { ExportCsvButton } from '@/components/admin/shared/export-csv-button'
 import { AdminStats } from '@/components/admin/shared/stats'
 import {
    USERS_PAGE_SIZE,
    type UsersSearchParams,
-   ownerSearchWhere,
+   buildUsersWhere,
    parseUsersQuery,
-   userSearchWhere,
+   usersListArgs,
    usersPageUrl,
 } from '@/lib/admin/users'
+import { userStatusTone } from '@/components/admin/ui/status-badge'
+import { rolesOf } from '@/lib/admin-scope'
+import { rowActionsFor } from '@/lib/admin/user-detail'
+import { hasPermission, isPrimaryAdministrator } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
 import {
    ShieldCheckIcon,
@@ -20,6 +25,8 @@ import { headers } from 'next/headers'
 import Link from 'next/link'
 
 import { UsersFilters } from './components/filters'
+import { NewUserButton } from './components/new-user-button'
+import { SegmentTabs } from './components/segment-tabs'
 import { UsersTable } from './components/table'
 
 export const dynamic = 'force-dynamic'
@@ -28,84 +35,63 @@ export default async function UsersPage({
 }: Readonly<{ searchParams?: Promise<UsersSearchParams> }> = {}) {
    const params = (await searchParams) ?? {}
    const query = parseUsersQuery(params)
+   /* One query for the list and one for its count. The old version ran two
+      searches (customers, administrators), merged the rows in JavaScript, sorted
+      the merge, and sliced the page out of it — which held the whole table in
+      memory and made `take` a lie: it limited each half, not the page. */
+   const where = buildUsersWhere(query)
+   const listArgs = usersListArgs(query)
    const [
       t,
       commonT,
       requestHeaders,
       totalUsers,
-      totalOwners,
+      totalAdmins,
       banned,
-      matchingUsers,
-      matchingOwners,
+      total,
+      rows,
    ] = await Promise.all([
       getTranslations('adminUsers'),
       getTranslations('common'),
       headers(),
-      prisma.user.count(),
-      prisma.owner.count(),
+      prisma.user.count({ where: { roles: { none: {} } } }),
+      prisma.user.count({ where: { roles: { some: {} } } }),
       prisma.user.count({ where: { isBanned: true } }),
-      query.type === 'owner'
-         ? Promise.resolve(0)
-         : prisma.user.count({ where: userSearchWhere(query.q) }),
-      query.type === 'customer'
-         ? Promise.resolve(0)
-         : prisma.owner.count({ where: ownerSearchWhere(query.q) }),
+      prisma.user.count({ where }),
+      prisma.user.findMany(listArgs),
    ])
-   const total = matchingUsers + matchingOwners
-   const take = Math.min(query.page * USERS_PAGE_SIZE, total)
-   const [users, owners] = await Promise.all([
-      matchingUsers > 0
-         ? prisma.user.findMany({
-              where: userSearchWhere(query.q),
-              select: {
-                 id: true,
-                 name: true,
-                 email: true,
-                 phone: true,
-                 createdAt: true,
-                 _count: { select: { orders: true } },
-              },
-              take,
-              orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-           })
-         : [],
-      matchingOwners > 0
-         ? prisma.owner.findMany({
-              where: ownerSearchWhere(query.q),
-              select: {
-                 id: true,
-                 name: true,
-                 email: true,
-                 phone: true,
-                 createdAt: true,
-              },
-              take,
-              orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-           })
-         : [],
-   ])
-   const currentOwner = requestHeaders.get('x-user-id')
-   const data = [
-      ...users.map((user) => ({
-         ...user,
-         type: 'customer' as const,
-         orders: user._count.orders,
-         canEdit: true,
-      })),
-      ...owners.map((owner) => ({
-         ...owner,
-         type: 'owner' as const,
-         orders: null,
-         canEdit: owner.id === currentOwner,
-      })),
-   ]
-      .toSorted(
-         (a, b) =>
-            b.createdAt.getTime() - a.createdAt.getTime() ||
-            a.id.localeCompare(b.id) ||
-            a.type.localeCompare(b.type)
-      )
-      .slice((query.page - 1) * USERS_PAGE_SIZE, query.page * USERS_PAGE_SIZE)
+   const currentAdmin = requestHeaders.get('x-user-id')
+   /* What the *reader* may do, decided once. The row menu renders only these;
+      every link it produces still hits a route that re-checks. */
+   const viewerRoles = currentAdmin ? await rolesOf(currentAdmin) : []
+   const canWrite = hasPermission(viewerRoles, 'users', 'write')
+   const canErase = isPrimaryAdministrator(viewerRoles)
+   /* The row's own actions. `view` needs only read, which the page already
+      proved by rendering; the rest need `users` write. Erasing a customer is
+      the primary-administrator call, because it destroys order history. */
+   const data = rows.map((user) => ({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      phone: user.phone,
+      createdAt: user.createdAt,
+      /* `roles` decides whether the account is an administrator, not
+         `isCustomer`: an administrator may carry both labels (D4), and the
+         install wizard's owner has `isCustomer: false`, so the flag alone
+         would list them as a customer. */
+      type: user.roles.length > 0 ? ('owner' as const) : ('customer' as const),
+      orders: user._count.orders,
+      status: userStatusTone(user),
+      canEdit: user.roles.length === 0 || user.id === currentAdmin,
+   }))
+   const rowsWithActions = data.map((user) => ({
+      ...user,
+      actions: rowActionsFor(user, {
+         viewerId: currentAdmin,
+         canWrite,
+         canErase,
+      }),
+   }))
    const pages = Math.max(1, Math.ceil(total / USERS_PAGE_SIZE))
    const nf = new Intl.NumberFormat('fa-IR')
    return (
@@ -119,7 +105,7 @@ export default async function UsersPage({
                {
                   id: 'total',
                   label: t('statsTotal'),
-                  value: nf.format(totalUsers + totalOwners),
+                  value: nf.format(totalUsers + totalAdmins),
                   icon: UsersIcon,
                },
                {
@@ -130,8 +116,8 @@ export default async function UsersPage({
                },
                {
                   id: 'owners',
-                  label: t('statsOwners'),
-                  value: nf.format(totalOwners),
+                  label: t('statsAdmins'),
+                  value: nf.format(totalAdmins),
                   icon: ShieldCheckIcon,
                },
                {
@@ -143,9 +129,34 @@ export default async function UsersPage({
                },
             ]}
          />
+         <div className="flex justify-end gap-2">
+            {canWrite ? (
+               <NewUserButton canCreateAdmin={canErase} />
+            ) : null}
+            <ExportCsvButton
+               count={total}
+               params={{
+                  ...(query.q ? { q: query.q } : {}),
+                  ...(query.type ? { type: query.type } : {}),
+               }}
+               endpoint="/api/admin/users/export"
+               filename="users.csv"
+               label={t('exportCsv', { count: nf.format(total) })}
+            />
+         </div>
+         <SegmentTabs
+            active={query.type ?? 'all'}
+            counts={{
+               all: totalUsers + totalAdmins,
+               customers: totalUsers,
+               admins: totalAdmins,
+               banned,
+            }}
+            search={query.q}
+         />
          <UsersFilters />
          <UsersTable
-            data={data}
+            data={rowsWithActions}
             hasActiveFilters={Boolean(query.q || query.type)}
          />
          <div className="flex items-center justify-between text-sm">

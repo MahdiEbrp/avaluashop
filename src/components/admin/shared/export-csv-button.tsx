@@ -1,31 +1,38 @@
 'use client'
 
 import { Button } from '@/components/admin/ui/button'
-import messages from '@/message/fa.json'
 import { DownloadIcon, Loader2Icon } from 'lucide-react'
-import { createTranslator } from 'next-intl'
 import * as React from 'react'
 
-const productsT = createTranslator({
-   locale: 'fa',
-   messages,
-   namespace: 'adminProducts',
-})
-
-const nf = new Intl.NumberFormat('fa-IR')
-
 /**
- * Downloads the filtered catalogue as CSV.
+ * Downloads a filtered list as CSV.
  *
- * The label carries the count — «خروجی (۱۲۴ مورد)» — because the old button
+ * The label carries the count — «خروجی (۱۲۴ مورد)» — because the first version
  * said only «CSV» and silently exported the 25 rows of the current page. A
- * number in the label is a promise the server has to keep; the route counts
- * with the same `where` the table used.
+ * number in the label is a promise the server has to keep; every route behind
+ * this button counts with the same `where` the table used.
+ *
+ * `endpoint` and `filename` are props because the products page is no longer
+ * the only caller. The first version hard-coded `/api/admin/products/export`
+ * and `products.csv`, which made the component un-reusable in the way that
+ * matters: a second user would have copied it, and the copies would drift.
  */
 export function ExportCsvButton({
    count,
    params,
-}: Readonly<{ count: number; params: Record<string, string | undefined> }>) {
+   endpoint,
+   filename,
+   label,
+}: Readonly<{
+   count: number
+   params: Record<string, string | undefined>
+   /** API path, e.g. `/api/admin/users/export`. */
+   endpoint: string
+   /** Download name, e.g. `users.csv`. */
+   filename: string
+   /** The label, already translated by the calling server component. */
+   label: string
+}>) {
    const [pending, setPending] = React.useState(false)
 
    const download = async () => {
@@ -37,17 +44,16 @@ export function ExportCsvButton({
             if (value && key !== 'page' && key !== 'per') query.set(key, value)
          }
 
-         const response = await fetch(
-            `/api/admin/products/export?${query.toString()}`,
-            { cache: 'no-store' }
-         )
+         const response = await fetch(`${endpoint}?${query.toString()}`, {
+            cache: 'no-store',
+         })
          if (!response.ok) throw new Error('EXPORT_FAILED')
 
          const blob = await response.blob()
          const url = URL.createObjectURL(blob)
          const anchor = document.createElement('a')
          anchor.href = url
-         anchor.download = 'products.csv'
+         anchor.download = filename
          anchor.click()
          URL.revokeObjectURL(url)
       } catch {
@@ -70,7 +76,7 @@ export function ExportCsvButton({
          ) : (
             <DownloadIcon className="me-2 size-4" aria-hidden />
          )}
-         {productsT('exportCsvCount', { count: nf.format(count) })}
+         {label}
       </Button>
    )
 }

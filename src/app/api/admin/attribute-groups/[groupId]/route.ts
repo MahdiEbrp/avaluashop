@@ -1,6 +1,6 @@
 import { CATALOG_TAG } from '@/lib/catalog'
+import { requirePermission, forbidden } from '@/lib/require-permission'
 import prisma from '@/lib/prisma'
-import { adminId } from '@/lib/require-admin'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
@@ -14,10 +14,6 @@ import { ZodError, z } from 'zod'
  *          attributes themselves are never deleted: a section is a view, and
  *          deleting the view must not delete what it showed.
  */
-
-function unauthorized() {
-   return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
-}
 
 const patchSchema = z
    .object({
@@ -44,7 +40,7 @@ const isNotFound = (error: unknown): boolean =>
 interface RouteContext { params: Promise<{ groupId?: string }> }
 
 export async function GET(req: Request, context: RouteContext) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'attribute-groups', 'read'))) return forbidden()
 
    try {
       const { groupId } = await context.params
@@ -93,7 +89,7 @@ export async function GET(req: Request, context: RouteContext) {
 }
 
 export async function PATCH(req: Request, context: RouteContext) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'attribute-groups', 'write'))) return forbidden()
 
    try {
       const { groupId } = await context.params
@@ -143,7 +139,7 @@ export async function PATCH(req: Request, context: RouteContext) {
 }
 
 export async function DELETE(req: Request, context: RouteContext) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'attribute-groups', 'write'))) return forbidden()
 
    try {
       const { groupId } = await context.params

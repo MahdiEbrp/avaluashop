@@ -3,10 +3,10 @@ import {
    skuConflictResponse,
 } from '@/app/api/admin/products/route'
 import { CATALOG_TAG } from '@/lib/catalog'
+import { requirePermission, forbidden } from '@/lib/require-permission'
 import { mediaUrlSchema } from '@/lib/cloudinary'
 import { MAX_TOMAN } from '@/lib/money'
 import prisma from '@/lib/prisma'
-import { adminId } from '@/lib/require-admin'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
@@ -40,10 +40,6 @@ const variantPatchSchema = z
       message: 'At least one field is required',
    })
 
-function unauthorized() {
-   return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
-}
-
 /** Spread-safe update payload: only fields the client actually sent. */
 function buildVariantUpdateData(input: z.infer<typeof variantPatchSchema>) {
    const data: Record<string, unknown> = {}
@@ -57,7 +53,7 @@ function buildVariantUpdateData(input: z.infer<typeof variantPatchSchema>) {
 }
 
 export async function PATCH(req: Request, context: RouteContext) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'products', 'write'))) return forbidden()
 
    try {
       const { productId, variantId } = await context.params
@@ -147,7 +143,7 @@ export async function PATCH(req: Request, context: RouteContext) {
 }
 
 export async function DELETE(req: Request, context: RouteContext) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'products', 'write'))) return forbidden()
 
    try {
       const { productId, variantId } = await context.params

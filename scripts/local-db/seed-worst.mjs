@@ -155,11 +155,15 @@ async function ensureInstalled() {
    const status = await req('/api/install/status')
 
    if (status.json?.installed) {
-      /* The administrator is an `Owner`, not a `User`. They are two different
-         tables and the login endpoint reads the first; querying `User` here
-         reported a perfectly installed shop as half-installed. */
+      /* The administrator is a `User` holding at least one role — since the
+         merge there is no separate table. The role join is what separates
+         them from a customer: a customer with the same address must not make
+         this look installed. */
       const { rows: admins } = await query(
-         `select id from "Owner" where email = $1 limit 1`,
+         `select u.id from "User" u
+          where u.email = $1
+            and exists (select 1 from "UserRole" r where r."userId" = u.id)
+          limit 1`,
          [ADMIN.email.toLowerCase()]
       )
       if (admins.length > 0) {
@@ -169,7 +173,8 @@ async function ensureInstalled() {
 
       console.log('state says installed but no admin exists — resetting the wizard')
       await query(`delete from "InstallationState"`)
-      await query(`delete from "Owner"`)
+      await query(`delete from "UserRole"`)
+      await query(`delete from "User"`)
    }
 
    const done = await req('/api/install/complete', {
@@ -195,7 +200,10 @@ async function ensureInstalled() {
 
 async function signInAdmin() {
    const { rows: found } = await query(
-      `select id from "Owner" where email = $1 limit 1`,
+      `select u.id from "User" u
+       where u.email = $1
+         and exists (select 1 from "UserRole" r where r."userId" = u.id)
+       limit 1`,
       [ADMIN.email.toLowerCase()]
    )
    const admin = found[0]

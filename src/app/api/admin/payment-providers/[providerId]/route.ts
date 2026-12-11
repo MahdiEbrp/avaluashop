@@ -9,7 +9,7 @@ import {
    withSandbox,
 } from '@/lib/admin/payment-providers'
 import prisma from '@/lib/prisma'
-import { adminId } from '@/lib/require-admin'
+import { requirePermission, forbidden } from '@/lib/require-permission'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
 
@@ -30,13 +30,13 @@ interface Context {
    params: Promise<{ providerId: string }>
 }
 
-function isAdmin(req: Request) {
-   return Boolean(adminId(req))
+async function isAdmin(req: Request) {
+   return Boolean(await requirePermission(req, 'payment-providers', 'write'))
 }
 
 export async function PATCH(req: Request, { params }: Context) {
-   if (!isAdmin(req))
-      return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
+   if (!(await isAdmin(req)))
+      return forbidden()
    const { providerId } = await params
 
    try {
@@ -157,8 +157,8 @@ export async function PATCH(req: Request, { params }: Context) {
 }
 
 export async function DELETE(req: Request, { params }: Context) {
-   if (!isAdmin(req))
-      return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
+   if (!(await isAdmin(req)))
+      return forbidden()
    const { providerId } = await params
 
    try {

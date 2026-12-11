@@ -22,7 +22,7 @@ import {
    PATCH as userPATCH,
 } from '@/app/api/admin/users/[userId]/route'
 
-import { ADMIN, call, get, json, prismaMock, silenceConsole } from './helpers'
+import { mockUserReads, ADMIN, call, get, json, prismaMock, silenceConsole  } from './helpers'
 
 vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
@@ -58,9 +58,9 @@ describe('admin products', () => {
 
    it('admin product list endpoints require a session', async () => {
       const productsGETResult = await productsGET(get())
-      expect(productsGETResult.status).toBe(401)
+      expect(productsGETResult.status).toBe(403)
       const productsPOSTResult = await productsPOST(json(validProduct))
-      expect(productsPOSTResult.status).toBe(401)
+      expect(productsPOSTResult.status).toBe(403)
    })
 
    it('GET filters by the many-to-many category and featured flag', async () => {
@@ -152,17 +152,17 @@ describe('admin products', () => {
          get(),
          call({ productId: 'p1' })
       )
-      expect(productGETResult.status).toBe(401)
+      expect(productGETResult.status).toBe(403)
       const productDELResult = await productDEL(
          get(),
          call({ productId: 'p1' })
       )
-      expect(productDELResult.status).toBe(401)
+      expect(productDELResult.status).toBe(403)
       const productPATCHResult = await productPATCH(
          json({}),
          call({ productId: 'p1' })
       )
-      expect(productPATCHResult.status).toBe(401)
+      expect(productPATCHResult.status).toBe(403)
    })
 
    it('GET returns the product or 404 for a missing row', async () => {
@@ -382,12 +382,12 @@ describe('admin products', () => {
 describe('admin orders', () => {
    it('requires a session', async () => {
       const orderGETResult = await orderGET(get(), call({ orderId: 'o1' }))
-      expect(orderGETResult.status).toBe(401)
+      expect(orderGETResult.status).toBe(403)
       const orderPATCHResult = await orderPATCH(
          json({}),
          call({ orderId: 'o1' })
       )
-      expect(orderPATCHResult.status).toBe(401)
+      expect(orderPATCHResult.status).toBe(403)
    })
 
    it('GET returns the order or 404', async () => {
@@ -803,12 +803,14 @@ describe('admin payments', () => {
          get(),
          call({ paymentId: 'pay1' })
       )
-      expect(paymentGETResult.status).toBe(401)
-      const paymentPATCHResult = paymentPATCH(
+      expect(paymentGETResult.status).toBe(403)
+      /* `PATCH` stopped being synchronous when it started asking the database
+         which sections the caller holds a role for. */
+      const paymentPATCHResult = await paymentPATCH(
          json({ status: 'Paid' }),
          call({ paymentId: 'pay1' })
       )
-      expect(paymentPATCHResult.status).toBe(401)
+      expect(paymentPATCHResult.status).toBe(403)
    })
 
    it('GET returns the payment or 404', async () => {
@@ -844,7 +846,7 @@ describe('admin payments', () => {
       [{ fee: 1 }],
       [{ status: 'Paid', refId: 'forged', cardHash: 'x' }],
    ])('rejects admin settlement mutation %o', async (body) => {
-      const response = paymentPATCH(
+      const response = await paymentPATCH(
          json(body, ADMIN),
          call({ paymentId: 'pay1' })
       )
@@ -862,15 +864,15 @@ describe('admin payments', () => {
 describe('admin users', () => {
    it('requires a session', async () => {
       const userGETResult = await userGET(get(), call({ userId: 'u1' }))
-      expect(userGETResult.status).toBe(401)
+      expect(userGETResult.status).toBe(403)
       const userPATCHResult = await userPATCH(json({}), call({ userId: 'u1' }))
-      expect(userPATCHResult.status).toBe(401)
+      expect(userPATCHResult.status).toBe(403)
       const userDELResult = await userDEL(get(), call({ userId: 'u1' }))
-      expect(userDELResult.status).toBe(401)
+      expect(userDELResult.status).toBe(403)
    })
 
    it('GET never selects the OTP or tokens', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ id: 'u1' })
+      mockUserReads(prismaMock, { id: 'u1' })
 
       await userGET(get(ADMIN), call({ userId: 'u1' }))
 
@@ -883,14 +885,40 @@ describe('admin users', () => {
    })
 
    it('GET answers 404 for a missing user', async () => {
-      prismaMock.user.findUnique.mockResolvedValue(null)
+      /* `null` for the body's own read only. Clearing the whole mock would
+         also zero the gate's lookup, and the route would answer 403 before it
+         ever asked whether the user exists — a different test. */
+      prismaMock.user.findUnique.mockImplementation((args: unknown) => {
+         const select = (args as { select?: Record<string, unknown> } | undefined)
+            ?.select
+         if (select && 'roles' in select)
+            return Promise.resolve({
+               id: 'owner-1',
+               isActive: true,
+               roles: [{ roleId: 'owner' }],
+            })
+         return Promise.resolve(null)
+      })
 
       const userGETResult2 = await userGET(get(ADMIN), call({ userId: 'x' }))
       expect(userGETResult2.status).toBe(404)
    })
 
    it('GET by id answers 500 on failure (admin users)', async () => {
-      prismaMock.user.findUnique.mockRejectedValue(new Error('down'))
+      /* Only the body's read fails. A blanket rejection would also fail the
+         gate, which answers 403 — a different test, and one that would pass
+         even if the route had no error handling at all. */
+      prismaMock.user.findUnique.mockImplementation((args: unknown) => {
+         const select = (args as { select?: Record<string, unknown> } | undefined)
+            ?.select
+         if (select && 'roles' in select)
+            return Promise.resolve({
+               id: 'owner-1',
+               isActive: true,
+               roles: [{ roleId: 'owner' }],
+            })
+         return Promise.reject(new Error('down'))
+      })
 
       const userGETResult3 = await userGET(get(ADMIN), call({ userId: 'u1' }))
       expect(userGETResult3.status).toBe(500)
@@ -910,7 +938,7 @@ describe('admin users', () => {
    })
 
    it('PATCH updates an existing user', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ id: 'u1' })
+      mockUserReads(prismaMock, { id: 'u1' })
       prismaMock.user.update.mockResolvedValue({ id: 'u1', name: 'Ada' })
 
       const response = await userPATCH(
@@ -922,7 +950,7 @@ describe('admin users', () => {
    })
 
    it('PATCH answers 404 for a missing user', async () => {
-      prismaMock.user.findUnique.mockResolvedValue(null)
+      mockUserReads(prismaMock, null)
 
       const userPATCHResult4 = await userPATCH(
          json({ name: 'Ada' }, ADMIN),
@@ -931,8 +959,252 @@ describe('admin users', () => {
       expect(userPATCHResult4.status).toBe(404)
    })
 
+   it('PATCH records a ban as USER_BAN, not as a name edit', async () => {
+      /* The audit trail is what an incident review reads. A ban logged as
+         `UPDATE` hides the one row that matters. */
+      mockUserReads(prismaMock, { id: 'u1', isBanned: false })
+      prismaMock.user.update.mockResolvedValue({ id: 'u1', isBanned: true })
+
+      const response = await userPATCH(
+         json({ isBanned: true }, ADMIN),
+         call({ userId: 'u1' })
+      )
+
+      expect(response.status).toBe(200)
+      const actions = (
+         prismaMock.auditLog.create.mock.calls as unknown as [
+            { data: { action: string } },
+         ][]
+      ).map(([args]) => args.data.action)
+      expect(actions).toContain('USER_BAN')
+   })
+
+   it('PATCH records an unban as USER_UNBAN', async () => {
+      mockUserReads(prismaMock, { id: 'u1', isBanned: true })
+      prismaMock.user.update.mockResolvedValue({ id: 'u1', isBanned: false })
+
+      const response = await userPATCH(
+         json({ isBanned: false }, ADMIN),
+         call({ userId: 'u1' })
+      )
+
+      expect(response.status).toBe(200)
+      const actions = (
+         prismaMock.auditLog.create.mock.calls as unknown as [
+            { data: { action: string } },
+         ][]
+      ).map(([args]) => args.data.action)
+      expect(actions).toContain('USER_UNBAN')
+   })
+
+   it('PATCH leaves the audit action plain when nothing about the ban moved', async () => {
+      /* `isBanned: true` on an account already banned is a no-op for the ban
+         flag; logging it as `USER_BAN` would claim an action nobody took. */
+      mockUserReads(prismaMock, { id: 'u1', isBanned: true })
+      prismaMock.user.update.mockResolvedValue({ id: 'u1', name: 'Ada' })
+
+      await userPATCH(json({ name: 'Ada' }, ADMIN), call({ userId: 'u1' }))
+
+      const actions = (
+         prismaMock.auditLog.create.mock.calls as unknown as [
+            { data: { action: string } },
+         ][]
+      ).map(([args]) => args.data.action)
+      expect(actions).not.toContain('USER_BAN')
+      expect(actions).not.toContain('USER_UNBAN')
+   })
+
+   /* The three ways the access rules can refuse a ban. They arrive through the
+      PATCH path because that is where the rules are consulted for a customer
+      record; the roles route asks the same function separately. */
+   it.each([
+      {
+         name: 'refuses to ban the primary owner',
+         reason: 'an untouchable owner is the only way back into a broken install',
+         message: 'PRIMARY_OWNER_IMMUTABLE',
+         install: { primaryOwnerId: 'u1' },
+         owners: 1,
+         actor: 'other-admin',
+      },
+      {
+         name: 'refuses to strip the last owner',
+         reason: 'one owner left; losing it locks the shop out of settings for good',
+         message: 'LAST_OWNER',
+         install: { primaryOwnerId: 'someone-else' },
+         owners: 0,
+         actor: 'other-admin',
+      },
+      {
+         name: 'refuses to let an administrator take their own access away',
+         reason: 'the session is the one being revoked, so the recovery is a support call',
+         message: 'SELF_ACCESS_CHANGE',
+         install: { primaryOwnerId: 'someone-else' },
+         owners: 1,
+         actor: 'u1',
+      },
+   ])('$name', async ({ install, owners, actor, message, reason }) => {
+      expect(reason).toBeTruthy()
+      /* The gate must report the same id the request carries, or the route
+         answers 403 before the access rules are ever consulted. */
+      mockUserReads(prismaMock, { id: 'u1', isBanned: false }, actor)
+      prismaMock.userRole.findMany.mockResolvedValue([{ roleId: 'owner' }])
+      prismaMock.installationState.findUnique.mockResolvedValue(install)
+      prismaMock.userRole.count.mockResolvedValue(owners)
+
+      const response = await userPATCH(
+         json({ isBanned: true }, { 'X-USER-ID': actor, 'X-USER-ROLE': 'admin' }),
+         call({ userId: 'u1' })
+      )
+
+      expect(response.status).toBe(message === 'LAST_OWNER' ? 409 : 403)
+      await expect(response.json()).resolves.toEqual(
+         expect.objectContaining({ message })
+      )
+   })
+
+   it('PATCH accepts a phone with no email, and vice versa', async () => {
+      /* The contact rule is «at least one way to reach them». The refine has
+         three arms: no email, no phone, or both — asserting the pair is what
+         keeps a later edit from quietly requiring both again. */
+      mockUserReads(prismaMock, { id: 'u1' })
+      prismaMock.user.update.mockResolvedValue({ id: 'u1' })
+
+      const phoneOnly = await userPATCH(
+         json({ phone: '09121234567' }, ADMIN),
+         call({ userId: 'u1' })
+      )
+      expect(phoneOnly.status).toBe(200)
+
+      const emailOnly = await userPATCH(
+         json({ email: 'a@b.co' }, ADMIN),
+         call({ userId: 'u1' })
+      )
+      expect(emailOnly.status).toBe(200)
+
+      /* Both cleared is the shape the refine exists to refuse. */
+      const neither = await userPATCH(
+         json({ email: '', phone: '' }, ADMIN),
+         call({ userId: 'u1' })
+      )
+      expect(neither.status).toBe(400)
+   })
+
+   it('PATCH writes an audit row even for a first change', async () => {
+      /* `changes: before ? {...} : ...` — the `before` read is used by the diff.
+         When the row is a customer the route still records what was written, so
+         an incident review can see it. */
+      mockUserReads(prismaMock, { id: 'u1', name: 'Ada', email: null, phone: null, isBanned: false })
+      prismaMock.user.update.mockResolvedValue({ id: 'u1', name: 'Ada' })
+
+      const response = await userPATCH(
+         json({ name: 'Ada' }, ADMIN),
+         call({ userId: 'u1' })
+      )
+
+      expect(response.status).toBe(200)
+      expect(prismaMock.auditLog.create).toHaveBeenCalled()
+   })
+
+   it('PATCH proceeds on a customer without a `installationState` row', async () => {
+      /* A freshly-installed shop before the wizard writes the row: the access
+         rules must treat that as «no primary owner» rather than throwing. */
+      mockUserReads(prismaMock, { id: 'u1', isBanned: false })
+      prismaMock.installationState.findUnique.mockResolvedValue(null)
+      prismaMock.user.update.mockResolvedValue({ id: 'u1', isBanned: true })
+
+      const response = await userPATCH(
+         json({ isBanned: true }, ADMIN),
+         call({ userId: 'u1' })
+      )
+
+      expect(response.status).toBe(200)
+   })
+
+   it('PATCH refuses an account that vanished between the reads', async () => {
+      /* The gate answered, the body read answered, and then the lockout check
+         asked again and found nothing. A named 404, not a null dereference in
+         the access rules. */
+      mockUserReads(prismaMock, { id: 'u1', isBanned: false })
+      let calls = 0
+      prismaMock.user.findUnique.mockImplementation((args: unknown) => {
+         const select = (args as { select?: Record<string, unknown> } | undefined)
+            ?.select
+         if (select && 'roles' in select)
+            return Promise.resolve({
+               id: 'owner-1',
+               isActive: true,
+               roles: [{ roleId: 'owner' }],
+            })
+         calls += 1
+         /* First read is the diff's `before`; the lockout read is the third. */
+         if (calls >= 2) return Promise.resolve(null)
+         return Promise.resolve({
+            id: 'u1',
+            name: 'Ada',
+            email: null,
+            phone: null,
+            isBanned: false,
+         })
+      })
+
+      const response = await userPATCH(
+         json({ isBanned: true }, ADMIN),
+         call({ userId: 'u1' })
+      )
+
+      expect(response.status).toBe(404)
+      await expect(response.json()).resolves.toEqual(
+         expect.objectContaining({ message: 'USER NOT FOUND' })
+      )
+   })
+
+   it('PATCH 404s when the diff read finds the row gone', async () => {
+      /* The lockout check saw it a moment ago; a concurrent delete removed it
+         before the audit diff could read it. 404 rather than a P2025 out of the
+         transaction, which the client would show as «server error». */
+      mockUserReads(prismaMock, { id: 'u1', isBanned: false })
+      let afterGate = 0
+      prismaMock.user.findUnique.mockImplementation((args: unknown) => {
+         const select = (args as { select?: Record<string, unknown> } | undefined)
+            ?.select
+         if (select && 'roles' in select)
+            return Promise.resolve({
+               id: 'owner-1',
+               isActive: true,
+               roles: [{ roleId: 'owner' }],
+            })
+         afterGate += 1
+         if (afterGate >= 3) return Promise.resolve(null)
+         return Promise.resolve({ id: 'u1', isBanned: false })
+      })
+
+      const response = await userPATCH(
+         json({ isBanned: true }, ADMIN),
+         call({ userId: 'u1' })
+      )
+
+      expect(response.status).toBe(404)
+   })
+
+   it('PATCH treats a missing installation row as «no primary owner»', async () => {
+      /* A shop whose install wizard has not written the row yet. The optional
+         chain is what keeps the rules from throwing instead of refusing. */
+      mockUserReads(prismaMock, { id: 'u1', isBanned: false })
+      prismaMock.userRole.findMany.mockResolvedValue([{ roleId: 'support' }])
+      prismaMock.installationState.findUnique.mockResolvedValue(null)
+      prismaMock.userRole.count.mockResolvedValue(0)
+      prismaMock.user.update.mockResolvedValue({ id: 'u1', isBanned: true })
+
+      const response = await userPATCH(
+         json({ isBanned: true }, ADMIN),
+         call({ userId: 'u1' })
+      )
+
+      expect(response.status).toBe(200)
+   })
+
    it('PATCH maps a unique-constraint violation to 409', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ id: 'u1' })
+      mockUserReads(prismaMock, { id: 'u1' })
       prismaMock.user.update.mockRejectedValue(
          Object.assign(new Error('dup'), { code: 'P2002' })
       )
@@ -949,7 +1221,7 @@ describe('admin users', () => {
    })
 
    it('PATCH answers 500 for anything else', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ id: 'u1' })
+      mockUserReads(prismaMock, { id: 'u1' })
       prismaMock.user.update.mockRejectedValue(new Error('down'))
 
       const userPATCHResult5 = await userPATCH(
@@ -960,7 +1232,7 @@ describe('admin users', () => {
    })
 
    it('PATCH answers 500 for a non-object rejection', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ id: 'u1' })
+      mockUserReads(prismaMock, { id: 'u1' })
       prismaMock.user.update.mockRejectedValue(null)
 
       const userPATCHResult6 = await userPATCH(
@@ -971,14 +1243,14 @@ describe('admin users', () => {
    })
 
    it('DELETE answers 404 for a missing user', async () => {
-      prismaMock.user.findUnique.mockResolvedValue(null)
+      mockUserReads(prismaMock, null)
 
       const userDELResult2 = await userDEL(get(ADMIN), call({ userId: 'x' }))
       expect(userDELResult2.status).toBe(404)
    })
 
    it('DELETE refuses to erase a customer with orders', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ id: 'u1' })
+      mockUserReads(prismaMock, { id: 'u1' })
       prismaMock.order.count.mockResolvedValue(2)
 
       const response = await userDEL(get(ADMIN), call({ userId: 'u1' }))
@@ -988,7 +1260,7 @@ describe('admin users', () => {
    })
 
    it('DELETE removes a customer with no orders', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ id: 'u1' })
+      mockUserReads(prismaMock, { id: 'u1' })
       prismaMock.order.count.mockResolvedValue(0)
       prismaMock.user.delete.mockResolvedValue({ id: 'u1' })
 
@@ -997,8 +1269,50 @@ describe('admin users', () => {
       expect(response.status).toBe(200)
    })
 
+   it('DELETE refuses to erase the primary owner', async () => {
+      /* Same lock-out guard as a ban, on the path that is irreversible. */
+      mockUserReads(prismaMock, { id: 'u1' })
+      prismaMock.userRole.findMany.mockResolvedValue([{ roleId: 'owner' }])
+      prismaMock.installationState.findUnique.mockResolvedValue({
+         primaryOwnerId: 'u1',
+      })
+      prismaMock.userRole.count.mockResolvedValue(1)
+
+      const response = await userDEL(get(ADMIN), call({ userId: 'u1' }))
+
+      expect(response.status).toBe(403)
+      await expect(response.json()).resolves.toEqual(
+         expect.objectContaining({ message: 'PRIMARY_OWNER_IMMUTABLE' })
+      )
+      expect(prismaMock.user.delete).not.toHaveBeenCalled()
+   })
+
+   it('DELETE refuses to erase the last owner', async () => {
+      mockUserReads(prismaMock, { id: 'u1' })
+      prismaMock.userRole.findMany.mockResolvedValue([{ roleId: 'owner' }])
+      prismaMock.installationState.findUnique.mockResolvedValue({
+         primaryOwnerId: 'someone-else',
+      })
+      prismaMock.userRole.count.mockResolvedValue(0)
+
+      const response = await userDEL(get(ADMIN), call({ userId: 'u1' }))
+
+      expect(response.status).toBe(409)
+      expect(prismaMock.user.delete).not.toHaveBeenCalled()
+   })
+
    it('DELETE answers 500 on failure', async () => {
-      prismaMock.user.findUnique.mockRejectedValue(new Error('down'))
+      prismaMock.user.findUnique.mockImplementation((args: unknown) => {
+         const select = (args as { select?: Record<string, unknown> } | undefined)
+            ?.select
+         if (select && 'roles' in select)
+            return Promise.resolve({
+               id: 'owner-1',
+               isActive: true,
+               roles: [{ roleId: 'owner' }],
+            })
+         return Promise.reject(new Error('down'))
+      })
 
       const userDELResult3 = await userDEL(get(ADMIN), call({ userId: 'u1' }))
       expect(userDELResult3.status).toBe(500)

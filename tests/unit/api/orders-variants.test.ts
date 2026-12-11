@@ -1,6 +1,6 @@
 import { POST as ordersPOST } from '@/app/api/orders/route'
 
-import { USER, json, prismaMock, silenceConsole } from './helpers'
+import { mockUserReads, USER, json, prismaMock, silenceConsole  } from './helpers'
 
 vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
@@ -75,7 +75,7 @@ const stubHappyPath = (cart: unknown) => {
 beforeEach(() => {
    silenceConsole()
    consumeMock.mockResolvedValue({ allowed: true, retryAfterSeconds: 0 })
-   prismaMock.user.findUnique.mockResolvedValue(null)
+   mockUserReads(prismaMock, null)
 })
 
 describe('POST /api/orders — variant lines', () => {
@@ -273,7 +273,7 @@ describe('POST /api/orders — gates', () => {
    })
 
    it('answers 403 for a banned account', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ isBanned: true })
+      mockUserReads(prismaMock, { isBanned: true })
 
       const response = await ordersPOST(json({ addressId: 'ad1' }, USER))
 

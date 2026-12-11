@@ -11,6 +11,7 @@ import {
    sealMailPassword,
 } from '@/lib/mail-settings'
 import { hashPassword, validateNewPassword } from '@/lib/password'
+import { BOOT_ROLES } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
 import { isEmailValid } from '@/lib/validators'
 import { ZodError, z } from 'zod'
@@ -384,6 +385,16 @@ export async function completeInstallation(
             throw new AlreadyInstalledError()
          }
       }
+
+      /* The role rows, on a database where nothing has been migrated yet.
+
+         The destructive `Owner`→`User` migration seeds the same five, but it
+         runs against an installation that already exists — it is an operator's
+         step, not a deploy's. A *fresh* database has the tables from `db push`
+         and no rows, so the `owner` link below would hit the foreign key and
+         the wizard would answer `INSTALL_FAILED` on the one run that matters.
+         `skipDuplicates` keeps this harmless on a database that has them. */
+      await tx.role.createMany({ data: [...BOOT_ROLES], skipDuplicates: true })
 
       /* An administrator is a `User` with `isCustomer: false` and the `owner`
          role, created in one statement so the row can never exist without its

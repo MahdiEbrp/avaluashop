@@ -30,7 +30,7 @@ describe('/api/admin/banners/reorder', () => {
          json({ items: [{ id: 'b1', sortOrder: 0 }] })
       )
 
-      expect(response.status).toBe(401)
+      expect(response.status).toBe(403)
    })
 
    it('rejects an invalid body with 400', async () => {
@@ -129,7 +129,7 @@ describe('/api/admin/categories/reorder', () => {
          json({ items: [{ id: 'c1', parentId: null, sortOrder: 0 }] })
       )
 
-      expect(response.status).toBe(401)
+      expect(response.status).toBe(403)
    })
 
    it('rejects an invalid body with 400', async () => {

@@ -34,9 +34,22 @@ export type AuditAction =
    | 'ORDER_STATUS_CHANGE'
    | 'REFUND_COMPLETE'
    | 'REFUND_DENY'
+   /* User administration. These arrived with the rebuilt users page, which is
+      the first part of the panel that can change who can sign in. A create and
+      an invitation are separate actions because they produce different things:
+      a row with no way in, and a row with a live 30-minute link. */
+   | 'USER_CREATE'
+   | 'USER_INVITE'
+   | 'USER_UPDATE'
+   | 'USER_BAN'
+   | 'USER_UNBAN'
+   | 'USER_ANONYMIZE'
+   | 'USER_DELETE'
+   | 'SESSIONS_REVOKE'
+   | 'ROLE_CHANGE'
 
 /** The entity an action applies to. */
-export type AuditEntityType = 'Product' | 'Order' | 'Refund'
+export type AuditEntityType = 'Product' | 'Order' | 'Refund' | 'User'
 
 /**
  * Field names that must never reach the trail, lowercased for comparison.

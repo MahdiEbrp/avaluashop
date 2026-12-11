@@ -193,6 +193,37 @@ export const ROLE_RANK: Readonly<Record<string, number>> = {
    support: 40,
 }
 
+/**
+ * The five boot roles as rows, for the two places that must materialise them:
+ * the destructive `Owner`→`User` migration, and the install wizard on a
+ * database where nothing has been migrated (because nothing was there yet).
+ *
+ * Derived from `ROLE_RANK` rather than restated, so a rank can never disagree
+ * between the matrix that grants the access and the row the panel lists.
+ */
+export const BOOT_ROLES: readonly {
+   id: string
+   labelKey: string
+   rank: number
+}[] = Object.entries(ROLE_RANK).map(([id, rank]) => ({
+   id,
+   labelKey: `adminUsers.role_${id}`,
+   rank,
+}))
+
+/**
+ * Owner only, for the sections the matrix withholds from everyone else.
+ *
+ * `settings` is the one section `adminGrants()` deliberately omits: mail
+ * transport and payment credentials are where a quiet mistake costs the most.
+ * Reading it as a plain `write` check would hand it to every general
+ * administrator, so the question is asked the way the matrix states it — does
+ * this set of roles reach `settings` at all?
+ */
+export function isPrimaryAdministrator(roleIds: readonly string[]): boolean {
+   return effectiveLevel(roleIds, 'settings') === 'write'
+}
+
 export function highestRank(roleIds: readonly string[]): number {
    let best = 0
    for (const roleId of roleIds) best = Math.max(best, ROLE_RANK[roleId] ?? 0)

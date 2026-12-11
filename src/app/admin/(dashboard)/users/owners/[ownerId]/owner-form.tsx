@@ -12,7 +12,10 @@ export function OwnerForm({
    owner: {
       id: string
       name: string | null
-      email: string
+      /* Nullable on `User`; an administrator always has one in practice (the
+         install wizard requires it), but the column does not, and widening the
+         prop is cheaper than a non-null assertion that could render "null". */
+      email: string | null
       phone: string | null
    }
 }>) {
@@ -20,7 +23,7 @@ export function OwnerForm({
    const common = useTranslations('common')
    const router = useRouter()
    const [name, setName] = useState(owner.name ?? '')
-   const [email, setEmail] = useState(owner.email)
+   const [email, setEmail] = useState(owner.email ?? '')
    const [phone, setPhone] = useState(owner.phone ?? '')
    const [busy, setBusy] = useState(false)
    async function save(event: React.SubmitEvent<HTMLFormElement>) {
@@ -64,7 +67,7 @@ export function OwnerForm({
    return (
       <section className="space-y-4 rounded-xl border bg-card p-5">
          <p className="text-sm text-muted-foreground">
-            {t('ownerSecurityNotice', { email: owner.email })}
+            {t('ownerSecurityNotice', { email: owner.email ?? '' })}
          </p>
          <form
             className="grid gap-4 sm:grid-cols-2"

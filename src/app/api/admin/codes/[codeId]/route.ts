@@ -1,6 +1,6 @@
 import { MAX_TOMAN } from '@/lib/money'
+import { requirePermission, forbidden } from '@/lib/require-permission'
 import prisma from '@/lib/prisma'
-import { adminId } from '@/lib/require-admin'
 import messages from '@/message/fa.json'
 import { createTranslator } from 'next-intl'
 import { NextResponse } from 'next/server'
@@ -33,13 +33,13 @@ const patchSchema = z
       message: apiT('discountCodeMinField'),
    })
 
-function authorized(req: Request) {
-   return Boolean(adminId(req))
+async function authorized(req: Request) {
+   return Boolean(await requirePermission(req, 'codes', 'write'))
 }
 
 export async function PATCH(req: Request, context: RouteContext) {
-   if (!authorized(req)) {
-      return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
+   if (!(await authorized(req))) {
+      return forbidden()
    }
 
    try {
@@ -101,8 +101,8 @@ export async function PATCH(req: Request, context: RouteContext) {
 }
 
 export async function DELETE(req: Request, context: RouteContext) {
-   if (!authorized(req)) {
-      return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
+   if (!(await authorized(req))) {
+      return forbidden()
    }
 
    try {

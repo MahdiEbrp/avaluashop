@@ -5,7 +5,7 @@ import { GET as ordersGET, POST as ordersPOST } from '@/app/api/orders/route'
 import { GET as productGET } from '@/app/api/products/[productId]/route'
 import { GET as productsGET } from '@/app/api/products/route'
 
-import {
+import { mockUserReads,
    USER,
    bodyOf,
    call,
@@ -13,7 +13,7 @@ import {
    json,
    prismaMock,
    silenceConsole,
-} from './helpers'
+ } from './helpers'
 
 vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
@@ -446,7 +446,7 @@ describe('/api/cart', () => {
    })
 
    it('POST answers 403 for a banned account', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ isBanned: true })
+      mockUserReads(prismaMock, { isBanned: true })
 
       const response = await cartPOST(json({ productId: 'p1', count: 1 }, USER))
 

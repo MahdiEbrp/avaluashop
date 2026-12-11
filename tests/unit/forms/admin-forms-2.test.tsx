@@ -193,6 +193,47 @@ describe('admin UserForm', () => {
       expect(screen.getAllByDisplayValue('')).toHaveLength(3)
    })
 
+   it('clears a legacy phone instead of pre-filling it', () => {
+      /* `0912` is a prefix, not a number: the current rule wants eleven digits
+         starting `09`. Showing it would let the operator save a value the form
+         itself rejects, so the field starts empty and a hint says what is on
+         file. */
+      render(
+         <AdminUserForm
+            initialData={
+               {
+                  id: 'u1',
+                  name: 'Ada',
+                  email: 'a@b.co',
+                  phone: '0912',
+                  isBanned: false,
+               } as never
+            }
+         />
+      )
+
+      expect(screen.queryByDisplayValue('0912')).not.toBeInTheDocument()
+      expect(screen.getByText(/0912/)).toBeInTheDocument()
+   })
+
+   it('keeps a phone that already satisfies the rule', () => {
+      render(
+         <AdminUserForm
+            initialData={
+               {
+                  id: 'u1',
+                  name: 'Ada',
+                  email: 'a@b.co',
+                  phone: '09121234567',
+                  isBanned: false,
+               } as never
+            }
+         />
+      )
+
+      expect(screen.getByDisplayValue('09121234567')).toBeInTheDocument()
+   })
+
    it('patches the user and returns to the list', async () => {
       const fetchMock = vi.fn((_url: string, _init?: RequestInit) =>
          Promise.resolve(new Response('{}', { status: 200 }))
@@ -252,5 +293,23 @@ describe('admin UserForm', () => {
          'data-state',
          'checked'
       )
+   })
+
+   it('falls back to the status code when the error body is not JSON', async () => {
+      /* A proxy returning an HTML 502 page: `response.json()` rejects, and the
+         operator should still get a number rather than a parse error. */
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => Promise.resolve(new Response('<html>', { status: 502 })))
+      )
+      const { toast } = await import('react-hot-toast')
+      const user = userEvent.setup()
+      render(<AdminUserForm initialData={userData as never} />)
+
+      await user.click(screen.getByRole('button', { name: /ذخیره|ثبت/ }))
+
+      await waitFor(() => {
+         expect(toast.error).toHaveBeenCalledWith('502')
+      })
    })
 })

@@ -1,6 +1,6 @@
 import { mediaUrlSchema } from '@/lib/cloudinary'
+import { requirePermission, forbidden } from '@/lib/require-permission'
 import prisma from '@/lib/prisma'
-import { adminId } from '@/lib/require-admin'
 import { getErrorResponse } from '@/lib/utils'
 import { revalidatePath } from 'next/cache'
 import { NextResponse } from 'next/server'
@@ -23,12 +23,8 @@ const bannerPatch = z
 
 type RouteContext = Readonly<{ params: Promise<{ bannerId: string }> }>
 
-function unauthorized() {
-   return getErrorResponse(401, 'UNAUTHORIZED')
-}
-
 export async function GET(req: Request, { params }: RouteContext) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'banners', 'read'))) return forbidden()
 
    const { bannerId } = await params
 
@@ -48,7 +44,7 @@ export async function GET(req: Request, { params }: RouteContext) {
 }
 
 export async function PATCH(req: Request, { params }: RouteContext) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'banners', 'write'))) return forbidden()
 
    const { bannerId } = await params
 
@@ -97,7 +93,7 @@ export async function PATCH(req: Request, { params }: RouteContext) {
 }
 
 export async function DELETE(req: Request, { params }: RouteContext) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'banners', 'write'))) return forbidden()
 
    const { bannerId } = await params
 

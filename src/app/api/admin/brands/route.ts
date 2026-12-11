@@ -1,7 +1,7 @@
 import { CATALOG_TAG } from '@/lib/catalog'
+import { requirePermission, forbidden } from '@/lib/require-permission'
 import { mediaUrlSchema } from '@/lib/cloudinary'
 import prisma from '@/lib/prisma'
-import { adminId } from '@/lib/require-admin'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
@@ -12,12 +12,8 @@ const brandSchema = z.object({
    logo: mediaUrlSchema.optional().nullable(),
 })
 
-function unauthorized() {
-   return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
-}
-
 export async function GET(req: Request) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'brands', 'read'))) return forbidden()
 
    try {
       const brands = await prisma.brand.findMany({
@@ -37,7 +33,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'brands', 'write'))) return forbidden()
 
    try {
       const input = brandSchema.parse(await req.json())

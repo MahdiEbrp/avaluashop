@@ -1,4 +1,4 @@
-import { ExportCsvButton } from '@/app/admin/(dashboard)/products/components/export-csv-button'
+import { ExportCsvButton } from '@/components/admin/shared/export-csv-button'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
@@ -14,9 +14,22 @@ describe('ExportCsvButton', () => {
       page: '3',
       per: '25',
    }
+   /* The button takes its endpoint, filename and label from the caller now:
+      products and users both use it, and the label comes from each page's own
+      namespace. These defaults reproduce the products call site. */
+   const Button = (overrides: Partial<Parameters<typeof ExportCsvButton>[0]> = {}) => (
+      <ExportCsvButton
+         count={124}
+         params={params}
+         endpoint="/api/admin/products/export"
+         filename="products.csv"
+         label="خروجی (۱۲۴ مورد)"
+         {...overrides}
+      />
+   )
 
    it('labels itself with the filtered count', () => {
-      render(<ExportCsvButton count={124} params={params} />)
+      render(<Button />)
 
       expect(
          screen.getByRole('button', { name: 'خروجی (۱۲۴ مورد)' })
@@ -24,7 +37,7 @@ describe('ExportCsvButton', () => {
    })
 
    it('is disabled when the filter matches nothing', () => {
-      render(<ExportCsvButton count={0} params={{}} />)
+      render(<Button count={0} params={{}} />)
 
       expect(screen.getByRole('button')).toBeDisabled()
    })
@@ -56,7 +69,7 @@ describe('ExportCsvButton', () => {
             /* jsdom would try to navigate. */
          })
 
-      render(<ExportCsvButton count={2} params={params} />)
+      render(<Button count={2} />)
       await user.click(screen.getByRole('button'))
 
       const [url] = fetchMock.mock.calls[0] as unknown as [string]
@@ -91,7 +104,7 @@ describe('ExportCsvButton', () => {
          .spyOn(URL, 'createObjectURL')
          .mockReturnValue('blob:csv')
 
-      render(<ExportCsvButton count={2} params={{}} />)
+      render(<Button count={2} params={{}} />)
       await user.click(screen.getByRole('button'))
 
       await waitFor(() => {
@@ -112,7 +125,7 @@ describe('ExportCsvButton', () => {
          vi.fn(() => Promise.reject(new Error('offline')))
       )
 
-      render(<ExportCsvButton count={2} params={{}} />)
+      render(<Button count={2} params={{}} />)
       await user.click(screen.getByRole('button'))
 
       await waitFor(() => {
@@ -120,5 +133,55 @@ describe('ExportCsvButton', () => {
       })
       expect(screen.getByRole('button')).not.toBeDisabled()
       vi.unstubAllGlobals()
+   })
+})
+
+/**
+ * The checklist asked for "a test that two pages hit two paths". This is it:
+ * the component took `endpoint`, `filename` and `label` as props precisely so a
+ * second caller would not copy the file and drift.
+ */
+const clickExport = async (element: React.ReactElement) => {
+   const user = userEvent.setup()
+   const fetchMock = vi.fn(() =>
+      Promise.resolve(new Response('id\r\n', { status: 200 }))
+   )
+   vi.stubGlobal('fetch', fetchMock)
+   render(element)
+   await user.click(screen.getByRole('button'))
+   return fetchMock
+}
+
+describe('ExportCsvButton is not products-only', () => {
+
+   it('fetches the endpoint it was given, and saves under its filename', async () => {
+      const fetchMock = await clickExport(
+         <ExportCsvButton
+            count={7}
+            params={{ type: 'admin', page: '2' }}
+            endpoint="/api/admin/users/export"
+            filename="users.csv"
+            label="خروجی (۷ مورد)"
+         />
+      )
+
+      const [url] = fetchMock.mock.calls[0] as unknown as [string]
+      expect(url).toBe('/api/admin/users/export?type=admin')
+      expect(screen.queryByRole('button')).not.toBeDisabled()
+   })
+
+   it('still reaches the products path for the products page', async () => {
+      const fetchMock = await clickExport(
+         <ExportCsvButton
+            count={7}
+            params={{}}
+            endpoint="/api/admin/products/export"
+            filename="products.csv"
+            label="خروجی (۷ مورد)"
+         />
+      )
+
+      const [url] = fetchMock.mock.calls[0] as unknown as [string]
+      expect(url).toBe('/api/admin/products/export?')
    })
 })

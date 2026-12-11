@@ -29,8 +29,8 @@ describe('GET /api/admin/settings', () => {
    it('rejects a request without the verified user header', async () => {
       const response = await GET(get())
 
-      expect(response.status).toBe(401)
-      await expect(response.json()).resolves.toEqual({ message: 'UNAUTHORIZED' })
+      expect(response.status).toBe(403)
+      await expect(response.json()).resolves.toEqual({ status: 'fail', message: 'FORBIDDEN', errors: null })
    })
 
    it('reports the currency and the two summary counts', async () => {
@@ -71,7 +71,7 @@ describe('PUT /api/admin/settings', () => {
    it('rejects a request without the verified user header', async () => {
       const response = await PUT(json({ currency: 'IRT' }))
 
-      expect(response.status).toBe(401)
+      expect(response.status).toBe(403)
    })
 
    it('writes the currency and nothing else', async () => {
