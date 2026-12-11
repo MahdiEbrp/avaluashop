@@ -25,7 +25,9 @@ describe('ddl from schema', () => {
 
       /* A regression here would silently drop a table from the local database
          rather than fail loudly, so the counts are pinned to the schema. */
-      expect(models.size).toBe(39)
+      /* 41 as of the Role/UserRole merge schema; pinned so a parser regression
+         drops a table loudly instead of silently. */
+      expect(models.size).toBe(41)
       expect(enums.size).toBe(7)
    })
 
@@ -153,5 +155,61 @@ model Switch {
       /* A non-nullable text[] with no default makes a plain SQL insert fail;
          Prisma's own push emits the same default. */
       expect(ddl).toContain('DEFAULT ARRAY[]::text[]')
+   })
+
+   it('never emits the same foreign key twice', () => {
+      /* A relation whose target is already created is emitted inline, and the
+         `ALTER TABLE` pass used to emit it again — one constraint without
+         `ON DELETE`, one with it, both enforced by PostgreSQL. 38 of them
+         across 23 tables before this was fixed.
+
+         Compared as (table, columns) pairs because two different relations on
+         one table are legitimate: `CategoryAttribute` references both
+         `AttributeDefinition` (inline) and `Category` (deferred, because the
+         two models form a cycle). */
+      const ddl = ddlFromSchema(SOURCE)
+      const seen: string[] = []
+
+      for (const table of ddl.matchAll(/CREATE TABLE "(\w+)" \(([\s\S]*?)\n\);/g)) {
+         for (const fk of table[2].matchAll(/FOREIGN KEY \(([^)]+)\)/g)) {
+            seen.push(`${table[1]}:${fk[1]}`)
+         }
+      }
+      expect(seen.length).toBeGreaterThan(0)
+
+      const altered = [...ddl.matchAll(/ALTER TABLE "(\w+)" ADD CONSTRAINT "(\w+)" FOREIGN KEY \(([^)]+)\)/g)]
+      for (const [, table, , columns] of altered) {
+         expect(seen, `duplicate FK on ${table}(${columns})`).not.toContain(
+            `${table}:${columns}`
+         )
+      }
+   })
+
+   it('names a deferred foreign key after its column, as Prisma does', () => {
+      /* `prisma migrate diff` compares constraint names. `<Table>_<relation>`
+         and `<Table>_<column>` differ whenever they are spelled differently
+         (`user` vs `userId`), and the mismatch reads as drift. */
+      /* A two-model cycle, so each table's foreign key to the other cannot be
+         inline and has to be deferred — which is the only path that names a
+         constraint at all. */
+      const ddl = ddlFromSchema(`
+model Parent {
+  id String @id
+  childId String?
+  child Child? @relation(fields: [childId], references: [id])
+}
+
+model Child {
+  id String @id
+  parentId String
+  parent Parent @relation(fields: [parentId], references: [id])
+}
+`)
+      /* `Parent` is created first (declaration order inside the cycle), so its
+         key to `Child` is the deferred one and carries a name. `Child`'s key
+         back to `Parent` fits inside its own `CREATE TABLE` and stays unnamed,
+         which PostgreSQL names after the column itself. */
+      expect(ddl).toContain('"Parent_childId_fkey"')
+      expect(ddl).not.toContain('"Parent_child_fkey"')
    })
 })

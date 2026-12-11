@@ -22,7 +22,7 @@ vi.mock('next/server', async (importOriginal) => {
 
 beforeEach(() => {
    prismaMock.installationState.findUnique.mockResolvedValue(null)
-   prismaMock.owner.count.mockResolvedValue(0)
+   prismaMock.user.count.mockResolvedValue(0)
    redirect.mockClear()
 })
 
@@ -50,7 +50,7 @@ describe('requireInstallation', () => {
    })
 
    it('treats a legacy installation as installed', async () => {
-      prismaMock.owner.count.mockResolvedValue(1)
+      prismaMock.user.count.mockResolvedValue(1)
 
       await expect(requireInstallation()).resolves.toBeUndefined()
       expect(redirect).not.toHaveBeenCalled()
@@ -70,7 +70,7 @@ describe('requireInstallation', () => {
       prismaMock.installationState.findUnique.mockResolvedValue({
          completedAt: new Date('2026-01-01T00:00:00.000Z'),
       })
-      prismaMock.owner.count.mockResolvedValue(0)
+      prismaMock.user.count.mockResolvedValue(0)
 
       await expect(requireInstallation()).resolves.toBeUndefined()
       expect(prismaMock.installationState.findUnique).toHaveBeenCalledWith({

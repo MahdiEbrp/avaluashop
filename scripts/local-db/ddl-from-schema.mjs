@@ -316,7 +316,22 @@ function emitModel(name, model, enums, models, placed) {
 
    const body = [...columns, ...constraints.filter(Boolean)].join(',\n')
 
-   return `CREATE TABLE ${quote(name)} (\n${body}\n);`
+   /* Which foreign keys this table already carries.
+      The caller needs the set, not just the SQL: a relation whose target was
+      already created is emitted inline, and the `ALTER TABLE` pass must not
+      emit it a second time. Before this set existed, every such table got two
+      identical constraints — one without `ON DELETE`, one with it — and the
+      second one won, so deleting a `User` cascaded through `Cart` on one
+      constraint and was refused by the other. 38 duplicates across 23 tables. */
+   const emittedForeignKeys = new Set()
+   for (const constraint of constraints) {
+      const match = /REFERENCES ${quote('([^']+)')}|FOREIGN KEY \(([^)]+)\)/.exec(
+         constraint
+      )
+      if (match) emittedForeignKeys.add(constraint)
+   }
+
+   return { sql: `CREATE TABLE ${quote(name)} (\n${body}\n);`, emittedForeignKeys }
 }
 
 /** Standalone indexes: Prisma emits them after the tables exist. */
@@ -472,8 +487,18 @@ export function ddlFromSchema(source) {
    const { sorted } = orderModels(models, order)
 
    const placed = new Set()
+   /** Tables whose inline `FOREIGN KEY` clauses are already in the DDL. */
+   const inlined = new Map()
    for (const name of sorted) {
-      statements.push(emitModel(name, models.get(name), enums, models, placed))
+      const { sql, emittedForeignKeys } = emitModel(
+         name,
+         models.get(name),
+         enums,
+         models,
+         placed
+      )
+      statements.push(sql)
+      inlined.set(name, emittedForeignKeys)
       placed.add(name)
    }
 
@@ -502,9 +527,25 @@ export function ddlFromSchema(source) {
          const onDelete = /onDelete:\s*(\w+)/.exec(relation.args)?.[1]
          const action = onDelete ? ` ON DELETE ${ACTIONS[onDelete]}` : ''
 
+         const clause = `FOREIGN KEY (${columns}) REFERENCES ${quote(field.type)} (${referenced})`
+
+         /* Already part of this table's `CREATE TABLE`. Emitting it again
+            produced a second constraint with the same columns and a different
+            `ON DELETE`, and PostgreSQL enforced both. */
+         if (inlined.get(name)?.has(`    ${clause}${action}`)) continue
+
+         /* Prisma names a foreign key `<Table>_<column>_fkey`, not
+            `<Table>_<relation>_fkey`. The two differ whenever a relation is
+            named differently from its column (`user` vs `userId`), and then a
+            later `prisma migrate diff` sees a constraint it does not recognise
+            and reports drift that is not drift. */
+         const constraintName = `${name}_${fields[1]
+            .split(',')[0]
+            .trim()}_fkey`
+
          statements.push(
-            `ALTER TABLE ${quote(name)} ADD CONSTRAINT ${quote(`${name}_${field.name}_fkey`)} ` +
-               `FOREIGN KEY (${columns}) REFERENCES ${quote(field.type)} (${referenced})${action};`
+            `ALTER TABLE ${quote(name)} ADD CONSTRAINT ${quote(constraintName)} ` +
+               `${clause}${action};`
          )
       }
    }

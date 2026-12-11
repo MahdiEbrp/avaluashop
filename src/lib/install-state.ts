@@ -148,8 +148,15 @@ export async function readInstallationState(): Promise<InstallationSnapshot> {
       if (state) return UNINSTALLED
 
       /* No wizard record: a fresh database, or one installed before the wizard
-         existed. Owners are the only evidence that is available. */
-      const owners = await prisma.owner.count()
+         existed. An administrator is the only evidence available.
+
+         Counted as "not a customer" rather than by role, so the answer does not
+         depend on the Role/UserRole rows having been seeded yet: this runs on
+         the boot path, before any migration has necessarily been applied, and a
+         lookup that throws here would turn a working deployment into
+         `unavailable`. `Owner` no longer exists — see
+         prisma/sql/2027-01-05-merge-owner-into-user.sql. */
+      const owners = await prisma.user.count({ where: { NOT: { isCustomer: true } } })
       if (!legacyInstallationDetected(state, owners)) return UNINSTALLED
 
       return {

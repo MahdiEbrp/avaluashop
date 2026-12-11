@@ -45,6 +45,8 @@ export interface PrismaMock {
    error: TableMock
    file: TableMock
    owner: TableMock
+   role: TableMock
+   userRole: TableMock
    author: TableMock
    provider: TableMock
    paymentProvider: TableMock
@@ -93,6 +95,8 @@ const TABLES = [
    'error',
    'file',
    'owner',
+   'role',
+   'userRole',
    'author',
    'provider',
    'paymentProvider',

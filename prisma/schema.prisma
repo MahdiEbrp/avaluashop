@@ -27,11 +27,34 @@ model User {
   emailUnsubscribeToken String?   @unique @default(cuid())
   referralCode          String?   @unique
 
+  /// Whether this person may sign in to the storefront (`/login`). Distinct
+  /// from `roles`, which gate `/admin`: an administrator without it cannot use
+  /// the customer OTP door, so promoting someone does not silently widen the
+  /// way into their account.
+  isCustomer        Boolean @default(true)
+  /// Whether the account may sign in at all. Set false to lock an account
+  /// without deleting it or orphaning its orders and audit rows.
+  isActive          Boolean @default(true)
+
   isBanned          Boolean @default(false)
   isEmailVerified   Boolean @default(false)
   isPhoneVerified   Boolean @default(false)
   isEmailSubscribed Boolean @default(false)
   isPhoneSubscribed Boolean @default(false)
+
+  /// Argon2id hash of an administrator password. Nullable because OTP sign-in
+  /// predates it and every OTP-only operator keeps working with no password at
+  /// all. A customer row never sets it — `GET /api/admin/users` does not select
+  /// it, and nothing in the storefront reads it.
+  passwordHash           String?   @db.Text
+  passwordUpdatedAt      DateTime?
+  /// SHA-256 digest of a single-use password reset token. Also carries the
+  /// 30-minute invitation link an owner sends to a newly invited administrator.
+  passwordResetHash      String?   @unique
+  passwordResetExpiresAt DateTime?
+
+  /// Roles held in the admin panel. Empty = a customer, not an administrator.
+  roles UserRole[]
 
   cart     Cart?
   wishlist Product[] @relation("Wishlist")
@@ -101,6 +124,43 @@ model Owner {
   updatedAt DateTime @updatedAt
 }
 
+/// An administrator role. Roles are rows so a new one is an INSERT rather than
+/// an `ALTER TYPE`, but the *permissions* each one grants live in
+/// `src/lib/permissions.ts` and never in this table: a database row must not be
+/// able to grant access.
+model Role {
+  /// Machine id, e.g. `owner`, `sales`. Matches a key in `ROLE_MATRIX`.
+  id          String     @id
+  /// Translation key, never English text — the panel is Persian.
+  labelKey    String
+  /// Higher grants more. A holder cannot assign a role at or above its own.
+  rank        Int
+  /// Boot roles the code depends on; cannot be deleted from the panel.
+  isSystem    Boolean    @default(false)
+  users       UserRole[]
+  createdAt   DateTime   @default(now())
+}
+
+/// The link between a person and a role.
+///
+/// Composite primary key, so the same role cannot be granted to the same person
+/// twice — which is the bug a surrogate id would allow. `assignedAt` and
+/// `assignedById` exist because "who made this owner" is a question an incident
+/// review asks, and a bare join table cannot answer it.
+model UserRole {
+  userId       String
+  roleId       String
+  user         User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// `Restrict`: deleting a role that is still in use fails loudly instead of
+  /// quietly stripping it from everyone who holds it.
+  role         Role    @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  assignedById String?
+  assignedAt   DateTime @default(now())
+
+  @@id([userId, roleId])
+  @@index([roleId])
+}
+
 /// Singleton installation record; use id="default".
 ///
 /// `completedAt` is the *only* authoritative "this deployment is installed"
@@ -114,6 +174,10 @@ model InstallationState {
   completedAt DateTime?
   /// Application version that completed the installation (audit trail).
   version     String?
+  /// The administrator created by the install wizard. Never removable and never
+  /// demotable, whatever the role table says — otherwise a shop can be locked
+  /// out of its own panel by its second administrator.
+  primaryOwnerId String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

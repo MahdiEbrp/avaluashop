@@ -49,7 +49,7 @@ beforeEach(() => {
    process.env.APP_SETTINGS_ENCRYPTION_KEY = KEY_BASE64
    prismaMock.installationState.findUnique.mockResolvedValue(null)
    prismaMock.installationState.upsert.mockResolvedValue({})
-   prismaMock.owner.count.mockResolvedValue(0)
+   prismaMock.user.count.mockResolvedValue(0)
    prismaMock.mailSetting.findUnique.mockResolvedValue(null)
 })
 
@@ -275,7 +275,7 @@ describe('installStatusPayload', () => {
    })
 
    it('reports a legacy installation with no wizard record', async () => {
-      prismaMock.owner.count.mockResolvedValue(2)
+      prismaMock.user.count.mockResolvedValue(2)
 
       await expect(installStatusPayload()).resolves.toMatchObject({
          status: 'installed',
@@ -466,7 +466,7 @@ describe('mail setting persistence', () => {
 
 describe('completeInstallation', () => {
    it('takes the lock, writes the owner, seals SMTP and locks installation', async () => {
-      prismaMock.owner.create.mockResolvedValue({ id: 'owner-1' })
+      prismaMock.user.create.mockResolvedValue({ id: 'owner-1' })
 
       const result = await completeInstallation(
          completeInstallSchema.parse({ admin: VALID_ADMIN, mail: VALID_MAIL })
@@ -480,10 +480,16 @@ describe('completeInstallation', () => {
       expect(INSTALL_LOCK_KEY).toBe('avalunashop:install')
 
       /* The administrator is written with a hash, never with the password. */
-      const created = prismaMock.owner.create.mock.calls[0]?.[0] as {
+      const created = prismaMock.user.create.mock.calls[0]?.[0] as {
          data: Record<string, unknown>
       }
       expect(created.data.email).toBe('owner@shop.ir')
+      /* The two fields the Owner merge introduced. Without `isCustomer: false`
+         the primary administrator would also hold a working customer OTP door;
+         without the role row they would be a user with no permissions at all,
+         and the panel would open empty. */
+      expect(created.data.isCustomer).toBe(false)
+      expect(created.data.roles).toEqual({ create: { roleId: 'owner' } })
       await expect(
          verifyPassword(
             created.data.passwordHash as string,
@@ -521,7 +527,7 @@ describe('completeInstallation', () => {
       prismaMock.installationState.findUnique.mockResolvedValue({
          completedAt: null,
       })
-      prismaMock.owner.create.mockResolvedValue({ id: 'owner-3' })
+      prismaMock.user.create.mockResolvedValue({ id: 'owner-3' })
 
       await completeInstallation(
          completeInstallSchema.parse({
@@ -529,8 +535,8 @@ describe('completeInstallation', () => {
          })
       )
 
-      expect(prismaMock.owner.count).not.toHaveBeenCalled()
-      expect(prismaMock.owner.create).toHaveBeenCalledWith(
+      expect(prismaMock.user.count).not.toHaveBeenCalled()
+      expect(prismaMock.user.create).toHaveBeenCalledWith(
          expect.objectContaining({
             data: expect.objectContaining({ phone: null }),
          })
@@ -539,7 +545,7 @@ describe('completeInstallation', () => {
    })
 
    it('works without a mail block when one is already stored', async () => {
-      prismaMock.owner.create.mockResolvedValue({ id: 'owner-2' })
+      prismaMock.user.create.mockResolvedValue({ id: 'owner-2' })
 
       await completeInstallation(
          completeInstallSchema.parse({ admin: VALID_ADMIN })
@@ -560,12 +566,12 @@ describe('completeInstallation', () => {
          )
       ).rejects.toBeInstanceOf(AlreadyInstalledError)
 
-      expect(prismaMock.owner.create).not.toHaveBeenCalled()
+      expect(prismaMock.user.create).not.toHaveBeenCalled()
       expect(prismaMock.installationState.upsert).not.toHaveBeenCalled()
    })
 
    it('adopts a legacy database instead of creating a second administrator', async () => {
-      prismaMock.owner.count.mockResolvedValue(1)
+      prismaMock.user.count.mockResolvedValue(1)
 
       await expect(
          completeInstallation(
@@ -580,13 +586,13 @@ describe('completeInstallation', () => {
             version: 'legacy',
          },
       })
-      expect(prismaMock.owner.create).not.toHaveBeenCalled()
+      expect(prismaMock.user.create).not.toHaveBeenCalled()
    })
 
    it('does not touch the owners table when the rejection rollback runs', async () => {
       /* A rolled-back transaction is the database's job; the guarantee the code
          owns is that nothing else is written before the throw. */
-      prismaMock.owner.count.mockResolvedValue(1)
+      prismaMock.user.count.mockResolvedValue(1)
 
       await completeInstallation(
          completeInstallSchema.parse({ admin: VALID_ADMIN })
