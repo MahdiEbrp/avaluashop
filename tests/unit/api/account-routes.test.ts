@@ -26,7 +26,7 @@ import {
 } from '@/app/api/wishlist/route'
 import { generateUnsubscribeToken } from '@/lib/unsubscribe'
 
-import {
+import { mockUserReads,
    USER,
    call,
    get,
@@ -34,7 +34,7 @@ import {
    prismaMock,
    silenceConsole,
    statusOf,
-} from './helpers'
+ } from './helpers'
 
 vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
@@ -65,7 +65,7 @@ describe('GET & PATCH /api/profile', () => {
    })
 
    it('returns the projected profile for an active verified user', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({
+      mockUserReads(prismaMock, {
          isBanned: false,
          phone: '0912',
          email: 'a@b.co',
@@ -91,7 +91,7 @@ describe('GET & PATCH /api/profile', () => {
    })
 
    it('shapes the cart variant lines with their display title', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({
+      mockUserReads(prismaMock, {
          isBanned: false,
          phone: '0912',
          email: 'a@b.co',
@@ -165,7 +165,7 @@ describe('GET & PATCH /api/profile', () => {
          statusOf(profilePATCH(json({ name: 'Ada' }, USER)))
       ).resolves.toBe(403)
 
-      prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
+      mockUserReads(prismaMock, { isBanned: false })
       await expect(statusOf(profilePATCH(json({}, USER)))).resolves.toBe(400)
 
       prismaMock.user.update.mockResolvedValueOnce({
@@ -243,12 +243,12 @@ describe('/api/addresses', () => {
          403
       )
 
-      prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
+      mockUserReads(prismaMock, { isBanned: false })
       await expect(statusOf(addressesPOST(json({}, USER)))).resolves.toBe(400)
    })
 
    it('POST reports the Persian field that failed validation', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
+      mockUserReads(prismaMock, { isBanned: false })
 
       const response = await addressesPOST(
          json({ ...VALID, phone: '12345', postalCode: '12' }, USER)
@@ -266,7 +266,7 @@ describe('/api/addresses', () => {
    })
 
    it('POST rejects a body that is not JSON', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
+      mockUserReads(prismaMock, { isBanned: false })
 
       const response = await addressesPOST(
          new Request('http://localhost/api/addresses', {
@@ -283,7 +283,7 @@ describe('/api/addresses', () => {
    })
 
    it('POST enforces the per-user address cap', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
+      mockUserReads(prismaMock, { isBanned: false })
       prismaMock.address.count.mockResolvedValueOnce(20)
 
       const capped = await addressesPOST(json(VALID, USER))
@@ -295,7 +295,7 @@ describe('/api/addresses', () => {
    })
 
    it('POST normalizes Persian digits and a +98 prefix before storing', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
+      mockUserReads(prismaMock, { isBanned: false })
       prismaMock.address.count.mockResolvedValue(0)
       prismaMock.address.create.mockResolvedValue({ id: 'ad9' })
 
@@ -325,7 +325,7 @@ describe('/api/addresses', () => {
    })
 
    it('POST answers 500 on a database failure', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
+      mockUserReads(prismaMock, { isBanned: false })
       prismaMock.address.count.mockResolvedValue(0)
       prismaMock.address.create.mockRejectedValue(new Error('down'))
 
@@ -420,7 +420,7 @@ describe('/api/addresses/[addressId]', () => {
    })
 
    it('PATCH refuses a banned account', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ isBanned: true })
+      mockUserReads(prismaMock, { isBanned: true })
 
       await expect(
          statusOf(
@@ -430,7 +430,7 @@ describe('/api/addresses/[addressId]', () => {
    })
 
    it('PATCH reports the invalid field instead of writing', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
+      mockUserReads(prismaMock, { isBanned: false })
 
       const response = await addressPATCH(
          patchJson({ ...VALID, postalCode: '123' }, USER),
@@ -442,7 +442,7 @@ describe('/api/addresses/[addressId]', () => {
    })
 
    it('PATCH updates only the caller row and returns the fresh value', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
+      mockUserReads(prismaMock, { isBanned: false })
       prismaMock.address.updateMany.mockResolvedValue({ count: 1 })
       prismaMock.address.findFirst.mockResolvedValue({
          id: 'ad1',
@@ -466,7 +466,7 @@ describe('/api/addresses/[addressId]', () => {
    })
 
    it('PATCH answers 404 when the row belongs to somebody else', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
+      mockUserReads(prismaMock, { isBanned: false })
       prismaMock.address.updateMany.mockResolvedValue({ count: 0 })
 
       const response = await addressPATCH(
@@ -488,7 +488,7 @@ describe('/api/addresses/[addressId]', () => {
    })
 
    it('DELETE refuses a banned account', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ isBanned: true })
+      mockUserReads(prismaMock, { isBanned: true })
 
       await expect(
          statusOf(addressDELETE(get(USER), call({ addressId: 'ad1' })))
@@ -496,7 +496,7 @@ describe('/api/addresses/[addressId]', () => {
    })
 
    it('DELETE removes only the owner row', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
+      mockUserReads(prismaMock, { isBanned: false })
       prismaMock.address.deleteMany.mockResolvedValue({ count: 1 })
 
       const response = await addressDELETE(
@@ -512,7 +512,7 @@ describe('/api/addresses/[addressId]', () => {
    })
 
    it('DELETE answers 404 for a foreign or missing address', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
+      mockUserReads(prismaMock, { isBanned: false })
       prismaMock.address.deleteMany.mockResolvedValue({ count: 0 })
 
       const response = await addressDELETE(
@@ -524,7 +524,7 @@ describe('/api/addresses/[addressId]', () => {
    })
 
    it('answers 500 when PATCH or DELETE hits a database failure', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
+      mockUserReads(prismaMock, { isBanned: false })
       prismaMock.address.updateMany.mockRejectedValue(new Error('down'))
       prismaMock.address.deleteMany.mockRejectedValue(new Error('down'))
 
@@ -542,11 +542,12 @@ describe('/api/addresses/[addressId]', () => {
 describe('/api/wishlist', () => {
    it('GET requires a session', async () => {
       const wishlistGETResult = await wishlistGET(get())
+      /* A customer route: no session is 401, not the admin gate's 403. */
       expect(wishlistGETResult.status).toBe(401)
    })
 
    it('GET returns the wishlist', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ wishlist: [{ id: 'p1' }] })
+      mockUserReads(prismaMock, { wishlist: [{ id: 'p1' }] })
 
       const response = await wishlistGET(get(USER))
 
@@ -572,7 +573,7 @@ describe('/api/wishlist', () => {
    })
 
    it('POST connects the product', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
+      mockUserReads(prismaMock, { isBanned: false })
       prismaMock.product.findFirst.mockResolvedValue({ id: 'p1' })
       prismaMock.user.update.mockResolvedValue({ wishlist: [{ id: 'p1' }] })
 
@@ -588,7 +589,7 @@ describe('/api/wishlist', () => {
    })
 
    it('POST answers 500 on failure', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
+      mockUserReads(prismaMock, { isBanned: false })
       prismaMock.product.findFirst.mockResolvedValue({ id: 'p1' })
       prismaMock.user.update.mockRejectedValue(new Error('down'))
 
@@ -610,7 +611,7 @@ describe('/api/wishlist', () => {
    })
 
    it('DELETE disconnects the product', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
+      mockUserReads(prismaMock, { isBanned: false })
       prismaMock.product.findFirst.mockResolvedValue({ id: 'p1' })
       prismaMock.user.update.mockResolvedValue({ wishlist: [] })
 
@@ -626,7 +627,7 @@ describe('/api/wishlist', () => {
    })
 
    it('DELETE answers 500 on failure', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
+      mockUserReads(prismaMock, { isBanned: false })
       prismaMock.product.findFirst.mockResolvedValue({ id: 'p1' })
       prismaMock.user.update.mockRejectedValue(new Error('down'))
 
@@ -646,7 +647,7 @@ describe('/api/subscription/email', () => {
    })
 
    it('POST subscribes the caller', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
+      mockUserReads(prismaMock, { isBanned: false })
       prismaMock.user.update.mockResolvedValue({
          email: 'a@b.co',
          isEmailSubscribed: true,
@@ -661,7 +662,7 @@ describe('/api/subscription/email', () => {
    })
 
    it('POST answers 500 on failure', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
+      mockUserReads(prismaMock, { isBanned: false })
       prismaMock.user.update.mockRejectedValue(new Error('down'))
 
       const emailPOSTResult2 = await emailPOST(json({}, USER))
@@ -741,7 +742,7 @@ describe('/api/subscription/phone', () => {
    })
 
    it('POST subscribes the caller', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
+      mockUserReads(prismaMock, { isBanned: false })
       prismaMock.user.update.mockResolvedValue({
          phone: '0912',
          isPhoneSubscribed: true,
@@ -756,7 +757,7 @@ describe('/api/subscription/phone', () => {
    })
 
    it('POST answers 500 on failure', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
+      mockUserReads(prismaMock, { isBanned: false })
       prismaMock.user.update.mockRejectedValue(new Error('down'))
 
       const phonePOSTResult2 = await phonePOST(json({}, USER))
@@ -771,7 +772,7 @@ describe('/api/subscription/phone', () => {
    })
 
    it('DELETE unsubscribes the caller', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
+      mockUserReads(prismaMock, { isBanned: false })
       prismaMock.user.update.mockResolvedValue({
          phone: '0912',
          isPhoneSubscribed: false,
@@ -786,7 +787,7 @@ describe('/api/subscription/phone', () => {
    })
 
    it('DELETE answers 500 on failure', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ isBanned: false })
+      mockUserReads(prismaMock, { isBanned: false })
       prismaMock.user.update.mockRejectedValue(new Error('down'))
 
       const phoneDELResult2 = await phoneDEL(json({}, USER))

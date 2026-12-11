@@ -1,8 +1,8 @@
 import { verifyGroupExists } from '@/lib/attribute-groups'
+import { requirePermission, forbidden } from '@/lib/require-permission'
 import { CATALOG_TAG } from '@/lib/catalog'
 import { attributeDefinitionPatchSchema } from '@/lib/catalog-schemas'
 import prisma from '@/lib/prisma'
-import { adminId } from '@/lib/require-admin'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
@@ -22,10 +22,6 @@ interface RouteContext {
  * DELETE — soft-retire when values exist (isActive=false keeps history and
  *          storefront filters stable), hard-delete only when nothing uses it.
  */
-
-function unauthorized() {
-   return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
-}
 
 const include = {
    options: { orderBy: [{ sortOrder: 'asc' as const }, { label: 'asc' as const }] },
@@ -62,7 +58,7 @@ function buildAttributeUpdateData(
 }
 
 export async function GET(req: Request, context: RouteContext) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'attributes', 'read'))) return forbidden()
 
    try {
       const { attributeId } = await context.params
@@ -132,7 +128,7 @@ async function verifyCategoriesExist(
 }
 
 export async function PATCH(req: Request, context: RouteContext) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'attributes', 'write'))) return forbidden()
 
    try {
       const { attributeId } = await context.params
@@ -203,7 +199,7 @@ export async function PATCH(req: Request, context: RouteContext) {
 }
 
 export async function DELETE(req: Request, context: RouteContext) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'attributes', 'write'))) return forbidden()
 
    try {
       const { attributeId } = await context.params

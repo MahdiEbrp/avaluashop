@@ -6,7 +6,7 @@ import {
    serializeProvider,
 } from '@/lib/admin/payment-providers'
 import prisma from '@/lib/prisma'
-import { adminId } from '@/lib/require-admin'
+import { requirePermission, forbidden } from '@/lib/require-permission'
 import { PAYMENT_ADAPTER_CODES } from '@/lib/providers/payment'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
@@ -33,13 +33,13 @@ const providerSchema = z.object({
    mode: z.enum(['Live', 'Fake']).default('Live'),
 })
 
-function isAdmin(req: Request) {
-   return Boolean(adminId(req))
+async function isAdmin(req: Request) {
+   return Boolean(await requirePermission(req, 'payment-providers', 'write'))
 }
 
 export async function GET(req: Request) {
-   if (!isAdmin(req))
-      return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
+   if (!(await isAdmin(req)))
+      return forbidden()
 
    try {
       const providers = await prisma.paymentProvider.findMany({
@@ -60,8 +60,8 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-   if (!isAdmin(req))
-      return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
+   if (!(await isAdmin(req)))
+      return forbidden()
 
    try {
       const input = providerSchema.parse(await req.json())

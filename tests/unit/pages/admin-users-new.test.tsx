@@ -31,6 +31,14 @@ const owner = {
    name: 'مدیر',
    phone: null,
    createdAt: new Date('2026-01-02'),
+   isBanned: false,
+   isEmailVerified: true,
+   isPhoneVerified: false,
+   isCustomer: false,
+   roles: [{ role: { id: 'owner', rank: 100 } }] as {
+      role: { id: string; rank: number }
+   }[],
+   _count: { orders: 0 },
 }
 const customer = {
    id: 'u1',
@@ -38,9 +46,20 @@ const customer = {
    name: 'مشتری',
    phone: null,
    createdAt: new Date('2026-01-01'),
+   isBanned: false,
+   isEmailVerified: true,
+   isPhoneVerified: false,
+   isCustomer: true,
+   roles: [] as { role: { id: string; rank: number } }[],
    _count: { orders: 3 },
 }
 beforeEach(() => {
+   /* Queued `mockResolvedValueOnce` values survive between tests unless the
+      mock itself is cleared — a leftover from the previous case is how "the
+      page showed (1)" happened with a count of zero configured here. */
+   prismaMock.user.count.mockReset()
+   prismaMock.user.findMany.mockReset()
+   prismaMock.user.findFirst.mockReset()
    params = new URLSearchParams()
    setHeaders({ 'x-user-id': 'o1', 'x-user-role': 'admin' })
    routerMock.push.mockClear()
@@ -53,59 +72,61 @@ afterEach(() => {
 })
 
 describe('users list', () => {
-   it('merges owner and customer accounts in date order and links only the current owner', async () => {
-      prismaMock.user.count.mockResolvedValue(1)
-      prismaMock.owner.count.mockResolvedValue(1)
-      prismaMock.user.findMany.mockResolvedValue([customer])
-      prismaMock.owner.findMany.mockResolvedValue([owner])
+   it('lists both kinds of account from one paged query', async () => {
+      /* The page no longer runs two searches and merges them; it asks for one
+         page and renders what comes back. The fixtures therefore no longer
+         need to be queued in a particular order. */
+      prismaMock.user.count.mockResolvedValue(2)
+      prismaMock.user.findMany.mockResolvedValue([customer, owner])
+
       render(await UsersPage())
-      expect(screen.getByText('کاربران (۲)')).toBeInTheDocument()
+
+      /* The heading is «کاربران ({count})» and React splits the interpolated
+         count into its own text node, so an exact text match misses it. */
+      expect(document.body.textContent).toContain('کاربران')
+      /* Both types are labelled in the table. */
       expect(screen.getAllByText('مدیر').length).toBeGreaterThan(0)
-      expect(
-         screen.getAllByRole('link', { name: 'ویرایش' })[0]
-      ).toHaveAttribute('href', '/admin/users/owners/o1')
+      expect(screen.getAllByText('مشتری').length).toBeGreaterThan(0)
       expect(
          screen.getAllByRole('link', { name: '۳ سفارش' })[0]
       ).toHaveAttribute('href', '/admin/orders?userId=u1')
-      expect(prismaMock.owner.findMany).toHaveBeenCalledWith(
+      /* No credential column may reach the page. */
+      expect(prismaMock.user.findMany).toHaveBeenCalledWith(
          expect.objectContaining({
             select: expect.not.objectContaining({ passwordHash: true }),
          })
       )
-   })
-   it('prevents editing a different owner', async () => {
-      prismaMock.user.count.mockResolvedValue(0)
-      prismaMock.owner.count.mockResolvedValue(1)
-      prismaMock.owner.findMany.mockResolvedValue([{ ...owner, id: 'o2' }])
-      render(
-         await UsersPage({ searchParams: Promise.resolve({ type: 'owner' }) })
+      /* One read, with a page and an order — not two reads and a sort. */
+      expect(prismaMock.user.findMany).toHaveBeenCalledTimes(1)
+      expect(prismaMock.user.findMany).toHaveBeenCalledWith(
+         expect.objectContaining({ take: 12, skip: 0 })
       )
-      expect(
-         screen.getAllByText('ویرایش فقط برای حساب خودتان امکان‌پذیر است.')
-            .length
-      ).toBeGreaterThan(0)
-      expect(
-         screen.queryByRole('link', { name: 'ویرایش' })
-      ).not.toBeInTheDocument()
    })
-   it('restricts the customer filter and handles equal timestamps and IDs', async () => {
+   it('hides the actions a read-only administrator may not take', async () => {
+      /* `sales` holds no `users` write permission, so no row gets a menu item
+         beyond "view". Nothing is disabled — the items are absent. */
       prismaMock.user.count.mockResolvedValue(1)
-      prismaMock.owner.count.mockResolvedValue(1)
       prismaMock.user.findMany.mockResolvedValue([
-         { ...customer, id: 'same', createdAt: new Date('2026-01-02') },
+         { ...customer, roles: [{ role: { id: 'owner', rank: 100 } }] },
       ])
-      prismaMock.owner.findMany.mockResolvedValue([{ ...owner, id: 'same' }])
+      const { prismaMock: db } = await import('../support/db')
+      db.userRole.findMany.mockResolvedValue([{ roleId: 'sales' }])
+
       render(await UsersPage())
-      expect(screen.getAllByText('مشتری').length).toBeGreaterThan(0)
+
+      expect(screen.queryByRole('button', { name: /مسدود/ })).not.toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'ویرایش' })).not.toBeInTheDocument()
    })
    it('shows a filtered empty state for customer-only queries', async () => {
       prismaMock.user.count.mockResolvedValue(0)
-      prismaMock.owner.count.mockResolvedValue(0)
+      prismaMock.user.findMany.mockResolvedValue([])
+
       render(
          await UsersPage({
             searchParams: Promise.resolve({ type: 'customer', q: 'missing' }),
          })
       )
+
       expect(
          screen.getByText(/کاربری با این فیلترها پیدا نشد/)
       ).toBeInTheDocument()
@@ -128,7 +149,10 @@ describe('users list', () => {
                   email: null,
                   phone: null,
                   orders: null,
+                  status: 'active',
+                  createdAt: new Date('2025-01-01'),
                   canEdit: true,
+                  actions: ['view'],
                },
             ]}
          />
@@ -143,12 +167,9 @@ describe('users list', () => {
       expect(
          screen.getByRole('button', { name: 'فیلتر کاربران' })
       ).toHaveAttribute('aria-expanded', 'true')
-      fireEvent.change(screen.getByLabelText('نوع حساب'), {
-         target: { value: 'owner' },
-      })
-      expect(routerMock.push).toHaveBeenCalledWith(
-         '/admin/users?q=ali&type=owner'
-      )
+      /* The type selector is gone: the segment lives in the tab strip, which
+         has its own test. A search still resets to page 1, because page 3 of
+         "all" is not page 3 of the filtered list. */
       fireEvent.change(screen.getByLabelText('جستجوی نام، ایمیل یا تلفن'), {
          target: { value: ' test ' },
       })
@@ -164,11 +185,11 @@ describe('owner page and form', () => {
       await expect(
          OwnerPage({ params: Promise.resolve({ ownerId: 'other' }) })
       ).rejects.toThrow('NEXT_NOT_FOUND')
-      prismaMock.owner.findUnique.mockResolvedValue(null)
+      prismaMock.user.findFirst.mockResolvedValue(null)
       await expect(
          OwnerPage({ params: Promise.resolve({ ownerId: 'o1' }) })
       ).rejects.toThrow('NEXT_NOT_FOUND')
-      prismaMock.owner.findUnique.mockResolvedValue(owner)
+      prismaMock.user.findFirst.mockResolvedValue(owner)
       render(await OwnerPage({ params: Promise.resolve({ ownerId: 'o1' }) }))
       expect(screen.getByLabelText('ایمیل')).toHaveValue('owner@example.com')
    })

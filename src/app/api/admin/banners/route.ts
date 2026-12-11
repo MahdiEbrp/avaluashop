@@ -1,6 +1,6 @@
 import { mediaUrlSchema } from '@/lib/cloudinary'
+import { requirePermission, forbidden } from '@/lib/require-permission'
 import prisma from '@/lib/prisma'
-import { adminId } from '@/lib/require-admin'
 import { getErrorResponse } from '@/lib/utils'
 import { revalidatePath } from 'next/cache'
 import { NextResponse } from 'next/server'
@@ -20,12 +20,8 @@ const bannerBody = z.object({
    categoryIds: z.array(z.string().min(1)).max(50).optional(),
 })
 
-function unauthorized() {
-   return getErrorResponse(401, 'UNAUTHORIZED')
-}
-
 export async function GET(req: Request) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'banners', 'read'))) return forbidden()
 
    try {
       const banners = await prisma.banner.findMany({
@@ -41,7 +37,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'banners', 'write'))) return forbidden()
 
    try {
       const { categoryIds, ...data } = bannerBody.parse(await req.json())

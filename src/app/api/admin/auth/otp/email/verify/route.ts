@@ -1,3 +1,4 @@
+import { adminOnly } from '@/lib/admin-scope'
 import { digitsOf } from '@/lib/digits'
 import {
    OTP_MAX_ATTEMPTS,
@@ -49,16 +50,19 @@ export async function POST(req: NextRequest) {
 
       if (!verdict.allowed) return tooManyRequests(verdict.retryAfterSeconds)
 
-      /* Case-insensitive so a row stored as Owner@Example.com still matches. */
-      const owner = await prisma.owner.findFirst({
-         where: { email: { equals: email, mode: 'insensitive' } },
+      /* Case-insensitive so a row stored as Owner@Example.com still matches.
+         `adminOnly()` because `User` also holds customers: without it a
+         customer row could match here, and `isOtpUsable` only checks that a
+         challenge exists, not that the caller was ever allowed to have one. */
+      const owner = await prisma.user.findFirst({
+         where: { email: { equals: email, mode: 'insensitive' }, ...adminOnly() },
          select: OWNER_CHALLENGE_SELECT,
       })
 
       if (!owner || !isOtpUsable(owner))
          return getErrorResponse(401, 'INVALID OTP')
 
-      const reserved = await prisma.owner.updateMany({
+      const reserved = await prisma.user.updateMany({
          where: {
             id: owner.id,
             otpHash: owner.otpHash,
@@ -71,7 +75,7 @@ export async function POST(req: NextRequest) {
          return getErrorResponse(401, 'INVALID OTP')
       }
 
-      await prisma.owner.update({
+      await prisma.user.update({
          where: { id: owner.id },
          data: { otpHash: null, otpExpiresAt: null, otpAttempts: 0 },
       })

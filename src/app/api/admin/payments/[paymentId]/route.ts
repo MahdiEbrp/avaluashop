@@ -1,16 +1,12 @@
 import prisma from '@/lib/prisma'
-import { adminId } from '@/lib/require-admin'
+import { requirePermission, forbidden } from '@/lib/require-permission'
 import { getErrorResponse } from '@/lib/utils'
 import { NextResponse } from 'next/server'
 
 type RouteContext = Readonly<{ params: Promise<{ paymentId: string }> }>
 
-function unauthorized() {
-   return getErrorResponse(401, 'UNAUTHORIZED')
-}
-
 export async function GET(req: Request, { params }: RouteContext) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'payments', 'read'))) return forbidden()
 
    const { paymentId } = await params
 
@@ -42,8 +38,8 @@ export async function GET(req: Request, { params }: RouteContext) {
    }
 }
 
-export function PATCH(req: Request, _context?: RouteContext) {
-   if (!adminId(req)) return unauthorized()
+export async function PATCH(req: Request, _context?: RouteContext) {
+   if (!(await requirePermission(req, 'payments', 'read'))) return forbidden()
 
    /* Payment settlement is evidence from the verified gateway callback.
       Admin edits must never be able to mark a payment paid or rewrite its

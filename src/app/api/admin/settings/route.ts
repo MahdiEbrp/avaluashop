@@ -1,5 +1,6 @@
 import prisma from '@/lib/prisma'
-import { adminId } from '@/lib/require-admin'
+import { adminActor, forbidden } from '@/lib/require-permission'
+import { isPrimaryAdministrator } from '@/lib/permissions'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
 
@@ -11,15 +12,22 @@ const updateSchema = z.object({
    currency: z.literal('IRT'),
 })
 
-function isAdminRequest(req: Request) {
-   // src/proxy.ts verifies the signed JWT and the admin role, and overwrites
-   // any client-supplied X-USER-ID before forwarding this header.
-   return Boolean(adminId(req))
+/**
+ * Owner only.
+ *
+ * `settings` is the section `adminGrants()` withholds: mail transport and
+ * payment credentials are where a quiet mistake costs the most. A plain
+ * `'settings', 'write'` check would pass for any administrator, so the roles
+ * are examined against the matrix instead.
+ */
+async function isAdminRequest(req: Request) {
+   const actor = await adminActor(req)
+   return actor !== null && isPrimaryAdministrator(actor.roles)
 }
 
 export async function GET(req: Request) {
-   if (!isAdminRequest(req)) {
-      return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
+   if (!(await isAdminRequest(req))) {
+      return forbidden()
    }
 
    try {
@@ -54,8 +62,8 @@ export async function GET(req: Request) {
 }
 
 export async function PUT(req: Request) {
-   if (!isAdminRequest(req)) {
-      return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
+   if (!(await isAdminRequest(req))) {
+      return forbidden()
    }
 
    try {

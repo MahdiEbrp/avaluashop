@@ -1,3 +1,4 @@
+import { forbidden } from '@/lib/require-permission'
 import { signCloudinaryUpload } from '@/lib/cloudinary'
 import {
    ADMIN_WRITE_POLICY,
@@ -19,7 +20,7 @@ const signRequestSchema = z.object({
 export async function POST(req: Request) {
    const actor = adminId(req)
    if (!actor) {
-      return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
+      return forbidden()
    }
 
    const verdict = await consume(

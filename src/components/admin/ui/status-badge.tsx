@@ -85,3 +85,42 @@ export function paymentStatusTone(status: string): Status {
       PAYMENT_STATUS_MAP[status as keyof typeof PAYMENT_STATUS_MAP] ?? 'neutral'
    )
 }
+
+/**
+ * The state of a user account, as one of three answers.
+ *
+ * The order matters and is not alphabetical: a banned account is banned
+ * whatever its verification says, so `isBanned` is checked first. An account
+ * that is neither banned nor verified is «تأییدنشده» — it exists, it may hold
+ * orders, and it cannot be used to sign in until the email or phone is
+ * confirmed. Collapsing that case into "active" would make the column report
+ * two different situations as one.
+ *
+ * `isActive` is folded in for the same reason: an account soft-disabled by an
+ * administrator is not active even though it is not banned.
+ */
+export type UserStatus = 'banned' | 'unverified' | 'active'
+
+export function userStatusTone(user: {
+   isBanned: boolean
+   isEmailVerified: boolean
+   isPhoneVerified: boolean
+}): UserStatus {
+   if (user.isBanned) return 'banned'
+   if (!user.isEmailVerified && !user.isPhoneVerified) return 'unverified'
+   return 'active'
+}
+
+const USER_STATUS_TONE: Record<UserStatus, Status> = {
+   active: 'success',
+   unverified: 'warning',
+   banned: 'danger',
+}
+
+export function userStatusBadgeTone(user: {
+   isBanned: boolean
+   isEmailVerified: boolean
+   isPhoneVerified: boolean
+}): Status {
+   return USER_STATUS_TONE[userStatusTone(user)]
+}

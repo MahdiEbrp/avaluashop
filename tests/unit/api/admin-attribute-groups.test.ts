@@ -44,7 +44,7 @@ beforeEach(() => {
 
 describe('GET /api/admin/attribute-groups', () => {
    it('requires an admin', async () => {
-      expect(await statusOf(groupsGET(get()))).toBe(401)
+      expect(await statusOf(groupsGET(get()))).toBe(403)
    })
 
    it('lists the sections in render order with their counts', async () => {
@@ -74,7 +74,7 @@ describe('GET /api/admin/attribute-groups', () => {
 
 describe('POST /api/admin/attribute-groups', () => {
    it('requires an admin', async () => {
-      expect(await statusOf(groupsPOST(json({ name: 'نمایش' })))).toBe(401)
+      expect(await statusOf(groupsPOST(json({ name: 'نمایش' })))).toBe(403)
    })
 
    it('creates a section after the last one', async () => {
@@ -185,11 +185,11 @@ describe('/api/admin/attribute-groups/[groupId]', () => {
    it('requires an admin for every verb', async () => {
       /* One route file, four handlers, four separate guards: a missing check
          in any one of them would leave a write endpoint open. */
-      expect(await statusOf(groupGET(get(), groupContext()))).toBe(401)
+      expect(await statusOf(groupGET(get(), groupContext()))).toBe(403)
       expect(
          await statusOf(groupPATCH(json({ name: 'نمایش' }), groupContext()))
-      ).toBe(401)
-      expect(await statusOf(groupDELETE(get(), groupContext()))).toBe(401)
+      ).toBe(403)
+      expect(await statusOf(groupDELETE(get(), groupContext()))).toBe(403)
    })
 
    it('answers 400 without an id on patch and delete', async () => {
@@ -349,7 +349,7 @@ describe('POST /api/admin/attributes/:id/options', () => {
          await statusOf(
             optionsPOST(json({ label: 'مشکی', value: 'black' }), attributeContext())
          )
-      ).toBe(401)
+      ).toBe(403)
       expect(
          await statusOf(
             optionsPOST(
@@ -474,7 +474,7 @@ describe('PUT /api/admin/attributes/:id/options', () => {
    it('requires an admin and an id on replace', async () => {
       expect(
          await statusOf(optionsPUT(json({ options: [] }), attributeContext()))
-      ).toBe(401)
+      ).toBe(403)
       expect(
          await statusOf(optionsPUT(json({ options: [] }, ADMIN), attributeContext('')))
       ).toBe(400)
@@ -692,7 +692,7 @@ describe('PUT /api/admin/categories/:id/attributes', () => {
                categoryContext()
             )
          )
-      ).toBe(401)
+      ).toBe(403)
    })
 
    it('replaces the list in the given order, in one transaction', async () => {

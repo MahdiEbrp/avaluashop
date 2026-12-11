@@ -366,8 +366,8 @@ describe('sidebar account menu', () => {
 })
 
 describe('sign-out name lookup', () => {
-   it('returns the owner row for a session subject', async () => {
-      prismaMock.owner.findUnique.mockResolvedValue({
+   it('returns the user row for a session subject', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({
          name: 'مهدی',
          email: 'mahdi@example.com',
       })
@@ -376,7 +376,7 @@ describe('sign-out name lookup', () => {
          name: 'مهدی',
          email: 'mahdi@example.com',
       })
-      expect(prismaMock.owner.findUnique).toHaveBeenCalledWith({
+      expect(prismaMock.user.findUnique).toHaveBeenCalledWith({
          where: { id: 'owner-1' },
          select: { name: true, email: true },
       })
@@ -384,7 +384,7 @@ describe('sign-out name lookup', () => {
    })
 
    it('returns nulls when the owner has a null name', async () => {
-      prismaMock.owner.findUnique.mockResolvedValue({
+      prismaMock.user.findUnique.mockResolvedValue({
          name: null,
          email: 'a@b.c',
       })
@@ -403,11 +403,11 @@ describe('sign-out name lookup', () => {
          name: null,
          email: null,
       })
-      expect(prismaMock.owner.findUnique).not.toHaveBeenCalled()
+      expect(prismaMock.user.findUnique).not.toHaveBeenCalled()
    })
 
    it('fails soft when the row disappears', async () => {
-      prismaMock.owner.findUnique.mockResolvedValue(null)
+      prismaMock.user.findUnique.mockResolvedValue(null)
 
       await expect(getSessionUserForLayout('gone')).resolves.toEqual({
          name: null,
@@ -416,7 +416,7 @@ describe('sign-out name lookup', () => {
    })
 
    it('fails soft when the database throws', async () => {
-      prismaMock.owner.findUnique.mockRejectedValue(new Error('db down'))
+      prismaMock.user.findUnique.mockRejectedValue(new Error('db down'))
 
       await expect(getSessionUserForLayout('x')).resolves.toEqual({
          name: null,
@@ -625,7 +625,7 @@ describe('command palette', () => {
       await focusPaletteInput()
 
       const row = within(screen.getByRole('dialog')).getByRole('button', {
-         name: 'مشتریان',
+         name: 'کاربران',
       })
       await user.hover(row)
 

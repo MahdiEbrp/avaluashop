@@ -1,7 +1,7 @@
 import { CATALOG_TAG } from '@/lib/catalog'
+import { requirePermission, forbidden } from '@/lib/require-permission'
 import { mediaUrlSchema } from '@/lib/cloudinary'
 import prisma from '@/lib/prisma'
-import { adminId } from '@/lib/require-admin'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
@@ -15,12 +15,8 @@ const categorySchema = z.object({
    sortOrder: z.number().int().min(0).max(100_000).optional(),
 })
 
-function unauthorized() {
-   return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
-}
-
 export async function GET(req: Request) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'categories', 'read'))) return forbidden()
 
    try {
       const categories = await prisma.category.findMany({
@@ -40,7 +36,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'categories', 'write'))) return forbidden()
 
    try {
       const input = categorySchema.parse(await req.json())

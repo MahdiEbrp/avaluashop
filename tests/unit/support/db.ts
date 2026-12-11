@@ -191,6 +191,33 @@ export function resetPrismaMock() {
       }
    }
 
+   /* Every admin request now costs a database read: `requirePermission` asks
+      which roles the caller holds, where `adminId` used to trust a header.
+      Without a default every one of the ~500 admin route tests would answer 403
+      for the wrong reason — the fixture, not the behaviour. This is the
+      owner-holding `ADMIN` header in tests/unit/api/helpers.ts, so a route
+      test that sets that header gets the same "allowed" it got before.
+
+      A test that wants the door closed overrides it for one call:
+      `prismaMock.user.findUnique.mockResolvedValueOnce(null)`. */
+   prismaMock.user.findUnique.mockReset()
+   /* Implementation, not `mockResolvedValue`: the gate and the route body both
+      call `user.findUnique`, and a blanket value made "GET a missing user" test
+      return 403 from the gate instead of 404 from the body. The gate is the
+      only caller that selects `roles`, so it is the only one answered here. */
+   prismaMock.user.findUnique.mockImplementation((args: unknown) => {
+      const select = (args as { select?: Record<string, unknown> } | undefined)
+         ?.select
+      if (select && 'roles' in select) {
+         return Promise.resolve({
+            id: 'owner-1',
+            isActive: true,
+            roles: [{ roleId: 'owner' }],
+         })
+      }
+      return Promise.resolve(null)
+   })
+
    prismaMock.$queryRaw.mockReset()
    prismaMock.$queryRaw.mockResolvedValue([{ '?column?': 1 }])
    prismaMock.$executeRaw.mockReset()

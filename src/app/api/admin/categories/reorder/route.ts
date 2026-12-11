@@ -1,6 +1,6 @@
 import { CATALOG_TAG } from '@/lib/catalog'
+import { requirePermission, forbidden } from '@/lib/require-permission'
 import prisma from '@/lib/prisma'
-import { adminId } from '@/lib/require-admin'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
@@ -18,10 +18,6 @@ const reorderSchema = z.object({
       .min(1)
       .max(500),
 })
-
-function unauthorized() {
-   return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
-}
 
 interface ExistingRow {
    id: string
@@ -78,7 +74,7 @@ function findCycle(items: { id: string; parentId: string | null }[], existing: E
  * rejects any move that would make a category its own ancestor.
  */
 export async function PATCH(req: Request) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'categories', 'write'))) return forbidden()
 
    try {
       const { items } = reorderSchema.parse(await req.json())

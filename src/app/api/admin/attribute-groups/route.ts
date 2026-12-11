@@ -1,6 +1,6 @@
 import { CATALOG_TAG } from '@/lib/catalog'
+import { requirePermission, forbidden } from '@/lib/require-permission'
 import prisma from '@/lib/prisma'
-import { adminId } from '@/lib/require-admin'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
@@ -13,10 +13,6 @@ import { ZodError, z } from 'zod'
  * POST — create a section. Names are unique: two «صفحه‌نمایش» sections would
  *        render as two identical headings on the same product page.
  */
-
-function unauthorized() {
-   return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
-}
 
 const createSchema = z.object({
    name: z.string().trim().min(2).max(60),
@@ -31,7 +27,7 @@ const isUniqueViolation = (error: unknown): boolean =>
    error.code === 'P2002'
 
 export async function GET(req: Request) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'attribute-groups', 'read'))) return forbidden()
 
    try {
       const groups = await prisma.attributeGroup.findMany({
@@ -56,7 +52,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'attribute-groups', 'write'))) return forbidden()
 
    try {
       const input = createSchema.parse(await req.json())

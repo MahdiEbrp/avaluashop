@@ -1,6 +1,6 @@
 import { PATCH as productPATCH } from '@/app/api/admin/products/[productId]/route'
 
-import { ADMIN, call, json, prismaMock, silenceConsole } from './helpers'
+import { mockUserReads, ADMIN, call, json, prismaMock, silenceConsole  } from './helpers'
 
 vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
@@ -89,6 +89,9 @@ function capturedSync(): { options: unknown[]; variants: unknown[] } {
 beforeEach(() => {
    silenceConsole()
    vi.clearAllMocks()
+   /* The permission gate reads User on every admin request; clearing
+      every mock also clears the answer it needs. */
+   mockUserReads(prismaMock, null)
    synced = null
 
    prismaMock.$transaction.mockImplementation(

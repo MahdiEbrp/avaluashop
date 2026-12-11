@@ -11,11 +11,12 @@ export function UsersFilters() {
    const router = useRouter()
    const params = useSearchParams()
    const q = params.get('q') ?? ''
-   const type = params.get('type') ?? ''
    const [query, setQuery] = useSyncedState(q)
-   const activeCount =
-      Number(Boolean(q.trim())) +
-      Number(type === 'owner' || type === 'customer')
+   /* The segment is no longer a filter: it lives in the tab strip above this
+      card, where its counts are. Keeping a second control for the same URL
+      parameter meant two widgets could disagree about the page in front of
+      the operator. */
+   const activeCount = Number(Boolean(q.trim()))
    function push(changes: Record<string, string>) {
       const next = new URLSearchParams(params.toString())
       next.delete('page')
@@ -33,7 +34,7 @@ export function UsersFilters() {
          }}
       >
          <FiltersCard title={t('filtersTitle')} activeCount={activeCount}>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3">
                <label className="space-y-1 text-sm">
                   <span>{t('filterSearch')}</span>
                   <Input
@@ -42,20 +43,6 @@ export function UsersFilters() {
                         setQuery(event.target.value)
                      }}
                   />
-               </label>
-               <label className="space-y-1 text-sm">
-                  <span>{t('filterType')}</span>
-                  <select
-                     className="h-10 w-full rounded-md border bg-background px-3 text-sm"
-                     value={type}
-                     onChange={(event) => {
-                        push({ type: event.target.value })
-                     }}
-                  >
-                     <option value="">{t('filterAll')}</option>
-                     <option value="customer">{t('customer')}</option>
-                     <option value="owner">{t('owner')}</option>
-                  </select>
                </label>
             </div>
             <div className="mt-3 flex justify-end gap-2 border-t pt-3">

@@ -36,8 +36,8 @@ describe('GET /api/admin/tax-rates', () => {
    it('rejects a caller without the verified user header', async () => {
       const response = await GET(get())
 
-      expect(response.status).toBe(401)
-      await expect(response.json()).resolves.toEqual({ message: 'UNAUTHORIZED' })
+      expect(response.status).toBe(403)
+      await expect(response.json()).resolves.toEqual({ status: 'fail', message: 'FORBIDDEN', errors: null })
    })
 
    it('lists rates by priority', async () => {
@@ -66,7 +66,7 @@ describe('POST /api/admin/tax-rates', () => {
    it('rejects an unauthenticated caller', async () => {
       const response = await POST(json(validBody))
 
-      expect(response.status).toBe(401)
+      expect(response.status).toBe(403)
    })
 
    it('creates a rate with the schema defaults', async () => {
@@ -133,7 +133,7 @@ describe('PATCH /api/admin/tax-rates/[taxRateId]', () => {
    it('rejects an unauthenticated caller', async () => {
       const response = await PATCH(json({ isActive: false }), call({ taxRateId: 'tr1' }))
 
-      expect(response.status).toBe(401)
+      expect(response.status).toBe(403)
    })
 
    it('updates only the given field', async () => {
@@ -200,7 +200,7 @@ describe('DELETE /api/admin/tax-rates/[taxRateId]', () => {
    it('rejects an unauthenticated caller', async () => {
       const response = await DELETE(get(), call({ taxRateId: 'tr1' }))
 
-      expect(response.status).toBe(401)
+      expect(response.status).toBe(403)
    })
 
    it('soft-disables instead of deleting the row', async () => {

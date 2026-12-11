@@ -1,4 +1,5 @@
 import { CATALOG_TAG } from '@/lib/catalog'
+import { requirePermission, forbidden } from '@/lib/require-permission'
 import { productVariantsSchema } from '@/lib/catalog-schemas'
 import prisma from '@/lib/prisma'
 import {
@@ -7,7 +8,6 @@ import {
    syncProductVariants,
    type OptionInput,
 } from '@/lib/product-catalog-sync'
-import { adminId } from '@/lib/require-admin'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
@@ -33,12 +33,8 @@ interface RouteContext {
 
 const postSchema = z.object({ variants: productVariantsSchema })
 
-function unauthorized() {
-   return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
-}
-
 export async function GET(req: Request, context: RouteContext) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'products', 'read'))) return forbidden()
 
    try {
       const { productId } = await context.params
@@ -85,7 +81,7 @@ export async function GET(req: Request, context: RouteContext) {
 }
 
 export async function POST(req: Request, context: RouteContext) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'products', 'write'))) return forbidden()
 
    try {
       const { productId } = await context.params

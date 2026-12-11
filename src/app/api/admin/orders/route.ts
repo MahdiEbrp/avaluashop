@@ -1,4 +1,3 @@
-import { adminId } from '@/lib/require-admin'
 import {
    ORDERS_PAGE_SIZE,
    buildOrderWhere,
@@ -6,6 +5,7 @@ import {
    parseOrdersQuery,
 } from '@/lib/admin/orders'
 import prisma from '@/lib/prisma'
+import { requirePermission, forbidden } from '@/lib/require-permission'
 import { NextResponse } from 'next/server'
 
 /**
@@ -15,9 +15,7 @@ import { NextResponse } from 'next/server'
  * SPA or an export tool) that need the identical filter set.
  */
 export async function GET(req: Request) {
-   if (!adminId(req)) {
-      return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
-   }
+   if (!(await requirePermission(req, 'orders', 'read'))) return forbidden()
 
    try {
       const { searchParams } = new URL(req.url)

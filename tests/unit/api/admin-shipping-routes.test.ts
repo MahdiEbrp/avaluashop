@@ -43,10 +43,8 @@ describe('GET /api/admin/shipping-methods', () => {
    it('rejects a caller without the verified user header', async () => {
       const response = await GET(get())
 
-      expect(response.status).toBe(401)
-      await expect(response.json()).resolves.toEqual({
-         message: 'UNAUTHORIZED',
-      })
+      expect(response.status).toBe(403)
+      await expect(response.json()).resolves.toEqual({ status: 'fail', message: 'FORBIDDEN', errors: null })
    })
 
    it('lists every method, active or not, with its order count', async () => {
@@ -79,7 +77,7 @@ describe('POST /api/admin/shipping-methods', () => {
    it('rejects a caller without the verified user header', async () => {
       const response = await POST(json(validBody))
 
-      expect(response.status).toBe(401)
+      expect(response.status).toBe(403)
    })
 
    it.each([
@@ -202,7 +200,7 @@ describe('PATCH /api/admin/shipping-methods/[methodId]', () => {
          call({ methodId: 'sm1' })
       )
 
-      expect(response.status).toBe(401)
+      expect(response.status).toBe(403)
    })
 
    it('rejects an empty patch', async () => {
@@ -343,7 +341,7 @@ describe('DELETE /api/admin/shipping-methods/[methodId]', () => {
    it('rejects a caller without the verified user header', async () => {
       const response = await DELETE(get(), call({ methodId: 'sm1' }))
 
-      expect(response.status).toBe(401)
+      expect(response.status).toBe(403)
    })
 
    it('answers 404 for an unknown method', async () => {

@@ -1,10 +1,10 @@
 import { CATALOG_TAG } from '@/lib/catalog'
+import { requirePermission, forbidden } from '@/lib/require-permission'
 import { attributeDefinitionCreateSchema } from '@/lib/catalog-schemas'
 import { normalizeAttributeKey } from '@/lib/attributes'
 import { resolveEffectiveAttributes } from '@/lib/effective-attributes'
 import { verifyGroupExists } from '@/lib/attribute-groups'
 import prisma from '@/lib/prisma'
-import { adminId } from '@/lib/require-admin'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
@@ -22,10 +22,6 @@ import { ZodError, z } from 'zod'
  *        always de-duplicated; creating the same name twice is a 409, not a
  *        silent duplicate.
  */
-
-function unauthorized() {
-   return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
-}
 
 /**
  * Definition ids effective for these categories: own links, every ancestor's
@@ -88,7 +84,7 @@ const querySchema = z.object({
 })
 
 export async function GET(req: Request) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'attributes', 'read'))) return forbidden()
 
    try {
       const { searchParams } = new URL(req.url)
@@ -159,7 +155,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'attributes', 'write'))) return forbidden()
 
    try {
       const input = attributeDefinitionCreateSchema.parse(await req.json())

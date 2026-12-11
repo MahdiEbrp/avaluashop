@@ -1,8 +1,8 @@
 import { CATALOG_TAG } from '@/lib/catalog'
+import { requirePermission, forbidden } from '@/lib/require-permission'
 import { wouldCreateCycle } from '@/lib/category-cycle'
 import { mediaUrlSchema } from '@/lib/cloudinary'
 import prisma from '@/lib/prisma'
-import { adminId } from '@/lib/require-admin'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
@@ -24,12 +24,8 @@ const categoryPatchSchema = z
       message: 'At least one field is required',
    })
 
-function unauthorized() {
-   return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
-}
-
 export async function GET(req: Request, context: RouteContext) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'categories', 'read'))) return forbidden()
 
    try {
       const { categoryId } = await context.params
@@ -60,7 +56,7 @@ export async function GET(req: Request, context: RouteContext) {
 }
 
 export async function PATCH(req: Request, context: RouteContext) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'categories', 'write'))) return forbidden()
 
    try {
       const { categoryId } = await context.params
@@ -123,7 +119,7 @@ export async function PATCH(req: Request, context: RouteContext) {
 }
 
 export async function DELETE(req: Request, context: RouteContext) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'categories', 'write'))) return forbidden()
 
    try {
       const { categoryId } = await context.params

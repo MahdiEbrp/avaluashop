@@ -18,7 +18,7 @@ describe('POST /api/admin/products/bulk', () => {
    it('refuses a caller without the admin role', async () => {
       const res = await bulkPOST(json({ ids: ['p1'], action: 'publish' }, {}))
 
-      expect(res.status).toBe(401)
+      expect(res.status).toBe(403)
       expect(prismaMock.product.findMany).not.toHaveBeenCalled()
    })
 

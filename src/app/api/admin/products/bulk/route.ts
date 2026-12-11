@@ -1,7 +1,7 @@
 import { recordAudit } from '@/lib/audit'
+import { requirePermission, forbidden } from '@/lib/require-permission'
 import { CATALOG_TAG } from '@/lib/catalog'
 import prisma from '@/lib/prisma'
-import { adminId } from '@/lib/require-admin'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
@@ -33,13 +33,9 @@ const bulkSchema = z.object({
    action: z.enum(['publish', 'unpublish']),
 })
 
-function unauthorized() {
-   return NextResponse.json({ error: 'دسترسی غیرمجاز' }, { status: 401 })
-}
-
 export async function POST(req: Request) {
-   const admin = adminId(req)
-   if (!admin) return unauthorized()
+   const admin = await requirePermission(req, 'products', 'write')
+   if (!admin) return forbidden()
 
    let body: unknown
    try {
@@ -97,7 +93,7 @@ export async function POST(req: Request) {
          list of ids would answer that question for none of them. */
       for (const row of changing) {
          await recordAudit(tx, {
-            actorId: admin,
+            actorId: admin.id,
             actorRole: 'admin',
             action: nextAvailable ? 'PRODUCT_PUBLISH' : 'PRODUCT_UNPUBLISH',
             entityType: 'Product',

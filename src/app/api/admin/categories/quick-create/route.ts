@@ -1,7 +1,7 @@
 import { CATALOG_TAG } from '@/lib/catalog'
+import { requirePermission, forbidden } from '@/lib/require-permission'
 import { mediaUrlSchema } from '@/lib/cloudinary'
 import prisma from '@/lib/prisma'
-import { adminId } from '@/lib/require-admin'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
@@ -22,12 +22,8 @@ const quickCreateSchema = z.object({
    parentId: z.string().trim().min(1).optional().nullable(),
 })
 
-function unauthorized() {
-   return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
-}
-
 export async function POST(req: Request) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'categories', 'write'))) return forbidden()
 
    try {
       const input = quickCreateSchema.parse(await req.json())

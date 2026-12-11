@@ -43,14 +43,14 @@ function silence() {
 }
 
 function ownerWithPassword(hash: string) {
-   prismaMock.owner.findFirst.mockResolvedValue({
+   prismaMock.user.findFirst.mockResolvedValue({
       id: 'owner-1',
       passwordHash: hash,
    })
 }
 
 beforeEach(() => {
-   prismaMock.owner.findFirst.mockResolvedValue(null)
+   prismaMock.user.findFirst.mockResolvedValue(null)
 })
 
 describe('POST /api/admin/auth/password', () => {
@@ -68,10 +68,16 @@ describe('POST /api/admin/auth/password', () => {
       const cookie = response.cookies.get(ADMIN_TOKEN_COOKIE)
       expect(cookie?.httpOnly).toBe(true)
       expect(cookie?.sameSite).toBe('strict')
-      /* Matched case-insensitively, so the stored row keeps its original case. */
-      expect(prismaMock.owner.findFirst).toHaveBeenCalledWith(
+      /* Matched case-insensitively, so the stored row keeps its original case
+         — and restricted to administrators, because `passwordHash` is a column
+         customers share. Without `adminOnly()` a customer who set a storefront
+         password could sign in here with it. */
+      expect(prismaMock.user.findFirst).toHaveBeenCalledWith(
          expect.objectContaining({
-            where: { email: { equals: 'owner@shop.ir', mode: 'insensitive' } },
+            where: {
+               email: { equals: 'owner@shop.ir', mode: 'insensitive' },
+               roles: { some: {} },
+            },
          })
       )
    })
@@ -102,7 +108,7 @@ describe('POST /api/admin/auth/password', () => {
    })
 
    it('answers identically for an OTP-only account with no password', async () => {
-      prismaMock.owner.findFirst.mockResolvedValue({
+      prismaMock.user.findFirst.mockResolvedValue({
          id: 'owner-1',
          passwordHash: null,
       })
@@ -123,7 +129,7 @@ describe('POST /api/admin/auth/password', () => {
       )
 
       expect(await statusOf(response)).toBe(401)
-      expect(prismaMock.owner.findFirst).not.toHaveBeenCalled()
+      expect(prismaMock.user.findFirst).not.toHaveBeenCalled()
    })
 
    it('answers identically for a malformed body', async () => {
@@ -221,7 +227,7 @@ describe('POST /api/admin/auth/password', () => {
    })
 
    it('caps attempts per source address across many targets', async () => {
-      prismaMock.owner.findFirst.mockResolvedValue(null)
+      prismaMock.user.findFirst.mockResolvedValue(null)
       const ip = '198.51.100.44'
       const statuses: number[] = []
 
@@ -246,7 +252,7 @@ describe('POST /api/admin/auth/password', () => {
 
    it('answers 500 for an unexpected database failure', async () => {
       const errorSpy = silence()
-      prismaMock.owner.findFirst.mockRejectedValue(new Error('disk full'))
+      prismaMock.user.findFirst.mockRejectedValue(new Error('disk full'))
 
       const response = await passwordLogin(
          request({ email: 'owner@shop.ir', password: PASSWORD })

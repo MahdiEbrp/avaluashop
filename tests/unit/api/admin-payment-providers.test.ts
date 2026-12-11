@@ -66,7 +66,7 @@ describe('GET /api/admin/payment-providers', () => {
    it('rejects a caller without the verified user header', async () => {
       const response = await GET(get())
 
-      expect(response.status).toBe(401)
+      expect(response.status).toBe(403)
    })
 
    it('never serialises the encrypted credential blob', async () => {
@@ -126,7 +126,7 @@ describe('POST /api/admin/payment-providers', () => {
    it('rejects an unauthenticated caller', async () => {
       const response = await POST(json(validBody))
 
-      expect(response.status).toBe(401)
+      expect(response.status).toBe(403)
    })
 
    it('claims the stable code the operator chose, and the mode', async () => {
@@ -321,7 +321,7 @@ describe('PATCH /api/admin/payment-providers/[providerId]', () => {
          call({ providerId: 'gw1' })
       )
 
-      expect(response.status).toBe(401)
+      expect(response.status).toBe(403)
    })
 
    it('updates a harmless field without the pending guard', async () => {
@@ -567,7 +567,7 @@ describe('DELETE /api/admin/payment-providers/[providerId]', () => {
    it('rejects an unauthenticated caller', async () => {
       const response = await DELETE(get(), call({ providerId: 'gw1' }))
 
-      expect(response.status).toBe(401)
+      expect(response.status).toBe(403)
    })
 
    it('soft-disables instead of deleting the row', async () => {

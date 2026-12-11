@@ -1,3 +1,4 @@
+import { adminOnly } from '@/lib/admin-scope'
 import { hashPassword, validateNewPassword } from '@/lib/password'
 import prisma from '@/lib/prisma'
 import {
@@ -33,8 +34,11 @@ export async function POST(req: NextRequest) {
       if (validateNewPassword(password, confirmation))
          return getErrorResponse(400, 'INVALID PASSWORD')
       const digest = createHash('sha256').update(token).digest('hex')
-      const owner = await prisma.owner.findUnique({
-         where: { passwordResetHash: digest },
+      /* Only an administrator can hold a reset hash — the column is shared
+         with the 30-minute invitation link. `findFirst` rather than
+         `findUnique` because the filter is no longer a bare unique key. */
+      const owner = await prisma.user.findFirst({
+         where: { passwordResetHash: digest, ...adminOnly() },
          select: { id: true, email: true, passwordResetExpiresAt: true },
       })
       if (
@@ -44,7 +48,7 @@ export async function POST(req: NextRequest) {
          return getErrorResponse(400, 'INVALID RESET LINK')
       const passwordHash = await hashPassword(password)
       await revokeSubjectSessions('admin', owner.id)
-      const updated = await prisma.owner.updateMany({
+      const updated = await prisma.user.updateMany({
          where: {
             id: owner.id,
             email: owner.email,

@@ -1,5 +1,4 @@
 import {
-   ownerSearchWhere,
    parseUsersQuery,
    userSearchWhere,
    usersPageUrl,
@@ -17,7 +16,7 @@ test('parses and normalizes combined users filters', () => {
    expect(parseUsersQuery({ type: 'owner', page: 'broken' }).page).toBe(1)
    expect(parseUsersQuery({ q: 'a'.repeat(200) }).q).toHaveLength(100)
    expect(userSearchWhere()).toEqual({})
-   expect(ownerSearchWhere('ali')).toEqual({
+   expect(userSearchWhere('ali')).toEqual({
       OR: [
          { name: { contains: 'ali', mode: 'insensitive' } },
          { email: { contains: 'ali', mode: 'insensitive' } },

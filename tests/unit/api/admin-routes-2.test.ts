@@ -22,7 +22,7 @@ import {
    PATCH as userPATCH,
 } from '@/app/api/admin/users/[userId]/route'
 
-import { ADMIN, call, get, json, prismaMock, silenceConsole } from './helpers'
+import { mockUserReads, ADMIN, call, get, json, prismaMock, silenceConsole  } from './helpers'
 
 vi.mock('@/lib/prisma', () =>
    import('../support/db').then((m) => m.prismaModule())
@@ -58,9 +58,9 @@ describe('admin products', () => {
 
    it('admin product list endpoints require a session', async () => {
       const productsGETResult = await productsGET(get())
-      expect(productsGETResult.status).toBe(401)
+      expect(productsGETResult.status).toBe(403)
       const productsPOSTResult = await productsPOST(json(validProduct))
-      expect(productsPOSTResult.status).toBe(401)
+      expect(productsPOSTResult.status).toBe(403)
    })
 
    it('GET filters by the many-to-many category and featured flag', async () => {
@@ -152,17 +152,17 @@ describe('admin products', () => {
          get(),
          call({ productId: 'p1' })
       )
-      expect(productGETResult.status).toBe(401)
+      expect(productGETResult.status).toBe(403)
       const productDELResult = await productDEL(
          get(),
          call({ productId: 'p1' })
       )
-      expect(productDELResult.status).toBe(401)
+      expect(productDELResult.status).toBe(403)
       const productPATCHResult = await productPATCH(
          json({}),
          call({ productId: 'p1' })
       )
-      expect(productPATCHResult.status).toBe(401)
+      expect(productPATCHResult.status).toBe(403)
    })
 
    it('GET returns the product or 404 for a missing row', async () => {
@@ -382,12 +382,12 @@ describe('admin products', () => {
 describe('admin orders', () => {
    it('requires a session', async () => {
       const orderGETResult = await orderGET(get(), call({ orderId: 'o1' }))
-      expect(orderGETResult.status).toBe(401)
+      expect(orderGETResult.status).toBe(403)
       const orderPATCHResult = await orderPATCH(
          json({}),
          call({ orderId: 'o1' })
       )
-      expect(orderPATCHResult.status).toBe(401)
+      expect(orderPATCHResult.status).toBe(403)
    })
 
    it('GET returns the order or 404', async () => {
@@ -803,12 +803,14 @@ describe('admin payments', () => {
          get(),
          call({ paymentId: 'pay1' })
       )
-      expect(paymentGETResult.status).toBe(401)
-      const paymentPATCHResult = paymentPATCH(
+      expect(paymentGETResult.status).toBe(403)
+      /* `PATCH` stopped being synchronous when it started asking the database
+         which sections the caller holds a role for. */
+      const paymentPATCHResult = await paymentPATCH(
          json({ status: 'Paid' }),
          call({ paymentId: 'pay1' })
       )
-      expect(paymentPATCHResult.status).toBe(401)
+      expect(paymentPATCHResult.status).toBe(403)
    })
 
    it('GET returns the payment or 404', async () => {
@@ -844,7 +846,7 @@ describe('admin payments', () => {
       [{ fee: 1 }],
       [{ status: 'Paid', refId: 'forged', cardHash: 'x' }],
    ])('rejects admin settlement mutation %o', async (body) => {
-      const response = paymentPATCH(
+      const response = await paymentPATCH(
          json(body, ADMIN),
          call({ paymentId: 'pay1' })
       )
@@ -862,15 +864,15 @@ describe('admin payments', () => {
 describe('admin users', () => {
    it('requires a session', async () => {
       const userGETResult = await userGET(get(), call({ userId: 'u1' }))
-      expect(userGETResult.status).toBe(401)
+      expect(userGETResult.status).toBe(403)
       const userPATCHResult = await userPATCH(json({}), call({ userId: 'u1' }))
-      expect(userPATCHResult.status).toBe(401)
+      expect(userPATCHResult.status).toBe(403)
       const userDELResult = await userDEL(get(), call({ userId: 'u1' }))
-      expect(userDELResult.status).toBe(401)
+      expect(userDELResult.status).toBe(403)
    })
 
    it('GET never selects the OTP or tokens', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ id: 'u1' })
+      mockUserReads(prismaMock, { id: 'u1' })
 
       await userGET(get(ADMIN), call({ userId: 'u1' }))
 
@@ -883,14 +885,40 @@ describe('admin users', () => {
    })
 
    it('GET answers 404 for a missing user', async () => {
-      prismaMock.user.findUnique.mockResolvedValue(null)
+      /* `null` for the body's own read only. Clearing the whole mock would
+         also zero the gate's lookup, and the route would answer 403 before it
+         ever asked whether the user exists — a different test. */
+      prismaMock.user.findUnique.mockImplementation((args: unknown) => {
+         const select = (args as { select?: Record<string, unknown> } | undefined)
+            ?.select
+         if (select && 'roles' in select)
+            return Promise.resolve({
+               id: 'owner-1',
+               isActive: true,
+               roles: [{ roleId: 'owner' }],
+            })
+         return Promise.resolve(null)
+      })
 
       const userGETResult2 = await userGET(get(ADMIN), call({ userId: 'x' }))
       expect(userGETResult2.status).toBe(404)
    })
 
    it('GET by id answers 500 on failure (admin users)', async () => {
-      prismaMock.user.findUnique.mockRejectedValue(new Error('down'))
+      /* Only the body's read fails. A blanket rejection would also fail the
+         gate, which answers 403 — a different test, and one that would pass
+         even if the route had no error handling at all. */
+      prismaMock.user.findUnique.mockImplementation((args: unknown) => {
+         const select = (args as { select?: Record<string, unknown> } | undefined)
+            ?.select
+         if (select && 'roles' in select)
+            return Promise.resolve({
+               id: 'owner-1',
+               isActive: true,
+               roles: [{ roleId: 'owner' }],
+            })
+         return Promise.reject(new Error('down'))
+      })
 
       const userGETResult3 = await userGET(get(ADMIN), call({ userId: 'u1' }))
       expect(userGETResult3.status).toBe(500)
@@ -910,7 +938,7 @@ describe('admin users', () => {
    })
 
    it('PATCH updates an existing user', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ id: 'u1' })
+      mockUserReads(prismaMock, { id: 'u1' })
       prismaMock.user.update.mockResolvedValue({ id: 'u1', name: 'Ada' })
 
       const response = await userPATCH(
@@ -922,7 +950,7 @@ describe('admin users', () => {
    })
 
    it('PATCH answers 404 for a missing user', async () => {
-      prismaMock.user.findUnique.mockResolvedValue(null)
+      mockUserReads(prismaMock, null)
 
       const userPATCHResult4 = await userPATCH(
          json({ name: 'Ada' }, ADMIN),
@@ -932,7 +960,7 @@ describe('admin users', () => {
    })
 
    it('PATCH maps a unique-constraint violation to 409', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ id: 'u1' })
+      mockUserReads(prismaMock, { id: 'u1' })
       prismaMock.user.update.mockRejectedValue(
          Object.assign(new Error('dup'), { code: 'P2002' })
       )
@@ -949,7 +977,7 @@ describe('admin users', () => {
    })
 
    it('PATCH answers 500 for anything else', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ id: 'u1' })
+      mockUserReads(prismaMock, { id: 'u1' })
       prismaMock.user.update.mockRejectedValue(new Error('down'))
 
       const userPATCHResult5 = await userPATCH(
@@ -960,7 +988,7 @@ describe('admin users', () => {
    })
 
    it('PATCH answers 500 for a non-object rejection', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ id: 'u1' })
+      mockUserReads(prismaMock, { id: 'u1' })
       prismaMock.user.update.mockRejectedValue(null)
 
       const userPATCHResult6 = await userPATCH(
@@ -971,14 +999,14 @@ describe('admin users', () => {
    })
 
    it('DELETE answers 404 for a missing user', async () => {
-      prismaMock.user.findUnique.mockResolvedValue(null)
+      mockUserReads(prismaMock, null)
 
       const userDELResult2 = await userDEL(get(ADMIN), call({ userId: 'x' }))
       expect(userDELResult2.status).toBe(404)
    })
 
    it('DELETE refuses to erase a customer with orders', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ id: 'u1' })
+      mockUserReads(prismaMock, { id: 'u1' })
       prismaMock.order.count.mockResolvedValue(2)
 
       const response = await userDEL(get(ADMIN), call({ userId: 'u1' }))
@@ -988,7 +1016,7 @@ describe('admin users', () => {
    })
 
    it('DELETE removes a customer with no orders', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({ id: 'u1' })
+      mockUserReads(prismaMock, { id: 'u1' })
       prismaMock.order.count.mockResolvedValue(0)
       prismaMock.user.delete.mockResolvedValue({ id: 'u1' })
 
@@ -998,7 +1026,17 @@ describe('admin users', () => {
    })
 
    it('DELETE answers 500 on failure', async () => {
-      prismaMock.user.findUnique.mockRejectedValue(new Error('down'))
+      prismaMock.user.findUnique.mockImplementation((args: unknown) => {
+         const select = (args as { select?: Record<string, unknown> } | undefined)
+            ?.select
+         if (select && 'roles' in select)
+            return Promise.resolve({
+               id: 'owner-1',
+               isActive: true,
+               roles: [{ roleId: 'owner' }],
+            })
+         return Promise.reject(new Error('down'))
+      })
 
       const userDELResult3 = await userDEL(get(ADMIN), call({ userId: 'u1' }))
       expect(userDELResult3.status).toBe(500)

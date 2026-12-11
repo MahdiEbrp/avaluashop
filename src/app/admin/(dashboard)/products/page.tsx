@@ -22,7 +22,7 @@ import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 
 import { LOW_STOCK_THRESHOLD } from './components/constants'
-import { ExportCsvButton } from './components/export-csv-button'
+import { ExportCsvButton } from '@/components/admin/shared/export-csv-button'
 import { ProductsFilters } from './components/filters'
 import { type ProductColumn } from './components/table'
 import { ProductsTableShell } from './components/table-shell'
@@ -124,6 +124,9 @@ export default async function ProductsPage({
                   <ExportCsvButton
                      count={filteredCount}
                      params={{ ...params }}
+                     endpoint="/api/admin/products/export"
+                     filename="products.csv"
+                     label={t('exportCsvCount', { count: nf.format(filteredCount) })}
                   />
                   <Button asChild>
                      <Link href="/admin/products/new">
@@ -195,7 +198,13 @@ export default async function ProductsPage({
             hrefTemplate={hrefTemplate}
             sizeTemplate={sizeTemplate}
             actions={
-               <ExportCsvButton count={filteredCount} params={{ ...params }} />
+               <ExportCsvButton
+                     count={filteredCount}
+                     params={{ ...params }}
+                     endpoint="/api/admin/products/export"
+                     filename="products.csv"
+                     label={t('exportCsvCount', { count: nf.format(filteredCount) })}
+                  />
             }
          />
       </AdminPageSection>

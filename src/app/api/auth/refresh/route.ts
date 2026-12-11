@@ -1,3 +1,4 @@
+import { isAdministrator } from '@/lib/admin-scope'
 import { type SessionRole, verifyJWT } from '@/lib/jwt'
 import prisma from '@/lib/prisma'
 import {
@@ -37,11 +38,10 @@ async function accountStillActive(
    sub: string
 ): Promise<boolean> {
    if (role === 'admin') {
-      const owner = await prisma.owner.findUnique({
-         where: { id: sub },
-         select: { id: true },
-      })
-      return Boolean(owner)
+      /* The subject has to still *be* an administrator: a demoted operator
+         whose row survives must not be able to keep minting access tokens from
+         an old refresh cookie. */
+      return isAdministrator(sub)
    }
 
    const user = await prisma.user.findUnique({

@@ -193,6 +193,19 @@ export const ROLE_RANK: Readonly<Record<string, number>> = {
    support: 40,
 }
 
+/**
+ * Owner only, for the sections the matrix withholds from everyone else.
+ *
+ * `settings` is the one section `adminGrants()` deliberately omits: mail
+ * transport and payment credentials are where a quiet mistake costs the most.
+ * Reading it as a plain `write` check would hand it to every general
+ * administrator, so the question is asked the way the matrix states it — does
+ * this set of roles reach `settings` at all?
+ */
+export function isPrimaryAdministrator(roleIds: readonly string[]): boolean {
+   return effectiveLevel(roleIds, 'settings') === 'write'
+}
+
 export function highestRank(roleIds: readonly string[]): number {
    let best = 0
    for (const roleId of roleIds) best = Math.max(best, ROLE_RANK[roleId] ?? 0)

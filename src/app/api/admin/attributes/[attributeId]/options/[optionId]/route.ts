@@ -1,7 +1,7 @@
 import { CATALOG_TAG } from '@/lib/catalog'
+import { requirePermission, forbidden } from '@/lib/require-permission'
 import { attributeOptionInputSchema } from '@/lib/catalog-schemas'
 import prisma from '@/lib/prisma'
-import { adminId } from '@/lib/require-admin'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError } from 'zod'
@@ -19,12 +19,8 @@ interface RouteContext {
  *          with a dangling value.
  */
 
-function unauthorized() {
-   return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
-}
-
 export async function PATCH(req: Request, context: RouteContext) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'attributes', 'write'))) return forbidden()
 
    try {
       const { attributeId, optionId } = await context.params
@@ -74,7 +70,7 @@ export async function PATCH(req: Request, context: RouteContext) {
 }
 
 export async function DELETE(req: Request, context: RouteContext) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'attributes', 'write'))) return forbidden()
 
    try {
       const { attributeId, optionId } = await context.params

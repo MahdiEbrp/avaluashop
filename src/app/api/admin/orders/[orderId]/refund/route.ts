@@ -1,7 +1,7 @@
 import { recordAudit } from '@/lib/audit'
+import { forbidden, requirePermission } from '@/lib/require-permission'
 import { notifyRefundDecision } from '@/lib/notifications'
 import prisma from '@/lib/prisma'
-import { adminId } from '@/lib/require-admin'
 import { getErrorResponse } from '@/lib/utils'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
@@ -21,10 +21,8 @@ const refundDecisionSchema = z.discriminatedUnion('action', [
 type RouteContext = Readonly<{ params: Promise<{ orderId: string }> }>
 
 export async function PATCH(req: Request, { params }: RouteContext) {
-   const admin = adminId(req)
-   if (!admin) {
-      return getErrorResponse(401, 'UNAUTHORIZED')
-   }
+   const admin = await requirePermission(req, 'orders', 'write')
+   if (!admin) return forbidden()
 
    const { orderId } = await params
 
@@ -134,7 +132,7 @@ export async function PATCH(req: Request, { params }: RouteContext) {
             same transaction that moves it. `note` is the operator's own words
             and is the part an investigation needs most. */
          await recordAudit(tx, {
-            actorId: admin,
+            actorId: admin.id,
             actorRole: 'admin',
             action:
                decision.action === 'complete'

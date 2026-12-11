@@ -1,8 +1,8 @@
 import { recordAudit } from '@/lib/audit'
+import { requirePermission, forbidden } from '@/lib/require-permission'
 import { notifyOrderShipped } from '@/lib/notifications'
 import { ORDER_STATUSES, canTransitionOrderStatus } from '@/lib/order-status'
 import prisma from '@/lib/prisma'
-import { adminId } from '@/lib/require-admin'
 import { getErrorResponse } from '@/lib/utils'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
@@ -24,12 +24,8 @@ const orderPatch = z
 
 type RouteContext = Readonly<{ params: Promise<{ orderId: string }> }>
 
-function unauthorized() {
-   return getErrorResponse(401, 'UNAUTHORIZED')
-}
-
 export async function GET(req: Request, { params }: RouteContext) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'orders', 'read'))) return forbidden()
 
    const { orderId } = await params
 
@@ -125,8 +121,8 @@ async function sendShippingNotification(orderId: string) {
 }
 
 export async function PATCH(req: Request, { params }: RouteContext) {
-   const admin = adminId(req)
-   if (!admin) return unauthorized()
+   const admin = await requirePermission(req, 'orders', 'write')
+   if (!admin) return forbidden()
 
    const { orderId } = await params
 
@@ -171,7 +167,7 @@ export async function PATCH(req: Request, { params }: RouteContext) {
             if (result.count !== 1) return false
 
             await recordAudit(tx, {
-               actorId: admin,
+               actorId: admin.id,
                actorRole: 'admin',
                action: 'ORDER_STATUS_CHANGE',
                entityType: 'Order',
@@ -212,7 +208,7 @@ export async function PATCH(req: Request, { params }: RouteContext) {
             data,
          })
          await recordAudit(tx, {
-            actorId: admin,
+            actorId: admin.id,
             actorRole: 'admin',
             action: 'ORDER_UPDATE',
             entityType: 'Order',

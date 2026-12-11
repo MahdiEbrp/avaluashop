@@ -15,7 +15,7 @@ describe('GET /api/admin/orders', () => {
    it('requires an admin session', async () => {
       const response = await ordersGET(get())
 
-      expect(response.status).toBe(401)
+      expect(response.status).toBe(403)
       expect(prismaMock.order.findMany).not.toHaveBeenCalled()
    })
 

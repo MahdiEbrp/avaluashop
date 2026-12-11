@@ -1,7 +1,7 @@
 import { CATALOG_TAG } from '@/lib/catalog'
+import { requirePermission, forbidden } from '@/lib/require-permission'
 import { categoryAttributeLinkSchema } from '@/lib/catalog-schemas'
 import prisma from '@/lib/prisma'
-import { adminId } from '@/lib/require-admin'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
@@ -21,12 +21,8 @@ interface RouteContext {
  *          values; it only removes the attribute from this category's form.
  */
 
-function unauthorized() {
-   return NextResponse.json({ message: 'UNAUTHORIZED' }, { status: 401 })
-}
-
 export async function GET(req: Request, context: RouteContext) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'categories', 'read'))) return forbidden()
 
    try {
       const { categoryId } = await context.params
@@ -64,7 +60,7 @@ export async function GET(req: Request, context: RouteContext) {
 }
 
 export async function POST(req: Request, context: RouteContext) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'categories', 'write'))) return forbidden()
 
    try {
       const { categoryId } = await context.params
@@ -146,7 +142,7 @@ export async function POST(req: Request, context: RouteContext) {
 }
 
 export async function DELETE(req: Request, context: RouteContext) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'categories', 'write'))) return forbidden()
 
    try {
       const { categoryId } = await context.params
@@ -196,7 +192,7 @@ const replaceSchema = z.object({
  * in this category's form. T7 cleans those up explicitly, with a notice.
  */
 export async function PUT(req: Request, context: RouteContext) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'categories', 'write'))) return forbidden()
 
    try {
       const { categoryId } = await context.params

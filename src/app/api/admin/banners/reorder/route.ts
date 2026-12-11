@@ -1,5 +1,5 @@
 import prisma from '@/lib/prisma'
-import { adminId } from '@/lib/require-admin'
+import { requirePermission, forbidden } from '@/lib/require-permission'
 import { getErrorResponse } from '@/lib/utils'
 import { revalidatePath } from 'next/cache'
 import { NextResponse } from 'next/server'
@@ -17,13 +17,9 @@ const reorderSchema = z.object({
       .max(500),
 })
 
-function unauthorized() {
-   return getErrorResponse(401, 'UNAUTHORIZED')
-}
-
 /** Persists banner ordering in one transaction. */
 export async function PATCH(req: Request) {
-   if (!adminId(req)) return unauthorized()
+   if (!(await requirePermission(req, 'banners', 'write'))) return forbidden()
 
    try {
       const { items } = reorderSchema.parse(await req.json())
