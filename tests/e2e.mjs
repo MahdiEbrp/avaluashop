@@ -283,7 +283,7 @@ async function main() {
       `${adminTry.status}`
    )
 
-   const issuedAdmin = await currentOtp('Owner', owner.email)
+   const issuedAdmin = await currentOtp('User', owner.email)
    const adminVerify = await req('/api/admin/auth/otp/email/verify', {
       method: 'POST',
       body: { email: owner.email, OTP: issuedAdmin },
@@ -1131,7 +1131,9 @@ async function main() {
       `${installPage.bytes}B`
    )
 
-   const ownersBefore = await dbQuery('SELECT COUNT(*)::int AS count FROM "Owner"')
+   const ownersBefore = await dbQuery(
+      'SELECT COUNT(*)::int AS count FROM "User" WHERE "isCustomer" = false'
+   )
    const completeAfterInstall = await req('/api/install/complete', {
       method: 'POST',
       body: {
@@ -1150,7 +1152,9 @@ async function main() {
       `${completeAfterInstall.status} ${completeAfterInstall.json?.message ?? ''}`
    )
 
-   const ownersAfter = await dbQuery('SELECT COUNT(*)::int AS count FROM "Owner"')
+   const ownersAfter = await dbQuery(
+      'SELECT COUNT(*)::int AS count FROM "User" WHERE "isCustomer" = false'
+   )
    check(
       'a refused completion created no administrator',
       ownersAfter[0].count === ownersBefore[0].count,

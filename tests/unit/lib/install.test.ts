@@ -490,6 +490,27 @@ describe('completeInstallation', () => {
          and the panel would open empty. */
       expect(created.data.isCustomer).toBe(false)
       expect(created.data.roles).toEqual({ create: { roleId: 'owner' } })
+
+      /* The `owner` link is a foreign key into `Role`, and a fresh database
+         from `db push` has no rows. Seeding them inside the same transaction is
+         what makes the wizard work on a database that was never migrated —
+         without it every first install answers INSTALL_FAILED. */
+      const seeded = prismaMock.role.createMany.mock.calls[0]?.[0] as {
+         data: { id: string; rank: number }[]
+         skipDuplicates: boolean
+      }
+      expect(seeded.skipDuplicates).toBe(true)
+      expect(seeded.data.map((row) => row.id).toSorted((a, b) => a.localeCompare(b))).toEqual([
+         'admin',
+         'catalog',
+         'owner',
+         'sales',
+         'support',
+      ])
+      /* Written before the administrator that references them. */
+      expect(
+         prismaMock.role.createMany.mock.invocationCallOrder[0]
+      ).toBeLessThan(prismaMock.user.create.mock.invocationCallOrder[0])
       await expect(
          verifyPassword(
             created.data.passwordHash as string,

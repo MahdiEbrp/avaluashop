@@ -9,7 +9,7 @@
  *   - `ensureInstalled` completes the install wizard on an *uninstalled*
  *     database — which is how the first administrator comes to exist — and
  *     otherwise adopts the existing installation (an installed database is
- *     never re-opened, and its first Owner is used for OTP sign-in).
+ *     never re-opened, and its primary administrator is used for OTP sign-in).
  *   - `adminCookieFor` signs an administrator in through the real admin OTP
  *     handshake.
  *   - `createCatalogProduct` creates one brand, one category and one
@@ -41,13 +41,15 @@ export async function ensureInstalled() {
    const snapshot = status.json ?? {}
 
    if (snapshot.status === 'installed') {
+      /* Administrators live in `User` since the Owner merge: they are the rows
+         that are not storefront customers, in the order they were created. */
       const [owner] = await dbQuery(
-         'SELECT email FROM "Owner" ORDER BY "createdAt" ASC LIMIT 1'
+         'SELECT email FROM "User" WHERE "isCustomer" = false ORDER BY "createdAt" ASC LIMIT 1'
       )
       check(
          'bootstrap: the installed database holds an administrator',
          Boolean(owner?.email),
-         owner?.email ?? 'no Owner row — cannot sign in'
+         owner?.email ?? 'no administrator row — cannot sign in'
       )
       return owner?.email
          ? { ownerEmail: owner.email, legacy: snapshot.legacy === true }
@@ -104,7 +106,7 @@ export async function adminCookieFor(ownerEmail) {
       `${tryRes.status}`
    )
 
-   const issued = await currentOtp('Owner', ownerEmail)
+   const issued = await currentOtp('User', ownerEmail)
    const verify = await req('/api/admin/auth/otp/email/verify', {
       method: 'POST',
       body: { email: ownerEmail, OTP: issued },

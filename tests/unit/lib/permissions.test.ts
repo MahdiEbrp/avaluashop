@@ -1,6 +1,7 @@
 import {
    ROLE_MATRIX,
    ROLE_RANK,
+   BOOT_ROLES,
    SECTIONS,
    SYSTEM_ROLE_IDS,
    effectiveLevel,
@@ -167,6 +168,14 @@ describe('visibleSections', () => {
 describe('rank', () => {
    it('has a rank for every role in the matrix and no others', () => {
       expect(sortIds(Object.keys(ROLE_RANK))).toEqual(sortIds(SYSTEM_ROLE_IDS))
+   })
+
+   it('seeds every boot role with the same rank and a matching label key', () => {
+      expect(sortIds(BOOT_ROLES.map((role) => role.id))).toEqual(sortIds(SYSTEM_ROLE_IDS))
+      for (const role of BOOT_ROLES) {
+         expect(role.rank).toBe(ROLE_RANK[role.id])
+         expect(role.labelKey).toBe(`adminUsers.role_${role.id}`)
+      }
    })
 
    it('ranks owner above everyone and support below everyone', () => {
