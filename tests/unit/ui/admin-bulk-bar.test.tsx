@@ -114,4 +114,22 @@ describe('bulk bar', () => {
       })
       expect(onClear).not.toHaveBeenCalled()
    })
+
+   it('reports a network failure and keeps the selection', async () => {
+      /* `fetch` rejecting is not a `!response.ok`: there is no response to
+         inspect, and the `catch` is the only place the operator hears about it.
+         Keeping the selection matters for the same reason as a 500. */
+      vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline'))))
+      const onClear = vi.fn()
+      const user = userEvent.setup()
+      render(<BulkBar selectedIds={['u1']} onClear={onClear} />)
+
+      await user.click(screen.getByRole('button', { name: 'تأیید دستی' }))
+
+      const { toast } = await import('react-hot-toast')
+      await waitFor(() => {
+         expect(toast.error).toHaveBeenCalled()
+      })
+      expect(onClear).not.toHaveBeenCalled()
+   })
 })

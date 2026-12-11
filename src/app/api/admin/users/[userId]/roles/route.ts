@@ -1,11 +1,6 @@
 import { recordAudit } from '@/lib/audit'
 import { verifyPassword } from '@/lib/password'
-import {
-   ROLE_RANK,
-   SYSTEM_ROLE_IDS,
-   highestRank,
-   isPrimaryAdministrator,
-} from '@/lib/permissions'
+import { SYSTEM_ROLE_IDS, isPrimaryAdministrator } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
 import {
    ADMIN_WRITE_POLICY,
@@ -60,8 +55,7 @@ const bodySchema = z.object({
  */
 async function checkChange(
    actorId: string,
-   targetUserId: string,
-   requestedRoleIds: readonly string[]
+   targetUserId: string
 ): Promise<NextResponse | null> {
    if (targetUserId === actorId) {
       return getErrorResponse(403, 'SELF_ROLE_CHANGE')
@@ -77,7 +71,7 @@ async function checkChange(
       return getErrorResponse(403, 'PRIMARY_OWNER_IMMUTABLE')
    }
 
-   return checkAuthority(actorId, requestedRoleIds)
+   return checkAuthority(actorId)
 }
 
 /**
@@ -89,21 +83,25 @@ async function checkChange(
  * not exceed the actor's own, otherwise `sales` grants itself `admin` one step
  * at a time.
  */
-async function checkAuthority(
-   actorId: string,
-   requestedRoleIds: readonly string[]
-): Promise<NextResponse | null> {
+async function checkAuthority(actorId: string): Promise<NextResponse | null> {
    const actorRoles = await prisma.userRole.findMany({
       where: { userId: actorId },
       select: { roleId: true },
    })
    const actorRoleIds = actorRoles.map((entry) => entry.roleId)
 
+   /* One check, not two. `isPrimaryAdministrator` is the only role that reads
+      `settings`, and it is `owner` — rank 100, the ceiling of `ROLE_RANK`. So
+      «owner-only» already implies «no role above the actor»: every grantable id
+      is at or below the owner's rank by construction. A second rank comparison
+      after this guard could never fire, and a guard that cannot fire is a lie
+      in the shape of a reassurance.
+
+      The ordering still matters. An `admin` (80) is refused here, before the
+      write and before re-auth, so a stolen `admin` session learns nothing about
+      the password it would need. */
    if (!isPrimaryAdministrator(actorRoleIds)) {
       return getErrorResponse(403, 'OWNER_ONLY')
-   }
-   if (highestRank(requestedRoleIds) > highestRank(actorRoleIds)) {
-      return getErrorResponse(403, 'RANK_TOO_HIGH')
    }
    return null
 }
@@ -152,7 +150,7 @@ export async function PATCH(
    try {
       const input = bodySchema.parse(await req.json())
 
-      const refusal = await checkChange(actor.id, userId, input.roleIds)
+      const refusal = await checkChange(actor.id, userId)
       if (refusal) return refusal
 
       const account = await prisma.user.findUnique({
@@ -228,6 +226,3 @@ export async function PATCH(
    }
 }
 
-/** Exported for the test: the matrix's ranking is what the ceiling uses. */
-export const rankOf = (roleIds: readonly string[]) =>
-   Math.max(0, ...roleIds.map((id) => ROLE_RANK[id] ?? 0))

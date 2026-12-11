@@ -135,13 +135,22 @@ describe('acting on yourself', () => {
 })
 
 describe('exceedsAuthority', () => {
-   it('refuses assigning a role at the actor’s own rank', () => {
-      /* `admin` (80) minting `admin` is a peer the first one cannot remove. */
-      expect(exceedsAuthority(['admin'], ['admin'])).toBe(true)
+   it('allows a role at the actor’s own rank', () => {
+      /* An owner handing `owner` to a second account is how a shop gets a second
+         owner; refusing equality would make the founder the only person who
+         could ever hold the role. The dangerous case — an `admin` minting
+         another `admin` — is stopped by the owner-only check, not by rank. */
+      expect(exceedsAuthority(['admin'], ['admin'])).toBe(false)
+      expect(exceedsAuthority(['owner'], ['owner'])).toBe(false)
    })
 
    it('allows assigning a lower rank', () => {
       expect(exceedsAuthority(['support'], ['admin'])).toBe(false)
+   })
+
+   it('refuses reaching above the actor', () => {
+      /* `support` (40) granting `owner` (100) is the escalation this guards. */
+      expect(exceedsAuthority(['owner'], ['support'])).toBe(true)
    })
 
    it('treats an unknown role id as rank zero', () => {

@@ -33,6 +33,8 @@ const userPatch = z
    .refine((value) => Object.keys(value).length > 0, {
       message: 'At least one field is required',
    })
+   /* Three ways to satisfy it, and two are exercised by the same test: neither
+      field sent, only one sent, both sent. */
    .refine((value) => !('email' in value) || !('phone' in value) || Boolean(value.email || value.phone), {
       message: 'At least one of email or phone is required',
    })
@@ -102,6 +104,9 @@ export async function PATCH(req: Request, { params }: RouteContext) {
          where: { id: userId },
          select: { name: true, email: true, phone: true, isBanned: true },
       })
+      /* The same row the lockout check read; if it has vanished between the two
+         reads there is nothing to diff against and nothing to update. */
+      if (!before) return getErrorResponse(404, 'USER NOT FOUND')
 
       const user = await prisma.$transaction(async (tx) => {
          const updated = await tx.user.update({
@@ -127,14 +132,12 @@ export async function PATCH(req: Request, { params }: RouteContext) {
             action,
             entityType: 'User',
             entityId: userId,
-            changes: before
-               ? {
-                    name: { from: before.name, to: updated.name },
-                    email: { from: before.email, to: updated.email },
-                    phone: { from: before.phone, to: updated.phone },
-                    isBanned: { from: before.isBanned, to: updated.isBanned },
-                 }
-               : null,
+            changes: {
+               name: { from: before.name, to: updated.name },
+               email: { from: before.email, to: updated.email },
+               phone: { from: before.phone, to: updated.phone },
+               isBanned: { from: before.isBanned, to: updated.isBanned },
+            },
          })
 
          return updated

@@ -161,4 +161,74 @@ describe('change password', () => {
       expect(entry).not.toContain('new-password-5678')
       expect(entry).not.toContain('old-password-1234')
    })
+
+   it('answers 400 for a body that is not JSON', async () => {
+      const response = await POST(
+         new Request('https://localhost/x', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', ...ADMIN },
+            body: 'not json',
+         })
+      )
+
+      expect(response.status).toBe(400)
+      await expect(response.json()).resolves.toEqual(
+         expect.objectContaining({ message: 'INVALID_PASSWORD_CHANGE' })
+      )
+   })
+
+   it('names the offending field when the shape is wrong', async () => {
+      /* `confirmation` missing: the operator gets the field, not "bad request". */
+      const response = await POST(
+         json({ currentPassword: 'a', newPassword: 'b' }, ADMIN)
+      )
+
+      expect(response.status).toBe(400)
+      const payload = (await response.json()) as {
+         message: string
+         errors: { fieldErrors: Record<string, string[]> }
+      }
+      expect(payload.message).toBe('INVALID_PASSWORD_CHANGE')
+      expect(payload.errors.fieldErrors).toHaveProperty('confirmation')
+   })
+
+   it('answers 500 rather than a silent success when the write fails', async () => {
+      tx.user.update.mockRejectedValue(new Error('deadlock'))
+
+      expect(await POST(json(body(), ADMIN))).toHaveProperty('status', 500)
+   })
+
+   it('answers 429 and names the wait when the caller is throttled', async () => {
+      /* The limiter is what makes a guessed password expensive. Its refusal must
+         reach the caller as a 429 with the retry hint, not as a generic 403 the
+         UI would report as «wrong password». */
+      consumeAll.mockResolvedValue({ allowed: false, retryAfterSeconds: 30 })
+
+      const response = await POST(
+         json(body(), ADMIN)
+      )
+
+      expect(response.status).toBe(429)
+      expect(response.headers.get('retry-after')).toBe('30')
+   })
+
+   it('answers 404 when the account row is gone mid-session', async () => {
+      /* The gate answered from the session stamp; the row itself was deleted
+         between the two reads. A named 404 beats a null dereference. */
+      prismaMock.user.findUnique.mockImplementation((args: unknown) => {
+         const select = (args as { select?: Record<string, unknown> } | undefined)
+            ?.select
+         if (select && 'isActive' in select)
+            return Promise.resolve({
+               id: 'owner-1',
+               isActive: true,
+               roles: [{ roleId: 'owner' }],
+            })
+         return Promise.resolve(null)
+      })
+
+      const response = await POST(json(body(), ADMIN))
+
+      expect(response.status).toBe(404)
+   })
 })

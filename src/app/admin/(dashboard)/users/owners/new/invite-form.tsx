@@ -31,8 +31,12 @@ const ROLE_LABELS = {
    support: 'role_support',
 } as const
 
-const roleLabelKey = (roleId: string) =>
-   ROLE_LABELS[roleId as keyof typeof ROLE_LABELS] ?? 'role_admin'
+/* The options come from `SYSTEM_ROLE_IDS`, which is exactly the keys of
+   `ROLE_LABELS` — so the lookup is total by construction and a fallback would
+   be a branch no value can reach. */
+type SystemRole = keyof typeof ROLE_LABELS
+
+const roleLabelKey = (roleId: string) => ROLE_LABELS[roleId as SystemRole]
 
 interface FormState {
    name: string

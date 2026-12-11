@@ -234,4 +234,19 @@ describe('POST /api/admin/users', () => {
 
       expect(response.status).toBe(409)
    })
+
+   it('names the field when the body is not JSON at all', async () => {
+      const response = await POST(
+         new Request('https://localhost/x', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', ...ADMIN },
+            body: 'not json',
+         })
+      )
+
+      expect(response.status).toBe(400)
+      await expect(response.json()).resolves.toEqual(
+         expect.objectContaining({ message: 'INVALID_USER' })
+      )
+   })
 })

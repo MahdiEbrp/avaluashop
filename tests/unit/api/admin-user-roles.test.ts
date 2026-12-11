@@ -262,4 +262,168 @@ describe('changing roles', () => {
          await statusOf(call('PATCH', { roleIds: ['admin'], password: 'x' }))
       ).toBe(429)
    })
+
+   /* The two identity-based refusals share a shape — one code, one status, and
+      a reason that must not be the other one. A table keeps them side by side,
+      which is how the guard order is easiest to check. */
+   it.each([
+      {
+         name: 'refuses the primary owner, whatever the ranking says',
+         reason: 'an installation with no untouched owner has none to recover with',
+         arrange: () => {
+            prismaMock.installationState.findUnique.mockResolvedValue({
+               primaryOwnerId: 'u-target',
+            })
+         },
+         roleIds: ['support'],
+         message: 'PRIMARY_OWNER_IMMUTABLE',
+      },
+      {
+         name: 'refuses a non-owner minting an administrator',
+         reason: '`admin` minting `admin` is a second owner by another name',
+         arrange: () => {
+            actorRoles = ['admin']
+         },
+         roleIds: ['admin'],
+         message: 'OWNER_ONLY',
+      },
+   ])('$name', async ({ arrange, roleIds, message, reason }) => {
+      expect(reason).toBeTruthy()
+      arrange()
+
+      const response = await call('PATCH', { roleIds, password: 'correct' })
+
+      expect(response.status).toBe(403)
+      await expect(response.json()).resolves.toEqual(
+         expect.objectContaining({ message })
+      )
+   })
+
+   it('refuses an actor who lacks `users:write` to reach the ranking at all', async () => {
+      /* `sales` may not write users, so the refusal comes from the permission
+         gate, not the ranking. Worth pinning: it is the order that keeps the
+         ranking from being the first thing a weak session learns. */
+      actorRoles = ['sales']
+
+      const response = await call('PATCH', {
+         roleIds: ['owner'],
+         password: 'correct',
+      })
+
+      expect(response.status).toBe(403)
+      await expect(response.json()).resolves.toEqual(
+         expect.objectContaining({ message: 'FORBIDDEN' })
+      )
+   })
+
+   it('refuses a second administrator minting a peer', async () => {
+      /* An `admin` holds `users:write`, so it reaches the ranking — and the
+         owner-only check is what turns it away. */
+      actorRoles = ['admin']
+
+      const response = await call('PATCH', {
+         roleIds: ['admin'],
+         password: 'correct',
+      })
+
+      expect(response.status).toBe(403)
+      await expect(response.json()).resolves.toEqual(
+         expect.objectContaining({ message: 'OWNER_ONLY' })
+      )
+   })
+
+   it('answers 400 for a body that is not JSON', async () => {
+      const response = await PATCH(
+         new Request('https://localhost/x', {
+            method: 'PATCH',
+            headers: { 'content-type': 'application/json', ...ADMIN },
+            body: 'not json',
+         }),
+         { params: Promise.resolve({ userId: 'u-target' }) }
+      )
+
+      expect(response.status).toBe(400)
+      await expect(response.json()).resolves.toEqual(
+         expect.objectContaining({ message: 'INVALID_ROLES' })
+      )
+   })
+
+   it('answers 500 rather than a silent success when the write fails', async () => {
+      tx.userRole.createMany.mockRejectedValue(new Error('deadlock'))
+
+      expect(
+         await statusOf(call('PATCH', { roleIds: ['sales'], password: 'correct' }))
+      ).toBe(500)
+   })
+
+   it('answers 403 on GET without a session', async () => {
+      /* The read path has its own guard: the write path's test does not cover
+         it, and a GET that answers with the whole role list to anyone is the
+         leak the second `requirePermission` exists to stop. */
+      const response = await GET(
+         new Request('https://localhost/x', { headers: { 'X-USER-ID': 'x' } }),
+         { params: Promise.resolve({ userId: 'u-target' }) }
+      )
+
+      expect(response.status).toBe(403)
+   })
+
+   it('answers 404 for a GET of a missing account', async () => {
+      /* The account row is the body of the response; without it the route has
+         nothing to say but 404. */
+      prismaMock.user.findUnique.mockImplementation((args: unknown) => {
+         const select = (args as { select?: Record<string, unknown> } | undefined)
+            ?.select
+         if (select && 'isActive' in select)
+            return Promise.resolve({
+               id: 'owner-1',
+               isActive: true,
+               roles: [{ roleId: 'owner' }],
+            })
+         return Promise.resolve(null)
+      })
+
+      const response = await call('GET')
+
+      expect(response.status).toBe(404)
+   })
+
+   it('answers 404 for a PATCH of a missing account', async () => {
+      /* The gate passed and the rules allowed it; the row is gone. */
+      prismaMock.user.findUnique.mockImplementation((args: unknown) => {
+         const select = (args as { select?: Record<string, unknown> } | undefined)
+            ?.select
+         if (select && 'isActive' in select)
+            return Promise.resolve({
+               id: 'owner-1',
+               isActive: true,
+               roles: [{ roleId: 'owner' }],
+            })
+         return Promise.resolve(null)
+      })
+
+      const response = await call('PATCH', {
+         roleIds: ['support'],
+         password: 'correct',
+      })
+
+      expect(response.status).toBe(404)
+   })
+
+   it('names a role id the matrix knows but the table does not', async () => {
+      /* `catalog` passes the enum; the `Role` row is missing because a
+         half-applied migration left the lookup table short. The named 400 says
+         so; the foreign key would have said P2003. */
+      prismaMock.role.findMany.mockResolvedValue([])
+
+      const response = await call('PATCH', {
+         roleIds: ['catalog'],
+         password: 'correct',
+      })
+
+      expect(response.status).toBe(400)
+      await expect(response.json()).resolves.toEqual(
+         expect.objectContaining({ message: 'UNKNOWN_ROLE' })
+      )
+   })
 })

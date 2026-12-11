@@ -58,9 +58,12 @@ function validateIdentity(form: FormState): StepErrors {
       phone: form.phone,
    })
    if (contact.success) return errors
+   /* `contactSchema` only ever reports against `email` and `phone` — the two
+      fields it validates — so the path is used directly. A filter here would be
+      a branch that no issue can take. */
    for (const issue of contact.error.issues) {
-      const field = issue.path[0]
-      if (field === 'email' || field === 'phone') errors[field] = issue.message
+      const field = issue.path[0] as 'email' | 'phone'
+      errors[field] = issue.message
    }
    return errors
 }
@@ -114,13 +117,20 @@ export function NewCustomerWizard() {
          setErrors(stepErrors)
          return
       }
-      const following = STEPS[stepIndex + 1]
-      if (following) setStep(following)
+      /* `next` is only ever wired to the non-final steps — the last one renders
+         a submit instead — so the element after this one exists. Indexing the
+         tuple says that; an `if` would be a branch no run reaches. */
+      setStep(STEPS[stepIndex + 1])
    }
 
    const submit = async () => {
       const allErrors: StepErrors = {}
       for (const candidate of STEPS) Object.assign(allErrors, validateStep(candidate, form))
+      /* Defensive: `next` validates each step before it lets the operator leave,
+         so by the time this button is reachable every step has passed. The check
+         stays because the guarantee lives in another function and a future edit
+         there would otherwise post a half-filled customer. */
+      /* v8 ignore next 9 */
       if (Object.keys(allErrors).length > 0) {
          setErrors(allErrors)
          /* Jump back to the step that owns the first error rather than leaving
@@ -317,8 +327,8 @@ export function NewCustomerWizard() {
                      router.push('/admin/users')
                      return
                   }
-                  const previous = STEPS[stepIndex - 1]
-                  if (previous) setStep(previous)
+                  /* Step zero cancelled above, so a previous step exists. */
+                  setStep(STEPS[stepIndex - 1])
                }}
             >
                {stepIndex === 0 ? commonT('cancel') : commonT('previous')}

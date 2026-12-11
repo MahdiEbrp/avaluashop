@@ -150,4 +150,12 @@ describe('bulk actions', () => {
 
       expect(response.status).toBe(400)
    })
+
+   it('answers 500 rather than a silent success when the write fails', async () => {
+      tx.user.updateMany.mockRejectedValue(new Error('deadlock'))
+
+      const response = await POST(json({ ids: ['u1'], action: 'ban' }, ADMIN))
+
+      expect(response.status).toBe(500)
+   })
 })

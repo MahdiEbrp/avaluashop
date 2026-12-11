@@ -11,6 +11,7 @@ import {
 } from '@/lib/admin/users'
 import { userStatusTone } from '@/components/admin/ui/status-badge'
 import { rolesOf } from '@/lib/admin-scope'
+import { rowActionsFor } from '@/lib/admin/user-detail'
 import { hasPermission, isPrimaryAdministrator } from '@/lib/permissions'
 import prisma from '@/lib/prisma'
 import {
@@ -25,7 +26,6 @@ import Link from 'next/link'
 
 import { UsersFilters } from './components/filters'
 import { NewUserButton } from './components/new-user-button'
-import type { UserRowAction } from './components/row-menu'
 import { SegmentTabs } from './components/segment-tabs'
 import { UsersTable } from './components/table'
 
@@ -69,17 +69,6 @@ export default async function UsersPage({
    /* The row's own actions. `view` needs only read, which the page already
       proved by rendering; the rest need `users` write. Erasing a customer is
       the primary-administrator call, because it destroys order history. */
-   const actionsFor = (user: (typeof data)[number]) => {
-      const actions: UserRowAction[] = ['view']
-      if (!canWrite) return actions
-      if (user.type === 'owner') {
-         if (user.id === currentAdmin) actions.push('edit')
-      } else {
-         actions.push(user.status === 'banned' ? 'unban' : 'ban', 'resend')
-         if (canErase) actions.push('erase')
-      }
-      return actions
-   }
    const data = rows.map((user) => ({
       id: user.id,
       name: user.name,
@@ -97,7 +86,11 @@ export default async function UsersPage({
    }))
    const rowsWithActions = data.map((user) => ({
       ...user,
-      actions: actionsFor(user),
+      actions: rowActionsFor(user, {
+         viewerId: currentAdmin,
+         canWrite,
+         canErase,
+      }),
    }))
    const pages = Math.max(1, Math.ceil(total / USERS_PAGE_SIZE))
    const nf = new Intl.NumberFormat('fa-IR')

@@ -31,6 +31,20 @@ beforeEach(() => {
    vi.unstubAllGlobals()
 })
 
+/**
+ * Fill the three fields and submit. `role` defaults to the form's own default so
+ * the call sites stay about the failure being tested.
+ */
+const fillAndSubmit = async (
+   user: ReturnType<typeof userEvent.setup>,
+   role?: string
+) => {
+   fill('نام و نام خانوادگی *', 'مریم')
+   fill('ایمیل *', 'maryam@example.com')
+   if (role) fireEvent.change(screen.getByLabelText('نقش'), { target: { value: role } })
+   await user.click(screen.getByRole('button', { name: 'ارسال دعوت' }))
+}
+
 describe('invite administrator form', () => {
    it('has no password field at all', () => {
       render(<InviteAdminForm />)
@@ -114,5 +128,129 @@ describe('invite administrator form', () => {
          await screen.findByText('این ایمیل از قبل دسترسی مدیریت دارد.')
       ).toBeInTheDocument()
       expect(routerMock.push).not.toHaveBeenCalled()
+   })
+
+   it('says the address belongs to a customer, not that it is invalid', async () => {
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() =>
+            Promise.resolve(
+               Response.json({ message: 'EMAIL_TAKEN' }, { status: 409 })
+            )
+         )
+      )
+      const user = userEvent.setup()
+      render(<InviteAdminForm />)
+
+      await fillAndSubmit(user)
+
+      expect(
+         await screen.findByText('این ایمیل برای یک مشتری ثبت شده است.')
+      ).toBeInTheDocument()
+      expect(routerMock.push).not.toHaveBeenCalled()
+   })
+
+   it('tells the operator the mail did not go out', async () => {
+      /* The account exists but the link never arrived; saying «invited» would
+         leave them waiting for a password that will not come. */
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() =>
+            Promise.resolve(
+               Response.json({ message: 'INVITE_DELIVERY_FAILED' }, { status: 502 })
+            )
+         )
+      )
+      const user = userEvent.setup()
+      render(<InviteAdminForm />)
+
+      await fillAndSubmit(user)
+
+      /* A toast, not a field error: there is nothing wrong with what was
+         typed, and the operator needs to retry rather than edit. */
+      const { toast } = await import('react-hot-toast')
+      await waitFor(() => {
+         expect(toast.error).toHaveBeenCalledWith(
+            'حساب ساخته شد ولی ایمیل نرسید؛ دعوت غیرفعال شد. دوباره تلاش کنید.'
+         )
+      })
+   })
+
+   it('falls back to a generic message for an unrecognised failure', async () => {
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => Promise.resolve(new Response('', { status: 500 })))
+      )
+      const { toast } = await import('react-hot-toast')
+      const user = userEvent.setup()
+      render(<InviteAdminForm />)
+
+      await fillAndSubmit(user)
+
+      await waitFor(() => {
+         expect(toast.error).toHaveBeenCalledWith('ارسال دعوت انجام نشد.')
+      })
+   })
+
+   it('reports a network failure the same way', async () => {
+      vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline'))))
+      const { toast } = await import('react-hot-toast')
+      const user = userEvent.setup()
+      render(<InviteAdminForm />)
+
+      await fillAndSubmit(user)
+
+      await waitFor(() => {
+         expect(toast.error).toHaveBeenCalledWith('ارسال دعوت انجام نشد.')
+      })
+   })
+
+   it('sends the chosen role', async () => {
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => Promise.resolve(Response.json({ id: 'o9' }, { status: 201 })))
+      )
+      const user = userEvent.setup()
+      render(<InviteAdminForm />)
+
+      await fillAndSubmit(user, 'sales')
+
+      const [, init] = vi.mocked(fetch).mock.calls[0] as unknown as [
+         string,
+         { body: string },
+      ]
+      expect(JSON.parse(init.body)).toEqual(
+         expect.objectContaining({ roleId: 'sales' })
+      )
+   })
+
+   it('goes back to the list on success', async () => {
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => Promise.resolve(Response.json({ id: 'o9' }, { status: 201 })))
+      )
+      const user = userEvent.setup()
+      render(<InviteAdminForm />)
+
+      await fillAndSubmit(user)
+
+      await waitFor(() => {
+         /* Straight to the new account's file, where the roles and the invite
+            status are visible; the list would make them hunt for it. */
+         expect(routerMock.push).toHaveBeenCalledWith('/admin/users/owners/o9')
+      })
+   })
+
+   it('leaves without inviting', async () => {
+      const fetchMock = vi.fn()
+      vi.stubGlobal('fetch', fetchMock)
+      const user = userEvent.setup()
+      render(<InviteAdminForm />)
+
+      fill('نام و نام خانوادگی *', 'مریم')
+      await user.click(screen.getByRole('button', { name: 'انصراف' }))
+
+      expect(fetchMock).not.toHaveBeenCalled()
+      expect(routerMock.push).toHaveBeenCalledWith('/admin/users')
    })
 })

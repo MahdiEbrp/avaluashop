@@ -151,4 +151,146 @@ describe('security panel', () => {
       const [url] = fetchMock.mock.calls[0] as unknown as [string]
       expect(url).toBe('/api/admin/users/owner-1/revoke-sessions')
    })
+
+   it('translates the other three password verdicts', async () => {
+      const cases: [string, string][] = [
+         ['PASSWORD_TOO_LONG', 'رمز کوتاه‌تر از حد مجاز است.'],
+         ['PASSWORD_MISMATCH', 'تکرار رمز یکسان نیست.'],
+         ['PASSWORD_UNCHANGED', 'رمز جدید با رمز فعلی یکسان است.'],
+      ]
+
+      for (const [code, message] of cases) {
+         vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(Response.json({ message: code }, { status: 400 })))
+         )
+         const user = userEvent.setup()
+         const { unmount } = render(<SecurityPanel userId="owner-1" />)
+
+         typeAll()
+         await user.click(screen.getByRole('button', { name: 'تغییر رمز عبور' }))
+
+         expect(await screen.findByText(message)).toBeInTheDocument()
+         unmount()
+      }
+   })
+
+   it('says something on a network failure', async () => {
+      vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline'))))
+      const user = userEvent.setup()
+      render(<SecurityPanel userId="owner-1" />)
+
+      typeAll()
+      await user.click(screen.getByRole('button', { name: 'تغییر رمز عبور' }))
+
+      expect(await screen.findByText('تغییر رمز انجام نشد.')).toBeInTheDocument()
+   })
+
+   it('reports a failed session revoke instead of pretending it worked', async () => {
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => Promise.resolve(new Response('', { status: 500 })))
+      )
+      const { toast } = await import('react-hot-toast')
+      const user = userEvent.setup()
+      render(<SecurityPanel userId="owner-1" />)
+
+      await user.click(screen.getByRole('button', { name: 'خروج از همهٔ دستگاه‌ها' }))
+
+      await waitFor(() => {
+         expect(toast.error).toHaveBeenCalledWith('بستن نشست‌ها انجام نشد.')
+      })
+      expect(routerMock.push).not.toHaveBeenCalled()
+   })
+
+   it('reports a revoke that never reached the server', async () => {
+      vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline'))))
+      const { toast } = await import('react-hot-toast')
+      const user = userEvent.setup()
+      render(<SecurityPanel userId="owner-1" />)
+
+      await user.click(screen.getByRole('button', { name: 'خروج از همهٔ دستگاه‌ها' }))
+
+      await waitFor(() => {
+         expect(toast.error).toHaveBeenCalledWith('بستن نشست‌ها انجام نشد.')
+      })
+   })
+
+   it('falls back to a generic message for a code it does not know', async () => {
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() =>
+            Promise.resolve(
+               Response.json({ message: 'SOMETHING_NEW' }, { status: 400 })
+            )
+         )
+      )
+      const user = userEvent.setup()
+      render(<SecurityPanel userId="owner-1" />)
+
+      typeAll()
+      await user.click(screen.getByRole('button', { name: 'تغییر رمز عبور' }))
+
+      expect(await screen.findByText('تغییر رمز انجام نشد.')).toBeInTheDocument()
+   })
+
+   it('uses the server’s rule when it names one, not the built-in minimum', async () => {
+      /* The exact number belongs to the route, which reads it from the password
+         policy. Hard-coding it here would drift the day the policy changes. */
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() =>
+            Promise.resolve(
+               Response.json(
+                  { message: 'PASSWORD_TOO_SHORT', errors: { minLength: 16 } },
+                  { status: 400 }
+               )
+            )
+         )
+      )
+      const user = userEvent.setup()
+      render(<SecurityPanel userId="owner-1" />)
+
+      typeAll()
+      await user.click(screen.getByRole('button', { name: 'تغییر رمز عبور' }))
+
+      /* ۱۶, not the built-in ۱۲ — the server's number won. */
+      expect(await screen.findByText(/۱۶/)).toBeInTheDocument()
+   })
+
+   it('falls back to the built-in minimum when the server names no rule', async () => {
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() =>
+            Promise.resolve(
+               Response.json({ message: 'PASSWORD_TOO_SHORT' }, { status: 400 })
+            )
+         )
+      )
+      const user = userEvent.setup()
+      render(<SecurityPanel userId="owner-1" />)
+
+      typeAll()
+      await user.click(screen.getByRole('button', { name: 'تغییر رمز عبور' }))
+
+      /* PASSWORD_MIN_LENGTH (12), in Persian digits: the message names the
+         built-in rule rather than falling through to the generic failure. */
+      expect(await screen.findByText(/۱۲/)).toBeInTheDocument()
+   })
+
+   it('still reports a refusal whose body is not JSON', async () => {
+      /* The `.catch(() => ({}))` on the body: a proxy's HTML error page must
+         become the generic message, not an unhandled parse error. */
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => Promise.resolve(new Response('<html>', { status: 400 })))
+      )
+      const user = userEvent.setup()
+      render(<SecurityPanel userId="owner-1" />)
+
+      typeAll()
+      await user.click(screen.getByRole('button', { name: 'تغییر رمز عبور' }))
+
+      expect(await screen.findByText('تغییر رمز انجام نشد.')).toBeInTheDocument()
+   })
 })

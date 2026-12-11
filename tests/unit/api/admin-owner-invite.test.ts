@@ -9,7 +9,7 @@
  */
 import { POST } from '@/app/api/admin/owners/route'
 
-import { ADMIN, json, prismaMock, silenceConsole } from './helpers'
+import { ADMIN, json, prismaMock, silenceConsole, statusOf } from './helpers'
 
 const consumeAll = vi.hoisted(() => vi.fn())
 const delivery = vi.hoisted(() => vi.fn())
@@ -176,5 +176,95 @@ describe('POST /api/admin/owners', () => {
             data: { passwordResetHash: null, passwordResetExpiresAt: null },
          })
       )
+   })
+
+   it('answers 400 for a body that is not JSON', async () => {
+      const response = await POST(
+         new Request('https://localhost/x', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', ...ADMIN },
+            body: 'not json',
+         })
+      )
+
+      expect(response.status).toBe(400)
+   })
+
+   it('answers 400 for an unknown role', async () => {
+      const response = await POST(
+         json({ name: 'Ada', email: 'ada@shop.ir', roleId: 'mystery' }, ADMIN)
+      )
+
+      expect(response.status).toBe(400)
+      await expect(response.json()).resolves.toEqual(
+         expect.objectContaining({ message: 'INVALID_INVITE' })
+      )
+   })
+
+   it('answers 409 when the address belongs to a customer', async () => {
+      /* A customer row has no roles, so `EMAIL_TAKEN` is the honest reason: the
+         invite cannot quietly promote them. */
+      prismaMock.user.findUnique.mockImplementation((args: unknown) => {
+         const select = (args as { select?: Record<string, unknown> } | undefined)
+            ?.select
+         if (select && 'isActive' in select)
+            return Promise.resolve({
+               id: 'owner-1',
+               isActive: true,
+               roles: [{ roleId: 'owner' }],
+            })
+         return Promise.resolve({ id: 'u1', roles: [] })
+      })
+
+      const response = await POST(
+         json({ name: 'Ada', email: 'ada@shop.ir', roleId: 'admin' }, ADMIN)
+      )
+
+      expect(response.status).toBe(409)
+      await expect(response.json()).resolves.toEqual(
+         expect.objectContaining({ message: 'EMAIL_TAKEN' })
+      )
+   })
+
+   it('answers 500 rather than a silent success when the write fails', async () => {
+      tx.user.create.mockRejectedValue(new Error('deadlock'))
+
+      expect(
+         await statusOf(
+            POST(json({ name: 'Ada', email: 'ada@shop.ir', roleId: 'admin' }, ADMIN))
+         )
+      ).toBe(500)
+   })
+
+   it('turns the unique-index race into a named conflict', async () => {
+      /* Two operators inviting the same address: the pre-check passes for both
+         and the second insert hits the unique index. `P2002` is the only honest
+         answer left, and it must read as `EMAIL_TAKEN`, not a 500. */
+      tx.user.create.mockRejectedValue(
+         Object.assign(new Error('unique'), { code: 'P2002' })
+      )
+
+      const response = await POST(
+         json({ name: 'Ada', email: 'ada@shop.ir', roleId: 'admin' }, ADMIN)
+      )
+
+      expect(response.status).toBe(409)
+      await expect(response.json()).resolves.toEqual(
+         expect.objectContaining({ message: 'EMAIL_TAKEN' })
+      )
+   })
+
+   it('answers 429 and names the wait when the caller is throttled', async () => {
+      /* The limiter is what makes a guessed password expensive. Its refusal must
+         reach the caller as a 429 with the retry hint, not as a generic 403 the
+         UI would report as «wrong password». */
+      consumeAll.mockResolvedValue({ allowed: false, retryAfterSeconds: 30 })
+
+      const response = await POST(
+         json({ name: 'Ada', email: 'ada@shop.ir', roleId: 'admin' }, ADMIN)
+      )
+
+      expect(response.status).toBe(429)
+      expect(response.headers.get('retry-after')).toBe('30')
    })
 })

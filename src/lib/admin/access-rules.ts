@@ -80,16 +80,21 @@ export function accessRefusal(
 }
 
 /**
- * Whether a set of roles ranks at or above the actor's own.
+ * Whether a set of roles ranks strictly above the actor's own.
  *
- * Used for assignment: a holder may hand out roles strictly below itself. Rank
- * is a property of the role, and `highestRank` takes the maximum, so holding a
- * small role beside a large one grants the large one's reach rather than the
- * small one's.
+ * Equality is *allowed*: an owner handing `owner` to a second account is how a
+ * shop gets a second owner, and the last-owner rule already stops the dangerous
+ * direction. What equality must not allow is `admin` minting another `admin` —
+ * which is why the assignment routes check ownership separately
+ * (`isPrimaryAdministrator`) rather than relying on rank alone.
+ *
+ * Rank is a property of the role, and `highestRank` takes the maximum, so
+ * holding a small role beside a large one grants the large one's reach rather
+ * than the small one's.
  */
 export function exceedsAuthority(
    requestedRoleIds: readonly string[],
    actorRoleIds: readonly string[]
 ): boolean {
-   return highestRank(requestedRoleIds) >= highestRank(actorRoleIds)
+   return highestRank(requestedRoleIds) > highestRank(actorRoleIds)
 }

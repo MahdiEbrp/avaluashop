@@ -122,4 +122,50 @@ describe('user row menu', () => {
          '/admin/users/u1?tab=access&intent=erase'
       )
    })
+
+   it('does not paint unban red the way it paints ban', async () => {
+      /* Both branches of the `className` ternary: only lifting a ban is safe,
+         and only the risky one is coloured. Painting `unban` red would train the
+         eye to dismiss the colour on the row that matters. */
+      await open(
+         <UserRowMenu
+            id="u1"
+            type="customer"
+            isBanned
+            actions={['view', 'unban', 'resend']}
+         />
+      )
+
+      const unban = await screen.findByRole('menuitem', { name: /رفع مسدودی/ })
+      expect(unban).not.toHaveClass('text-destructive')
+   })
+
+   it('offers the access tab on your own administrator row', async () => {
+      /* `edit` is on the row only when the operator is looking at themselves;
+         it opens the access tab, which is where roles are changed. */
+      await open(
+         <UserRowMenu
+            id="o1"
+            type="owner"
+            isBanned={false}
+            actions={['view', 'edit']}
+         />
+      )
+
+      expect(await menuHref(/ویرایش دسترسی/)).toBe(
+         '/admin/users/owners/o1?tab=access'
+      )
+   })
+
+   it('renders without a view entry when `view` was not offered', async () => {
+      /* The page always adds `view`, but the component must not assume it: a
+         caller that passes only `ban` gets a menu with only that. An `undefined`
+         render inside the dropdown is how a missing guard shows up. */
+      await open(
+         <UserRowMenu id="u1" type="customer" isBanned={false} actions={['ban']} />
+      )
+
+      expect(await screen.findByText('مسدود کردن')).toBeInTheDocument()
+      expect(screen.queryByText('مشاهدهٔ پرونده')).not.toBeInTheDocument()
+   })
 })

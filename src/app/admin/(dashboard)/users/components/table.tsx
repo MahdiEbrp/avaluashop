@@ -48,6 +48,13 @@ function StatusCell({ item }: Readonly<{ item: UserColumn }>) {
  * desktop table and the mobile card cannot disagree about what "banned" looks
  * like.
  */
+/** Whether a row offers at least one action that changes the account. */
+function canBeChanged(actions: UserRowAction[]): boolean {
+   return actions.some(
+      (action) => action !== 'view' && action !== 'edit'
+   )
+}
+
 const USER_STATUS_BADGE = {
    active: 'success',
    unverified: 'warning',
@@ -61,10 +68,15 @@ export function UsersTable({
 
    /* Selected ids, as a set-like array. Kept here rather than in the page
       because the checkboxes are here; the bar is rendered alongside the table so
-      it can reach them. Only rows the reader may act on are selectable, which is
-      why `actions.length > 0` gates the checkbox. */
+      it can reach them.
+
+      A row is selectable when the reader may *change* it, not merely open it.
+      `view` is on every row, so testing `actions.length > 0` selected everything
+      — including accounts whose only other action is `edit` on the reader's own
+      row, which the bulk route would then refuse one by one after the operator
+      had picked forty. */
    const [selected, setSelected] = React.useState<string[]>([])
-   const selectable = data.filter((item) => item.actions.length > 0)
+   const selectable = data.filter((item) => canBeChanged(item.actions))
    const allSelected =
       selectable.length > 0 &&
       selectable.every((item) => selected.includes(item.id))
@@ -139,7 +151,7 @@ export function UsersTable({
                         className="hover:bg-muted/30"
                      >
                         <td className="px-3 py-3">
-                           {item.actions.length > 0 ? (
+                           {canBeChanged(item.actions) ? (
                               <input
                                  type="checkbox"
                                  aria-label={t('bulkSelectRow', {
@@ -196,7 +208,7 @@ export function UsersTable({
                >
                   <div className="flex items-center justify-between gap-2">
                      <h3 className="font-semibold">{item.name || '—'}</h3>
-                     {item.actions.length > 0 ? (
+                     {canBeChanged(item.actions) ? (
                         <input
                            type="checkbox"
                            aria-label={t('bulkSelectRow', {

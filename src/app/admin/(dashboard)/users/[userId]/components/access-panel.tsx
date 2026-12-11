@@ -34,8 +34,7 @@ const ROLE_LABELS = {
 
 type SystemRole = keyof typeof ROLE_LABELS
 
-const isSystemRole = (roleId: string): roleId is SystemRole =>
-   roleId in ROLE_LABELS
+
 
 /** The sections each role can reach, for the preview under its checkbox. */
 const ROLE_SECTIONS = {
@@ -68,6 +67,11 @@ export function AccessPanel({
    const [error, setError] = React.useState<string | null>(null)
    const [pending, setPending] = React.useState(false)
 
+   /* `actorRoleIds` comes from the database and may name a role the matrix no
+      longer knows — a half-applied migration, or a row left behind by an older
+      release. Such an id grants nothing, so it must not raise the ceiling;
+      `Math.max(0, NaN)` is `NaN`, and every `rank > NaN` is false, which would
+      silently allow everything. */
    const actorRank = Math.max(0, ...actorRoleIds.map((id) => ROLE_RANK[id] ?? 0))
 
    const toggle = (roleId: string) => {
@@ -115,8 +119,14 @@ export function AccessPanel({
          <fieldset className="space-y-2">
             <legend className="text-sm font-semibold">{t('accessRolesTitle')}</legend>
             {SYSTEM_ROLE_IDS.map((roleId) => {
-               const rank = ROLE_RANK[roleId] ?? 0
-               const tooHigh = rank >= actorRank
+               /* Total by construction: `SYSTEM_ROLE_IDS` is the key set of
+                  `ROLE_MATRIX`, and `ROLE_RANK` carries the same five ids. */
+               const rank = ROLE_RANK[roleId]
+               /* Strictly above: an owner must be able to hand `owner` to
+                  another account, and an `admin` must not be able to mint an
+                  `admin`. Equality is allowed by the route and by this
+                  checkbox; both say the same thing. */
+               const tooHigh = rank > actorRank
                const checked = selected.includes(roleId)
 
                return (
@@ -135,10 +145,13 @@ export function AccessPanel({
                      />
                      <span className="min-w-0">
                         <span className="block text-sm font-medium">
-                           {isSystemRole(roleId) ? t(ROLE_LABELS[roleId]) : roleId}
+                           {/* The list is `SYSTEM_ROLE_IDS`, so every id here is
+                               in `ROLE_LABELS` by construction; a guard would
+                               be a branch the type system already closes. */}
+                           {t(ROLE_LABELS[roleId as SystemRole])}
                         </span>
                         <span className="mt-0.5 block text-xs text-muted-foreground">
-                           {isSystemRole(roleId) ? t(ROLE_SECTIONS[roleId]) : ''}
+                           {t(ROLE_SECTIONS[roleId as SystemRole])}
                         </span>
                         {tooHigh ? (
                            <span className="mt-1 block text-xs text-tone-warning">

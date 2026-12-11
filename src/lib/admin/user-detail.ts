@@ -200,3 +200,41 @@ export async function loadRelation(
       }
    }
 }
+
+/**
+ * What the row menu offers one account, given what the reader may do.
+ *
+ * Extracted from the list page so it can be tested as the rule it is rather than
+ * by rendering a table and reading menu items. The rule has three parts that are
+ * easy to get subtly wrong:
+ *
+ * - `view` needs only read; the page proved that by rendering.
+ * - An administrator is not banned from the list — the ban action belongs to the
+ *   account's own file — and only *your own* administrator row gets `edit`.
+ *   Letting an `admin` edit another administrator from the list is how a
+ *   demotion gets clicked by accident.
+ * - `erase` is the primary-administrator call, because it destroys order
+ *   history; it is hidden from everyone else, not disabled.
+ */
+type RowAction = 'view' | 'edit' | 'ban' | 'unban' | 'resend' | 'erase'
+
+export function rowActionsFor(
+   user: { id: string; type: 'owner' | 'customer'; status: string },
+   options: {
+      viewerId: string | null
+      canWrite: boolean
+      canErase: boolean
+   }
+): RowAction[] {
+   const actions: RowAction[] = ['view']
+   if (!options.canWrite) return actions
+
+   if (user.type === 'owner') {
+      if (user.id === options.viewerId) actions.push('edit')
+      return actions
+   }
+
+   actions.push(user.status === 'banned' ? 'unban' : 'ban', 'resend')
+   if (options.canErase) actions.push('erase')
+   return actions
+}

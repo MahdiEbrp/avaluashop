@@ -125,4 +125,80 @@ describe('reviews', () => {
 
       expect(screen.getByText('—')).toBeInTheDocument()
    })
+
+   it('formats a review whose date arrives as a string', async () => {
+      /* JSON does not carry `Date`; the API serialises `createdAt` to a string
+         and the list has to accept both. Passing it straight to
+         `Intl.DateTimeFormat` would throw `Invalid time value`. */
+      const { ReviewList } = await import(
+         '@/app/admin/(dashboard)/users/[userId]/components/relation-lists'
+      )
+      render(
+         <ReviewList
+            rows={[
+               {
+                  id: 'r1',
+                  rating: 4,
+                  text: 'خوب بود',
+                  product: { title: 'کتاب' },
+                  createdAt: '2024-05-01T09:00:00.000Z',
+               },
+            ]}
+         />
+      )
+
+      expect(screen.getByText('کتاب')).toBeInTheDocument()
+      /* The formatter ran: neither the raw ISO string nor `Invalid Date` is on
+         screen. The digits are Persian-Indic, so the assertion is on what must
+         be *absent* rather than on the exact rendering. */
+      expect(screen.queryByText(/2024-05-01T/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/Invalid/)).not.toBeInTheDocument()
+   })
+
+   it('shows a dash when the product behind a review is gone', async () => {
+      /* Reviews outlive products: a delisted item leaves `product: null`, and a
+         blank title would read as a rendering bug. */
+      const { ReviewList } = await import(
+         '@/app/admin/(dashboard)/users/[userId]/components/relation-lists'
+      )
+      render(
+         <ReviewList
+            rows={[
+               {
+                  id: 'r1',
+                  rating: 5,
+                  text: 'عالی',
+                  product: null,
+                  createdAt: new Date('2024-05-01T09:00:00.000Z'),
+               },
+            ]}
+         />
+      )
+
+      expect(screen.getByText('—')).toBeInTheDocument()
+   })
+
+   it('shows a dash for an address with no postal code', async () => {
+      /* `postalCode` is optional; an empty run of text after the city reads as a
+         layout bug, so the list says «unknown» explicitly. */
+      const { AddressList } = await import(
+         '@/app/admin/(dashboard)/users/[userId]/components/relation-lists'
+      )
+      render(
+         <AddressList
+            rows={[
+               {
+                  id: 'a1',
+                  address: 'خیابان ولیعصر',
+                  city: 'تهران',
+                  postalCode: '',
+                  phone: '09121234567',
+                  createdAt: new Date('2024-01-01'),
+               },
+            ]}
+         />
+      )
+
+      expect(screen.getByText(/—/)).toBeInTheDocument()
+   })
 })

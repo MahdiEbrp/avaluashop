@@ -311,4 +311,17 @@ describe('password reset redemption', () => {
       expect(await statusOf(reset(req('/x', body)))).toBe(429)
       expect(prismaMock.user.findFirst).not.toHaveBeenCalled()
    })
+
+   it('refuses an administrator with no address', async () => {
+      /* The column is nullable; mailing "" would fail later with a worse
+         message and no way to tell what went wrong. */
+      mockUserReads(prismaMock, { email: null }, 'o1')
+
+      const response = await sendReset(req('/x'), context)
+
+      expect(response.status).toBe(409)
+      await expect(response.json()).resolves.toEqual(
+         expect.objectContaining({ message: 'OWNER HAS NO EMAIL' })
+      )
+   })
 })
