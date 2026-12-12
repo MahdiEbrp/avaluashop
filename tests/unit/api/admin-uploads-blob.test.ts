@@ -1,3 +1,5 @@
+import { sealSecretValue } from '@/lib/app-secrets'
+
 import { handleUploadMock, resetBlobStub } from '../../stubs/vercel-blob'
 import {
    POST as blobPOST,
@@ -61,6 +63,40 @@ describe('POST /api/admin/uploads/blob', () => {
       )
 
       expect(response.status).toBe(400)
+   })
+
+   it('uses a token saved in the panel when the variable is absent', async () => {
+      /* The key manager seals values with the encryption key; this test writes
+         the row the way `PUT /api/admin/secrets` does. */
+      process.env.APP_SETTINGS_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString(
+         'base64'
+      )
+      vi.stubEnv('BLOB_READ_WRITE_TOKEN', '')
+      prismaMock.appSecret.findUnique.mockResolvedValue({
+         key: 'blob-read-write-token',
+         isActive: true,
+         valueEncrypted: sealSecretValue(
+            'blob-read-write-token',
+            'token-from-the-panel'
+         ),
+      })
+
+      const response = await blobPOST(json(TOKEN_REQUEST(GOOD_KEY), ADMIN))
+
+      expect(response.status).toBe(200)
+      const options = handleUploadMock.mock.calls[0][0] as { token: string }
+      expect(options.token).toBe('token-from-the-panel')
+   })
+
+   it('still trades on the variable when the secret table is unreadable', async () => {
+      prismaMock.appSecret.findUnique.mockRejectedValue(
+         new Error('relation does not exist')
+      )
+      vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
+
+      const response = await blobPOST(json(TOKEN_REQUEST(GOOD_KEY), ADMIN))
+
+      expect(response.status).toBe(200)
    })
 
    it('answers 503 when the store token is missing', async () => {

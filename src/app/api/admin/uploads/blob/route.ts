@@ -2,6 +2,7 @@ import { handleUpload, type HandleUploadBody } from '@vercel/blob/client'
 import { NextResponse } from 'next/server'
 import { ZodError, z } from 'zod'
 
+import { readSecret } from '@/lib/app-secrets'
 import {
    MAX_UPLOAD_FILE_BYTES,
    UPLOAD_CONTENT_TYPES,
@@ -61,12 +62,20 @@ export async function POST(req: Request) {
       is a plain comparison rather than a structural probe. */
    const isTokenRequest = body.type === 'blob.generate-client-token'
 
+   /* A token saved in the panel wins over the variable, which is the whole
+      point of the key manager: rotate it without a redeploy. `blobUploadConfigured`
+      still gates the UI, so the two read the same two places. */
+   const extraToken = await readSecret('blob-read-write-token').catch(
+      () => null
+   )
+   const token = extraToken ?? process.env.BLOB_READ_WRITE_TOKEN
+
    if (!isTokenRequest) {
       try {
          const result = await handleUpload({
             body,
             request: req,
-            token: process.env.BLOB_READ_WRITE_TOKEN,
+            token,
             /* No `await` is needed and the SDK wants a promise: the checks
                are all synchronous environment reads. */
             onBeforeGenerateToken: () =>
@@ -100,7 +109,7 @@ export async function POST(req: Request) {
    )
    if (!verdict.allowed) return tooManyRequests(verdict.retryAfterSeconds)
 
-   if (!blobUploadConfigured()) {
+   if (!blobUploadConfigured() && !token) {
       return NextResponse.json(
          { message: 'BLOB_CREDENTIALS_NOT_CONFIGURED' },
          { status: 503 }
@@ -123,7 +132,7 @@ export async function POST(req: Request) {
       const result = await handleUpload({
          body,
          request: req,
-         token: process.env.BLOB_READ_WRITE_TOKEN,
+         token,
          onBeforeGenerateToken: (pathname) =>
             Promise.resolve({
                allowedContentTypes: [...UPLOAD_CONTENT_TYPES],

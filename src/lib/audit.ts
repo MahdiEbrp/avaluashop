@@ -47,9 +47,14 @@ export type AuditAction =
    | 'USER_DELETE'
    | 'SESSIONS_REVOKE'
    | 'ROLE_CHANGE'
+   /* A secret was set, rotated, deactivated, or deleted from the key manager.
+      The value itself never reaches the trail: `redactSecrets` replaces it,
+      and the screen only ever writes the key's name. */
+   | 'SECRET_SET'
+   | 'SECRET_DELETE'
 
 /** The entity an action applies to. */
-export type AuditEntityType = 'Product' | 'Order' | 'Refund' | 'User'
+export type AuditEntityType = 'Product' | 'Order' | 'Refund' | 'User' | 'AppSecret'
 
 /**
  * Field names that must never reach the trail, lowercased for comparison.

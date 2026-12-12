@@ -25,9 +25,9 @@ describe('ddl from schema', () => {
 
       /* A regression here would silently drop a table from the local database
          rather than fail loudly, so the counts are pinned to the schema. */
-      /* 41 as of the Role/UserRole merge schema; pinned so a parser regression
-         drops a table loudly instead of silently. */
-      expect(models.size).toBe(41)
+      /* 42 as of AppSecret (the admin key manager); pinned so a parser
+         regression drops a table loudly instead of silently. */
+      expect(models.size).toBe(42)
       expect(enums.size).toBe(7)
    })
 
