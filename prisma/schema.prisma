@@ -50,8 +50,18 @@ model User {
   passwordUpdatedAt      DateTime?
   /// SHA-256 digest of a single-use password reset token. Also carries the
   /// 30-minute invitation link an owner sends to a newly invited administrator.
+  /// Kept for the mailed flow; nothing new depends on it.
   passwordResetHash      String?   @unique
   passwordResetExpiresAt DateTime?
+
+  /// One-time recovery codes, SHA-256 hex digests, issued when an administrator
+  /// sets a password. Empty after the ten are used. This is the only way back
+  /// into an account that has no mailbox, so the column exists even though most
+  /// accounts will never hold a value.
+  recoveryCodeHashes String[] @default([])
+  /// Set on every issue, so the panel can say "codes issued on …" without
+  /// reading the hashes.
+  recoveryCodesCreatedAt DateTime?
 
   /// Roles held in the admin panel. Empty = a customer, not an administrator.
   roles UserRole[]

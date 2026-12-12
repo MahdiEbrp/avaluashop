@@ -7,11 +7,13 @@ import { InviteAdminForm } from './invite-form'
 export const dynamic = 'force-dynamic'
 
 /**
- * The administrator invitation page.
+ * The page that creates an administrator.
  *
- * It asks for three things and no password. That is the whole design of
- * decision 1: the person being invited chooses their own password from the
- * emailed link, and the operator never sees or sets it.
+ * The operator supplies the password, because the account must work the moment
+ * it exists on a deployment whose mail transport may be down. Ten one-time
+ * recovery codes come back once, so a forgotten password is a code away rather
+ * than a database edit. Leaving the password empty keeps the older shape: a
+ * mailed, 30-minute link.
  */
 const NewOwnerPage = async () => {
    const t = await getTranslations('adminUsers')

@@ -77,18 +77,52 @@ describe('change password', () => {
       expect(tx.user.update).not.toHaveBeenCalled()
    })
 
-   it('answers 409 on an OTP-only account', async () => {
-      /* Setting the *first* password is the reset flow's job, which proves the
-         address. A stolen session must not be able to create one. */
+   it('sets a first password on an OTP-only account, without a current one', async () => {
+      /* The lockout this route used to create: an account that had only ever
+         signed in with a code had no way to get a password, and on a deployment
+         with no mail the reset link did not exist either. */
+      account(null)
+
+      const response = await POST(
+         json({ newPassword: 'first-password-1234', confirmation: 'first-password-1234' }, ADMIN)
+      )
+
+      expect(response.status).toBe(200)
+      expect(verifyPassword).not.toHaveBeenCalled()
+      expect(tx.user.update).toHaveBeenCalledWith(
+         expect.objectContaining({
+            data: expect.objectContaining({ passwordHash: 'HASHED_A' }),
+         })
+      )
+      /* A first set mints a sheet of codes too — it is the only way back in. */
+      const payload = (await response.json()) as { recoveryCodes: string[] }
+      expect(payload.recoveryCodes).toHaveLength(10)
+   })
+
+   it('refuses a supplied current password when the account has none', async () => {
       account(null)
 
       const response = await POST(json(body(), ADMIN))
 
-      expect(response.status).toBe(409)
+      expect(response.status).toBe(403)
       await expect(response.json()).resolves.toEqual(
-         expect.objectContaining({ message: 'NO_PASSWORD_SET' })
+         expect.objectContaining({ message: 'CURRENT_PASSWORD_WRONG' })
       )
       expect(tx.user.update).not.toHaveBeenCalled()
+   })
+
+   it('stores only digests of the recovery codes it returns', async () => {
+      const response = await POST(json(body(), ADMIN))
+      const { recoveryCodes } = (await response.json()) as { recoveryCodes: string[] }
+
+      const written = tx.user.update.mock.calls[0][0] as {
+         data: { recoveryCodeHashes: string[] }
+      }
+      expect(written.data.recoveryCodeHashes).toHaveLength(10)
+      for (const code of recoveryCodes) {
+         expect(written.data.recoveryCodeHashes).not.toContain(code)
+      }
+      expect(written.data.recoveryCodeHashes[0]).toMatch(/^[0-9a-f]{64}$/)
    })
 
    it('refuses a wrong current password before writing', async () => {
@@ -135,6 +169,19 @@ describe('change password', () => {
       await expect(response.json()).resolves.toEqual(
          expect.objectContaining({ message: 'PASSWORD_UNCHANGED' })
       )
+   })
+
+   it('treats a missing current password as a wrong one on an existing password', async () => {
+      /* Legal only on the first-set branch; here it must not silently pass. */
+      const response = await POST(
+         json({ newPassword: 'new-password-5678', confirmation: 'new-password-5678' }, ADMIN)
+      )
+
+      expect(response.status).toBe(403)
+      await expect(response.json()).resolves.toEqual(
+         expect.objectContaining({ message: 'CURRENT_PASSWORD_WRONG' })
+      )
+      expect(tx.user.update).not.toHaveBeenCalled()
    })
 
    it('writes the hash, clears any pending reset, and revokes sessions', async () => {

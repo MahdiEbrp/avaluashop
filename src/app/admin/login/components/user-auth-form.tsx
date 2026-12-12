@@ -188,7 +188,7 @@ export function UserAuthForm({
                      className="text-sm font-light text-foreground/60"
                      htmlFor="password"
                   >
-                     {t('password')}
+                     {t('passwordOrRecoveryCode')}
                   </Label>
                   <Input
                      id="password"
@@ -213,6 +213,11 @@ export function UserAuthForm({
                   {isLoading && <Loader className="me-2 h-4 animate-spin" />}
                   {t('loginWithPassword')}
                </Button>
+               {/* A one-time recovery code is accepted in the password field,
+                  which is the only way in when the mailbox is unreachable. */}
+               <p className="text-xs text-muted-foreground">
+                  {t('recoveryCodeHint')}
+               </p>
                {methodToggle}
             </form>
             {error && (

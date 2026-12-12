@@ -1,5 +1,10 @@
 import { adminOnly } from '@/lib/admin-scope'
 import { hashPassword, verifyPassword } from '@/lib/password'
+import {
+   findRecoveryCodeIndex,
+   hashRecoveryCode,
+   withoutRecoveryCode,
+} from '@/lib/recovery-codes'
 import prisma from '@/lib/prisma'
 import {
    AUTH_VERIFY_IP_POLICY,
@@ -43,6 +48,7 @@ const bodySchema = z.object({
 const ADMIN_CREDENTIALS_SELECT = {
    id: true,
    passwordHash: true,
+   recoveryCodeHashes: true,
 } as const
 
 const INVALID_CREDENTIALS = 'INVALID CREDENTIALS'
@@ -124,7 +130,32 @@ export async function POST(req: NextRequest) {
 
       const matches = await verifyPassword(owner.passwordHash, password)
 
-      if (!matches) return getErrorResponse(401, INVALID_CREDENTIALS)
+      if (!matches) {
+         /* The same field accepts a one-time recovery code: on a deployment with
+            no working mailbox it is the only way back in. The code is consumed
+            by a conditional `updateMany`, so two concurrent requests holding the
+            same code cannot both succeed — one of them updates a row that no
+            longer contains it and is refused. */
+         const index = findRecoveryCodeIndex(owner.recoveryCodeHashes, password)
+
+         if (index === -1) return getErrorResponse(401, INVALID_CREDENTIALS)
+
+         const remaining = withoutRecoveryCode(owner.recoveryCodeHashes, index)
+         /* `has` compares stored *digests*; the plaintext never reaches a
+            column, and the condition is what makes two racing requests with the
+            same code resolve to one success. */
+         const consumed = await prisma.user.updateMany({
+            where: {
+               id: owner.id,
+               recoveryCodeHashes: { has: hashRecoveryCode(password) },
+            },
+            data: { recoveryCodeHashes: remaining },
+         })
+
+         if (consumed.count !== 1) {
+            return getErrorResponse(401, INVALID_CREDENTIALS)
+         }
+      }
 
       /* A success clears the two per-caller budgets; the target budget keeps
          its history for the rest of its window, so a real account cannot be

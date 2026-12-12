@@ -300,11 +300,17 @@ describe('the security tab', () => {
       /* The other half of the branch above. The self check compares the path id
          with the session id from the proxy's header. */
       prismaMock.user.findUnique.mockResolvedValue(user({ id: 'owner-1' }))
+      /* The panel asks the server which form applies before it renders one:
+         «تغییر» for an account that has a password. */
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() => Promise.resolve(Response.json({ hasPassword: true })))
+      )
 
       await renderPage({ tab: 'security' })
 
       expect(
-         screen.getByRole('button', { name: 'تغییر رمز عبور' })
+         await screen.findByRole('button', { name: 'تغییر رمز عبور' })
       ).toBeInTheDocument()
    })
 })
