@@ -1,10 +1,12 @@
 /**
- * The invitation form.
+ * The administrator-creation form.
  *
- * The most important assertion in this file is an absence: there is no input
- * whose name or type suggests a password. That is the visible half of decision
- * 1 — the route has no field for one either, so an operator cannot set a
- * colleague's password even if the form were changed.
+ * It used to be an invitation with no password field, and that absence was the
+ * feature. It now has one, because a deployment with no working mailbox could
+ * not create an administrator at all — so what these tests pin changed with it:
+ * the password is posted when one is typed, ten one-time recovery codes are
+ * shown exactly once afterwards, and leaving the field empty still produces the
+ * mailed 30-minute invitation.
  */
 import { InviteAdminForm } from '@/app/admin/(dashboard)/users/owners/new/invite-form'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -40,19 +42,19 @@ const fillAndSubmit = async (
    role?: string
 ) => {
    fill('نام و نام خانوادگی *', 'مریم')
-   fill('ایمیل *', 'maryam@example.com')
+   fill('ایمیل', 'maryam@example.com')
    if (role) fireEvent.change(screen.getByLabelText('نقش'), { target: { value: role } })
    await user.click(screen.getByRole('button', { name: 'ارسال دعوت' }))
 }
 
 describe('invite administrator form', () => {
-   it('has no password field at all', () => {
+   it('offers an optional password and explains both outcomes', () => {
       render(<InviteAdminForm />)
 
-      expect(document.querySelectorAll('input[type="password"]')).toHaveLength(0)
-      expect(screen.queryByLabelText(/رمز/)).not.toBeInTheDocument()
-      /* The notice explains where the password *does* come from. */
-      expect(screen.getByText(/هیچ رمزی اینجا تعیین نمی‌شود/)).toBeInTheDocument()
+      const password = document.querySelector('input[type="password"]')
+      expect(password).not.toBeNull()
+      /* The notice says what happens either way. */
+      expect(screen.getByText(/ده کد بازیابی یک‌بارمصرف/)).toBeInTheDocument()
    })
 
    it('offers every system role and defaults to «مدیر»', () => {
@@ -69,7 +71,7 @@ describe('invite administrator form', () => {
       )
    })
 
-   it('wants a name and an email before posting', async () => {
+   it('wants a name and at least one way to reach the operator', async () => {
       const fetchMock = vi.fn()
       vi.stubGlobal('fetch', fetchMock)
       const user = userEvent.setup()
@@ -78,8 +80,30 @@ describe('invite administrator form', () => {
       await user.click(screen.getByRole('button', { name: 'ارسال دعوت' }))
 
       expect(await screen.findByText('نام لازم است.')).toBeInTheDocument()
-      expect(screen.getByText('ایمیل لازم است.')).toBeInTheDocument()
+      expect(
+         screen.getByText('دست‌کم یکی از ایمیل یا شمارهٔ موبایل لازم است.')
+      ).toBeInTheDocument()
       expect(fetchMock).not.toHaveBeenCalled()
+   })
+
+   it('accepts a mobile number in place of an email', async () => {
+      const fetchMock = vi.fn(() =>
+         Promise.resolve(Response.json({ id: 'o-new' }, { status: 201 }))
+      )
+      vi.stubGlobal('fetch', fetchMock)
+      const user = userEvent.setup()
+      render(<InviteAdminForm />)
+
+      fill('نام و نام خانوادگی *', 'مریم')
+      fill('شماره تماس', '09121234567')
+      await user.click(screen.getByRole('button', { name: 'ارسال دعوت' }))
+
+      const [, init] = fetchMock.mock.calls[0] as unknown as [string, { body: string }]
+      expect(JSON.parse(init.body)).toEqual({
+         name: 'مریم',
+         phone: '09121234567',
+         roleId: 'admin',
+      })
    })
 
    it('posts the three fields and opens the new administrator', async () => {
@@ -91,7 +115,7 @@ describe('invite administrator form', () => {
       render(<InviteAdminForm />)
 
       fill('نام و نام خانوادگی *', 'مریم')
-      fill('ایمیل *', 'maryam@example.com')
+      fill('ایمیل', 'maryam@example.com')
       await user.click(screen.getByRole('button', { name: 'ارسال دعوت' }))
 
       await waitFor(() => {
@@ -108,6 +132,105 @@ describe('invite administrator form', () => {
       })
    })
 
+   it('posts a typed password and shows the recovery codes once', async () => {
+      const fetchMock = vi.fn(() =>
+         Promise.resolve(
+            Response.json(
+               { id: 'o-new', recoveryCodes: ['abcd1234efgh', 'ijkl5678mnop'] },
+               { status: 201 }
+            )
+         )
+      )
+      vi.stubGlobal('fetch', fetchMock)
+      const user = userEvent.setup()
+      render(<InviteAdminForm />)
+
+      fill('نام و نام خانوادگی *', 'مریم')
+      fill('ایمیل', 'maryam@example.com')
+      fill('گذرواژهٔ ورود', 'a-long-enough-pass')
+      await user.click(screen.getByRole('button', { name: 'ارسال دعوت' }))
+
+      const [, init] = fetchMock.mock.calls[0] as unknown as [string, { body: string }]
+      expect(JSON.parse(init.body)).toMatchObject({ password: 'a-long-enough-pass' })
+
+      /* Shown here rather than after a redirect: this response is the only
+         place the plaintext codes ever exist. */
+      expect(await screen.findByText('abcd1234efgh')).toBeInTheDocument()
+      expect(screen.getByText('ijkl5678mnop')).toBeInTheDocument()
+      expect(routerMock.push).not.toHaveBeenCalled()
+   })
+
+   it('shows the server\'s password rule under the password field', async () => {
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() =>
+            Promise.resolve(
+               Response.json({ message: 'PASSWORD_TOO_SHORT' }, { status: 400 })
+            )
+         )
+      )
+      const user = userEvent.setup()
+      render(<InviteAdminForm />)
+
+      fill('نام و نام خانوادگی *', 'مریم')
+      fill('ایمیل', 'maryam@example.com')
+      fill('گذرواژهٔ ورود', 'short')
+      await user.click(screen.getByRole('button', { name: 'ارسال دعوت' }))
+
+      expect(
+         await screen.findByText(/رمز کوتاه‌تر از حد مجاز است/)
+      ).toBeInTheDocument()
+   })
+
+   it('says nothing can be granted above the caller\'s own role', async () => {
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() =>
+            Promise.resolve(
+               Response.json({ message: 'ROLE_TOO_HIGH' }, { status: 403 })
+            )
+         )
+      )
+      const { toast } = await import('react-hot-toast')
+      const user = userEvent.setup()
+      render(<InviteAdminForm />)
+
+      await fillAndSubmit(user, 'owner')
+
+      await waitFor(() => {
+         expect(toast.error).toHaveBeenCalledWith(
+            'نمی‌توانید نقشی هم‌رده یا بالاتر از نقش خودتان بدهید.'
+         )
+      })
+   })
+
+   it('leaves the codes screen for the user list', async () => {
+      vi.stubGlobal(
+         'fetch',
+         vi.fn(() =>
+            Promise.resolve(
+               Response.json(
+                  { id: 'o-new', recoveryCodes: ['abcd1234efgh'] },
+                  { status: 201 }
+               )
+            )
+         )
+      )
+      const user = userEvent.setup()
+      render(<InviteAdminForm />)
+
+      fill('نام و نام خانوادگی *', 'مریم')
+      fill('ایمیل', 'maryam@example.com')
+      fill('گذرواژهٔ ورود', 'a-long-enough-pass')
+      await user.click(screen.getByRole('button', { name: 'ارسال دعوت' }))
+
+      await user.click(
+         await screen.findByRole('button', { name: 'کدها را ذخیره کردم؛ ادامه' })
+      )
+
+      expect(routerMock.push).toHaveBeenCalledWith('/admin/users')
+   })
+
    it('shows the "already an administrator" answer under the email field', async () => {
       vi.stubGlobal(
          'fetch',
@@ -121,7 +244,7 @@ describe('invite administrator form', () => {
       render(<InviteAdminForm />)
 
       fill('نام و نام خانوادگی *', 'مریم')
-      fill('ایمیل *', 'maryam@example.com')
+      fill('ایمیل', 'maryam@example.com')
       await user.click(screen.getByRole('button', { name: 'ارسال دعوت' }))
 
       expect(

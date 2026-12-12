@@ -96,6 +96,43 @@ export function SecurityPanel({ userId }: Readonly<{ userId: string }>) {
    const [error, setError] = React.useState<string | null>(null)
    const [pending, setPending] = React.useState(false)
    const [revoking, setRevoking] = React.useState(false)
+   /* The codes exist in this component for as long as the operator leaves the
+      page open, and nowhere else — the server kept only digests. */
+   const [recoveryCodes, setRecoveryCodes] = React.useState<string[] | null>(null)
+   /* `null` while the answer is on its way. The form is not rendered until it
+      arrives, so the operator never sees the wrong one flash — "current
+      password" on an account that has none is a field they cannot fill. */
+   const [hasPassword, setHasPassword] = React.useState<boolean | null>(null)
+
+   React.useEffect(() => {
+      let cancelled = false
+
+      const load = async () => {
+         try {
+            const response = await fetch('/api/admin/auth/credential-state', {
+               cache: 'no-store',
+            })
+            const payload = (await response.json()) as { hasPassword?: boolean }
+            /* The `cancelled` guard is for a closed tab: the request outlives
+               the component and `setState` on an unmounted tree is a warning,
+               not an answer anyone reads. */
+            /* v8 ignore next 1 */
+            if (!cancelled) setHasPassword(Boolean(payload.hasPassword))
+         } catch {
+            /* An unreadable answer must not block the form: the safest guess is
+               "a password exists", which is the shape that still asks for the
+               current secret before changing anything. */
+            /* v8 ignore next 1 */
+            if (!cancelled) setHasPassword(true)
+         }
+      }
+
+      void load()
+
+      return () => {
+         cancelled = true
+      }
+   }, [])
 
    const set = (key: keyof typeof form, value: string) => {
       setForm((current) => ({ ...current, [key]: value }))
@@ -126,16 +163,24 @@ export function SecurityPanel({ userId }: Readonly<{ userId: string }>) {
             return
          }
 
-         toast.success(t('passwordChanged'))
-         /* The route revoked this session too; signing out and going to the
-            sign-in page is the only honest next step. */
-         await signOutLocally()
-         router.push('/admin/login')
+         /* A success always carries the list; the route builds it in the same
+            branch that returns 200. */
+         const payload = (await response.json()) as { recoveryCodes: string[] }
+         /* The route revoked this session too, so the operator is leaving. The
+            codes are shown first: they exist only in this response, and a
+            redirect would throw them away. */
+         setRecoveryCodes(payload.recoveryCodes)
       } catch {
          setError(t('passwordFailed'))
       } finally {
          setPending(false)
       }
+   }
+
+   /** The honest exit once the codes are acknowledged: the session is dead. */
+   const leaveForSignIn = async () => {
+      await signOutLocally()
+      router.push('/admin/login')
    }
 
    const revokeAll = async () => {
@@ -160,6 +205,42 @@ export function SecurityPanel({ userId }: Readonly<{ userId: string }>) {
       }
    }
 
+   /* Shown exactly once. Nothing behind this screen can produce these strings
+      again: the row holds digests, so "I lost the sheet" has no in-app answer
+      and the honest next step is another rotation. */
+   if (recoveryCodes) {
+      return (
+         <section className="space-y-4 rounded-xl border border-border bg-card p-4">
+            <div>
+               <h2 className="text-sm font-semibold">{t('recoveryCodesTitle')}</h2>
+               <p className="mt-0.5 text-xs text-muted-foreground">
+                  {t('recoveryCodesHint')}
+               </p>
+            </div>
+            <ul className="grid grid-cols-2 gap-2 font-mono text-sm" dir="ltr">
+               {recoveryCodes.map((code) => (
+                  <li key={code} className="rounded-md bg-secondary/60 px-2 py-1">
+                     {code}
+                  </li>
+               ))}
+            </ul>
+            <Button type="button" size="sm" onClick={() => void leaveForSignIn()}>
+               {t('recoveryCodesDone')}
+            </Button>
+         </section>
+      )
+   }
+
+   /* Nothing is offered until the server has said which shape applies. A
+      skeleton is honest; a form that guesses is not. */
+   if (hasPassword === null) {
+      return (
+         <div className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">
+            {t('passwordStateLoading')}
+         </div>
+      )
+   }
+
    return (
       <div className="grid gap-5 md:grid-cols-2">
          <section className="space-y-3 rounded-xl border border-border bg-card p-4">
@@ -170,17 +251,19 @@ export function SecurityPanel({ userId }: Readonly<{ userId: string }>) {
                </p>
             </div>
             <form className="space-y-3" onSubmit={(event) => void submitPassword(event)}>
-               <label className="block space-y-1 text-sm">
-                  <span>{t('currentPassword')}</span>
-                  <Input
-                     type="password"
-                     value={form.currentPassword}
-                     autoComplete="current-password"
-                     onChange={(event) => {
-                        set('currentPassword', event.target.value)
-                     }}
-                  />
-               </label>
+               {hasPassword ? (
+                  <label className="block space-y-1 text-sm">
+                     <span>{t('currentPassword')}</span>
+                     <Input
+                        type="password"
+                        value={form.currentPassword}
+                        autoComplete="current-password"
+                        onChange={(event) => {
+                           set('currentPassword', event.target.value)
+                        }}
+                     />
+                  </label>
+               ) : null}
                <label className="block space-y-1 text-sm">
                   <span>{t('newPassword')}</span>
                   <Input
@@ -207,7 +290,7 @@ export function SecurityPanel({ userId }: Readonly<{ userId: string }>) {
                   <p className="text-xs text-destructive">{error}</p>
                ) : null}
                <Button type="submit" size="sm" disabled={pending}>
-                  {t('changePassword')}
+                  {hasPassword ? t('changePassword') : t('setFirstPassword')}
                </Button>
             </form>
          </section>

@@ -48,6 +48,9 @@ beforeEach(() => {
    tx.auditLog.create.mockResolvedValue({ id: 'log1' })
    /* The gate also reads `user.findUnique`; answering it with `null` refuses
       every request before it reaches the route. */
+   /* The gate reads `findUnique`; the duplicate check is a `findFirst` over the
+      two unique contact columns. Answering both keeps every request past the
+      gate without leaning on call order. */
    prismaMock.user.findUnique.mockImplementation((args: unknown) => {
       const select = (args as { select?: Record<string, unknown> } | undefined)
          ?.select
@@ -59,6 +62,7 @@ beforeEach(() => {
          })
       return Promise.resolve(null)
    })
+   prismaMock.user.findFirst.mockResolvedValue(null)
 })
 
 describe('POST /api/admin/owners', () => {
@@ -98,7 +102,10 @@ describe('POST /api/admin/owners', () => {
       const { data } = tx.user.create.mock.calls[0][0] as {
          data: Record<string, unknown>
       }
-      expect(data).not.toHaveProperty('passwordHash')
+      /* Explicitly null: the column is written in every create now, and a
+         missing key would be indistinguishable from "not thought about". */
+      expect(data.passwordHash).toBeNull()
+      expect(data.recoveryCodeHashes).toEqual([])
       expect(data.isCustomer).toBe(false)
       expect(data.roles).toEqual({ create: { roleId: 'admin' } })
       /* A digest, not the token; and an expiry 30 minutes out. */
@@ -142,8 +149,11 @@ describe('POST /api/admin/owners', () => {
                isActive: true,
                roles: [{ roleId: 'owner' }],
             })
-         /* The duplicate check, which selects `id` and `roles` only. */
-         return Promise.resolve({ id: 'o1', roles: [{ roleId: 'owner' }] })
+         return Promise.resolve(null)
+      })
+      prismaMock.user.findFirst.mockResolvedValue({
+         id: 'o1',
+         roles: [{ roleId: 'owner' }],
       })
 
       const response = await POST(json(body(), ADMIN))
@@ -213,8 +223,9 @@ describe('POST /api/admin/owners', () => {
                isActive: true,
                roles: [{ roleId: 'owner' }],
             })
-         return Promise.resolve({ id: 'u1', roles: [] })
+         return Promise.resolve(null)
       })
+      prismaMock.user.findFirst.mockResolvedValue({ id: 'u1', roles: [] })
 
       const response = await POST(
          json({ name: 'Ada', email: 'ada@shop.ir', roleId: 'admin' }, ADMIN)
@@ -252,6 +263,72 @@ describe('POST /api/admin/owners', () => {
       await expect(response.json()).resolves.toEqual(
          expect.objectContaining({ message: 'EMAIL_TAKEN' })
       )
+   })
+
+   it('creates a working administrator when the operator supplies a password', async () => {
+      /* The shape this route exists for now: no mail server, an account that
+         works the moment it is created. */
+      const response = await POST(
+         json(body({ password: 'a-long-enough-pass' }), ADMIN)
+      )
+
+      expect(response.status).toBe(201)
+      const { data } = tx.user.create.mock.calls[0][0] as {
+         data: Record<string, unknown>
+      }
+      expect(data.passwordHash).toMatch(/^\$argon2/)
+      /* No invitation link is minted: there is nothing for the mailbox to do. */
+      expect(data.passwordResetHash).toBeNull()
+      expect(delivery).not.toHaveBeenCalled()
+
+      /* Ten distinct codes, shown once, and only digests stored. */
+      const payload = (await response.json()) as { recoveryCodes: string[] }
+      expect(payload.recoveryCodes).toHaveLength(10)
+      expect(new Set(payload.recoveryCodes).size).toBe(10)
+      expect(data.recoveryCodeHashes).toHaveLength(10)
+      expect(data.recoveryCodeHashes).not.toContain(payload.recoveryCodes[0])
+   })
+
+   it('accepts a phone number instead of an email', async () => {
+      const response = await POST(
+         json({ name: 'مریم', phone: '09121234567', roleId: 'admin', password: 'a-long-enough-pass' }, ADMIN)
+      )
+
+      expect(response.status).toBe(201)
+      const { data } = tx.user.create.mock.calls[0][0] as {
+         data: Record<string, unknown>
+      }
+      expect(data.email).toBeNull()
+      expect(data.phone).toBe('09121234567')
+   })
+
+   it('refuses a contact-less administrator', async () => {
+      const response = await POST(json({ name: 'مریم', roleId: 'admin' }, ADMIN))
+
+      expect(response.status).toBe(400)
+      expect(tx.user.create).not.toHaveBeenCalled()
+   })
+
+   it('holds an operator-typed password to the same policy', async () => {
+      const response = await POST(json(body({ password: 'short' }), ADMIN))
+
+      expect(response.status).toBe(400)
+      await expect(response.json()).resolves.toEqual(
+         expect.objectContaining({ message: 'PASSWORD_TOO_SHORT' })
+      )
+      expect(tx.user.create).not.toHaveBeenCalled()
+   })
+
+   it('refuses a role at or above the caller\'s own rank', async () => {
+      /* The primary gate already restricts the route; this is the second rule
+         the roles screen enforces, and it must hold here too. */
+      const response = await POST(json(body({ roleId: 'owner' }), ADMIN))
+
+      expect(response.status).toBe(403)
+      await expect(response.json()).resolves.toEqual(
+         expect.objectContaining({ message: 'ROLE_TOO_HIGH' })
+      )
+      expect(tx.user.create).not.toHaveBeenCalled()
    })
 
    it('answers 429 and names the wait when the caller is throttled', async () => {

@@ -5,6 +5,7 @@ import {
    validateNewPassword,
 } from '@/lib/password-policy'
 import { hashPassword, verifyPassword } from '@/lib/password'
+import { generateRecoveryCodes, hashRecoveryCodes } from '@/lib/recovery-codes'
 import prisma from '@/lib/prisma'
 import {
    ADMIN_WRITE_POLICY,
@@ -40,10 +41,13 @@ import { ZodError, z } from 'zod'
  *   is not a password change; it is a new password for the same intruder.
  */
 const bodySchema = z.object({
-   currentPassword: z.string().min(1).max(200),
+   /* Empty or absent on an account that has no password yet: there is nothing
+      to prove, and the session is the only credential that exists. */
+   currentPassword: z.string().max(200).optional(),
    newPassword: z.string().min(1).max(200),
    confirmation: z.string().min(1).max(200),
 })
+
 
 const PROBLEM_MESSAGE: Record<PasswordProblem, string> = {
    too_short: 'PASSWORD_TOO_SHORT',
@@ -88,22 +92,38 @@ export async function POST(req: Request) {
          select: { id: true, passwordHash: true },
       })
       if (!account) return getErrorResponse(404, 'USER NOT FOUND')
-      if (!account.passwordHash) {
-         /* An OTP-only account. Setting a first password is the *reset* flow's
-            job, which proves control of the address; doing it here would let a
-            stolen session add a permanent password. */
-         return getErrorResponse(409, 'NO_PASSWORD_SET')
+
+      if (account.passwordHash) {
+         /* A replacement: the caller must prove the old secret. A stolen
+            session must not be enough to lock the real owner out. */
+         /* Absent is only legal on the first-set branch above; here it means a
+            caller that skipped the field, and the empty string is what
+            `verifyPassword` already treats as wrong without throwing. */
+         const valid = await verifyPassword(
+            input.currentPassword ?? '',
+            account.passwordHash
+         )
+         if (!valid) return getErrorResponse(403, 'CURRENT_PASSWORD_WRONG')
+
+         /* A password that equals the current one is not an error, but it is
+            worth refusing: the UI offered this because the operator thinks it
+            changed. */
+         const same = await verifyPassword(
+            input.newPassword,
+            account.passwordHash
+         )
+         if (same) return getErrorResponse(400, 'PASSWORD_UNCHANGED')
+      } else if (input.currentPassword) {
+         /* No password to compare against, but one was supplied — a stale form
+            or a client that ignored the "first password" state. Refusing keeps
+            the two shapes from silently diverging. */
+         return getErrorResponse(403, 'CURRENT_PASSWORD_WRONG')
       }
 
-      const valid = await verifyPassword(input.currentPassword, account.passwordHash)
-      if (!valid) return getErrorResponse(403, 'CURRENT_PASSWORD_WRONG')
-
-      /* A password that equals the current one is not an error, but it is worth
-         refusing: the UI offered this because the operator thinks it changed. */
-      const same = await verifyPassword(input.newPassword, account.passwordHash)
-      if (same) return getErrorResponse(400, 'PASSWORD_UNCHANGED')
-
       const passwordHash = await hashPassword(input.newPassword)
+      /* Issued here, in the request, not at module load: two operators changing
+         their passwords must not receive the same ten codes. */
+      const recoveryCodes = generateRecoveryCodes()
 
       await prisma.$transaction(async (tx) => {
          await tx.user.update({
@@ -111,6 +131,10 @@ export async function POST(req: Request) {
             data: {
                passwordHash,
                passwordUpdatedAt: new Date(),
+               /* A fresh set replaces the previous codes: the old sheet of
+                  paper must stop working the moment the password does. */
+               recoveryCodeHashes: hashRecoveryCodes(recoveryCodes),
+               recoveryCodesCreatedAt: new Date(),
                /* Any pending reset link was issued to reset the *old* secret;
                   keeping it alive would let a stale mail change the new one. */
                passwordResetHash: null,
@@ -130,7 +154,14 @@ export async function POST(req: Request) {
 
       await revokeSubjectSessions('admin', account.id)
 
-      return NextResponse.json({ status: 'changed', sessionsRevoked: true })
+      /* The only moment these exist. Nothing can regenerate them, and the row
+         holds only digests — losing them here means the mailed reset link is
+         the sole remaining way back in. */
+      return NextResponse.json({
+         status: 'changed',
+         sessionsRevoked: true,
+         recoveryCodes,
+      })
    } catch (error) {
       if (error instanceof ZodError) {
          return getErrorResponse(400, 'INVALID_PASSWORD_CHANGE', error)

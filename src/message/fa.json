@@ -110,7 +110,9 @@
     "password": "گذرواژه",
     "loginWithPassword": "ورود با گذرواژه",
     "loginWithOtp": "ورود با کد یک‌بارمصرف",
-    "invalidCredentials": "ایمیل یا گذرواژه نادرست است."
+    "invalidCredentials": "ایمیل یا گذرواژه نادرست است.",
+    "recoveryCodeHint": "اگر رمز را فراموش کرده‌اید، یکی از کدهای بازیابی یک‌بارمصرف را در همین جای گذرواژه وارد کنید.",
+    "passwordOrRecoveryCode": "گذرواژه یا کد بازیابی"
   },
   "emails": {
     "defaultBrandName": "آوالونا شاپ",
@@ -1617,7 +1619,15 @@
     "paymentRef": "مرجع {ref}",
     "reviewsEmpty": "این مشتری نظری ننوشته است.",
     "reviewRating": "{rating} از ۵",
-    "currencyUnit": "تومان"
+    "currencyUnit": "تومان",
+    "passwordLabel": "گذرواژهٔ ورود",
+    "setFirstPassword": "ساخت رمز عبور",
+    "createAdminPasswordHint": "با گذاشتن رمز، حساب همان لحظه آماده است و ده کد بازیابی یک‌بارمصرف نشان داده می‌شود. اگر رمز را خالی بگذارید، یک پیوند یک‌بارمصرف ۳۰ دقیقه‌ای به ایمیل او فرستاده می‌شود.",
+    "recoveryCodesTitle": "کدهای بازیابی یک‌بارمصرف",
+    "recoveryCodesHint": "این کدها فقط همین یک بار نشان داده می‌شوند و هر کدام یک بار کار می‌کند. جایی امن نگهشان دارید؛ اگر رمز را فراموش کنید، این کدها تنها راه ورود بدون ایمیل‌اند.",
+    "recoveryCodesDone": "کدها را ذخیره کردم؛ ادامه",
+    "roleTooHigh": "نمی‌توانید نقشی هم‌رده یا بالاتر از نقش خودتان بدهید.",
+    "passwordStateLoading": "در حال خواندن وضعیت رمز…"
   },
   "adminCodes": {
     "pageTitle": "کدهای تخفیف ({count})",

@@ -478,7 +478,7 @@ describe('admin password login', () => {
          'owner@example.com'
       )
       await user().type(
-         screen.getByLabelText('گذرواژه'),
+         screen.getByLabelText('گذرواژه یا کد بازیابی'),
          'correct horse battery'
       )
       await user().click(
@@ -510,7 +510,7 @@ describe('admin password login', () => {
          'owner@example.com'
       )
       expect(button).toBeDisabled()
-      await user().type(screen.getByLabelText('گذرواژه'), 'x')
+      await user().type(screen.getByLabelText('گذرواژه یا کد بازیابی'), 'x')
       expect(button).toBeEnabled()
    })
 
@@ -525,7 +525,7 @@ describe('admin password login', () => {
          screen.getByPlaceholderText('name@example.com'),
          'owner@example.com'
       )
-      await user().type(screen.getByLabelText('گذرواژه'), 'nope')
+      await user().type(screen.getByLabelText('گذرواژه یا کد بازیابی'), 'nope')
       await user().click(
          screen.getByRole('button', { name: 'ورود با گذرواژه' })
       )
@@ -547,7 +547,7 @@ describe('admin password login', () => {
          screen.getByPlaceholderText('name@example.com'),
          'owner@example.com'
       )
-      await user().type(screen.getByLabelText('گذرواژه'), 'nope')
+      await user().type(screen.getByLabelText('گذرواژه یا کد بازیابی'), 'nope')
       await user().click(
          screen.getByRole('button', { name: 'ورود با گذرواژه' })
       )
@@ -568,7 +568,7 @@ describe('admin password login', () => {
          screen.getByPlaceholderText('name@example.com'),
          'owner@example.com'
       )
-      await user().type(screen.getByLabelText('گذرواژه'), 'nope')
+      await user().type(screen.getByLabelText('گذرواژه یا کد بازیابی'), 'nope')
       await user().click(
          screen.getByRole('button', { name: 'ورود با گذرواژه' })
       )
