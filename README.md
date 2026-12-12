@@ -37,7 +37,7 @@ Storefront and admin share one Prisma schema, Prisma client and auth helpers.
 - **React 19** + TypeScript 6 (strict typecheck script included)
 - Admin dashboard for products, categories, brands, banners, orders, payments and users
 - Authentication via JWT in `httpOnly` cookies, enforced in `proxy.ts`
-- File uploads with `next-cloudinary`
+- File uploads to Vercel Blob (preferred) or Cloudinary
 - Database-stored blog powered by **MDX**
 - Email verification, OTP login and invoices via `@react-email/*`
 - Dynamic `sitemap.xml` + `robots.txt`, Next Metadata API for SEO
@@ -166,7 +166,8 @@ The app reads these from `.env` at the repository root:
 | `APP_SETTINGS_ENCRYPTION_KEY`                             | ✅       | 32 bytes (base64 or hex); encrypts the stored gateway credentials          |
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`     | ✅       | Shared session store + rate limiter — **required in production** (below)   |
 | `NEXT_PUBLIC_URL`                                         | ✅       | Public base URL of the app                                                 |
-| `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`                       | ✅       | Cloudinary cloud for product images                                        |
+| `BLOB_READ_WRITE_TOKEN`                                   | ➖/✅    | Vercel Blob store; injected by the integration, preferred for uploads      |
+| `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`                       | ➖       | Second upload destination, kept for existing installs                     |
 | `CRON_SECRET`                                             | ➖/✅    | 16+ chars; bearer token for `/api/internal/*` — required if the sweep runs |
 | `REQUIRE_REDIS_SESSION_STORE`                             | ➖/✅    | `true` fails boot without Redis; the default is memory for local dev       |
 | `MAIL_SMTP_SERVICE` / `MAIL_SMTP_USER` / `MAIL_SMTP_PASS` | ➖       | Outgoing mail for OTP + invoices — the install wizard can store it instead |

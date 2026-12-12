@@ -1,14 +1,19 @@
 import { createHash } from 'node:crypto'
 
-import { ALLOWED_IMAGE_FORMATS, UPLOAD_FOLDER } from './cloudinary-url'
+import { ALLOWED_IMAGE_FORMATS, UPLOAD_FOLDER } from './media-url'
 
 export {
    ALLOWED_IMAGE_FORMATS,
    MAX_UPLOAD_FILE_BYTES,
+   UPLOAD_CONTENT_TYPES,
    UPLOAD_FOLDER,
+   buildBlobPathname,
+   isBlobUploadConfigured,
+   isCloudinaryUploadConfigured,
+   isSafeBlobPathname,
    isSafeMediaUrl,
    mediaUrlSchema,
-} from './cloudinary-url'
+} from './media-url'
 
 const SIGNABLE_KEYS = new Set([
    'allowed_formats',
@@ -30,6 +35,16 @@ export interface SignedUploadConfig {
    cloudName: string
    folder: string
    allowedFormats: string
+}
+
+/**
+ * Vercel Blob, judged by the only thing the server can trust: the write token.
+ *
+ * `NEXT_PUBLIC_BLOB_UPLOAD` lets the browser offer the option, but a token
+ * that is missing here is what a 503 reports.
+ */
+export function blobUploadConfigured(): boolean {
+   return Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim())
 }
 
 /**

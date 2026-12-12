@@ -8,6 +8,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { widgetState, widgetStateSuccessAll } from '../../stubs/next-cloudinary'
+import { uploadMock } from '../../stubs/vercel-blob'
 import { last, present } from '../support/assert'
 
 vi.mock('next/navigation', async (importOriginal) => {
@@ -33,6 +34,22 @@ vi.mock('react-hot-toast', () => ({
 /* Radix locks body pointer-events while a select is open, which jsdom cannot
    recompute; the pointer-events check is disabled for these interactions. */
 const user = () => userEvent.setup({ pointerEventsCheck: 0 })
+
+/** The one file input the Blob branch renders; throws if it is missing. */
+const blobFileInput = (): HTMLInputElement => {
+   const found = document.querySelector<HTMLInputElement>('input[type="file"]')
+   if (!found) throw new Error('no file input rendered')
+
+   return found
+}
+
+/** Picks a file in that input, the way the browser does. */
+const pickFile = (name = 'photo.png', type = 'image/png') => {
+   const file = new File(['bytes'], name, { type })
+   fireEvent.change(blobFileInput(), { target: { files: [file] } })
+
+   return file
+}
 
 const fetchSpy = (ok = true) =>
    vi.fn((url: string, _init?: RequestInit) =>
@@ -92,7 +109,7 @@ describe('admin BannerForm', () => {
       render(
          <BannerForm
             initialData={
-               { id: 'b1', label: 'Sale', image: 'https://cdn/x.png' } as never
+               { id: 'b1', label: 'Sale', image: 'https://cdn/x.png' }
             }
          />
       )
@@ -118,7 +135,7 @@ describe('admin BannerForm', () => {
       render(
          <BannerForm
             initialData={
-               { id: 'b1', label: 'Sale', image: 'https://cdn/x.png' } as never
+               { id: 'b1', label: 'Sale', image: 'https://cdn/x.png' }
             }
          />
       )
@@ -162,7 +179,7 @@ describe('admin BannerForm', () => {
       render(
          <BannerForm
             initialData={
-               { id: 'b1', label: 'Sale', image: 'https://cdn/x.png' } as never
+               { id: 'b1', label: 'Sale', image: 'https://cdn/x.png' }
             }
          />
       )
@@ -394,7 +411,7 @@ describe('admin CategoryForm', () => {
       render(
          <CategoryForm
             initialData={
-               { id: 'c1', title: 'Shoes', description: null } as never
+               { id: 'c1', title: 'Shoes', description: null }
             }
          />
       )
@@ -409,7 +426,7 @@ describe('admin CategoryForm', () => {
       render(
          <CategoryForm
             initialData={
-               { id: 'c1', title: 'Shoes', description: 'b1' } as never
+               { id: 'c1', title: 'Shoes', description: 'b1' }
             }
          />
       )
@@ -434,7 +451,7 @@ describe('admin CategoryForm', () => {
       render(
          <CategoryForm
             initialData={
-               { id: 'c1', title: 'Shoes', description: 'b1' } as never
+               { id: 'c1', title: 'Shoes', description: 'b1' }
             }
          />
       )
@@ -540,7 +557,7 @@ describe('admin CategoryForm', () => {
                   parentId: 'r1',
                   sortOrder: 0,
                   isActive: true,
-               } as never
+               }
             }
             tree={tree as never}
          />
@@ -599,7 +616,7 @@ describe('admin CategoryForm', () => {
                   parentId: 'r1',
                   sortOrder: 0,
                   isActive: true,
-               } as never
+               }
             }
             tree={tree as never}
          />
@@ -652,7 +669,7 @@ describe('admin CategoryForm', () => {
                   parentId: null,
                   sortOrder: 0,
                   isActive: true,
-               } as never
+               }
             }
          />
       )
@@ -689,7 +706,7 @@ describe('admin CategoryForm', () => {
                   parentId: null,
                   sortOrder: 0,
                   isActive: true,
-               } as never
+               }
             }
          />
       )
@@ -711,7 +728,7 @@ describe('admin CategoryForm', () => {
       render(
          <CategoryForm
             initialData={
-               { id: 'c1', title: 'Shoes', description: 'b1' } as never
+               { id: 'c1', title: 'Shoes', description: 'b1' }
             }
          />
       )
@@ -805,7 +822,7 @@ describe('admin ProductForm', () => {
                   price: 10,
                   discount: 0,
                   stock: 1,
-               } as never
+               }
             }
          />
       )
@@ -835,7 +852,7 @@ describe('admin ProductForm', () => {
                   brandId: 'br1',
                   isAvailable: true,
                   isFeatured: false,
-               } as never
+               }
             }
          />
       )
@@ -908,7 +925,7 @@ describe('admin ProductForm', () => {
                   brandId: 'br1',
                   isAvailable: true,
                   isFeatured: false,
-               } as never
+               }
             }
          />
       )
@@ -1024,7 +1041,7 @@ describe('admin ProductForm', () => {
                   brandId: 'br1',
                   isAvailable: true,
                   isFeatured: false,
-               } as never
+               }
             }
          />
       )
@@ -1108,9 +1125,11 @@ describe('ImageUpload widgets', () => {
       ['admin', AdminImageUpload],
       ['storefront', StoreImageUpload],
    ])(
-      'renders a disabled button instead of crashing when Cloudinary is not configured (%s widget)',
+      'renders a disabled button instead of crashing when no store is configured (%s widget)',
       (_label, Widget) => {
          vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+         vi.stubEnv('NEXT_PUBLIC_BLOB_UPLOAD', '')
+         vi.stubEnv('BLOB_READ_WRITE_TOKEN', '')
 
          try {
             render(<Widget value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
@@ -1121,7 +1140,7 @@ describe('ImageUpload widgets', () => {
             expect(fallback).toBeDisabled()
             expect(fallback).toHaveAttribute(
                'title',
-               'NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME'
+               'BLOB_READ_WRITE_TOKEN | NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME'
             )
             expect(widgetState.opens).toBe(0)
          } finally {
@@ -1129,6 +1148,181 @@ describe('ImageUpload widgets', () => {
          }
       }
    )
+
+   describe('Vercel Blob', () => {
+      const blobUrl =
+         'https://store1.public.blob.vercel-storage.com/avalunashop/abc12345.png'
+
+      afterEach(() => {
+         vi.unstubAllEnvs()
+      })
+
+      it('offers Blob when its token exists, even with no Cloudinary cloud', async () => {
+         vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
+         vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+         uploadMock.mockResolvedValue({ url: blobUrl })
+
+         const onChange = vi.fn()
+         render(<AdminImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />)
+
+         pickFile()
+
+         await waitFor(() => {
+            expect(onChange).toHaveBeenCalledWith(blobUrl)
+         })
+         expect(uploadMock).toHaveBeenCalledTimes(1)
+         /* The key was built in the browser and sent whole-file, not base64. */
+         const [pathname, file, options] = uploadMock.mock.calls[0]
+         expect(String(pathname).startsWith('avalunashop/')).toBe(true)
+         expect(String(pathname).endsWith('.png')).toBe(true)
+         expect(file).toBeInstanceOf(File)
+         expect(options).toMatchObject({
+            access: 'public',
+            handleUploadUrl: '/api/admin/uploads/blob',
+         })
+      })
+
+      it('shows a picker when both destinations exist, and Blob is the default', () => {
+         vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
+
+         render(<AdminImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+
+         expect(screen.getByLabelText('مقصد آپلود')).toBeInTheDocument()
+         expect(document.querySelector('input[type="file"]')).not.toBeNull()
+      })
+
+      it('switches to Cloudinary from the picker', () => {
+         vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
+
+         render(<AdminImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+
+         fireEvent.change(screen.getByLabelText('مقصد آپلود'), {
+            target: { value: 'cloudinary' },
+         })
+
+         /* The Blob file input is gone; the widget's button is what remains. */
+         expect(document.querySelector('input[type="file"]')).toBeNull()
+         fireEvent.click(screen.getByRole('button', { name: /بارگذاری تصویر/ }))
+         expect(widgetState.opens).toBe(1)
+      })
+
+      it('reports a refusal from the route instead of silently doing nothing', async () => {
+         vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
+         vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+         uploadMock.mockRejectedValue(
+            new Error('BLOB_CREDENTIALS_NOT_CONFIGURED')
+         )
+
+         render(<AdminImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+
+         pickFile()
+
+         expect(
+            await screen.findByRole('alert')
+         ).toHaveTextContent('Blob هنوز به این پروژه وصل نشده است')
+      })
+
+      it('refuses a file that is too large before any request', async () => {
+         vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
+         vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+
+         render(<AdminImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+
+         const big = new File(['x'], 'big.png', { type: 'image/png' })
+         Object.defineProperty(big, 'size', { value: 6 * 1024 * 1024 })
+         fireEvent.change(blobFileInput(), { target: { files: [big] } })
+
+         expect(await screen.findByRole('alert')).toHaveTextContent(
+            'حجم تصویر بیشتر از حد مجاز است'
+         )
+         expect(uploadMock).not.toHaveBeenCalled()
+      })
+
+      it('reports a generic failure when the SDK throws something opaque', async () => {
+         vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
+         vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+         uploadMock.mockRejectedValue('not an Error')
+
+         render(<AdminImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+
+         pickFile()
+
+         expect(await screen.findByRole('alert')).toHaveTextContent(
+            'آپلود انجام نشد'
+         )
+      })
+
+      it('reports the unsupported-format refusal from the route', async () => {
+         vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
+         vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+         uploadMock.mockRejectedValue(new Error('UNSUPPORTED_IMAGE_FORMAT'))
+
+         render(<AdminImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+
+         pickFile()
+
+         expect(await screen.findByRole('alert')).toHaveTextContent(
+            'فرمت این تصویر پشتیبانی نمی‌شود'
+         )
+      })
+
+      it('opens the file picker from the button', () => {
+         vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
+         vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+
+         render(<AdminImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+
+         const click = vi.spyOn(blobFileInput(), 'click')
+
+         fireEvent.click(screen.getByRole('button', { name: /بارگذاری تصویر/ }))
+
+         expect(click).toHaveBeenCalledTimes(1)
+      })
+
+      it('sends no contentType when the browser typed the file as empty', async () => {
+         vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
+         vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+         uploadMock.mockResolvedValue({
+            url: 'https://store1.public.blob.vercel-storage.com/avalunashop/abc12345.png',
+         })
+
+         render(<AdminImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+
+         pickFile('photo.png', '')
+
+         await waitFor(() => {
+            expect(uploadMock).toHaveBeenCalledTimes(1)
+         })
+         const options = uploadMock.mock.calls[0][2]
+         expect(options).toMatchObject({ contentType: undefined })
+      })
+
+      it('ignores a cancelled picker, which fires change with no file', () => {
+         vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
+         vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+
+         render(<AdminImageUpload value={[]} onChange={vi.fn()} onRemove={vi.fn()} />)
+
+         fireEvent.change(blobFileInput(), { target: { files: [] } })
+
+         expect(uploadMock).not.toHaveBeenCalled()
+         expect(screen.queryByRole('alert')).toBeNull()
+      })
+
+      it('refuses an unsafe URL the store hands back', async () => {
+         vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_store_secret')
+         vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '')
+         uploadMock.mockResolvedValue({ url: 'https://evil.test/a.png' })
+
+         const onChange = vi.fn()
+         render(<AdminImageUpload value={[]} onChange={onChange} onRemove={vi.fn()} />)
+
+         pickFile()
+
+         expect(await screen.findByRole('alert')).toBeInTheDocument()
+         expect(onChange).not.toHaveBeenCalled()
+      })
+   })
 
    it('the storefront widget behaves the same way', () => {
       const onChange = vi.fn()

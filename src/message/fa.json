@@ -26,7 +26,7 @@
     "retry": "تلاش دوباره",
     "uploadImage": "بارگذاری تصویر",
     "uploadedImageAlt": "تصویر بارگذاری‌شده",
-    "uploadUnavailable": "آپلود تصویر غیرفعال است (Cloudinary تنظیم نشده)",
+    "uploadUnavailable": "آپلود تصویر غیرفعال است (هیچ فضای ذخیره‌سازی تنظیم نشده)",
     "alertTitle": "آیا مطمئن هستید؟",
     "alertDescription": "این عملیات قابل بازگشت نیست.",
     "listSeparator": "، ",
@@ -38,7 +38,12 @@
     "pagination": "صفحه‌بندی",
     "showingRange": "نمایش {from} تا {to} از {total}",
     "rowsPerPage": "تعداد در صفحه",
-    "goToPage": "رفتن به صفحه"
+    "goToPage": "رفتن به صفحه",
+    "uploading": "در حال آپلود…",
+    "uploadChooseSource": "مقصد آپلود",
+    "uploadSourceBlob": "Vercel Blob",
+    "uploadSourceCloudinary": "Cloudinary",
+    "blobUploadUnavailable": "Vercel Blob تنظیم نشده است"
   },
   "orderStatus": {
     "PendingPayment": "در انتظار پرداخت",

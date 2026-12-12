@@ -71,12 +71,16 @@ module.exports = withNextIntl({
       // from the Accept header and falls back to WebP and then the original.
       formats: ['image/avif', 'image/webp'],
       minimumCacheTTL: 2_678_400,
-      // Only the CDN that the admin upload widget writes to. An open wildcard
+      // Only the two stores the admin uploader writes to. An open wildcard
       // turns the optimizer into a free image proxy for anyone.
       remotePatterns: [
          {
             protocol: 'https',
             hostname: 'res.cloudinary.com',
+         },
+         {
+            protocol: 'https',
+            hostname: '*.public.blob.vercel-storage.com',
          },
       ],
    },

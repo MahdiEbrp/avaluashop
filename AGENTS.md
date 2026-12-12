@@ -391,7 +391,8 @@ These are enforced, not preferences:
 Only two variables are required: `DATABASE_URL` and `JWT_SECRET_KEY` (32+ random chars).
 Everything else is optional and degrades gracefully:
 
-- `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` — admin image upload
+- `BLOB_READ_WRITE_TOKEN` — Vercel Blob store; the preferred admin image upload
+- `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` — Cloudinary as the second upload destination
 - `NEXT_PUBLIC_GOOGLE_OAUTH_ID` + `GOOGLE_OAUTH_SECRET` — Google sign-in
 - `MAIL_SMTP_*` — OTP and invoice mail; without it the OTP is logged to the server console
 - `NEXT_PUBLIC_URL` — absolute URLs

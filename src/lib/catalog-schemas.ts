@@ -1,4 +1,4 @@
-import { mediaUrlSchema } from '@/lib/cloudinary'
+import { mediaUrlSchema } from '@/lib/media-url'
 import { ATTRIBUTE_TYPES } from '@/lib/attributes'
 import {
    MAX_OPTION_VALUES,
