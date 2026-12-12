@@ -216,6 +216,34 @@ model MailSetting {
   updatedAt DateTime @updatedAt
 }
 
+/// A named secret an operator entered in the admin panel instead of a `.env`
+/// file: the SMTP password, a gateway key, an API token a module reads by name.
+///
+/// The value is sealed with `APP_SETTINGS_ENCRYPTION_KEY` and bound to this row
+/// and column, so a copy-pasted ciphertext fails to open anywhere else. Reading
+/// a secret is a server-only operation; no admin API returns the plaintext.
+model AppSecret {
+   id             String   @id @default(cuid())
+   /// Stable identifier the code looks up, e.g. `tabapay-merchant-key`.
+   key            String   @unique
+   /// Human label for the settings screen; falls back to `key` when empty.
+   label          String?
+   /// Optional grouping, e.g. `payment` or `mail`, for the screen's sections.
+   group          String   @default("general")
+   /// Sealed value. Never expose through a read API.
+   valueEncrypted String   @db.Text
+   valueUpdatedAt DateTime @default(now())
+   /// Whether the module that owns this key can read it today. A disabled
+   /// secret stays sealed and visible in the list, but lookups skip it.
+   isActive       Boolean  @default(true)
+   /// Who set it last, for the audit line on the screen.
+   updatedBy      String?
+   createdAt      DateTime @default(now())
+   updatedAt      DateTime @updatedAt
+
+   @@index([group])
+}
+
 model SmsSetting {
   id String @id @default("default")
   /// `Fake` records the message in `CapturedMessage` instead of calling sms.ir.

@@ -8,7 +8,7 @@ import {
    productStatusSchema,
    productVariantsSchema,
 } from '@/lib/catalog-schemas'
-import { mediaUrlSchema } from '@/lib/cloudinary'
+import { mediaUrlSchema } from '@/lib/media-url'
 import { MAX_TOMAN } from '@/lib/money'
 import prisma from '@/lib/prisma'
 import {

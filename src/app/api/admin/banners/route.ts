@@ -1,4 +1,4 @@
-import { mediaUrlSchema } from '@/lib/cloudinary'
+import { mediaUrlSchema } from '@/lib/media-url'
 import { requirePermission, forbidden } from '@/lib/require-permission'
 import prisma from '@/lib/prisma'
 import { getErrorResponse } from '@/lib/utils'

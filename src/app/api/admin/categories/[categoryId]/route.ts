@@ -1,7 +1,7 @@
 import { CATALOG_TAG } from '@/lib/catalog'
 import { requirePermission, forbidden } from '@/lib/require-permission'
 import { wouldCreateCycle } from '@/lib/category-cycle'
-import { mediaUrlSchema } from '@/lib/cloudinary'
+import { mediaUrlSchema } from '@/lib/media-url'
 import prisma from '@/lib/prisma'
 import { revalidateTag } from 'next/cache'
 import { NextResponse } from 'next/server'

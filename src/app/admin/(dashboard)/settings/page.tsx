@@ -1,5 +1,6 @@
 'use client'
 
+import { SecretsPanel } from '@/app/admin/(dashboard)/settings/components/secrets-panel'
 import messages from '@/message/fa.json'
 import { ArrowLeft, CreditCard, Receipt } from 'lucide-react'
 import { createTranslator, useTranslations } from 'next-intl'
@@ -237,6 +238,10 @@ export default function SettingsPage() {
                   {t('currencyNotice')}
                </p>
             </section>
+
+            {/* Below the store form: the currency field is one line, and the
+                key manager is a list that grows with every integration. */}
+            <SecretsPanel />
 
             <div className="flex flex-wrap items-center justify-between gap-3">
                <p className="text-xs text-muted-foreground">

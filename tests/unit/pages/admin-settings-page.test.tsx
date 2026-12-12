@@ -2,7 +2,40 @@ import SettingsPage from '@/app/admin/(dashboard)/settings/page'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-import { fetchBody, withFetch } from '../support/http'
+import { fetchBody, mockResponse } from '../support/http'
+
+/**
+ * The page now renders the key manager, which issues its own `fetch` on mount.
+ * `withFetch` in the support module installs itself as the global and answers
+ * from a strict queue — right for one call site, wrong for two. This double is
+ * the same idea with the key manager's calls answered first and the queue left
+ * for the settings calls the test describes.
+ */
+const withFetch = (queue: Parameters<typeof mockQueue>[0]) => {
+   const ordered = mockQueue(queue)
+
+   const fetchMock = vi.fn(async (input: unknown, init?: unknown) => {
+      if (String(input) === '/api/admin/secrets') {
+         return Response.json({ secrets: [] })
+      }
+
+      return await ordered(input, init)
+   })
+
+   vi.stubGlobal('fetch', fetchMock)
+
+   return fetchMock
+}
+
+/** `withFetch`'s older sibling: one queued answer per call, in order. */
+function mockQueue(queue: { json?: unknown; status?: number; text?: string }[]) {
+   return vi.fn(async (_input: unknown, _init?: unknown) => {
+      const next = queue.shift()
+      if (!next) throw new Error('unexpected fetch call')
+
+      return await mockResponse(next)
+   })
+}
 
 const loaded = {
    currency: 'IRT',
@@ -100,7 +133,11 @@ describe('admin settings page', () => {
             'تنظیمات ذخیره شد.'
          )
       })
-      expect(fetchBody(fetchMock, 1)).toEqual({ currency: 'IRT' })
+      /* Find the PUT rather than counting: the panel's own GET is in the list. */
+      const put = fetchMock.mock.calls.find(
+         ([, init]) => (init as RequestInit | undefined)?.method === 'PUT'
+      )
+      expect(fetchBody({ mock: { calls: [put] } })).toEqual({ currency: 'IRT' })
    })
 
    it('maps a save failure code to its Persian sentence', async () => {

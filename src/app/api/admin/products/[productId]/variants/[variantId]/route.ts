@@ -4,7 +4,7 @@ import {
 } from '@/app/api/admin/products/route'
 import { CATALOG_TAG } from '@/lib/catalog'
 import { requirePermission, forbidden } from '@/lib/require-permission'
-import { mediaUrlSchema } from '@/lib/cloudinary'
+import { mediaUrlSchema } from '@/lib/media-url'
 import { MAX_TOMAN } from '@/lib/money'
 import prisma from '@/lib/prisma'
 import { revalidateTag } from 'next/cache'

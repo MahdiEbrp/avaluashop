@@ -33,6 +33,11 @@ export default defineConfig({
          { find: /^next-intl\/server$/, replacement: stub('next-intl-server') },
          { find: /^next-intl$/, replacement: stub('next-intl') },
          { find: /^next-cloudinary$/, replacement: stub('next-cloudinary') },
+         {
+            find: /^@vercel\/blob\/client$/,
+            replacement: stub('vercel-blob'),
+         },
+         { find: /^@vercel\/blob$/, replacement: stub('vercel-blob') },
       ],
    },
    test: {
